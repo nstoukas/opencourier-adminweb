@@ -121,7 +121,7 @@ describe('adminEvents utility functions', () => {
 
       const allStatuses = Object.values(EnumDeliveryStatus)
       for (const status of allStatuses) {
-        const transitions = STATE_MACHINE[status]?.on ?? {}
+        const transitions = STATE_MACHINE[status].on
         expect(transitions).not.toHaveProperty(EnumDeliveryEventType.OFFER_WITHDRAWN)
         expect(adminEventsForStatus(status)).not.toContain(EnumDeliveryEventType.OFFER_WITHDRAWN)
         expect(adminEventsForStatus(status, {})).not.toContain(EnumDeliveryEventType.OFFER_WITHDRAWN)
