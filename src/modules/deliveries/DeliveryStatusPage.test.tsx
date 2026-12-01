@@ -1,5 +1,7 @@
 import React from 'react'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { I18nextProvider } from 'react-i18next'
+import { createI18n } from '../../i18n/createI18n'
 import DeliveryStatusPage from '../../pages/deliveries/[deliveryId]/status'
 import { EnumDeliveryStatus, EnumDeliveryEventType } from '../../shared-types'
 import { useGetDeliveryQuery, useSubmitDeliveryEventMutation } from '../../api/deliveriesApi'
@@ -277,6 +279,46 @@ describe('DeliveryStatusPage (src/pages/deliveries/[deliveryId]/status.tsx)', ()
       ).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: /submit event/i })).toBeNull()
     })
+
+    it('never offers Rejected for an ASSIGNING_COURIER delivery, with or without a rider (spec 0056, AC-1)', () => {
+      // 1. With an open offer (matchedCourierId set)
+      mockUseGetDeliveryQuery.mockReturnValue({
+        data: {
+          ...sampleDelivery,
+          status: EnumDeliveryStatus.ASSIGNING_COURIER,
+          matchedCourierId: 'courier-matched-42',
+          courierId: undefined,
+        },
+        isLoading: false,
+      })
+
+      const { rerender } = render(<DeliveryStatusPage />)
+
+      expect(screen.getByText('Dispatched')).toBeInTheDocument()
+      expect(screen.getByText('Accepted')).toBeInTheDocument()
+      expect(screen.getByText('Canceled')).toBeInTheDocument()
+      expect(screen.queryByText('Rejected')).toBeNull()
+      expect(screen.queryByText(EnumDeliveryEventType.REJECTED)).toBeNull()
+
+      // 2. With no rider assigned or offered
+      mockUseGetDeliveryQuery.mockReturnValue({
+        data: {
+          ...sampleDelivery,
+          status: EnumDeliveryStatus.ASSIGNING_COURIER,
+          matchedCourierId: undefined,
+          courierId: undefined,
+        },
+        isLoading: false,
+      })
+
+      rerender(<DeliveryStatusPage />)
+
+      expect(screen.getByText('Dispatched')).toBeInTheDocument()
+      expect(screen.getByText('Canceled')).toBeInTheDocument()
+      expect(screen.queryByText('Accepted')).toBeNull()
+      expect(screen.queryByText('Rejected')).toBeNull()
+      expect(screen.queryByText(EnumDeliveryEventType.REJECTED)).toBeNull()
+    })
   })
 
   describe('Event submission and confirmation prompt (Clause 2)', () => {
@@ -493,6 +535,56 @@ describe('DeliveryStatusPage (src/pages/deliveries/[deliveryId]/status.tsx)', ()
         expect(mockToast).toHaveBeenCalledWith({
           title: 'Submit failed',
           description: 'Failed to change delivery status',
+          variant: 'destructive',
+        })
+      })
+
+      confirmSpy.mockRestore()
+    })
+
+    it('displays translated ADMIN_REJECTED_REFUSED sentence in toast for English and Greek readers (spec 0056, AC-4)', async () => {
+      const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true)
+      mockSubmitDeliveryEvent.mockReturnValue({
+        unwrap: () =>
+          Promise.reject({
+            statusCode: 400,
+            code: 'ADMIN_REJECTED_REFUSED',
+            message: 'Raw server sentence that must not override the translation',
+          }),
+      })
+
+      // 1. English reader
+      const { unmount } = render(<DeliveryStatusPage />)
+
+      fireEvent.click(screen.getByText('Canceled'))
+      fireEvent.click(screen.getByRole('button', { name: 'Submit event' }))
+
+      await waitFor(() => {
+        expect(mockToast).toHaveBeenCalledWith({
+          title: 'Submit failed',
+          description:
+            "Declining is the rider's answer to an offer. To move it, hand it to another rider.",
+          variant: 'destructive',
+        })
+      })
+      unmount()
+      mockToast.mockClear()
+
+      // 2. Greek reader: wrap in an I18nextProvider with a Greek i18n instance
+      render(
+        <I18nextProvider i18n={createI18n('el')}>
+          <DeliveryStatusPage />
+        </I18nextProvider>
+      )
+
+      fireEvent.click(screen.getByText('Ακυρώθηκε'))
+      fireEvent.click(screen.getByRole('button', { name: 'Καταχώριση συμβάντος' }))
+
+      await waitFor(() => {
+        expect(mockToast).toHaveBeenCalledWith({
+          title: 'Η καταχώριση απέτυχε',
+          description:
+            'Η απόρριψη είναι απάντηση του διανομέα. Για να μετακινήσετε την πρόταση, δώστε τη σε άλλον διανομέα.',
           variant: 'destructive',
         })
       })

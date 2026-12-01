@@ -1,5 +1,7 @@
 import React from 'react'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { I18nextProvider } from 'react-i18next'
+import { createI18n } from '../../../i18n/createI18n'
 import { DeliveryDetails } from './DeliveryDetails'
 import { Toaster } from '../../../admin-web-components'
 import type { DeliveryAdminDto } from '../../../backend-admin-sdk'
@@ -772,6 +774,42 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
       expect(screen.queryByText(/^Accepted$/i)).toBeNull()
     })
 
+    it('never offers Rejected in Change status menu for an ASSIGNING_COURIER delivery, with or without a rider (spec 0056, AC-1)', () => {
+      // 1. With an open offer (matchedCourierId set)
+      const offeredDelivery = {
+        ...sampleEurDelivery,
+        status: EnumDeliveryStatus.ASSIGNING_COURIER,
+        matchedCourierId: 'courier-matched-77',
+        courierId: undefined,
+      }
+      mockUseGetDeliveryQuery.mockReturnValue({ data: offeredDelivery, isLoading: false })
+
+      const { rerender } = render(<DeliveryDetails deliveryId="d100" />)
+
+      fireEvent.click(screen.getByText('Change status'))
+      expect(screen.getByText(/^Dispatched$/i)).toBeInTheDocument()
+      expect(screen.getByText(/^Accepted$/i)).toBeInTheDocument()
+      expect(screen.queryByText(/^Rejected$/i)).toBeNull()
+      expect(screen.queryByText(EnumDeliveryEventType.REJECTED)).toBeNull()
+
+      // 2. With no rider assigned or offered
+      const waitingDelivery = {
+        ...sampleEurDelivery,
+        status: EnumDeliveryStatus.ASSIGNING_COURIER,
+        matchedCourierId: undefined,
+        courierId: undefined,
+      }
+      mockUseGetDeliveryQuery.mockReturnValue({ data: waitingDelivery, isLoading: false })
+
+      rerender(<DeliveryDetails deliveryId="d100" />)
+
+      fireEvent.click(screen.getByText('Change status'))
+      expect(screen.getByText(/^Dispatched$/i)).toBeInTheDocument()
+      expect(screen.queryByText(/^Accepted$/i)).toBeNull()
+      expect(screen.queryByText(/^Rejected$/i)).toBeNull()
+      expect(screen.queryByText(EnumDeliveryEventType.REJECTED)).toBeNull()
+    })
+
     it('shows destructive toast when submitting delivery event fails', async () => {
       const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true)
       mockSubmitDeliveryEvent.mockReturnValue({
@@ -790,6 +828,62 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
 
       expect(await screen.findByText('Delivery status transition failed')).toBeInTheDocument()
       expect(screen.getByText('Failed to change delivery status')).toBeInTheDocument()
+
+      confirmSpy.mockRestore()
+    })
+
+    it('shows translated ADMIN_REJECTED_REFUSED sentence in toast for English and Greek readers (spec 0056, AC-4)', async () => {
+      const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true)
+      // Simulate the backend's 400 refusal with code ADMIN_REJECTED_REFUSED and a raw message that must be overridden by the translation.
+      mockSubmitDeliveryEvent.mockReturnValue({
+        unwrap: () =>
+          Promise.reject({
+            statusCode: 400,
+            code: 'ADMIN_REJECTED_REFUSED',
+            message: 'Raw server sentence that must not override the translation',
+          }),
+      })
+
+      // 1. English reader (default Jest i18n instance)
+      const { unmount } = render(
+        <>
+          <Toaster />
+          <DeliveryDetails deliveryId="d100" />
+        </>
+      )
+
+      fireEvent.click(screen.getByText('Change status'))
+      fireEvent.click(screen.getByText(/Picked up/i))
+
+      expect(
+        await screen.findByText(
+          "Declining is the rider's answer to an offer. To move it, hand it to another rider."
+        )
+      ).toBeInTheDocument()
+      expect(
+        screen.queryByText('Raw server sentence that must not override the translation')
+      ).toBeNull()
+      unmount()
+
+      // 2. Greek reader: wrap in an I18nextProvider with a Greek i18n instance
+      render(
+        <I18nextProvider i18n={createI18n('el')}>
+          <Toaster />
+          <DeliveryDetails deliveryId="d100" />
+        </I18nextProvider>
+      )
+
+      fireEvent.click(screen.getByText('Αλλαγή κατάστασης'))
+      fireEvent.click(screen.getByText('Παραλήφθηκε'))
+
+      expect(
+        await screen.findByText(
+          'Η απόρριψη είναι απάντηση του διανομέα. Για να μετακινήσετε την πρόταση, δώστε τη σε άλλον διανομέα.'
+        )
+      ).toBeInTheDocument()
+      expect(
+        screen.queryByText('Raw server sentence that must not override the translation')
+      ).toBeNull()
 
       confirmSpy.mockRestore()
     })

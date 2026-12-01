@@ -149,6 +149,66 @@ describe('adminEvents utility functions', () => {
         })
       })
     })
+
+    it('never offers REJECTED for any status in STATE_MACHINE, with or without riders (spec 0056, AC-1, AC-4)', () => {
+      // Spec 0056: REJECTED is a rider decline only, never an admin action.
+      // It stays in STATE_MACHINE[ASSIGNING_COURIER] for riders, so ADMIN_PATH_EVENTS must exclude it.
+      expect(STATE_MACHINE[EnumDeliveryStatus.ASSIGNING_COURIER].on).toHaveProperty(
+        EnumDeliveryEventType.REJECTED
+      )
+      expect(ADMIN_PATH_EVENTS).not.toContain(EnumDeliveryEventType.REJECTED)
+
+      const statuses = Object.keys(STATE_MACHINE) as EnumDeliveryStatus[]
+      for (const status of statuses) {
+        expect(adminEventsForStatus(status)).not.toContain(EnumDeliveryEventType.REJECTED)
+        expect(adminEventsForStatus(status, {})).not.toContain(EnumDeliveryEventType.REJECTED)
+        expect(
+          adminEventsForStatus(status, { matchedCourierId: 'c-matched', courierId: null })
+        ).not.toContain(EnumDeliveryEventType.REJECTED)
+        expect(
+          adminEventsForStatus(status, { matchedCourierId: null, courierId: 'c-assigned' })
+        ).not.toContain(EnumDeliveryEventType.REJECTED)
+      }
+    })
+
+    it('offers DISPATCHED, ACCEPTED (when a rider is present), and CANCELED for ASSIGNING_COURIER, never REJECTED (spec 0056, AC-1)', () => {
+      // Without riders argument: ACCEPTED stays included, REJECTED and FAILED are excluded.
+      expect(adminEventsForStatus(EnumDeliveryStatus.ASSIGNING_COURIER)).toEqual([
+        EnumDeliveryEventType.DISPATCHED,
+        EnumDeliveryEventType.ACCEPTED,
+        EnumDeliveryEventType.CANCELED,
+      ])
+
+      // With no rider on the delivery: ACCEPTED is omitted too, and REJECTED is never offered.
+      expect(
+        adminEventsForStatus(EnumDeliveryStatus.ASSIGNING_COURIER, {
+          matchedCourierId: null,
+          courierId: null,
+        })
+      ).toEqual([EnumDeliveryEventType.DISPATCHED, EnumDeliveryEventType.CANCELED])
+
+      // With an open offer (matchedCourierId) or an assigned rider (courierId): ACCEPTED is offered, REJECTED is not.
+      expect(
+        adminEventsForStatus(EnumDeliveryStatus.ASSIGNING_COURIER, {
+          matchedCourierId: 'courier-matched-42',
+          courierId: null,
+        })
+      ).toEqual([
+        EnumDeliveryEventType.DISPATCHED,
+        EnumDeliveryEventType.ACCEPTED,
+        EnumDeliveryEventType.CANCELED,
+      ])
+      expect(
+        adminEventsForStatus(EnumDeliveryStatus.ASSIGNING_COURIER, {
+          matchedCourierId: null,
+          courierId: 'courier-assigned-99',
+        })
+      ).toEqual([
+        EnumDeliveryEventType.DISPATCHED,
+        EnumDeliveryEventType.ACCEPTED,
+        EnumDeliveryEventType.CANCELED,
+      ])
+    })
   })
 
   describe('courierIdForAdminEvent', () => {

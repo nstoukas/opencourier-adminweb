@@ -169,6 +169,34 @@ describe('serverText helpers (spec 0054, AC-4, AC-6)', () => {
 
       expect(serverErrorText(i18nEl, err)).toBe('The server refused with this custom message.')
     })
+
+    it('renders translated ADMIN_REJECTED_REFUSED in English and Greek instead of raw message (spec 0056, AC-4)', () => {
+      // Backend responds 400 with code ADMIN_REJECTED_REFUSED when an admin submits REJECTED.
+      const refusal: ServerError = {
+        statusCode: 400,
+        code: 'ADMIN_REJECTED_REFUSED',
+        message: 'Raw server fallback that must be ignored when the code is translated',
+      }
+
+      expect(serverErrorText(i18nEn, refusal)).toBe(
+        "Declining is the rider's answer to an offer. To move it, hand it to another rider."
+      )
+      expect(serverErrorText(i18nEl, refusal)).toBe(
+        'Η απόρριψη είναι απάντηση του διανομέα. Για να μετακινήσετε την πρόταση, δώστε τη σε άλλον διανομέα.'
+      )
+
+      // Also works when the error carries only statusCode + code with no message field.
+      const codeOnlyRefusal: ServerError = {
+        statusCode: 400,
+        code: 'ADMIN_REJECTED_REFUSED',
+      }
+      expect(serverErrorText(i18nEn, codeOnlyRefusal)).toBe(
+        "Declining is the rider's answer to an offer. To move it, hand it to another rider."
+      )
+      expect(serverErrorText(i18nEl, codeOnlyRefusal)).toBe(
+        'Η απόρριψη είναι απάντηση του διανομέα. Για να μετακινήσετε την πρόταση, δώστε τη σε άλλον διανομέα.'
+      )
+    })
   })
 
   describe('renderServerText and interpolation formatting', () => {
