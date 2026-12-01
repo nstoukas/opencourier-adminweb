@@ -301,7 +301,7 @@ export function DeliveryDetails(props: DeliveryDetailsProps) {
             {isLookingForRider(delivery) ? <AssignCourierCell delivery={delivery} /> : null}
             <ReassignCourierDialog delivery={delivery} />
             {/* Spec 0055 (AC-9): only once the rider has the food. */}
-            {canFinishForRider(delivery.status as string) ? <FinishForRiderDialog delivery={delivery} /> : null}
+            <FinishForRiderDialog delivery={delivery} show={canFinishForRider(delivery.status as string)} />
             {canCancel ? <CancelDeliveryDialog delivery={delivery} /> : null}
             {possibleEvents.length ? (
               <Menu>

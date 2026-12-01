@@ -198,7 +198,17 @@ export class BackendAdminSdk {
         typeof errorObject.params === 'object' && errorObject.params !== null && !Array.isArray(errorObject.params)
           ? (errorObject.params as Record<string, unknown>)
           : undefined
-      return new ApiError(errorObject.code, errorObject.message, errorObject.statusCode, alreadyBilled, boxUnits, params)
+      // A finish for the rider that lost its race says whether it had already set the rider Offline (spec 0055, AC-7).
+      const riderSetOffline = typeof errorObject.riderSetOffline === 'boolean' ? errorObject.riderSetOffline : undefined
+      return new ApiError(
+        errorObject.code,
+        errorObject.message,
+        errorObject.statusCode,
+        alreadyBilled,
+        boxUnits,
+        params,
+        riderSetOffline,
+      )
     }
     return new Error(errorObject)
   }

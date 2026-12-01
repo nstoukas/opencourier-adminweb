@@ -267,7 +267,7 @@ export const deliveries: Translations['deliveries'] = {
     time: 'Ώρα παράδοσης (ώρα Αθήνας)',
     setOffline: 'Ο διανομέας να γίνει και Εκτός σύνδεσης',
     riderSetOffline: 'Ο διανομέας έγινε Εκτός σύνδεσης.',
-    reasonRequired: 'Γράψτε γιατί την ολοκληρώνει η διανομή.',
+    reasonRequired: 'Γράψτε γιατί την ολοκληρώνει ο συντονισμός.',
     timeRequired: 'Συμπληρώστε πότε παραδόθηκε.',
     keep: 'Όχι τώρα',
     confirm: 'Σήμανση ως παραδομένη',

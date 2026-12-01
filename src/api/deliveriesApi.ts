@@ -269,7 +269,8 @@ export const deliveriesApi = baseApi.injectEndpoints({
           }
         }
       },
-      invalidatesTags: [Tags.deliveries, Tags.deliveryEvents],
+      // The finish can set the rider Offline, so the riders' pages are read again too.
+      invalidatesTags: [Tags.deliveries, Tags.deliveryEvents, Tags.couriers],
     }),
   }),
 })

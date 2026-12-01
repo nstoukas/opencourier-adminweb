@@ -27,11 +27,16 @@ const REASON_MAX = 500
 // as if they had swiped it. The dialog asks why and when, reminds the admin of the delivery's proof rules (a reminder
 // only), and sets the rider Offline by default, since a dead phone is the usual reason. The caller shows it only
 // in the picked up statuses (canFinishForRider).
-export const FinishForRiderDialog: React.FC<{ delivery: DeliveryAdminDto }> = ({ delivery }) => {
+// `show` says whether the button belongs on the page now (canFinishForRider). It is a prop rather than the caller's
+// condition so an open dialog stays mounted when a refusal's refetch moves the delivery on (review major 2).
+export const FinishForRiderDialog: React.FC<{ delivery: DeliveryAdminDto; show: boolean }> = ({ delivery, show }) => {
   const [open, setOpen] = useState(false)
   const [reason, setReason] = useState('')
   // The time field holds Athens wall time (YYYY-MM-DDTHH:mm), filled with now when the dialog opens.
   const [deliveredAt, setDeliveredAt] = useState('')
+  // The moment the dialog opened, sent as it is while the field still shows its default: the wall time drops the
+  // seconds and cannot name the repeated hour of the October clock change, and the exact moment needs neither.
+  const [opened, setOpened] = useState<{ wall: string; iso: string } | null>(null)
   const [setOffline, setSetOffline] = useState(true)
   // The refusal kept as a key or the server's words (src/i18n/shownMessage.ts), so a language switch reaches it.
   const [failure, setFailure] = useState<ShownMessage | null>(null)
@@ -53,7 +58,10 @@ export const FinishForRiderDialog: React.FC<{ delivery: DeliveryAdminDto }> = ({
     if (isLoading) return
     if (next) {
       setReason('')
-      setDeliveredAt(athensWallTime())
+      const now = new Date()
+      const wall = athensWallTime(now)
+      setDeliveredAt(wall)
+      setOpened({ wall, iso: now.toISOString() })
       setSetOffline(true)
       setFailure(null)
       setOfflineNote(false)
@@ -64,7 +72,7 @@ export const FinishForRiderDialog: React.FC<{ delivery: DeliveryAdminDto }> = ({
   const handleFinish = async () => {
     setFailure(null)
     setOfflineNote(false)
-    const iso = athensWallTimeToIso(deliveredAt)
+    const iso = opened && deliveredAt === opened.wall ? opened.iso : athensWallTimeToIso(deliveredAt)
     if (reasonMissing || !iso) {
       setFailure(keyMessage(reasonMissing ? 'deliveries.finishDialog.reasonRequired' : 'deliveries.finishDialog.timeRequired'))
       return
@@ -80,6 +88,8 @@ export const FinishForRiderDialog: React.FC<{ delivery: DeliveryAdminDto }> = ({
       setOfflineNote(riderSetOfflineOf(error))
     }
   }
+
+  if (!show && !open) return null
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>

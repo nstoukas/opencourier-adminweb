@@ -14,6 +14,8 @@ export class ApiError extends Error implements ApiException {
   readonly deliveryUnits?: number;
   // The values a refusal's sentence fills in (spec 0054, AC-6): `server.error.<code>` in the language files.
   readonly params?: Record<string, unknown>;
+  // Only on FINISH_ALREADY_MOVED (spec 0055, AC-7): whether the finish had already set the rider Offline.
+  readonly riderSetOffline?: boolean;
 
   constructor(
     code: ErrorCode,
@@ -22,6 +24,7 @@ export class ApiError extends Error implements ApiException {
     alreadyBilled?: string[],
     boxUnits?: { heldUnits: number; deliveryUnits: number },
     params?: Record<string, unknown>,
+    riderSetOffline?: boolean,
   ) {
     super(message)
     this.code = code
@@ -29,6 +32,7 @@ export class ApiError extends Error implements ApiException {
     this.statusCode = statusCode
     if (alreadyBilled) this.alreadyBilled = alreadyBilled
     if (params) this.params = params
+    if (typeof riderSetOffline === 'boolean') this.riderSetOffline = riderSetOffline
     if (boxUnits) {
       this.heldUnits = boxUnits.heldUnits
       this.deliveryUnits = boxUnits.deliveryUnits
