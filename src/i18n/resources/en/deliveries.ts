@@ -44,6 +44,7 @@ export const deliveries = {
     COURIER_PAID_FOR_REVIEW: 'Courier paid for review',
     BOX_SIZE_ASSUMED: 'Box size assumed',
     BOX_SIZE_CHANGED: 'Box size changed',
+    BOX_SIZE_CONFIRMED: 'Box size confirmed',
     BOX_OVER_CAPACITY_CONFIRMED: 'Box over capacity confirmed',
     SPLIT_REQUESTED: 'Split requested',
     SPLIT_CONFIRMED: 'Split confirmed',

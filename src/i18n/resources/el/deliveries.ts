@@ -44,6 +44,7 @@ export const deliveries: Translations['deliveries'] = {
     COURIER_PAID_FOR_REVIEW: 'Αμοιβή διανομέα μετά από επανεξέταση',
     BOX_SIZE_ASSUMED: 'Μέγεθος κουτιού κατ’ εκτίμηση',
     BOX_SIZE_CHANGED: 'Αλλαγή μεγέθους κουτιού',
+    BOX_SIZE_CONFIRMED: 'Επιβεβαίωση μεγέθους κουτιού',
     BOX_OVER_CAPACITY_CONFIRMED: 'Επιβεβαίωση γεμάτου κουτιού',
     SPLIT_REQUESTED: 'Αίτημα διαχωρισμού',
     SPLIT_CONFIRMED: 'Επιβεβαίωση διαχωρισμού',

@@ -61,6 +61,8 @@ export enum EnumDeliveryEventType {
   // STATE_MACHINE or the admin menus.
   BOX_SIZE_ASSUMED = 'BOX_SIZE_ASSUMED',
   BOX_SIZE_CHANGED = 'BOX_SIZE_CHANGED',
+  // Spec 0057: the restaurant resent an assumed size, confirming it.
+  BOX_SIZE_CONFIRMED = 'BOX_SIZE_CONFIRMED',
   BOX_OVER_CAPACITY_CONFIRMED = 'BOX_OVER_CAPACITY_CONFIRMED',
   // Split at pickup (spec 0047): the rider's request, the admin's answer, the close (left or void) and
   // the restaurant's charge per new leg. Recorded by the backend, never in STATE_MACHINE or the admin menus.
