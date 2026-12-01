@@ -21,6 +21,8 @@ export enum NotificationEventType {
   JOB_READY_UPDATED = 'JOB_READY_UPDATED',
   // Row 164: the restaurant changed the notes or the times of a job this rider holds.
   JOB_EDITED = 'JOB_EDITED',
+  // Spec 0055: dispatch marked a job this rider held delivered for them (their phone had died).
+  JOB_FINISHED_BY_DISPATCH = 'JOB_FINISHED_BY_DISPATCH',
   // A rider's removal request was answered (spec 0035): the app refetches and shows the outcome.
   REMOVAL_REQUEST_DECIDED = 'REMOVAL_REQUEST_DECIDED',
   // Spec 0047: dispatch confirmed or refused this rider's split request.
