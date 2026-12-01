@@ -177,14 +177,14 @@ describe('finishForRider utilities (spec 0055, AC-7, AC-9)', () => {
         ok: false,
         status: 409,
         headers: { get: (name: string) => (name.toLowerCase() === 'content-type' ? 'application/json' : null) },
-        json: async () => payload,
+        json: () => Promise.resolve(payload),
         clone() {
           return mockResponse
         },
       }
       const sdk = new BackendAdminSdk({
         accessToken: 'test-token',
-        fetchApi: (async () => mockResponse) as unknown as typeof fetch,
+        fetchApi: (() => Promise.resolve(mockResponse)) as unknown as typeof fetch,
       })
 
       let caught: unknown
