@@ -215,6 +215,7 @@ export type DeliveryEvent =
   | DeliveryFailedEvent
   | DeliveryOfferedEvent
   | DeliveryOfferExpiredEvent
+  | DeliveryOfferWithdrawnEvent
   | DeliveryNoCourierAvailableEvent
 
 export interface ResolvedPendingKeyRotation {

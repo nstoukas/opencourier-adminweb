@@ -76,6 +76,8 @@ export const WithdrawOfferDialog: React.FC<{ delivery: DeliveryAdminDto; show: b
       // The server's refusal in the reader's language when it has one; else our own sentence, kept as a key.
       const serverWords = errorText(error, '')
       setFailure(serverWords ? textMessage(serverWords) : keyMessage('deliveries.withdrawDialog.failed'))
+      // Review nit: the offer the dialog captured is no longer the open one, so Withdraw stays off until it is reopened.
+      if ((error as { code?: unknown } | null)?.code === 'OFFER_NOT_OPEN') setSeen(null)
     }
   }
 
