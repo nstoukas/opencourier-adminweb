@@ -20,6 +20,7 @@ export const deliveries: Translations['deliveries'] = {
     FAILED: 'Απέτυχε',
     OFFERED: 'Στάλθηκε πρόταση',
     OFFER_EXPIRED: 'Η πρόταση έληξε',
+    OFFER_WITHDRAWN: 'Απόσυρση πρότασης',
     NO_COURIER_AVAILABLE: 'Κανένας διαθέσιμος διανομέας',
     COURIER_PAID_FOR_CANCELLATION: 'Αμοιβή διανομέα για ακύρωση',
     FOOD_RETURNED: 'Το φαγητό επιστράφηκε',
@@ -253,6 +254,19 @@ export const deliveries: Translations['deliveries'] = {
     },
   },
   // Spec 0055: Σήμανση παράδοσης για τον διανομέα (FinishForRiderDialog).
+  // Spec 0058: Απόσυρση πρότασης (WithdrawOfferDialog).
+  withdrawDialog: {
+    button: 'Απόσυρση πρότασης',
+    title: 'Απόσυρση της πρότασης;',
+    body: 'Η παραγγελία επιστρέφει στην αντιστοίχιση και δεν προτείνεται ξανά στον ίδιο διανομέα για λίγο.',
+    reason: 'Αιτία (προαιρετικά)',
+    stackNote: 'Η άλλη παραγγελία της πρότασης μένει στον διανομέα μόνη της.',
+    keep: 'Όχι τώρα',
+    confirm: 'Απόσυρση',
+    withdrawing: 'Γίνεται απόσυρση…',
+    done: 'Η πρόταση αποσύρθηκε.',
+    failed: 'Η απόσυρση της πρότασης απέτυχε.',
+  },
   finishDialog: {
     button: 'Σήμανση παράδοσης για τον διανομέα',
     description: 'Για παράδοση που έκανε ο διανομέας αλλά δεν μπορεί να καταγράψει (έκλεισε το κινητό του). Πληρώνεται σαν να την είχε καταγράψει ο ίδιος.',

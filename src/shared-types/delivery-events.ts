@@ -16,6 +16,8 @@ export enum EnumDeliveryEventType {
   // them, so they are deliberately absent from STATE_MACHINE and the admin event menus.
   OFFERED = 'OFFERED',
   OFFER_EXPIRED = 'OFFER_EXPIRED',
+  // Spec 0058: an admin withdrew an open offer. A platform event: never in STATE_MACHINE or ADMIN_PATH_EVENTS.
+  OFFER_WITHDRAWN = 'OFFER_WITHDRAWN',
   NO_COURIER_AVAILABLE = 'NO_COURIER_AVAILABLE',
   // A delivery accepted but not picked up, sent back to waiting when dispatch stops (spec 0014). A platform
   // record, never in STATE_MACHINE or the admin menus.
@@ -180,6 +182,9 @@ export interface DeliveryOfferedEvent extends BaseDeliveryEvent {
 }
 export interface DeliveryOfferExpiredEvent extends BaseDeliveryEvent {
   type: typeof EnumDeliveryEventType.OFFER_EXPIRED
+}
+export interface DeliveryOfferWithdrawnEvent extends BaseDeliveryEvent {
+  type: typeof EnumDeliveryEventType.OFFER_WITHDRAWN
 }
 export interface DeliveryNoCourierAvailableEvent extends BaseDeliveryEvent {
   type: typeof EnumDeliveryEventType.NO_COURIER_AVAILABLE

@@ -92,6 +92,19 @@ export interface DeliveriesApiFinishForRiderRequest {
     deliveryFinishForRiderAdminInput: DeliveryFinishForRiderAdminInput;
 }
 
+// Hand edited (spec 0058): the body of POST /api/admin/v1/deliveries/{id}/withdraw-offer. The offer the admin saw:
+// its rider and its offer time (ISO, or null for an old untimed offer), and an optional reason.
+export interface DeliveryWithdrawOfferAdminInput {
+    courierId: string;
+    offeredAt: string | null;
+    reason?: string;
+}
+
+export interface DeliveriesApiWithdrawOfferRequest {
+    id: string;
+    deliveryWithdrawOfferAdminInput: DeliveryWithdrawOfferAdminInput;
+}
+
 /**
  * 
  */
@@ -325,6 +338,49 @@ export class DeliveriesApi extends runtime.BaseAPI {
      */
     async submitOrderEvent(requestParameters: DeliveriesApiSubmitOrderEventRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<DeliveryAdminDto> {
         const response = await this.submitOrderEventRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Hand edited (spec 0058): an admin withdraws the open offer they saw.
+     */
+    async withdrawOfferRaw(requestParameters: DeliveriesApiWithdrawOfferRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<DeliveryAdminDto>> {
+        if (requestParameters.id === null || requestParameters.id === undefined) {
+            throw new runtime.RequiredError('id', 'Required parameter requestParameters.id was null or undefined when calling withdrawOffer.');
+        }
+
+        if (requestParameters.deliveryWithdrawOfferAdminInput === null || requestParameters.deliveryWithdrawOfferAdminInput === undefined) {
+            throw new runtime.RequiredError('deliveryWithdrawOfferAdminInput', 'Required parameter requestParameters.deliveryWithdrawOfferAdminInput was null or undefined when calling withdrawOffer.');
+        }
+
+        const queryParameters: any = {};
+        const headerParameters: runtime.HTTPHeaders = {};
+        headerParameters['Content-Type'] = 'application/json';
+
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("bearer", []);
+
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        const response = await this.request({
+            path: `/api/admin/v1/deliveries/{id}/withdraw-offer`.replace(`{${"id"}}`, encodeURIComponent(String(requestParameters.id))),
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: { ...requestParameters.deliveryWithdrawOfferAdminInput },
+        }, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => DeliveryAdminDtoFromJSON(jsonValue));
+    }
+
+    /**
+     * Hand edited (spec 0058): an admin withdraws the open offer they saw.
+     */
+    async withdrawOffer(requestParameters: DeliveriesApiWithdrawOfferRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<DeliveryAdminDto> {
+        const response = await this.withdrawOfferRaw(requestParameters, initOverrides);
         return await response.value();
     }
 

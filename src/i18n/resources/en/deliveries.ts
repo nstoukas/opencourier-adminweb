@@ -20,6 +20,7 @@ export const deliveries = {
     FAILED: 'Failed',
     OFFERED: 'Offered',
     OFFER_EXPIRED: 'Offer expired',
+    OFFER_WITHDRAWN: 'Offer withdrawn',
     NO_COURIER_AVAILABLE: 'No courier available',
     COURIER_PAID_FOR_CANCELLATION: 'Courier paid for cancellation',
     FOOD_RETURNED: 'Food returned',
@@ -263,6 +264,19 @@ export const deliveries = {
     },
   },
   // Spec 0055: Mark delivered for the rider (FinishForRiderDialog).
+  // Spec 0058: Withdraw offer (WithdrawOfferDialog).
+  withdrawDialog: {
+    button: 'Withdraw offer',
+    title: 'Withdraw this offer?',
+    body: 'The order goes back to matching and is not offered to the same rider again for a while.',
+    reason: 'Reason (optional)',
+    stackNote: 'The other order of this offer stays offered to the rider alone.',
+    keep: 'Not now',
+    confirm: 'Withdraw',
+    withdrawing: 'Withdrawing…',
+    done: 'Offer withdrawn.',
+    failed: 'Could not withdraw the offer.',
+  },
   finishDialog: {
     button: 'Mark delivered for the rider',
     description: 'For a delivery the rider made but cannot record (their phone died). They are paid as if they had swiped it.',

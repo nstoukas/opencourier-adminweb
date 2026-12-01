@@ -15,6 +15,7 @@ import { AssignCourierCell } from '@/modules/deliveries/components/AssignCourier
 import { ReassignCourierDialog } from '@/modules/deliveries/components/ReassignCourierDialog'
 import { CancelDeliveryDialog } from '@/modules/deliveries/components/CancelDeliveryDialog'
 import { FinishForRiderDialog } from '@/modules/deliveries/components/FinishForRiderDialog'
+import { WithdrawOfferDialog } from '@/modules/deliveries/components/WithdrawOfferDialog'
 import { canFinishForRider } from '@/modules/deliveries/utils/finishForRider'
 import { CancellationCard } from '@/modules/deliveries/components/CancellationCard'
 import { WaitChargesCard } from '@/modules/deliveries/components/WaitChargesCard'
@@ -328,6 +329,8 @@ export function DeliveryDetails(props: DeliveryDetailsProps) {
             {deliveryOffer(delivery) ? null : t('deliveries.offer.lookingForRider')}
           </span>
         ) : null}
+        {/* Spec 0058 (AC-9): beside the offer summary, only while an offer is open. */}
+        <WithdrawOfferDialog delivery={delivery} show={deliveryOffer(delivery)?.kind === 'offered'} />
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
