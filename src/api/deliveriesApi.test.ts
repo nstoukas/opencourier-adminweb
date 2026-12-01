@@ -11,6 +11,7 @@ import {
   useMarkDeliveryIssueHandledMutation,
   useAssignDeliveryToCourierMutation,
   useReassignDeliveryMutation,
+  useFinishForRiderMutation,
 } from './deliveriesApi'
 import { prepareAdminSdk } from '.'
 import { Tags } from './utils/tags'
@@ -63,6 +64,7 @@ describe('deliveriesApi endpoints', () => {
   let mockResolveProductReport: jest.Mock
   let mockMarkDeliveryIssueHandled: jest.Mock
   let mockReassignDelivery: jest.Mock
+  let mockFinishForRider: jest.Mock
 
   beforeEach(() => {
     jest.clearAllMocks()
@@ -76,6 +78,7 @@ describe('deliveriesApi endpoints', () => {
     mockResolveProductReport = jest.fn()
     mockMarkDeliveryIssueHandled = jest.fn()
     mockReassignDelivery = jest.fn()
+    mockFinishForRider = jest.fn()
     mockPrepareAdminSdk.mockReturnValue({
       deliveries: () => ({
         getDeliveryIssues: mockGetDeliveryIssues,
@@ -88,6 +91,7 @@ describe('deliveriesApi endpoints', () => {
         resolveProductReport: mockResolveProductReport,
         markDeliveryIssueHandled: mockMarkDeliveryIssueHandled,
         reassignDelivery: mockReassignDelivery,
+        finishForRider: mockFinishForRider,
       }),
     })
   })
@@ -747,6 +751,125 @@ describe('deliveriesApi endpoints', () => {
       expect(result.error).toBeDefined()
       expect(result.error).toEqual(apiError)
       expect(result.data).toBeUndefined()
+    })
+  })
+
+  describe('finishForRider endpoint (spec 0055, AC-7, AC-9)', () => {
+    it('exports useFinishForRiderMutation hook function', () => {
+      expect(typeof useFinishForRiderMutation).toBe('function')
+    })
+
+    it('calls sdk.deliveries().finishForRider with reason, deliveredAt, and setRiderOffline', async () => {
+      const store = setupTestStore('valid-admin-token')
+      const mockDelivery: DeliveryAdminDto = {
+        id: 'del-55-1',
+        status: 'DROPPED_OFF',
+        currencyCode: 'EUR',
+      } as any
+      mockFinishForRider.mockResolvedValueOnce(mockDelivery)
+
+      const result = await store.dispatch(
+        deliveriesApi.endpoints.finishForRider.initiate({
+          deliveryId: 'del-55-1',
+          reason: 'Rider phone died',
+          deliveredAt: '2026-12-01T10:15:00.000Z',
+          setRiderOffline: true,
+        })
+      )
+
+      expect(mockPrepareAdminSdk).toHaveBeenCalledWith('valid-admin-token')
+      expect(mockFinishForRider).toHaveBeenCalledWith({
+        id: 'del-55-1',
+        deliveryFinishForRiderAdminInput: {
+          reason: 'Rider phone died',
+          deliveredAt: '2026-12-01T10:15:00.000Z',
+          setRiderOffline: true,
+        },
+      })
+      expect('data' in result ? result.data : undefined).toEqual(mockDelivery)
+    })
+
+    it('preserves ApiError with riderSetOffline on 409 rejection', async () => {
+      const store = setupTestStore('valid-admin-token')
+      const apiError = new ApiError(
+        'FINISH_ALREADY_MOVED' as any,
+        'This delivery has already moved on.',
+        409,
+        undefined,
+        undefined,
+        undefined,
+        true
+      )
+      mockFinishForRider.mockRejectedValueOnce(apiError)
+
+      const result: any = await store.dispatch(
+        deliveriesApi.endpoints.finishForRider.initiate({
+          deliveryId: 'del-55-2',
+          reason: 'Phone died',
+          deliveredAt: '2026-12-01T10:15:00.000Z',
+          setRiderOffline: true,
+        })
+      )
+
+      expect(result.error).toBe(apiError)
+      expect(result.error.riderSetOffline).toBe(true)
+      expect(result.data).toBeUndefined()
+    })
+
+    it('invalidates deliveries, deliveryEvents, and couriers tags so rider status refreshes too', async () => {
+      // Import couriersApi so getCourier is registered on the shared baseApi slice
+      const { couriersApi } = require('./couriersApi')
+      const dispatchedActions: any[] = []
+      const store = configureStore({
+        reducer: {
+          [deliveriesApi.reducerPath]: deliveriesApi.reducer,
+          [authSlice.name]: authSlice.reducer,
+        },
+        middleware: (getDefaultMiddleware) =>
+          getDefaultMiddleware({ serializableCheck: false, immutableCheck: false })
+            .concat(deliveriesApi.middleware)
+            .concat(() => (next) => (action) => {
+              dispatchedActions.push(action)
+              return next(action)
+            }),
+        preloadedState: { auth: { accessToken: 'valid-admin-token' } },
+      })
+
+      mockGetDeliveries.mockResolvedValue({ data: [], pagination: { total: 0, page: 1, perPage: 10 } })
+      mockGetDeliveryEvents.mockResolvedValue([])
+      mockFinishForRider.mockResolvedValueOnce({ id: 'del-55-3', status: 'DROPPED_OFF' })
+      mockPrepareAdminSdk.mockReturnValue({
+        deliveries: () => ({
+          getDeliveries: mockGetDeliveries,
+          getDeliveryEvents: mockGetDeliveryEvents,
+          finishForRider: mockFinishForRider,
+        }),
+        couriers: () => ({
+          getCourierById: jest.fn().mockResolvedValue({ id: 'c-1', status: 'ONLINE' }),
+        }),
+      })
+
+      await store.dispatch(deliveriesApi.endpoints.getDeliveries.initiate({}))
+      await store.dispatch(deliveriesApi.endpoints.getDeliveryEvents.initiate({ deliveryId: 'del-55-3' }))
+      await store.dispatch(couriersApi.endpoints.getCourier.initiate({ id: 'c-1' }))
+      dispatchedActions.length = 0
+
+      await store.dispatch(
+        deliveriesApi.endpoints.finishForRider.initiate({
+          deliveryId: 'del-55-3',
+          reason: 'Phone died',
+          deliveredAt: '2026-12-01T10:15:00.000Z',
+          setRiderOffline: true,
+        })
+      )
+
+      const refetchedEndpoints = dispatchedActions
+        .filter((a) => a.type === 'api/executeQuery/pending')
+        .map((a) => a.meta?.arg?.endpointName)
+
+      expect(refetchedEndpoints).toContain('getDeliveries')
+      expect(refetchedEndpoints).toContain('getDeliveryEvents')
+      expect(refetchedEndpoints).toContain('getCourier')
     })
   })
 })

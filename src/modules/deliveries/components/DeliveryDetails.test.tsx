@@ -10,6 +10,7 @@ import {
   useSubmitDeliveryEventMutation,
   useReassignDeliveryMutation,
   useAssignDeliveryToCourierMutation,
+  useFinishForRiderMutation,
   useGetDeliveryEventsQuery,
   useGetDeliveryIssuesQuery,
   useGetDeliveryProductReportsQuery,
@@ -108,6 +109,7 @@ jest.mock('../../../api/deliveriesApi', () => ({
   useSubmitDeliveryEventMutation: jest.fn(),
   useReassignDeliveryMutation: jest.fn(),
   useAssignDeliveryToCourierMutation: jest.fn(),
+  useFinishForRiderMutation: jest.fn(),
   useGetDeliveryEventsQuery: jest.fn(),
   useGetDeliveryIssuesQuery: jest.fn(),
   useGetDeliveryProductReportsQuery: jest.fn(),
@@ -164,6 +166,7 @@ jest.mock('next/router', () => ({
 const mockUseSubmitDeliveryEventMutation = useSubmitDeliveryEventMutation as jest.Mock
 const mockUseReassignDeliveryMutation = useReassignDeliveryMutation as jest.Mock
 const mockUseAssignDeliveryToCourierMutation = useAssignDeliveryToCourierMutation as jest.Mock
+const mockUseFinishForRiderMutation = useFinishForRiderMutation as jest.Mock
 const mockUseGetDeliveryEventsQuery = useGetDeliveryEventsQuery as jest.Mock
 const mockUseGetDeliveryIssuesQuery = useGetDeliveryIssuesQuery as jest.Mock
 const mockUseGetDeliveryProductReportsQuery = useGetDeliveryProductReportsQuery as jest.Mock
@@ -241,6 +244,7 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
     ])
     mockUseReassignDeliveryMutation.mockReturnValue([jest.fn(), { isLoading: false }])
     mockUseAssignDeliveryToCourierMutation.mockReturnValue([jest.fn(), { isLoading: false }])
+    mockUseFinishForRiderMutation.mockReturnValue([jest.fn(), { isLoading: false }])
     mockUseGetDeliveryEventsQuery.mockReturnValue({
       data: [
         {
@@ -1780,6 +1784,45 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
       expect(screen.getByText('One more order on the way')).toBeInTheDocument()
       expect(screen.queryByText('One more order added')).toBeNull()
       expect(screen.getByText(/adding \+1\.2 km, \+4 min/)).toBeInTheDocument()
+    })
+  })
+
+  describe('Mark delivered for the rider button visibility (spec 0055, AC-9)', () => {
+    it.each([
+      EnumDeliveryStatus.PICKED_UP,
+      EnumDeliveryStatus.ON_THE_WAY,
+      EnumDeliveryStatus.COURIER_ARRIVED_AT_DROPOFF_LOCATION,
+    ])('shows "Mark delivered for the rider" when delivery status is %s', (status) => {
+      const pickedUpDelivery = { ...sampleEurDelivery, status }
+      mockUseGetDeliveryQuery.mockReturnValue({
+        data: pickedUpDelivery,
+        currentData: pickedUpDelivery,
+        isLoading: false,
+      })
+
+      render(<DeliveryDetails deliveryId="d100" />)
+      expect(screen.getByRole('button', { name: 'Mark delivered for the rider' })).toBeInTheDocument()
+    })
+
+    it.each([
+      EnumDeliveryStatus.CREATED,
+      EnumDeliveryStatus.ASSIGNING_COURIER,
+      EnumDeliveryStatus.ACCEPTED,
+      EnumDeliveryStatus.DISPATCHED,
+      EnumDeliveryStatus.COURIER_ARRIVED_AT_PICKUP_LOCATION,
+      EnumDeliveryStatus.DROPPED_OFF,
+      EnumDeliveryStatus.CANCELED,
+      EnumDeliveryStatus.FAILED,
+    ])('does not show "Mark delivered for the rider" when delivery status is %s', (status) => {
+      const otherDelivery = { ...sampleEurDelivery, status }
+      mockUseGetDeliveryQuery.mockReturnValue({
+        data: otherDelivery,
+        currentData: otherDelivery,
+        isLoading: false,
+      })
+
+      render(<DeliveryDetails deliveryId="d100" />)
+      expect(screen.queryByRole('button', { name: 'Mark delivered for the rider' })).toBeNull()
     })
   })
 })

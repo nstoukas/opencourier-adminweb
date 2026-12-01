@@ -209,6 +209,38 @@ describe('adminEvents utility functions', () => {
         EnumDeliveryEventType.CANCELED,
       ])
     })
+
+    it('never offers DROPPED_OFF in any status, with or without riders, while STATE_MACHINE allows PICKED_UP -> DROPPED_OFF (spec 0055, AC-6, AC-9)', () => {
+      // Spec 0055: STATE_MACHINE gains PICKED_UP -> DROPPED_OFF, and an admin finishes a delivery
+      // through Mark delivered for the rider (finish-for-rider), never through the Trigger event menu.
+      expect(STATE_MACHINE[EnumDeliveryStatus.PICKED_UP].on[EnumDeliveryEventType.DROPPED_OFF]).toBe(
+        EnumDeliveryStatus.DROPPED_OFF
+      )
+      expect(ADMIN_PATH_EVENTS).not.toContain(EnumDeliveryEventType.DROPPED_OFF)
+
+      const statuses = Object.keys(STATE_MACHINE) as EnumDeliveryStatus[]
+      for (const status of statuses) {
+        expect(adminEventsForStatus(status)).not.toContain(EnumDeliveryEventType.DROPPED_OFF)
+        expect(adminEventsForStatus(status, {})).not.toContain(EnumDeliveryEventType.DROPPED_OFF)
+        expect(
+          adminEventsForStatus(status, { matchedCourierId: 'c-matched', courierId: null })
+        ).not.toContain(EnumDeliveryEventType.DROPPED_OFF)
+        expect(
+          adminEventsForStatus(status, { matchedCourierId: null, courierId: 'c-assigned' })
+        ).not.toContain(EnumDeliveryEventType.DROPPED_OFF)
+      }
+
+      // In all three picked up statuses, only CANCELED remains in the Trigger event menu.
+      expect(adminEventsForStatus(EnumDeliveryStatus.PICKED_UP, { courierId: 'c1' })).toEqual([
+        EnumDeliveryEventType.CANCELED,
+      ])
+      expect(adminEventsForStatus(EnumDeliveryStatus.ON_THE_WAY, { courierId: 'c1' })).toEqual([
+        EnumDeliveryEventType.CANCELED,
+      ])
+      expect(
+        adminEventsForStatus(EnumDeliveryStatus.COURIER_ARRIVED_AT_DROPOFF_LOCATION, { courierId: 'c1' })
+      ).toEqual([EnumDeliveryEventType.CANCELED])
+    })
   })
 
   describe('courierIdForAdminEvent', () => {
