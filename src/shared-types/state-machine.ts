@@ -32,7 +32,8 @@ export type DeliveryStateNode = {
  * - ACCEPTED — offerDeliveryToCourierAsAdmin when CREATED / ASSIGNING_COURIER with no courier yet → ASSIGNING_COURIER;
  *   courier acceptance from ASSIGNING_COURIER → ACCEPTED. (Manual assign with courierId uses assignDeliveryToCourier.)
  * - DISPATCHED — ASSIGNING_COURIER → DISPATCHED, ACCEPTED → DISPATCHED.
- * - REJECTED — ASSIGNING_COURIER → ASSIGNING_COURIER.
+ * - REJECTED — ASSIGNING_COURIER → ASSIGNING_COURIER for a rider's decline only; the admin route refuses it (spec 0056,
+ *   400 ADMIN_REJECTED_REFUSED), so it is not in ADMIN_PATH_EVENTS.
  * - PICKED_UP — ACCEPTED | DISPATCHED | COURIER_ARRIVED_AT_PICKUP_LOCATION → PICKED_UP.
  * - CANCELED — non-terminal pre-dropoff states.
  * - DROPPED_OFF — ON_THE_WAY | COURIER_ARRIVED_AT_DROPOFF_LOCATION → DROPPED_OFF. (Row 176: FULFILLED removed, as the
