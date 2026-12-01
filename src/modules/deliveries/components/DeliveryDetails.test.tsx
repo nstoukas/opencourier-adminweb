@@ -11,6 +11,7 @@ import {
   useReassignDeliveryMutation,
   useAssignDeliveryToCourierMutation,
   useFinishForRiderMutation,
+  useWithdrawOfferMutation,
   useGetDeliveryEventsQuery,
   useGetDeliveryIssuesQuery,
   useGetDeliveryProductReportsQuery,
@@ -110,6 +111,7 @@ jest.mock('../../../api/deliveriesApi', () => ({
   useReassignDeliveryMutation: jest.fn(),
   useAssignDeliveryToCourierMutation: jest.fn(),
   useFinishForRiderMutation: jest.fn(),
+  useWithdrawOfferMutation: jest.fn(),
   useGetDeliveryEventsQuery: jest.fn(),
   useGetDeliveryIssuesQuery: jest.fn(),
   useGetDeliveryProductReportsQuery: jest.fn(),
@@ -167,6 +169,7 @@ const mockUseSubmitDeliveryEventMutation = useSubmitDeliveryEventMutation as jes
 const mockUseReassignDeliveryMutation = useReassignDeliveryMutation as jest.Mock
 const mockUseAssignDeliveryToCourierMutation = useAssignDeliveryToCourierMutation as jest.Mock
 const mockUseFinishForRiderMutation = useFinishForRiderMutation as jest.Mock
+const mockUseWithdrawOfferMutation = useWithdrawOfferMutation as jest.Mock
 const mockUseGetDeliveryEventsQuery = useGetDeliveryEventsQuery as jest.Mock
 const mockUseGetDeliveryIssuesQuery = useGetDeliveryIssuesQuery as jest.Mock
 const mockUseGetDeliveryProductReportsQuery = useGetDeliveryProductReportsQuery as jest.Mock
@@ -245,6 +248,7 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
     mockUseReassignDeliveryMutation.mockReturnValue([jest.fn(), { isLoading: false }])
     mockUseAssignDeliveryToCourierMutation.mockReturnValue([jest.fn(), { isLoading: false }])
     mockUseFinishForRiderMutation.mockReturnValue([jest.fn(), { isLoading: false }])
+    mockUseWithdrawOfferMutation.mockReturnValue([jest.fn(), { isLoading: false }])
     mockUseGetDeliveryEventsQuery.mockReturnValue({
       data: [
         {
@@ -1823,6 +1827,63 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
 
       render(<DeliveryDetails deliveryId="d100" />)
       expect(screen.queryByRole('button', { name: 'Mark delivered for the rider' })).toBeNull()
+    })
+  })
+
+  describe('Withdraw offer button visibility (spec 0058, AC-9)', () => {
+    it('shows "Withdraw offer" beside the offer summary when an offer is open', () => {
+      const offeredDelivery = {
+        ...sampleEurDelivery,
+        status: EnumDeliveryStatus.ASSIGNING_COURIER,
+        courierId: null,
+        matchedCourierId: 'c-offered-1',
+        matchedCourierName: 'Ana Papadopoulou',
+        offeredAt: new Date('2026-12-01T10:05:00Z'),
+      }
+      mockUseGetDeliveryQuery.mockReturnValue({
+        data: offeredDelivery,
+        currentData: offeredDelivery,
+        isLoading: false,
+      })
+
+      render(<DeliveryDetails deliveryId="d100" />)
+      expect(screen.getByRole('button', { name: 'Withdraw offer' })).toBeInTheDocument()
+    })
+
+    it('hides "Withdraw offer" when waiting for a rider with no open offer', () => {
+      const waitingDelivery = {
+        ...sampleEurDelivery,
+        status: EnumDeliveryStatus.ASSIGNING_COURIER,
+        courierId: null,
+        matchedCourierId: null,
+        offeredAt: null,
+        waitingForCourierSince: new Date('2026-12-01T10:05:00Z'),
+      }
+      mockUseGetDeliveryQuery.mockReturnValue({
+        data: waitingDelivery,
+        currentData: waitingDelivery,
+        isLoading: false,
+      })
+
+      render(<DeliveryDetails deliveryId="d100" />)
+      expect(screen.queryByRole('button', { name: 'Withdraw offer' })).toBeNull()
+    })
+
+    it('hides "Withdraw offer" once a rider has accepted the delivery', () => {
+      const acceptedDelivery = {
+        ...sampleEurDelivery,
+        status: EnumDeliveryStatus.ACCEPTED,
+        courierId: 'c-offered-1',
+        matchedCourierId: 'c-offered-1',
+      }
+      mockUseGetDeliveryQuery.mockReturnValue({
+        data: acceptedDelivery,
+        currentData: acceptedDelivery,
+        isLoading: false,
+      })
+
+      render(<DeliveryDetails deliveryId="d100" />)
+      expect(screen.queryByRole('button', { name: 'Withdraw offer' })).toBeNull()
     })
   })
 })

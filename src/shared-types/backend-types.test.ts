@@ -838,6 +838,7 @@ describe('Shared types parity (row 170: adminweb copies checked against backend)
           const assigningCourierTransitions = stateMachineTypes.STATE_MACHINE.ASSIGNING_COURIER.on
           expect(assigningCourierTransitions).not.toHaveProperty('OFFERED')
           expect(assigningCourierTransitions).not.toHaveProperty('OFFER_EXPIRED')
+          expect(assigningCourierTransitions).not.toHaveProperty('OFFER_WITHDRAWN')
           expect(assigningCourierTransitions).not.toHaveProperty('NO_COURIER_AVAILABLE')
         }
       )
@@ -880,6 +881,7 @@ describe('Shared types parity (row 170: adminweb copies checked against backend)
           // plus any other platform record the backend table carries that adminweb menus must not send.
           // - CREATED on CREATED: initial delivery creation by platform, not an admin menu action
           // - OFFERED, OFFER_EXPIRED, NO_COURIER_AVAILABLE on ASSIGNING_COURIER: platform matching events (spec 0002)
+          // - OFFER_WITHDRAWN on ASSIGNING_COURIER: platform event recorded by POST :id/withdraw-offer (spec 0058, AC-10)
           // - REASSIGNED on active statuses: Section 3b safety guard requires reassignment to go through
           //   dedicated POST /reassign endpoint to ensure courier compensation is created
           // - RETURNED_TO_WAITING: platform dispatch stop event (spec 0014)
@@ -891,6 +893,7 @@ describe('Shared types parity (row 170: adminweb copies checked against backend)
             { status: 'CREATED', event: 'CREATED', target: 'ASSIGNING_COURIER' },
             { status: 'ASSIGNING_COURIER', event: 'OFFERED', target: 'ASSIGNING_COURIER' },
             { status: 'ASSIGNING_COURIER', event: 'OFFER_EXPIRED', target: 'ASSIGNING_COURIER' },
+            { status: 'ASSIGNING_COURIER', event: 'OFFER_WITHDRAWN', target: 'ASSIGNING_COURIER' },
             { status: 'ASSIGNING_COURIER', event: 'NO_COURIER_AVAILABLE', target: 'ASSIGNING_COURIER' },
             { status: 'ACCEPTED', event: 'REASSIGNED', target: 'ASSIGNING_COURIER' },
             { status: 'ACCEPTED', event: 'RETURNED_TO_WAITING', target: 'ASSIGNING_COURIER' },

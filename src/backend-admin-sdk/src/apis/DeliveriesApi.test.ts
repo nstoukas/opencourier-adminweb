@@ -478,3 +478,120 @@ describe('DeliveriesApi product reports methods (spec 0032, AC-6, AC-7)', () => 
     })
   })
 })
+
+describe('DeliveriesApi.withdrawOffer (spec 0058, AC-6, AC-9)', () => {
+  const mockFetch = jest.fn()
+  let api: DeliveriesApi
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    const config = new Configuration({
+      fetchApi: mockFetch,
+      basePath: 'http://localhost:3000',
+      accessToken: () => Promise.resolve('test-admin-token'),
+    })
+    api = new DeliveriesApi(config)
+  })
+
+  it('posts to /api/admin/v1/deliveries/{id}/withdraw-offer with URL-encoded id and sends body as given', async () => {
+    const rawDelivery = {
+      id: 'del/58 special',
+      status: 'ASSIGNING_COURIER',
+      courierId: null,
+      matchedCourierId: null,
+      offeredAt: null,
+      pickupReadyAt: '2026-12-01T10:00:00.000Z',
+      pickupDeadlineAt: '2026-12-01T10:30:00.000Z',
+      dropoffReadyAt: '2026-12-01T10:15:00.000Z',
+      dropoffEta: null,
+      dropoffDeadlineAt: '2026-12-01T10:45:00.000Z',
+      createdAt: '2026-12-01T09:50:00.000Z',
+    }
+    mockFetch.mockResolvedValueOnce(createMockResponse(rawDelivery, 201))
+
+    const result = await api.withdrawOffer({
+      id: 'del/58 special',
+      deliveryWithdrawOfferAdminInput: {
+        courierId: 'c-rider-1',
+        offeredAt: '2026-12-01T10:05:12.345Z',
+        reason: 'Phone died',
+      },
+    })
+
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+    const [calledUrl, calledInit] = mockFetch.mock.calls[0]
+
+    expect(calledUrl).toBe('http://localhost:3000/api/admin/v1/deliveries/del%2F58%20special/withdraw-offer')
+    expect(calledInit.method).toBe('POST')
+    expect(calledInit.headers['Authorization']).toBe('Bearer test-admin-token')
+    expect(calledInit.headers['Content-Type']).toBe('application/json')
+    expect(JSON.parse(calledInit.body)).toEqual({
+      courierId: 'c-rider-1',
+      offeredAt: '2026-12-01T10:05:12.345Z',
+      reason: 'Phone died',
+    })
+
+    expect(result.id).toBe('del/58 special')
+    expect(result.status).toBe('ASSIGNING_COURIER')
+    expect(result.matchedCourierId).toBeNull()
+    expect(result.offeredAt).toBeNull()
+    expect(result.createdAt).toBeInstanceOf(Date)
+  })
+
+  it('keeps offeredAt null as null in the JSON body and omits reason when not provided', async () => {
+    const rawDelivery = {
+      id: 'del-58-null',
+      status: 'ASSIGNING_COURIER',
+      courierId: null,
+      matchedCourierId: null,
+      offeredAt: null,
+      pickupReadyAt: '2026-12-01T10:00:00.000Z',
+      pickupDeadlineAt: '2026-12-01T10:30:00.000Z',
+      dropoffReadyAt: '2026-12-01T10:15:00.000Z',
+      dropoffEta: null,
+      dropoffDeadlineAt: '2026-12-01T10:45:00.000Z',
+      createdAt: '2026-12-01T09:50:00.000Z',
+    }
+    mockFetch.mockResolvedValueOnce(createMockResponse(rawDelivery, 201))
+
+    await api.withdrawOffer({
+      id: 'del-58-null',
+      deliveryWithdrawOfferAdminInput: {
+        courierId: 'c-rider-2',
+        offeredAt: null,
+      },
+    })
+
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+    const [calledUrl, calledInit] = mockFetch.mock.calls[0]
+    expect(calledUrl).toBe('http://localhost:3000/api/admin/v1/deliveries/del-58-null/withdraw-offer')
+    expect(calledInit.method).toBe('POST')
+
+    const parsedBody = JSON.parse(calledInit.body)
+    expect(parsedBody).toEqual({
+      courierId: 'c-rider-2',
+      offeredAt: null,
+    })
+    expect('offeredAt' in parsedBody).toBe(true)
+    expect(parsedBody.offeredAt).toBeNull()
+    expect('reason' in parsedBody).toBe(false)
+  })
+
+  it('throws RequiredError when id or deliveryWithdrawOfferAdminInput is null or undefined', async () => {
+    await expect(
+      api.withdrawOffer({
+        id: null as any,
+        deliveryWithdrawOfferAdminInput: { courierId: 'c1', offeredAt: null },
+      })
+    ).rejects.toThrow(RequiredError)
+
+    await expect(
+      api.withdrawOffer({
+        id: 'del-1',
+        deliveryWithdrawOfferAdminInput: undefined as any,
+      })
+    ).rejects.toThrow(RequiredError)
+
+    expect(mockFetch).not.toHaveBeenCalled()
+  })
+})

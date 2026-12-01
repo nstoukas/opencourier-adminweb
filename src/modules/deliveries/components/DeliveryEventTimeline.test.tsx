@@ -994,5 +994,96 @@ describe('DeliveryEventTimeline component', () => {
         expect(screen.getByText('Stayed Dispatched')).toBeInTheDocument()
       })
     })
+
+    describe('Spec 0058: OFFER_WITHDRAWN on the delivery trail (AC-9, AC-10)', () => {
+      const withdrawnWithoutReason: DeliveryEventAdminDto = {
+        id: 'ev-withdrawn-1',
+        type: 'OFFER_WITHDRAWN',
+        actor: 'ADMIN',
+        eventSource: 'OPENCOURIER',
+        courierId: 'c-ana',
+        oldStatus: 'ASSIGNING_COURIER',
+        newStatus: 'ASSIGNING_COURIER',
+        transitionSuccessful: true,
+        message: 'Admin dispatch@coop.gr withdrew the offer to courier c-ana',
+        messageCode: 'OFFER_WITHDRAWN_BY_ADMIN',
+        messageParams: { admin: 'dispatch@coop.gr', courierId: 'c-ana' },
+        createdAt: new Date('2026-12-01T10:10:00Z'),
+      }
+
+      const withdrawnWithReason: DeliveryEventAdminDto = {
+        id: 'ev-withdrawn-2',
+        type: 'OFFER_WITHDRAWN',
+        actor: 'ADMIN',
+        eventSource: 'OPENCOURIER',
+        courierId: 'c-unmapped-77',
+        oldStatus: 'ASSIGNING_COURIER',
+        newStatus: 'ASSIGNING_COURIER',
+        transitionSuccessful: true,
+        message: 'Admin dispatch@coop.gr withdrew the offer to courier c-unmapped-77: Phone died',
+        messageCode: 'OFFER_WITHDRAWN_BY_ADMIN_WITH_REASON',
+        messageParams: { admin: 'dispatch@coop.gr', courierId: 'c-unmapped-77', note: 'Phone died' },
+        createdAt: new Date('2026-12-01T10:12:00Z'),
+      }
+
+      it('renders OFFER_WITHDRAWN with label "Offer withdrawn", names the rider like OFFER_EXPIRED, and renders English messages', () => {
+        mockUseGetDeliveryEventsQuery.mockReturnValue({
+          data: [withdrawnWithoutReason, withdrawnWithReason],
+          isLoading: false,
+          isError: false,
+          error: null,
+        })
+
+        const courierMap = new Map([['c-ana', 'Ana Papadopoulou']])
+        render(
+          <I18nextProvider i18n={createI18n('en')}>
+            <DeliveryEventTimeline deliveryId="d100" courierNameById={courierMap} />
+          </I18nextProvider>
+        )
+
+        expect(screen.getAllByText('Offer withdrawn')).toHaveLength(2)
+        expect(screen.getAllByText('Rider')).toHaveLength(2)
+        // Mapped rider shows full name; unmapped rider falls back to courierId
+        expect(screen.getByText('Ana Papadopoulou')).toBeInTheDocument()
+        expect(screen.getByText('c-unmapped-77')).toBeInTheDocument()
+        expect(screen.getAllByText('Stayed Assigning Courier')).toHaveLength(2)
+        expect(screen.getAllByText('Admin · OpenCourier')).toHaveLength(2)
+        expect(
+          screen.getByText('Admin dispatch@coop.gr withdrew the offer to courier c-ana')
+        ).toBeInTheDocument()
+        expect(
+          screen.getByText('Admin dispatch@coop.gr withdrew the offer to courier c-unmapped-77: Phone died')
+        ).toBeInTheDocument()
+        expect(screen.queryByText(/recorded in English/)).toBeNull()
+      })
+
+      it('renders OFFER_WITHDRAWN headline and messages in Greek without recorded-in-English note', () => {
+        mockUseGetDeliveryEventsQuery.mockReturnValue({
+          data: [withdrawnWithoutReason, withdrawnWithReason],
+          isLoading: false,
+          isError: false,
+          error: null,
+        })
+
+        const courierMap = new Map([['c-ana', 'Ana Papadopoulou']])
+        render(
+          <I18nextProvider i18n={createI18n('el')}>
+            <DeliveryEventTimeline deliveryId="d100" courierNameById={courierMap} />
+          </I18nextProvider>
+        )
+
+        expect(screen.getAllByText('Απόσυρση πρότασης')).toHaveLength(2)
+        expect(screen.getByText('Ana Papadopoulou')).toBeInTheDocument()
+        expect(
+          screen.getByText('Ο διαχειριστής dispatch@coop.gr απέσυρε την πρόταση προς τον διανομέα c-ana')
+        ).toBeInTheDocument()
+        expect(
+          screen.getByText(
+            'Ο διαχειριστής dispatch@coop.gr απέσυρε την πρόταση προς τον διανομέα c-unmapped-77: Phone died'
+          )
+        ).toBeInTheDocument()
+        expect(screen.queryByText(/καταγράφηκε στα αγγλικά/)).toBeNull()
+      })
+    })
   })
 })

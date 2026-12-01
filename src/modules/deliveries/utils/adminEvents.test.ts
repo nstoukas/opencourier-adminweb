@@ -115,6 +115,25 @@ describe('adminEvents utility functions', () => {
       })
     })
 
+    it('never includes OFFER_WITHDRAWN in STATE_MACHINE, ADMIN_PATH_EVENTS, or adminEventsForStatus for any status (spec 0058, AC-10)', () => {
+      // OFFER_WITHDRAWN is a platform event recorded only by POST :id/withdraw-offer, never by the Trigger event menu.
+      expect(ADMIN_PATH_EVENTS).not.toContain(EnumDeliveryEventType.OFFER_WITHDRAWN)
+
+      const allStatuses = Object.values(EnumDeliveryStatus)
+      for (const status of allStatuses) {
+        const transitions = STATE_MACHINE[status]?.on ?? {}
+        expect(transitions).not.toHaveProperty(EnumDeliveryEventType.OFFER_WITHDRAWN)
+        expect(adminEventsForStatus(status)).not.toContain(EnumDeliveryEventType.OFFER_WITHDRAWN)
+        expect(adminEventsForStatus(status, {})).not.toContain(EnumDeliveryEventType.OFFER_WITHDRAWN)
+        expect(
+          adminEventsForStatus(status, { matchedCourierId: 'c-matched', courierId: null })
+        ).not.toContain(EnumDeliveryEventType.OFFER_WITHDRAWN)
+        expect(
+          adminEventsForStatus(status, { matchedCourierId: null, courierId: 'c-assigned' })
+        ).not.toContain(EnumDeliveryEventType.OFFER_WITHDRAWN)
+      }
+    })
+
     it('never offers any of the four unhandled steps (ARRIVED_AT_PICKUP_LOCATION, ON_THE_WAY, ARRIVED_AT_DROPOFF_LOCATION, FULFILLED) for any status in STATE_MACHINE (Pin 1, row 176)', () => {
       const removedSteps = [
         EnumDeliveryEventType.ARRIVED_AT_PICKUP_LOCATION,

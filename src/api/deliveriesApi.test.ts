@@ -12,6 +12,7 @@ import {
   useAssignDeliveryToCourierMutation,
   useReassignDeliveryMutation,
   useFinishForRiderMutation,
+  useWithdrawOfferMutation,
 } from './deliveriesApi'
 import { prepareAdminSdk } from '.'
 import { Tags } from './utils/tags'
@@ -65,12 +66,15 @@ describe('deliveriesApi endpoints', () => {
   let mockMarkDeliveryIssueHandled: jest.Mock
   let mockReassignDelivery: jest.Mock
   let mockFinishForRider: jest.Mock
+  let mockWithdrawOffer: jest.Mock
+  let mockGetDelivery: jest.Mock
 
   beforeEach(() => {
     jest.clearAllMocks()
     mockGetDeliveryIssues = jest.fn()
     mockGetDeliveryEvents = jest.fn()
     mockGetDeliveries = jest.fn()
+    mockGetDelivery = jest.fn()
     mockSubmitOrderEvent = jest.fn()
     mockGetDeliveryProductReports = jest.fn()
     mockGetProductReports = jest.fn()
@@ -79,11 +83,13 @@ describe('deliveriesApi endpoints', () => {
     mockMarkDeliveryIssueHandled = jest.fn()
     mockReassignDelivery = jest.fn()
     mockFinishForRider = jest.fn()
+    mockWithdrawOffer = jest.fn()
     mockPrepareAdminSdk.mockReturnValue({
       deliveries: () => ({
         getDeliveryIssues: mockGetDeliveryIssues,
         getDeliveryEvents: mockGetDeliveryEvents,
         getDeliveries: mockGetDeliveries,
+        getDelivery: mockGetDelivery,
         submitOrderEvent: mockSubmitOrderEvent,
         getDeliveryProductReports: mockGetDeliveryProductReports,
         getProductReports: mockGetProductReports,
@@ -92,6 +98,7 @@ describe('deliveriesApi endpoints', () => {
         markDeliveryIssueHandled: mockMarkDeliveryIssueHandled,
         reassignDelivery: mockReassignDelivery,
         finishForRider: mockFinishForRider,
+        withdrawOffer: mockWithdrawOffer,
       }),
     })
   })
@@ -870,6 +877,138 @@ describe('deliveriesApi endpoints', () => {
       expect(refetchedEndpoints).toContain('getDeliveries')
       expect(refetchedEndpoints).toContain('getDeliveryEvents')
       expect(refetchedEndpoints).toContain('getCourier')
+    })
+  })
+
+  describe('withdrawOffer endpoint (spec 0058, AC-9)', () => {
+    it('exports useWithdrawOfferMutation hook function', () => {
+      expect(typeof useWithdrawOfferMutation).toBe('function')
+    })
+
+    it('calls sdk.deliveries().withdrawOffer with courierId, offeredAt, and reason when given', async () => {
+      const store = setupTestStore('valid-admin-token')
+      const mockDelivery: DeliveryAdminDto = {
+        id: 'del-58-1',
+        status: 'ASSIGNING_COURIER',
+        currencyCode: 'EUR',
+      } as any
+      mockWithdrawOffer.mockResolvedValueOnce(mockDelivery)
+
+      const result = await store.dispatch(
+        deliveriesApi.endpoints.withdrawOffer.initiate({
+          deliveryId: 'del-58-1',
+          courierId: 'c-1',
+          offeredAt: '2026-12-01T10:05:00.000Z',
+          reason: 'Dead phone',
+        })
+      )
+
+      expect(mockPrepareAdminSdk).toHaveBeenCalledWith('valid-admin-token')
+      expect(mockWithdrawOffer).toHaveBeenCalledWith({
+        id: 'del-58-1',
+        deliveryWithdrawOfferAdminInput: {
+          courierId: 'c-1',
+          offeredAt: '2026-12-01T10:05:00.000Z',
+          reason: 'Dead phone',
+        },
+      })
+      expect('data' in result ? result.data : undefined).toEqual(mockDelivery)
+    })
+
+    it('keeps offeredAt null and omits reason when reason is not provided', async () => {
+      const store = setupTestStore('valid-admin-token')
+      const mockDelivery: DeliveryAdminDto = {
+        id: 'del-58-2',
+        status: 'ASSIGNING_COURIER',
+        currencyCode: 'EUR',
+      } as any
+      mockWithdrawOffer.mockResolvedValueOnce(mockDelivery)
+
+      await store.dispatch(
+        deliveriesApi.endpoints.withdrawOffer.initiate({
+          deliveryId: 'del-58-2',
+          courierId: 'c-2',
+          offeredAt: null,
+        })
+      )
+
+      expect(mockWithdrawOffer).toHaveBeenCalledWith({
+        id: 'del-58-2',
+        deliveryWithdrawOfferAdminInput: {
+          courierId: 'c-2',
+          offeredAt: null,
+        },
+      })
+      const sentInput = mockWithdrawOffer.mock.calls[0][0].deliveryWithdrawOfferAdminInput
+      expect('reason' in sentInput).toBe(false)
+    })
+
+    it('preserves 409 OFFER_NOT_OPEN ApiError on rejection', async () => {
+      const store = setupTestStore('valid-admin-token')
+      const apiError = new ApiError(
+        'OFFER_NOT_OPEN' as any,
+        'This offer has already ended or changed.',
+        409
+      )
+      mockWithdrawOffer.mockRejectedValueOnce(apiError)
+
+      const result: any = await store.dispatch(
+        deliveriesApi.endpoints.withdrawOffer.initiate({
+          deliveryId: 'del-58-3',
+          courierId: 'c-3',
+          offeredAt: '2026-12-01T10:05:00.000Z',
+        })
+      )
+
+      expect(result.error).toBe(apiError)
+      expect(result.error.code).toBe('OFFER_NOT_OPEN')
+      expect(result.data).toBeUndefined()
+    })
+
+    it('invalidates deliveries and deliveryEvents tags on both success and 409 refusal (AC-9)', async () => {
+      const store = setupTestStore('valid-admin-token')
+      mockGetDelivery.mockResolvedValue({ id: 'del-58-4', status: 'ASSIGNING_COURIER' })
+      mockGetDeliveryEvents.mockResolvedValue([])
+
+      // Subscribe both the delivery query and its events timeline
+      const subDelivery = store.dispatch(
+        deliveriesApi.endpoints.getDelivery.initiate({ id: 'del-58-4' }, { subscribe: true })
+      )
+      const subEvents = store.dispatch(
+        deliveriesApi.endpoints.getDeliveryEvents.initiate({ deliveryId: 'del-58-4' }, { subscribe: true })
+      )
+      await Promise.all([subDelivery, subEvents])
+      expect(mockGetDelivery).toHaveBeenCalledTimes(1)
+      expect(mockGetDeliveryEvents).toHaveBeenCalledTimes(1)
+
+      // 1. Success reloads both delivery and timeline
+      mockWithdrawOffer.mockResolvedValueOnce({ id: 'del-58-4', status: 'ASSIGNING_COURIER' })
+      await store.dispatch(
+        deliveriesApi.endpoints.withdrawOffer.initiate({
+          deliveryId: 'del-58-4',
+          courierId: 'c-4',
+          offeredAt: '2026-12-01T10:05:00.000Z',
+        })
+      )
+      expect(mockGetDelivery).toHaveBeenCalledTimes(2)
+      expect(mockGetDeliveryEvents).toHaveBeenCalledTimes(2)
+
+      // 2. 409 OFFER_NOT_OPEN refusal also reloads both delivery and timeline
+      mockWithdrawOffer.mockRejectedValueOnce(
+        new ApiError('OFFER_NOT_OPEN' as any, 'This offer has already ended or changed.', 409)
+      )
+      await store.dispatch(
+        deliveriesApi.endpoints.withdrawOffer.initiate({
+          deliveryId: 'del-58-4',
+          courierId: 'c-4',
+          offeredAt: '2026-12-01T10:05:00.000Z',
+        })
+      )
+      expect(mockGetDelivery).toHaveBeenCalledTimes(3)
+      expect(mockGetDeliveryEvents).toHaveBeenCalledTimes(3)
+
+      subDelivery.unsubscribe()
+      subEvents.unsubscribe()
     })
   })
 })
