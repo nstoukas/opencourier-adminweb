@@ -5,11 +5,12 @@ import { EnumDeliveryEventType, transitionsForStatus } from '../../../shared-typ
 // "Unknown status" and answers as if it worked, so the menu offers only these. The rider's own steps
 // (arrived at pickup, on the way, arrived at drop off) stay the rider's. CONFIRMED is never in
 // STATE_MACHINE and FAILED is in DISALLOWED_EVENTS, so neither is offered; they are listed to mirror the backend.
+// Spec 0056: REJECTED is not here. A decline is the rider's answer to an offer; the backend's admin path refuses it
+// (400 ADMIN_REJECTED_REFUSED), as it refuses REASSIGNED, so neither is offered. An admin moves an offer with the hand offer.
 export const ADMIN_PATH_EVENTS: EnumDeliveryEventType[] = [
   EnumDeliveryEventType.CONFIRMED,
   EnumDeliveryEventType.ACCEPTED,
   EnumDeliveryEventType.DISPATCHED,
-  EnumDeliveryEventType.REJECTED,
   EnumDeliveryEventType.PICKED_UP,
   EnumDeliveryEventType.CANCELED,
   EnumDeliveryEventType.DROPPED_OFF,

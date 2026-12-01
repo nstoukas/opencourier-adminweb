@@ -252,8 +252,10 @@ describe('adminEvents utility functions', () => {
         }
       }
 
-      // Exclude REASSIGNED: it throws BadRequestException because it has its own endpoint
-      const backendHandledEvents = cases.filter((c) => c !== 'REASSIGNED')
+      // Exclude the cases that only refuse: REASSIGNED (it has its own endpoint) and REJECTED (spec 0056: a decline
+      // is the rider's answer, so the admin path answers 400 ADMIN_REJECTED_REFUSED)
+      const REFUSED_BY_ADMIN_PATH = ['REASSIGNED', 'REJECTED']
+      const backendHandledEvents = cases.filter((c) => !REFUSED_BY_ADMIN_PATH.includes(c))
 
       const adminPathEventNames = ADMIN_PATH_EVENTS.map(String)
 
