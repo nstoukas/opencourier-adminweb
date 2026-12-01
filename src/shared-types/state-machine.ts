@@ -36,7 +36,8 @@ export type DeliveryStateNode = {
  *   400 ADMIN_REJECTED_REFUSED), so it is not in ADMIN_PATH_EVENTS.
  * - PICKED_UP — ACCEPTED | DISPATCHED | COURIER_ARRIVED_AT_PICKUP_LOCATION → PICKED_UP.
  * - CANCELED — non-terminal pre-dropoff states.
- * - DROPPED_OFF — ON_THE_WAY | COURIER_ARRIVED_AT_DROPOFF_LOCATION → DROPPED_OFF. (Row 176: FULFILLED removed, as the
+ * - DROPPED_OFF — PICKED_UP (spec 0055) | ON_THE_WAY | COURIER_ARRIVED_AT_DROPOFF_LOCATION → DROPPED_OFF. The admin route
+ *   refuses it since spec 0055: an admin finishes a delivery with Mark delivered for the rider, so it is not in ADMIN_PATH_EVENTS. (Row 176: FULFILLED removed, as the
  *   backend's table never had it.)
  * - FAILED — per transitions below; also CANCELED → FAILED.
  * - OFFERED, OFFER_EXPIRED, NO_COURIER_AVAILABLE (spec 0002) — the backend keeps the delivery in
@@ -87,6 +88,8 @@ export const STATE_MACHINE: Record<EnumDeliveryStatus, DeliveryStateNode> = {
 	[EnumDeliveryStatus.PICKED_UP]: {
 		on: {
 			[EnumDeliveryEventType.ON_THE_WAY]: EnumDeliveryStatus.ON_THE_WAY,
+			// Spec 0055: an admin's finish for the rider (its own route and dialog; not offered by the event menus).
+			[EnumDeliveryEventType.DROPPED_OFF]: EnumDeliveryStatus.DROPPED_OFF,
 			[EnumDeliveryEventType.CANCELED]: EnumDeliveryStatus.CANCELED,
 			[EnumDeliveryEventType.FAILED]: EnumDeliveryStatus.FAILED,
 		},

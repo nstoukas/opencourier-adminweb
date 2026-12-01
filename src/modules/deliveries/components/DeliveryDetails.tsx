@@ -14,6 +14,8 @@ import { useAdminPageNavigator } from '@/hooks/useAdminPageNavigator'
 import { AssignCourierCell } from '@/modules/deliveries/components/AssignCourierCell'
 import { ReassignCourierDialog } from '@/modules/deliveries/components/ReassignCourierDialog'
 import { CancelDeliveryDialog } from '@/modules/deliveries/components/CancelDeliveryDialog'
+import { FinishForRiderDialog } from '@/modules/deliveries/components/FinishForRiderDialog'
+import { canFinishForRider } from '@/modules/deliveries/utils/finishForRider'
 import { CancellationCard } from '@/modules/deliveries/components/CancellationCard'
 import { WaitChargesCard } from '@/modules/deliveries/components/WaitChargesCard'
 import { DeliveryEventTimeline } from '@/modules/deliveries/components/DeliveryEventTimeline'
@@ -298,6 +300,8 @@ export function DeliveryDetails(props: DeliveryDetailsProps) {
             {/* Only while nobody has accepted: once a rider holds it there is nothing to assign. */}
             {isLookingForRider(delivery) ? <AssignCourierCell delivery={delivery} /> : null}
             <ReassignCourierDialog delivery={delivery} />
+            {/* Spec 0055 (AC-9): only once the rider has the food. */}
+            {canFinishForRider(delivery.status as string) ? <FinishForRiderDialog delivery={delivery} /> : null}
             {canCancel ? <CancelDeliveryDialog delivery={delivery} /> : null}
             {possibleEvents.length ? (
               <Menu>

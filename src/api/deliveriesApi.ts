@@ -246,6 +246,31 @@ export const deliveriesApi = baseApi.injectEndpoints({
       },
       invalidatesTags: [Tags.deliveries, Tags.deliveryEvents],
     }),
+    /** Spec 0055: an admin marks a picked up delivery delivered for its rider (opencourier-backend
+     *  POST /api/admin/v1/deliveries/:id/finish-for-rider): one ordinary drop off, the admin's, so the rider is
+     *  paid as if they had swiped it. A refusal comes back with its code (FINISH_*), and FINISH_ALREADY_MOVED
+     *  carries `riderSetOffline`. */
+    finishForRider: build.mutation<
+      DeliveryAdminDto,
+      { deliveryId: string; reason: string; deliveredAt: string; setRiderOffline: boolean }
+    >({
+      queryFn: async ({ deliveryId, reason, deliveredAt, setRiderOffline }, api) => {
+        try {
+          const { accessToken } = (api.getState() as AppState).auth
+          const sdk = prepareAdminSdk(accessToken || '')
+          const data = await sdk.deliveries().finishForRider({
+            id: deliveryId,
+            deliveryFinishForRiderAdminInput: { reason, deliveredAt, setRiderOffline },
+          })
+          return { data }
+        } catch (error) {
+          return {
+            error: handleBackendError(error, api),
+          }
+        }
+      },
+      invalidatesTags: [Tags.deliveries, Tags.deliveryEvents],
+    }),
   }),
 })
 
@@ -262,4 +287,5 @@ export const {
   useAssignDeliveryToCourierMutation,
   useMarkDeliveryIssueHandledMutation,
   useReassignDeliveryMutation,
+  useFinishForRiderMutation,
 } = deliveriesApi

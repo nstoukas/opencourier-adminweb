@@ -312,9 +312,10 @@ describe('adminEvents utility functions', () => {
         }
       }
 
-      // Exclude the cases that only refuse: REASSIGNED (it has its own endpoint) and REJECTED (spec 0056: a decline
-      // is the rider's answer, so the admin path answers 400 ADMIN_REJECTED_REFUSED)
-      const REFUSED_BY_ADMIN_PATH = ['REASSIGNED', 'REJECTED']
+      // Exclude the cases that only refuse: REASSIGNED (it has its own endpoint), REJECTED (spec 0056: a decline
+      // is the rider's answer, so the admin path answers 400 ADMIN_REJECTED_REFUSED) and DROPPED_OFF (spec 0055: an
+      // admin finishes a delivery through finish-for-rider)
+      const REFUSED_BY_ADMIN_PATH = ['REASSIGNED', 'REJECTED', 'DROPPED_OFF']
       const backendHandledEvents = cases.filter((c) => !REFUSED_BY_ADMIN_PATH.includes(c))
 
       const adminPathEventNames = ADMIN_PATH_EVENTS.map(String)

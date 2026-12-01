@@ -79,6 +79,19 @@ export interface DeliveriesApiReassignDeliveryRequest {
     deliveryReassignAdminInput: DeliveryReassignAdminInput;
 }
 
+// Hand edited (spec 0055): the body of POST /api/admin/v1/deliveries/{id}/finish-for-rider. `deliveredAt` is an ISO
+// date time with Z or an offset; the backend refuses an offsetless one.
+export interface DeliveryFinishForRiderAdminInput {
+    reason: string;
+    deliveredAt: string;
+    setRiderOffline?: boolean;
+}
+
+export interface DeliveriesApiFinishForRiderRequest {
+    id: string;
+    deliveryFinishForRiderAdminInput: DeliveryFinishForRiderAdminInput;
+}
+
 /**
  * 
  */
@@ -312,6 +325,49 @@ export class DeliveriesApi extends runtime.BaseAPI {
      */
     async submitOrderEvent(requestParameters: DeliveriesApiSubmitOrderEventRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<DeliveryAdminDto> {
         const response = await this.submitOrderEventRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Hand edited (spec 0055): an admin marks a picked up delivery delivered for its rider.
+     */
+    async finishForRiderRaw(requestParameters: DeliveriesApiFinishForRiderRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<DeliveryAdminDto>> {
+        if (requestParameters.id === null || requestParameters.id === undefined) {
+            throw new runtime.RequiredError('id', 'Required parameter requestParameters.id was null or undefined when calling finishForRider.');
+        }
+
+        if (requestParameters.deliveryFinishForRiderAdminInput === null || requestParameters.deliveryFinishForRiderAdminInput === undefined) {
+            throw new runtime.RequiredError('deliveryFinishForRiderAdminInput', 'Required parameter requestParameters.deliveryFinishForRiderAdminInput was null or undefined when calling finishForRider.');
+        }
+
+        const queryParameters: any = {};
+        const headerParameters: runtime.HTTPHeaders = {};
+        headerParameters['Content-Type'] = 'application/json';
+
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("bearer", []);
+
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        const response = await this.request({
+            path: `/api/admin/v1/deliveries/{id}/finish-for-rider`.replace(`{${"id"}}`, encodeURIComponent(String(requestParameters.id))),
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: { ...requestParameters.deliveryFinishForRiderAdminInput },
+        }, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => DeliveryAdminDtoFromJSON(jsonValue));
+    }
+
+    /**
+     * Hand edited (spec 0055): an admin marks a picked up delivery delivered for its rider.
+     */
+    async finishForRider(requestParameters: DeliveriesApiFinishForRiderRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<DeliveryAdminDto> {
+        const response = await this.finishForRiderRaw(requestParameters, initOverrides);
         return await response.value();
     }
 

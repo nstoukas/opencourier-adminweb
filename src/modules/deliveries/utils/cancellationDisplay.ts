@@ -8,7 +8,8 @@ export type CancelledBy = 'RESTAURANT' | 'CUSTOMER' | 'COOP'
 
 // The statuses in which the rider had the food when the job was cancelled: it goes back, and the
 // rider records what happened to it.
-const PICKED_UP_STATUSES = ['PICKED_UP', 'ON_THE_WAY', 'COURIER_ARRIVED_AT_DROPOFF_LOCATION']
+// Spec 0055: also the statuses in which an admin may mark the delivery delivered for its rider.
+export const PICKED_UP_STATUSES = ['PICKED_UP', 'ON_THE_WAY', 'COURIER_ARRIVED_AT_DROPOFF_LOCATION']
 
 // A rider had accepted the job: the cancellation pays them (and charges a restaurant that asked).
 const ONGOING_STATUSES = [
