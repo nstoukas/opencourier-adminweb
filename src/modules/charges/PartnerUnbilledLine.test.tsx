@@ -31,9 +31,21 @@ jest.mock('next/link', () => {
 
 const mockUseGetPartnerChargeMonthQuery = useGetPartnerChargeMonthQuery as jest.Mock
 
+// Row 187: the line links to the current Athens month, so the test fixes "now" instead of depending on the day
+// it runs. Noon on the 15th is the same month in Athens and UTC, so the expected month is certain.
+const FIXED_NOW = new Date('2026-11-15T12:00:00Z')
+const FIXED_MONTH = '2026-11'
+
 describe('PartnerUnbilledLine (spec 0036, AC-11)', () => {
   beforeEach(() => {
     jest.clearAllMocks()
+    // Fake timers let the test set the clock; `setSystemTime` makes `new Date()` return FIXED_NOW.
+    jest.useFakeTimers()
+    jest.setSystemTime(FIXED_NOW)
+  })
+
+  afterEach(() => {
+    jest.useRealTimers()
   })
 
   it('renders "Could not load this month\'s charges." on query error (never null or looks like nothing owed)', () => {
@@ -78,7 +90,7 @@ describe('PartnerUnbilledLine (spec 0036, AC-11)', () => {
   it('renders link to partner month page with "Unbilled charges this month: €12.40"', () => {
     mockUseGetPartnerChargeMonthQuery.mockReturnValue({
       currentData: {
-        month: '2026-11',
+        month: FIXED_MONTH,
         restaurants: [],
         charges: [
           {
@@ -99,13 +111,13 @@ describe('PartnerUnbilledLine (spec 0036, AC-11)', () => {
 
     const link = screen.getByRole('link', { name: 'Unbilled charges this month: €12.40' })
     expect(link).toBeInTheDocument()
-    expect(link).toHaveAttribute('href', '/charges/2026-11/p-1')
+    expect(link).toHaveAttribute('href', `/charges/${FIXED_MONTH}/p-1`)
   })
 
   it('renders link with "No charges this month" when restaurant has zero charges', () => {
     mockUseGetPartnerChargeMonthQuery.mockReturnValue({
       currentData: {
-        month: '2026-11',
+        month: FIXED_MONTH,
         restaurants: [],
         charges: [],
         earlierUnbilled: [],
@@ -119,13 +131,13 @@ describe('PartnerUnbilledLine (spec 0036, AC-11)', () => {
 
     const link = screen.getByRole('link', { name: 'No charges this month' })
     expect(link).toBeInTheDocument()
-    expect(link).toHaveAttribute('href', '/charges/2026-11/p-1')
+    expect(link).toHaveAttribute('href', `/charges/${FIXED_MONTH}/p-1`)
   })
 
   it('renders link with "No unbilled charges this month" when every charge has a billId', () => {
     mockUseGetPartnerChargeMonthQuery.mockReturnValue({
       currentData: {
-        month: '2026-11',
+        month: FIXED_MONTH,
         restaurants: [],
         charges: [
           {
@@ -146,6 +158,6 @@ describe('PartnerUnbilledLine (spec 0036, AC-11)', () => {
 
     const link = screen.getByRole('link', { name: 'No unbilled charges this month' })
     expect(link).toBeInTheDocument()
-    expect(link).toHaveAttribute('href', '/charges/2026-11/p-1')
+    expect(link).toHaveAttribute('href', `/charges/${FIXED_MONTH}/p-1`)
   })
 })
