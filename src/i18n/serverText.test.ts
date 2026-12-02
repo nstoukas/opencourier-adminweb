@@ -1,4 +1,6 @@
 import { createI18n } from './createI18n'
+import { en } from './resources/en'
+import { el } from './resources/el'
 import {
   eventMessageText,
   codedSentenceText,
@@ -56,6 +58,38 @@ describe('serverText helpers (spec 0054, AC-4, AC-6)', () => {
       expect(resultEl.text).toContain('c-12')
       expect(resultEl.text).not.toContain(storedEnglish)
       expect(resultEl.text).toMatch(/[\u0370-\u03ff]/)
+      expect(resultEl.recordedInEnglish).toBe(false)
+    })
+
+    it('renders BOX_SIZE_CONFIRMED_BY_SPLIT in English and Greek with resolved boxSize enum text (spec 0059, AC-2, AC-7)', () => {
+      const storedEnglish = 'Stored English fallback that must be ignored when the code is known'
+      const event: StoredEventText = {
+        message: storedEnglish,
+        messageCode: 'BOX_SIZE_CONFIRMED_BY_SPLIT',
+        messageParams: { adminId: 'admin-1', size: 'MEDIUM', units: 60 },
+        eventSource: 'OPENCOURIER',
+      }
+
+      // The size word comes from this app's own boxSize enum table, proving $t(...) nesting resolves.
+      expect(en.server.enum.boxSize.MEDIUM).toBe('Medium')
+      expect(el.server.enum.boxSize.MEDIUM).toBe('Μεσαίο')
+
+      // English
+      const resultEn = eventMessageText(i18nEn, event)
+      expect(resultEn.text).toBe(
+        `Admin admin-1 confirmed the size ${en.server.enum.boxSize.MEDIUM} (60 units) with the split`
+      )
+      expect(resultEn.text).not.toContain('$t(')
+      expect(resultEn.text).not.toContain('MEDIUM')
+      expect(resultEn.recordedInEnglish).toBe(false)
+
+      // Greek
+      const resultEl = eventMessageText(i18nEl, event)
+      expect(resultEl.text).toBe(
+        `Ο διαχειριστής admin-1 επιβεβαίωσε το μέγεθος ${el.server.enum.boxSize.MEDIUM} (60 μονάδες) με τον διαχωρισμό`
+      )
+      expect(resultEl.text).not.toContain('$t(')
+      expect(resultEl.text).not.toContain('MEDIUM')
       expect(resultEl.recordedInEnglish).toBe(false)
     })
 
