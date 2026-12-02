@@ -242,14 +242,12 @@ const MIRRORS: Mirror[] = [
     anchor: 'export type ComplaintFiledBy',
   },
   {
-    // The backend has no enum for a thread's other party: its admin types write the union inline.
+    // The backend has no enum for a thread's other party: its thread types write `kind: 'COURIER' | 'PARTNER'`
+  // inline. The same file's message senders are single value `kind`s, which the reader skips (row 192 review).
     name: 'ChatPartyKind (SDK)',
     file: 'backend-admin-sdk/src/apis/ChatApi.ts',
     read: union('ChatPartyKind'),
     backend: { backendFile: 'src/domains/chat/chat.domain.service.ts', inlineProp: 'kind' },
-    leftOut: {
-      DISPATCH: "the same file's message senders include dispatch, which is never a thread's other party",
-    },
     anchor: 'export type ChatPartyKind',
   },
   {
@@ -276,6 +274,8 @@ const MIRRORS: Mirror[] = [
     file: 'backend-admin-sdk/src/apis/TimeWorkedApi.ts',
     read: union('TimeWorkedChangeCause'),
     backend: { prismaEnum: 'EnumCourierStatusChangeCause' },
+    // The drift this row found showed on screen as a raw code, so every cause also needs its words.
+    labels: 'timeWorked.cause',
   },
 ]
 
@@ -289,7 +289,7 @@ function textsAt(resources: unknown, dottedPath: string): Record<string, unknown
   return node !== null && typeof node === 'object' ? (node as Record<string, unknown>) : undefined
 }
 
-// Reads backend values for a backend source (Prisma enum or shared-types file).
+// Reads backend values for a backend source (Prisma enum, shared-types file, or a union in a backend file).
 function getBackendValues(
   source: BackendSource,
   paths: ReturnType<typeof getBackendPaths> = getBackendPaths(),
@@ -306,8 +306,12 @@ function getBackendValues(
   if ('backendFile' in source) {
     const filePath = path.join(paths.backendDir, source.backendFile)
     if ('unionType' in source) return readStringUnion(filePath, source.unionType)
-    // Every place the property is written, as one list: a value added in any of them is a backend value.
-    return Array.from(new Set(readPropertyUnions(filePath, source.inlineProp).flat()))
+    // Every place the property is written as a union of two or more values, as one list: a value added in any
+    // of them is a backend value. A single value `kind: 'X'` is an arm of some other union (chat's message
+    // senders), not this list, so it is skipped (row 192 review).
+    const unions = readPropertyUnions(filePath, source.inlineProp).filter((values) => values.length > 1)
+    if (unions.length === 0) throw new Error(`No '${source.inlineProp}' union of two or more values in ${filePath}`)
+    return Array.from(new Set(unions.flat()))
   }
   const filePath = path.join(paths.backendSharedTypesDir, source.sharedTypesFile)
   const mod = loadBackendSharedFile<Record<string, unknown>>(filePath, enums)
@@ -453,6 +457,7 @@ describe('Hand mirrors parity (row 181: the other adminweb hand mirrors checked 
 // (a) App side: scratch copy of each adminweb file with a value changed, removed or added fails.
 // (b) Backend side: scratch Prisma schema (BoxSize, EnumSosOutcome, EnumChatSenderKind) or scratch
 //     shared-types folder (EnumTwoOrderPolicy in stacking.ts) with added backend value fails.
+// (b2) Backend side (row 192): a scratch copy of a backend source file whose union gains a value fails.
 // (c) Stale allowances: left out sender backend no longer has, or filter without ALL, fails.
 // (d) Labels check: backend value with missing or blank English or Greek translation fails.
 // The COMPARED_ELSEWHERE guard's own negative test is in src/test-utils/backendCopies.test.ts.
