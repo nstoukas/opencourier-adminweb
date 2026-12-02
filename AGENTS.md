@@ -28,6 +28,9 @@ Yarn 1.22, **not Corepack**: run `node node_modules/.bin/next dev -p 3080` and
   purpose: `STATUS_TO_HUMAN` and `COURIER_STATUS_TO_HUMAN` hold this dashboard's on screen labels ("Assigning
   Courier", "Last Call"), not the backend's lower case values; their keys must still match.
 - The generated SDK's nullability is unreliable, so a null check that looks redundant may be load-bearing.
+- The hand edited SDK's own unions and the private lists in modules are compared with the backend, both ways, in
+  `src/test-utils/handMirrors.test.ts` (rows 181, 192): a new copied list needs a `MIRRORS` line, read from a Prisma enum, a
+  shared-types enum, or a union the backend writes in its own source (`backendFile`).
 - Radix does not return focus when a dialog here closes (focus falls to the page). Pass
   `onCloseAutoFocus`, prevent its default and focus the opening button yourself, as
   `PartnerCustomersCard` does.
