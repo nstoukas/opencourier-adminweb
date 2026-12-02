@@ -124,6 +124,8 @@ export const CAUSE_KEYS: Record<TimeWorkedChangeCause, string> = {
   CUT_OFF: 'timeWorked.cause.CUT_OFF',
   LAST_CALL_ACCEPTED: 'timeWorked.cause.LAST_CALL_ACCEPTED',
   SYSTEM_START: 'timeWorked.cause.SYSTEM_START',
+  // Row 192: the backend's cause since spec 0051, missing here until the SDK union was checked.
+  DEACTIVATED: 'timeWorked.cause.DEACTIVATED',
 }
 
 // Spec 0042 (AC-8): how a job ended when not in this rider's drop off, the rider app's words, as keys.

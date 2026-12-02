@@ -7,7 +7,7 @@ import * as runtime from '../runtime';
 // Times arrive as ISO strings (UTC); durations are whole seconds; money is whole cents in currencyCode.
 
 export type TimeWorkedCourierStatus = 'ONLINE' | 'OFFLINE' | 'LAST_CALL';
-export type TimeWorkedChangeCause = 'RIDER' | 'ADMIN' | 'CUT_OFF' | 'LAST_CALL_ACCEPTED' | 'SYSTEM_START';
+export type TimeWorkedChangeCause = 'RIDER' | 'ADMIN' | 'CUT_OFF' | 'LAST_CALL_ACCEPTED' | 'SYSTEM_START' | 'DEACTIVATED';
 export type TimeWorkedTotalsBy = 'day' | 'week';
 
 export interface WorkedStatusChangeDto {

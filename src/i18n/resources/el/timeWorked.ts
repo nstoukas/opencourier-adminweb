@@ -24,6 +24,7 @@ export const timeWorked: Translations['timeWorked'] = {
     CUT_OFF: 'από αλλαγή κωδικού πρόσβασης',
     LAST_CALL_ACCEPTED: 'με την αποδοχή της τελευταίας παραγγελίας',
     SYSTEM_START: 'όταν ξεκίνησε η καταγραφή',
+    DEACTIVATED: 'με την απενεργοποίηση του λογαριασμού',
   },
   end: {
     CANCELLED_AFTER_PICKUP: 'Ακυρώθηκε μετά την παραλαβή',

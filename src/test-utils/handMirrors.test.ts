@@ -37,11 +37,16 @@ import {
 // adminweb's src folder: every path in MIRRORS is relative to it.
 const SRC = path.resolve(__dirname, '..')
 
-// Where a backend list comes from: an enum in the Prisma schema, or an exported enum in a backend
-// shared-types file.
+// Where a backend list comes from: an enum in the Prisma schema, an exported enum in a backend
+// shared-types file, or (row 192) a string union written in a backend source file, for the few lists the
+// backend keeps as a TypeScript type rather than an enum. `backendFile` is relative to the backend folder;
+// `unionType` names a `type X = 'A' | 'B'`, `inlineProp` a property typed inline (`kind: 'A' | 'B'`), every
+// place it is written in that file counting.
 type BackendSource =
   | { prismaEnum: string }
   | { sharedTypesFile: string; exportName: string }
+  | { backendFile: string; unionType: string }
+  | { backendFile: string; inlineProp: string }
 
 interface Mirror {
   // The copy's name, as the test title shows it.
@@ -54,6 +59,10 @@ interface Mirror {
   appOnly?: string[]
   leftOut?: Record<string, string>
   labels?: string
+  // Row 192: where in the file the copy starts, when its values also appear earlier in the same file
+  // (another union with the same words). The negative tests change the file from here on, so they change
+  // this copy and not the first match.
+  anchor?: string
 }
 
 // Small readers, so each entry below reads as one line.
@@ -200,6 +209,74 @@ const MIRRORS: Mirror[] = [
     read: union('ChatSenderKind'),
     backend: { prismaEnum: 'EnumChatSenderKind' },
   },
+  // Row 192: the SDK's other hand copied unions, each against the list the backend sends.
+  {
+    name: 'DispatchStopReason (SDK)',
+    file: 'backend-admin-sdk/src/apis/DispatchStopApi.ts',
+    read: union('DispatchStopReason'),
+    backend: { prismaEnum: 'EnumDispatchStopReason' },
+  },
+  {
+    name: 'PartnerChargeReason (SDK)',
+    file: 'backend-admin-sdk/src/apis/PartnerChargeApi.ts',
+    read: union('PartnerChargeReason'),
+    backend: { prismaEnum: 'EnumPartnerChargeReason' },
+  },
+  {
+    name: 'ReviewTopic (SDK)',
+    file: 'backend-admin-sdk/src/apis/ReviewRequestApi.ts',
+    read: union('ReviewTopic'),
+    backend: { prismaEnum: 'EnumReviewTopic' },
+  },
+  {
+    name: 'ReviewRequestStatus (SDK)',
+    file: 'backend-admin-sdk/src/apis/ReviewRequestApi.ts',
+    read: union('ReviewRequestStatus'),
+    backend: { prismaEnum: 'EnumReviewRequestStatus' },
+  },
+  {
+    name: 'ComplaintFiledBy (SDK)',
+    file: 'backend-admin-sdk/src/apis/ComplaintApi.ts',
+    read: union('ComplaintFiledBy'),
+    backend: { prismaEnum: 'EnumComplaintFiledBy' },
+    anchor: 'export type ComplaintFiledBy',
+  },
+  {
+    // The backend has no enum for a thread's other party: its admin types write the union inline.
+    name: 'ChatPartyKind (SDK)',
+    file: 'backend-admin-sdk/src/apis/ChatApi.ts',
+    read: union('ChatPartyKind'),
+    backend: { backendFile: 'src/domains/chat/chat.domain.service.ts', inlineProp: 'kind' },
+    leftOut: {
+      DISPATCH: "the same file's message senders include dispatch, which is never a thread's other party",
+    },
+    anchor: 'export type ChatPartyKind',
+  },
+  {
+    // An incident's state is worked out from its times, so the backend keeps it as a type, not a column.
+    name: 'SosIncidentState (SDK)',
+    file: 'backend-admin-sdk/src/apis/SosApi.ts',
+    read: union('SosIncidentState'),
+    backend: { backendFile: 'src/domains/sos/sos-incident-state.ts', unionType: 'SosIncidentState' },
+  },
+  {
+    name: 'ShiftSlotChangeAction (SDK)',
+    file: 'backend-admin-sdk/src/apis/ShiftSlotApi.ts',
+    read: union('ShiftSlotChangeAction'),
+    backend: { prismaEnum: 'EnumShiftSlotChangeAction' },
+  },
+  {
+    name: 'TimeWorkedCourierStatus (SDK)',
+    file: 'backend-admin-sdk/src/apis/TimeWorkedApi.ts',
+    read: union('TimeWorkedCourierStatus'),
+    backend: { prismaEnum: 'EnumCourierStatus' },
+  },
+  {
+    name: 'TimeWorkedChangeCause (SDK)',
+    file: 'backend-admin-sdk/src/apis/TimeWorkedApi.ts',
+    read: union('TimeWorkedChangeCause'),
+    backend: { prismaEnum: 'EnumCourierStatusChangeCause' },
+  },
 ]
 
 // The object at a dotted path in a language's texts ('settings.twoOrderPolicy'), or undefined.
@@ -225,6 +302,12 @@ function getBackendValues(
       throw new Error(`Prisma enum '${source.prismaEnum}' not found in ${paths.backendSchemaPath}`)
     }
     return Object.keys(found)
+  }
+  if ('backendFile' in source) {
+    const filePath = path.join(paths.backendDir, source.backendFile)
+    if ('unionType' in source) return readStringUnion(filePath, source.unionType)
+    // Every place the property is written, as one list: a value added in any of them is a backend value.
+    return Array.from(new Set(readPropertyUnions(filePath, source.inlineProp).flat()))
   }
   const filePath = path.join(paths.backendSharedTypesDir, source.sharedTypesFile)
   const mod = loadBackendSharedFile<Record<string, unknown>>(filePath, enums)
@@ -439,6 +522,14 @@ function mutateFileContent(
   return content.replace(`'${target}'`, `'${target}', 'EXTRA_VAL'`)
 }
 
+// mutateFileContent applied to the mirror's own copy: from its `anchor` on when it has one (row 192).
+function mutateCopy(content: string, mirror: Mirror, target: string, mode: 'change' | 'remove' | 'add'): string {
+  if (!mirror.anchor) return mutateFileContent(content, target, mode)
+  const at = content.indexOf(mirror.anchor)
+  if (at === -1) throw new Error(`Anchor '${mirror.anchor}' not found in ${mirror.file}`)
+  return content.slice(0, at) + mutateFileContent(content.slice(at), target, mode)
+}
+
 // Fails the test, naming what was expected, when a lookup finds nothing (instead of a `!` assertion).
 function must<T>(value: T | undefined, what: string): T {
   if (value === undefined) throw new Error(`Expected ${what}, found none`)
@@ -461,7 +552,7 @@ describe('Negative tests: hand mirror parity checks fail when either side change
         const target = must(values.find((v) => !mirror.appOnly?.includes(v)), 'a copied value')
         expect(target).toBeDefined()
 
-        const mutated = mutateFileContent(realContent, target, 'change')
+        const mutated = mutateCopy(realContent, mirror, target, 'change')
         withScratchFile(path.basename(mirror.file), mutated, (scratchPath) => {
           const { diffs } = compareMirror(mirror, scratchPath, backend)
           expect(diffs.some((d) => d.missingInApp.includes(target))).toBe(true)
@@ -477,7 +568,7 @@ describe('Negative tests: hand mirror parity checks fail when either side change
         const target = must(values.find((v) => !mirror.appOnly?.includes(v)), 'a copied value')
         expect(target).toBeDefined()
 
-        const mutated = mutateFileContent(realContent, target, 'remove')
+        const mutated = mutateCopy(realContent, mirror, target, 'remove')
         withScratchFile(path.basename(mirror.file), mutated, (scratchPath) => {
           const { diffs } = compareMirror(mirror, scratchPath, backend)
           expect(diffs.some((d) => d.missingInApp.includes(target))).toBe(true)
@@ -492,7 +583,7 @@ describe('Negative tests: hand mirror parity checks fail when either side change
         const target = must(values.find((v) => !mirror.appOnly?.includes(v)), 'a copied value')
         expect(target).toBeDefined()
 
-        const mutated = mutateFileContent(realContent, target, 'add')
+        const mutated = mutateCopy(realContent, mirror, target, 'add')
         withScratchFile(path.basename(mirror.file), mutated, (scratchPath) => {
           const { diffs } = compareMirror(mirror, scratchPath, backend)
           expect(diffs.some((d) => d.extraInApp.includes('EXTRA_VAL'))).toBe(true)
@@ -600,6 +691,38 @@ describe('Negative tests: hand mirror parity checks fail when either side change
         const { diffs } = compareMirror(mirror, realFile, backend)
         expect(diffs.some((d) => d.missingInApp.includes('THIRD_POLICY'))).toBe(true)
         expect(() => assertMirrorMatches(mirror, realFile, backend)).toThrow()
+      })
+    })
+  })
+
+  // Row 192: the lists the backend keeps as a TypeScript union in its own source, not as an enum.
+  describe('(b2) Backend side: a value added to a union in a backend source file fails comparison', () => {
+    const fileMirrors = MIRRORS.filter((m) => 'backendFile' in m.backend)
+
+    it('covers the two SDK unions the backend keeps as types', () => {
+      expect(fileMirrors.map((m) => m.name).sort()).toEqual(['ChatPartyKind (SDK)', 'SosIncidentState (SDK)'])
+    })
+
+    describe.each(fileMirrors.map((m) => [m.name, m] as const))('%s', (_name, mirror) => {
+      itRow181('fails when the backend file gains a value', () => {
+        const source = mirror.backend as { backendFile: string }
+        const realContent = fs.readFileSync(path.join(backendPaths.backendDir, source.backendFile), 'utf-8')
+        // The backend's own union gains 'EXTRA_BACKEND_VAL' next to an existing value of the copy.
+        const target = must(mirror.read(path.join(SRC, mirror.file))[0]?.[0], 'a copied value')
+        const mutated = realContent.split(`'${target}' |`).join(`'${target}' | 'EXTRA_BACKEND_VAL' |`)
+        expect(mutated).not.toBe(realContent)
+
+        withScratchDir((dir) => {
+          const scratchFile = path.join(dir, source.backendFile)
+          fs.mkdirSync(path.dirname(scratchFile), { recursive: true })
+          fs.writeFileSync(scratchFile, mutated)
+          const backend = getBackendValues(mirror.backend, { ...backendPaths, backendDir: dir })
+          expect(backend).toContain('EXTRA_BACKEND_VAL')
+          const realFile = path.join(SRC, mirror.file)
+          const { diffs } = compareMirror(mirror, realFile, backend)
+          expect(diffs.some((d) => d.missingInApp.includes('EXTRA_BACKEND_VAL'))).toBe(true)
+          expect(() => assertMirrorMatches(mirror, realFile, backend)).toThrow()
+        })
       })
     })
   })

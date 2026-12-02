@@ -24,6 +24,7 @@ export const timeWorked = {
     CUT_OFF: 'by a password change',
     LAST_CALL_ACCEPTED: 'on accepting their last job',
     SYSTEM_START: 'when recording began',
+    DEACTIVATED: 'when an admin deactivated their account',
   },
   // How a job ended when not in this rider's drop off (spec 0042), the rider app's words.
   end: {
