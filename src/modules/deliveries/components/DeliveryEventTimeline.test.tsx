@@ -1085,5 +1085,154 @@ describe('DeliveryEventTimeline component', () => {
         expect(screen.queryByText(/καταγράφηκε στα αγγλικά/)).toBeNull()
       })
     })
+
+    // Spec 0066 (row 209, AC-4, Value 5): show the left-out count line under a
+    // NO_COURIER_AVAILABLE row only, reading messageParams.leftOutNoRecentPosition by name.
+    describe('Spec 0066: leftOutNoRecentPosition under NO_COURIER_AVAILABLE (AC-4, Value 5)', () => {
+      const makeNoCourierEvent = (
+        id: string,
+        messageParams?: DeliveryEventAdminDto['messageParams']
+      ): DeliveryEventAdminDto => ({
+        id,
+        type: 'NO_COURIER_AVAILABLE',
+        actor: 'SYSTEM',
+        eventSource: 'OPENCOURIER',
+        oldStatus: 'ASSIGNING_COURIER',
+        newStatus: 'ASSIGNING_COURIER',
+        transitionSuccessful: true,
+        message: 'No couriers available',
+        messageCode: 'NO_COURIER_AVAILABLE',
+        messageParams,
+        createdAt: new Date('2026-12-04T10:15:00Z'),
+        courierId: null,
+      })
+
+      it('shows the English plural and singular lines under NO_COURIER_AVAILABLE while keeping the event message', () => {
+        mockUseGetDeliveryEventsQuery.mockReturnValue({
+          data: [
+            makeNoCourierEvent('ev-nc-2', { leftOutNoRecentPosition: 2 }),
+            makeNoCourierEvent('ev-nc-1', { leftOutNoRecentPosition: 1 }),
+          ],
+          isLoading: false,
+          isError: false,
+          error: null,
+        })
+
+        render(
+          <I18nextProvider i18n={createI18n('en')}>
+            <DeliveryEventTimeline deliveryId="d100" />
+          </I18nextProvider>
+        )
+
+        const rows = screen.getAllByTestId('delivery-event-row')
+        expect(rows).toHaveLength(2)
+
+        // AC-4: keeps today's NO_COURIER_AVAILABLE sentence unchanged on both rows.
+        expect(
+          screen.getAllByText('No rider free; the delivery waits and is matched again when one is')
+        ).toHaveLength(2)
+
+        const pluralLine = screen.getByText('No recent position: 2 riders in range left out')
+        const singularLine = screen.getByText('No recent position: 1 rider in range left out')
+        expect(rows[0]).toContainElement(pluralLine)
+        expect(rows[1]).toContainElement(singularLine)
+
+        // Value 5: the line states only the count — no rider name, courier id, or timestamp.
+        expect(pluralLine.textContent).toBe('No recent position: 2 riders in range left out')
+        expect(singularLine.textContent).toBe('No recent position: 1 rider in range left out')
+        expect(pluralLine.textContent).not.toMatch(/\d{2}:\d{2}/)
+      })
+
+      it('shows the Greek plural and singular lines under NO_COURIER_AVAILABLE', () => {
+        mockUseGetDeliveryEventsQuery.mockReturnValue({
+          data: [
+            makeNoCourierEvent('ev-nc-el-2', { leftOutNoRecentPosition: 2 }),
+            makeNoCourierEvent('ev-nc-el-1', { leftOutNoRecentPosition: 1 }),
+          ],
+          isLoading: false,
+          isError: false,
+          error: null,
+        })
+
+        render(
+          <I18nextProvider i18n={createI18n('el')}>
+            <DeliveryEventTimeline deliveryId="d100" />
+          </I18nextProvider>
+        )
+
+        expect(
+          screen.getByText('Χωρίς πρόσφατη θέση: 2 διανομείς εντός εμβέλειας παραλείφθηκαν')
+        ).toBeInTheDocument()
+        expect(
+          screen.getByText('Χωρίς πρόσφατη θέση: 1 διανομέας εντός εμβέλειας παραλείφθηκε')
+        ).toBeInTheDocument()
+      })
+
+      it('omits the line when count is 0, missing, a string, or attached to another event type', () => {
+        const offeredWithParam: DeliveryEventAdminDto = {
+          id: 'ev-offered-with-param',
+          type: 'OFFERED',
+          actor: 'SYSTEM',
+          eventSource: 'OPENCOURIER',
+          oldStatus: 'ASSIGNING_COURIER',
+          newStatus: 'ASSIGNING_COURIER',
+          transitionSuccessful: true,
+          message: 'Delivery offered',
+          messageParams: { leftOutNoRecentPosition: 3 },
+          createdAt: new Date('2026-12-04T10:16:00Z'),
+          courierId: 'c-ana',
+        }
+
+        mockUseGetDeliveryEventsQuery.mockReturnValue({
+          data: [
+            makeNoCourierEvent('ev-nc-0', { leftOutNoRecentPosition: 0 }),
+            makeNoCourierEvent('ev-nc-missing', undefined),
+            makeNoCourierEvent('ev-nc-string', { leftOutNoRecentPosition: '2' }),
+            offeredWithParam,
+          ],
+          isLoading: false,
+          isError: false,
+          error: null,
+        })
+
+        render(
+          <I18nextProvider i18n={createI18n('en')}>
+            <DeliveryEventTimeline deliveryId="d100" />
+          </I18nextProvider>
+        )
+
+        expect(screen.getAllByTestId('delivery-event-row')).toHaveLength(4)
+        expect(screen.queryByText(/No recent position/i)).toBeNull()
+      })
+
+      it('Value 5: ignores any extra rider name, id, or time in messageParams on the stale position line', () => {
+        mockUseGetDeliveryEventsQuery.mockReturnValue({
+          data: [
+            makeNoCourierEvent('ev-nc-v5', {
+              leftOutNoRecentPosition: 2,
+              courierId: 'c-secret-42',
+              courierName: 'Nikos S.',
+              lastSeenAt: '2026-12-04T09:50:00Z',
+            }),
+          ],
+          isLoading: false,
+          isError: false,
+          error: null,
+        })
+
+        const courierMap = new Map([['c-secret-42', 'Nikos S.']])
+        render(
+          <I18nextProvider i18n={createI18n('en')}>
+            <DeliveryEventTimeline deliveryId="d100" courierNameById={courierMap} />
+          </I18nextProvider>
+        )
+
+        const line = screen.getByText('No recent position: 2 riders in range left out')
+        expect(line.textContent).not.toContain('Nikos')
+        expect(line.textContent).not.toContain('c-secret-42')
+        expect(line.textContent).not.toContain('09:50')
+        expect(line.textContent).not.toContain('2026')
+      })
+    })
   })
 })

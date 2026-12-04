@@ -4,6 +4,7 @@ import {
   describeTransition as rawDescribeTransition,
   lateStepOf,
   LATE_STEP_THRESHOLD_MS,
+  leftOutNoRecentPositionOf,
 } from './deliveryEventDisplay'
 import { EnumDeliveryStatus } from '../shared-types/delivery-events'
 import { STATUS_TO_HUMAN } from '../shared-types/state-machine'
@@ -160,6 +161,64 @@ describe('deliveryEventDisplay utils', () => {
       }
       const late150s = lateStepOf(lateEvent150s)
       expect(late150s?.minutesLater).toBe(3)
+    })
+  })
+
+  // Spec 0066 (row 209, AC-4, decision 209.2): read the left-out count by name only from a
+  // NO_COURIER_AVAILABLE row's messageParams.
+  describe('leftOutNoRecentPositionOf (spec 0066, AC-4)', () => {
+    it('returns the positive count from a NO_COURIER_AVAILABLE event messageParams', () => {
+      expect(
+        leftOutNoRecentPositionOf({
+          type: 'NO_COURIER_AVAILABLE',
+          messageParams: { leftOutNoRecentPosition: 1 },
+        })
+      ).toBe(1)
+      expect(
+        leftOutNoRecentPositionOf({
+          type: 'NO_COURIER_AVAILABLE',
+          messageParams: { leftOutNoRecentPosition: 4 },
+        })
+      ).toBe(4)
+    })
+
+    it('returns null for any other event type, even when messageParams holds a positive count', () => {
+      const otherTypes = ['OFFERED', 'OFFER_EXPIRED', 'OFFER_WITHDRAWN', 'CREATED', 'ACCEPTED', null, undefined]
+      for (const type of otherTypes) {
+        expect(
+          leftOutNoRecentPositionOf({
+            type,
+            messageParams: { leftOutNoRecentPosition: 2 },
+          })
+        ).toBeNull()
+      }
+    })
+
+    it('returns null when messageParams is missing or not an object', () => {
+      expect(leftOutNoRecentPositionOf({ type: 'NO_COURIER_AVAILABLE' })).toBeNull()
+      expect(leftOutNoRecentPositionOf({ type: 'NO_COURIER_AVAILABLE', messageParams: null })).toBeNull()
+      expect(leftOutNoRecentPositionOf({ type: 'NO_COURIER_AVAILABLE', messageParams: '2' })).toBeNull()
+      expect(leftOutNoRecentPositionOf({ type: 'NO_COURIER_AVAILABLE', messageParams: 2 })).toBeNull()
+      expect(leftOutNoRecentPositionOf({ type: 'NO_COURIER_AVAILABLE', messageParams: true })).toBeNull()
+    })
+
+    it('returns null when leftOutNoRecentPosition is missing, 0, negative, NaN, or not a number', () => {
+      expect(leftOutNoRecentPositionOf({ type: 'NO_COURIER_AVAILABLE', messageParams: {} })).toBeNull()
+      expect(
+        leftOutNoRecentPositionOf({ type: 'NO_COURIER_AVAILABLE', messageParams: { leftOutNoRecentPosition: 0 } })
+      ).toBeNull()
+      expect(
+        leftOutNoRecentPositionOf({ type: 'NO_COURIER_AVAILABLE', messageParams: { leftOutNoRecentPosition: -2 } })
+      ).toBeNull()
+      expect(
+        leftOutNoRecentPositionOf({ type: 'NO_COURIER_AVAILABLE', messageParams: { leftOutNoRecentPosition: NaN } })
+      ).toBeNull()
+      expect(
+        leftOutNoRecentPositionOf({ type: 'NO_COURIER_AVAILABLE', messageParams: { leftOutNoRecentPosition: '2' } })
+      ).toBeNull()
+      expect(
+        leftOutNoRecentPositionOf({ type: 'NO_COURIER_AVAILABLE', messageParams: { leftOutNoRecentPosition: null } })
+      ).toBeNull()
     })
   })
 })
