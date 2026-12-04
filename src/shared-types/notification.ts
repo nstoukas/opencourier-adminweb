@@ -40,4 +40,8 @@ export enum NotificationEventType {
   // Spec 0052 (AC-4): a complaint about this rider needs their reply. Data only, the complaint id alone;
   // the phone shows "A complaint about a job needs your reply" (translated) on the chat's quiet channel.
   COMPLAINT_NEEDS_REPLY = 'COMPLAINT_NEEDS_REPLY',
+  // Row 207: dispatch stopped (heat, a storm) or restarted, to every Online rider, live and by push.
+  DISPATCH_STOP_CHANGED = 'DISPATCH_STOP_CHANGED',
+  // Spec 0066 (row 209): an admin, or Last call ending at an accept, changed the rider's status.
+  COURIER_STATUS_CHANGED = 'COURIER_STATUS_CHANGED',
 }
