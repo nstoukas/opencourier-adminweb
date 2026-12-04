@@ -386,7 +386,7 @@ export const deliveries = {
   },
   offerReasons: {
     title: 'Why each offer went to its rider',
-    leftOutNoRecentPosition_one: 'No recent position: 1 rider in range left out',
+    leftOutNoRecentPosition_one: 'No recent position: {{count}} rider in range left out',
     leftOutNoRecentPosition_other: 'No recent position: {{count}} riders in range left out',
     empty: 'No offer has a recorded reason yet.',
     sectionLabel: 'Offer to {{name}}, {{date}}',

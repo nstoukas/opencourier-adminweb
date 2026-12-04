@@ -468,7 +468,7 @@ export const settings = {
     timedOffers: 'Timed offers apply to the next offer; an offer already out is not moved.',
     delays: 'Restaurant delay settings apply to waits that end from now on; a wait already paid keeps its amount.',
     arrival: "Riders' apps use the new arrival radius within ten minutes.",
-    positionMaxAge: 'Offers use the new position age from the next order.',
+    positionMaxAge: 'Offers and quotes use the new position age at once.',
     shifts: 'Riders see nothing of shifts until shift booking is built.',
     shiftBreak: "Every rider's time worked, past shifts included, is worked out again with the new break length.",
     handBack: 'The hand back applies to the next accept; a running hand back keeps its end.',

@@ -370,8 +370,8 @@ export const deliveries: Translations['deliveries'] = {
   },
   offerReasons: {
     title: 'Γιατί κάθε πρόταση πήγε στον διανομέα της',
-    leftOutNoRecentPosition_one: 'Χωρίς πρόσφατη θέση: 1 διανομέας στην περιοχή εκτός',
-    leftOutNoRecentPosition_other: 'Χωρίς πρόσφατη θέση: {{count}} διανομείς στην περιοχή εκτός',
+    leftOutNoRecentPosition_one: 'Χωρίς πρόσφατη θέση: {{count}} διανομέας εντός εμβέλειας παραλείφθηκε',
+    leftOutNoRecentPosition_other: 'Χωρίς πρόσφατη θέση: {{count}} διανομείς εντός εμβέλειας παραλείφθηκαν',
     empty: 'Καμία πρόταση δεν έχει ακόμη καταγεγραμμένο λόγο.',
     sectionLabel: 'Πρόταση σε {{name}}, {{date}}',
     courierFallback: 'Διανομέας {{id}}',
