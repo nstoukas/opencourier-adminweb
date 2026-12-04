@@ -423,6 +423,18 @@ export function MatchingCard({ form, set, options, loaded }: CardProps) {
             description={t('settings.matching.arrivalHelp')}
             onChange={(value) => set('arrivalRadiusMetres', value)}
           />
+          {/* Spec 0066 (row 209): automatic matching and quotes skip a rider whose phone has sent no position for this
+              long. Off (0) until every rider runs the app that refreshes its position. */}
+          <NumberField
+            id="positionMaxAgeMinutes"
+            label={labelOf(t, 'positionMaxAgeMinutes')}
+            value={form.positionMaxAgeMinutes}
+            min={0}
+            max={60}
+            disabled={!loaded}
+            description={t('settings.matching.positionMaxAgeHelp')}
+            onChange={(value) => set('positionMaxAgeMinutes', value)}
+          />
         </div>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           <OptionSelect

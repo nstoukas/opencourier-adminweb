@@ -113,6 +113,7 @@ export enum ConfigKey {
   STACK_PAIR_BLOCK_MINUTES = 'stackPairBlockMinutes',
   SOS_LOCATION_RETENTION_DAYS = 'sosLocationRetentionDays',
   ARRIVAL_RADIUS_METRES = 'arrivalRadiusMetres',
+  POSITION_MAX_AGE_MINUTES = 'positionMaxAgeMinutes',
   SHIFTS_ENABLED = 'shiftsEnabled',
   SHIFT_DROP_NOTICE_HOURS = 'shiftDropNoticeHours',
   DISPATCH_PHONE_NUMBER = 'dispatchPhoneNumber',

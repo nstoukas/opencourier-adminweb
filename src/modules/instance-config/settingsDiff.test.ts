@@ -89,6 +89,7 @@ describe('settingsDiff unit tests (spec 0010)', () => {
     maxAssignmentDistance: '20',
     maxDriftDistance: '5',
     arrivalRadiusMetres: '50',
+    positionMaxAgeMinutes: '0',
     quoteExpirationMinutes: '15',
     defaultCourierPayRate: '250',
     defaultMaxWorkingHours: '8',

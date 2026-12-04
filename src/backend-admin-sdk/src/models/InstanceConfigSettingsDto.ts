@@ -282,6 +282,13 @@ export interface InstanceConfigSettingsDto {
    */
   arrivalRadiusMetres?: number | null;
   /**
+   * Minutes after which a rider's last position is too old for automatic matching; 0 = off (spec 0066). Hand edited
+   * (row 209).
+   * @type {number}
+   * @memberof InstanceConfigSettingsDto
+   */
+  positionMaxAgeMinutes?: number | null;
+  /**
    * Shifts on or off (spec 0026). Hand edited (row 77).
    */
   shiftsEnabled?: boolean | null;
@@ -543,6 +550,7 @@ export function InstanceConfigSettingsDtoFromJSONTyped(
     arrivalRadiusMetres: !exists(json, "arrivalRadiusMetres")
       ? null
       : json["arrivalRadiusMetres"],
+    positionMaxAgeMinutes: !exists(json, "positionMaxAgeMinutes") ? null : json["positionMaxAgeMinutes"],
     shiftsEnabled: !exists(json, "shiftsEnabled") ? null : json["shiftsEnabled"],
     shiftDropNoticeHours: !exists(json, "shiftDropNoticeHours") ? null : json["shiftDropNoticeHours"],
     shiftBreakMinutes: !exists(json, "shiftBreakMinutes") ? null : json["shiftBreakMinutes"],
@@ -636,6 +644,7 @@ export function InstanceConfigSettingsDtoToJSON(
     fairnessCandidateLimit: value.fairnessCandidateLimit,
     fairnessMinOnlineMinutes: value.fairnessMinOnlineMinutes,
     arrivalRadiusMetres: value.arrivalRadiusMetres,
+    positionMaxAgeMinutes: value.positionMaxAgeMinutes,
     // Without these lines a save would drop the Shifts settings before they left the browser (row 77).
     shiftsEnabled: value.shiftsEnabled,
     shiftDropNoticeHours: value.shiftDropNoticeHours,

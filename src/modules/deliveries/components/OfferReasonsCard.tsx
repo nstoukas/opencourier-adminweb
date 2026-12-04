@@ -192,6 +192,15 @@ export function addOnLines(reason: OfferReasonAdmin, t: TFunction, f: Formats): 
   return lines;
 }
 
+// Spec 0066 (row 209, value 5): how many riders in range were left out only because their phone had sent no position
+// lately. A count, never who; nothing when none were (or an older reason without the figure).
+export function stalePositionLines(reason: OfferReasonAdmin, t: TFunction): string[] {
+  const count = reason.leftOutNoRecentPosition;
+  return typeof count === "number" && count > 0
+    ? [t("deliveries.offerReasons.leftOutNoRecentPosition", { count })]
+    : [];
+}
+
 // Spec 0049: the On a shift column shows only for offers made while Shifts was on.
 function hasShiftColumn(reason: OfferReasonAdmin): boolean {
   return (reason.candidates ?? []).some((candidate) => typeof candidate.onShift === "boolean");
@@ -256,7 +265,12 @@ export function OfferReasonsCard({
                 </p>
               ) : null}
               <ul className="list-disc pl-5">
-                {[...reasonLines(reason, t, f), ...stackLines(reason, t), ...addOnLines(reason, t, f)].map((line) => (
+                {[
+                  ...reasonLines(reason, t, f),
+                  ...stackLines(reason, t),
+                  ...addOnLines(reason, t, f),
+                  ...stalePositionLines(reason, t),
+                ].map((line) => (
                   <li key={line}>{line}</li>
                 ))}
               </ul>

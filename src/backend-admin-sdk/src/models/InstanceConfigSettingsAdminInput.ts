@@ -276,6 +276,13 @@ export interface InstanceConfigSettingsAdminInput {
    */
   arrivalRadiusMetres?: number;
   /**
+   * Minutes after which a rider's last position is too old for automatic matching; 0 switches the check off, else 5
+   * to 60 (spec 0066). Hand edited (row 209).
+   * @type {number}
+   * @memberof InstanceConfigSettingsAdminInput
+   */
+  positionMaxAgeMinutes?: number;
+  /**
    * Shifts on or off (spec 0026). Hand edited (row 77).
    */
   shiftsEnabled?: boolean;
@@ -563,6 +570,7 @@ export function InstanceConfigSettingsAdminInputFromJSONTyped(
     arrivalRadiusMetres: !exists(json, "arrivalRadiusMetres")
       ? undefined
       : json["arrivalRadiusMetres"],
+    positionMaxAgeMinutes: !exists(json, "positionMaxAgeMinutes") ? undefined : json["positionMaxAgeMinutes"],
     shiftsEnabled: !exists(json, "shiftsEnabled") ? undefined : json["shiftsEnabled"],
     shiftDropNoticeHours: !exists(json, "shiftDropNoticeHours") ? undefined : json["shiftDropNoticeHours"],
     shiftBreakMinutes: !exists(json, "shiftBreakMinutes") ? undefined : json["shiftBreakMinutes"],
@@ -665,6 +673,7 @@ export function InstanceConfigSettingsAdminInputToJSON(
     fairnessCandidateLimit: value.fairnessCandidateLimit,
     fairnessMinOnlineMinutes: value.fairnessMinOnlineMinutes,
     arrivalRadiusMetres: value.arrivalRadiusMetres,
+    positionMaxAgeMinutes: value.positionMaxAgeMinutes,
     // Without these lines a save would drop the Shifts settings before they left the browser (row 77).
     shiftsEnabled: value.shiftsEnabled,
     shiftDropNoticeHours: value.shiftDropNoticeHours,

@@ -85,3 +85,13 @@ export function lateStepOf(event: { occurredAt?: Date; createdAt: Date }): LateS
     minutesLater: Math.round(gap / 60000),
   }
 }
+
+// Spec 0066 (row 209, value 5): a "no rider free" record carries how many riders in range were left out only because
+// their phone had sent no position lately; only this admin timeline shows it. A count, never who. Null when absent.
+export function leftOutNoRecentPositionOf(event: { type?: string | null; messageParams?: unknown }): number | null {
+  if (event.type !== 'NO_COURIER_AVAILABLE') return null
+  const params = event.messageParams
+  if (!params || typeof params !== 'object') return null
+  const count = (params as Record<string, unknown>).leftOutNoRecentPosition
+  return typeof count === 'number' && count > 0 ? count : null
+}

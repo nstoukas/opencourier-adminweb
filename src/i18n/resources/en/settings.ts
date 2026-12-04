@@ -50,6 +50,7 @@ export const settings = {
     maxAssignmentDistance: 'Furthest courier to offer',
     maxDriftDistance: 'Max drift distance',
     arrivalRadiusMetres: 'Arrival radius (metres)',
+    positionMaxAgeMinutes: 'Position max age (minutes)',
     quoteExpirationMinutes: 'Quote stays valid for',
     geoCalculationType: 'Measure distance by',
     deliveryDurationCalculationType: 'Delivery duration calculation',
@@ -150,6 +151,8 @@ export const settings = {
     amountPerMile: '{{money}} per mile of travel.',
   },
   matching: {
+    positionMaxAgeHelp:
+      'Offers skip a rider whose phone has sent no position for this many minutes. 0 switches this off; otherwise 5 to 60. Suggested: 10, once every rider runs the app that refreshes its position.',
     quoteValidFor: 'Quote stays valid for (minutes)',
     maxAssignmentHelp: 'Riders further than this from the pickup are not offered the delivery.',
     maxDriftHelp: "How far a delivery's pickup or drop off may be from where it was quoted.",
@@ -465,6 +468,7 @@ export const settings = {
     timedOffers: 'Timed offers apply to the next offer; an offer already out is not moved.',
     delays: 'Restaurant delay settings apply to waits that end from now on; a wait already paid keeps its amount.',
     arrival: "Riders' apps use the new arrival radius within ten minutes.",
+    positionMaxAge: 'Offers use the new position age from the next order.',
     shifts: 'Riders see nothing of shifts until shift booking is built.',
     shiftBreak: "Every rider's time worked, past shifts included, is worked out again with the new break length.",
     handBack: 'The hand back applies to the next accept; a running hand back keeps its end.',

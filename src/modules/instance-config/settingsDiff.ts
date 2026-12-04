@@ -38,6 +38,7 @@ export type SettingsForm = {
   maxAssignmentDistance: string
   maxDriftDistance: string
   arrivalRadiusMetres: string
+  positionMaxAgeMinutes: string
   quoteExpirationMinutes: string
   defaultCourierPayRate: string
   defaultMaxWorkingHours: string
@@ -136,6 +137,7 @@ export const SETTINGS: SettingDefinition[] = [
   { key: 'maxAssignmentDistance', labelKey: 'settings.labels.maxAssignmentDistance', kind: 'number' },
   { key: 'maxDriftDistance', labelKey: 'settings.labels.maxDriftDistance', kind: 'number' },
   { key: 'arrivalRadiusMetres', labelKey: 'settings.labels.arrivalRadiusMetres', kind: 'number' },
+  { key: 'positionMaxAgeMinutes', labelKey: 'settings.labels.positionMaxAgeMinutes', kind: 'number' },
   { key: 'quoteExpirationMinutes', labelKey: 'settings.labels.quoteExpirationMinutes', kind: 'number' },
   { key: 'geoCalculationType', labelKey: 'settings.labels.geoCalculationType', kind: 'select' },
   { key: 'deliveryDurationCalculationType', labelKey: 'settings.labels.deliveryDurationCalculationType', kind: 'select' },
@@ -570,6 +572,7 @@ export function formFromSettings(data: Record<string, any>): SettingsForm {
     maxAssignmentDistance: text(data.maxAssignmentDistance),
     maxDriftDistance: text(data.maxDriftDistance),
     arrivalRadiusMetres: text(data.arrivalRadiusMetres),
+    positionMaxAgeMinutes: text(data.positionMaxAgeMinutes),
     quoteExpirationMinutes: text(data.quoteExpirationMinutes),
     defaultCourierPayRate: text(data.defaultCourierPayRate),
     defaultMaxWorkingHours: text(data.defaultMaxWorkingHours),
@@ -648,6 +651,9 @@ export function successMessage(t: TFunction, changes: PendingChange[]): string {
   }
   if (keys.has('arrivalRadiusMetres')) {
     parts.push(t('settings.success.arrival'))
+  }
+  if (keys.has('positionMaxAgeMinutes')) {
+    parts.push(t('settings.success.positionMaxAge'))
   }
   if (keys.has('shiftsEnabled') || keys.has('shiftDropNoticeHours')) {
     parts.push(t('settings.success.shifts'))

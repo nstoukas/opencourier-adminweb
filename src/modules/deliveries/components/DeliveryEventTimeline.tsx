@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Card, CardContent, CardHeader, CardTitle, Badge } from '@/admin-web-components'
 import { useGetDeliveryEventsQuery } from '@/api/deliveriesApi'
 import { usePageVisible } from '@/hooks/usePageVisible'
-import { eventTypeLabel, describeTransition, lateStepOf } from '@/utils/deliveryEventDisplay'
+import { eventTypeLabel, describeTransition, lateStepOf, leftOutNoRecentPositionOf } from '@/utils/deliveryEventDisplay'
 import { enumLabel } from '@/i18n/enumLabel'
 import { useFormat } from '@/i18n/useFormat'
 import { useServerText } from '@/i18n/useServerText'
@@ -65,6 +65,7 @@ export function DeliveryEventTimeline({ deliveryId, courierNameById }: DeliveryE
               const notApplied = isFailed && late !== null && !event.newStatus
               // The line in the reader's language, or the stored English of an older row (AC-4).
               const message = eventText(event)
+              const leftOut = leftOutNoRecentPositionOf(event)
 
               return (
                 <div
@@ -143,6 +144,11 @@ export function DeliveryEventTimeline({ deliveryId, courierNameById }: DeliveryE
                         (message.text ?? t('common.dash'))
                       )}
                     </p>
+                    {leftOut !== null ? (
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        {t('deliveries.offerReasons.leftOutNoRecentPosition', { count: leftOut })}
+                      </p>
+                    ) : null}
                   </div>
                 </div>
               )

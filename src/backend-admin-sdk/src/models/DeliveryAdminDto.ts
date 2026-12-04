@@ -33,6 +33,9 @@ export interface OfferReasonAdmin {
     score: number | null;
     candidateCount: number;
     ridersInRange: number;
+    // Spec 0066 (row 209): riders in range left out only for an old position; a count, never who. Absent on an older
+    // server. Hand edited.
+    leftOutNoRecentPosition?: number;
     candidates: Record<string, unknown>[] | null;
     kind: string;
     createdAt: string;
