@@ -53,6 +53,11 @@ export enum EnumDeliveryEventType {
   COURIER_PAID_FOR_REMOVAL = 'COURIER_PAID_FOR_REMOVAL',
   PARTNER_CHARGED_FOR_REMOVAL = 'PARTNER_CHARGED_FOR_REMOVAL',
   COURIER_PAID_FOR_RETURN_TRIP = 'COURIER_PAID_FOR_RETURN_TRIP',
+  // Spec 0068: a payout for a job taken away (a dispatch stop's return, an admin's Reassign), and its settling when
+  // the same rider later delivered the order. Recorded by the backend with no status change.
+  COURIER_PAID_FOR_DISPATCH_STOP = 'COURIER_PAID_FOR_DISPATCH_STOP',
+  COURIER_PAID_FOR_REASSIGNMENT = 'COURIER_PAID_FOR_REASSIGNMENT',
+  COURIER_PAY_SETTLED = 'COURIER_PAY_SETTLED',
   // A rider's review request, its answer and a pay correction (spec 0038). Recorded by the backend
   // with no status, never in STATE_MACHINE or the admin menus.
   REVIEW_REQUESTED = 'REVIEW_REQUESTED',
