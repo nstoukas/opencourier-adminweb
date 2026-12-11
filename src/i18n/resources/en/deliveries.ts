@@ -279,6 +279,7 @@ export const deliveries = {
     hasJobNote: 'The rider has a job in progress',
     stackNoteOffline: 'Setting the rider Offline also ends the offer of the other order.',
     loading: 'Loading the offer…',
+    offerChanged: 'This offer is no longer open, or it went to another rider. Look at the order again.',
     doneNotOffline: 'Offer withdrawn, but the rider could not be set Offline.',
     keep: 'Not now',
     confirm: 'Withdraw',

@@ -21,7 +21,7 @@ import { WithdrawOfferDialog } from '@/modules/deliveries/components/WithdrawOff
 
 // Spec 0069 (AC-5): one open offer to this rider (offered, not taken): the order, the restaurant, how long ago (the date
 // once it is older than a day), and Withdraw. About the offer only, never a count of the rider's answers (value 5).
-function OpenOfferRow({ offer }: { offer: CourierOpenOfferAdmin }) {
+function OpenOfferRow({ offer, courierId }: { offer: CourierOpenOfferAdmin; courierId: string }) {
   const { t } = useTranslation()
   const f = useFormat()
   const offeredMs = offer.offeredAt ? Date.parse(offer.offeredAt) : null
@@ -42,7 +42,7 @@ function OpenOfferRow({ offer }: { offer: CourierOpenOfferAdmin }) {
         {` · ${offer.restaurantName}`}
         {age ? <span className="text-muted-foreground">{` · ${age}`}</span> : null}
       </span>
-      <WithdrawOfferDialog deliveryId={offer.deliveryId} show />
+      <WithdrawOfferDialog deliveryId={offer.deliveryId} expectedCourierId={courierId} show />
     </li>
   )
 }
@@ -178,7 +178,7 @@ export function CourierDetails({ courierId }: { courierId: string }) {
                   {(courier.openOffers ?? []).length > 0 ? (
                     <ul className="mt-2 border-t border-border pt-2">
                       {(courier.openOffers ?? []).map((offer) => (
-                        <OpenOfferRow key={offer.deliveryId} offer={offer} />
+                        <OpenOfferRow key={offer.deliveryId} offer={offer} courierId={courier.id} />
                       ))}
                     </ul>
                   ) : null}

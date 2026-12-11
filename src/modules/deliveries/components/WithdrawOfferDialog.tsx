@@ -43,11 +43,14 @@ function seenOfferOf(delivery: DeliveryAdminDto): SeenOffer | null {
 // an open dialog stays mounted when its own answer's refetch clears the offer (as FinishForRiderDialog).
 // Spec 0069 (AC-3, AC-5): from the board or a rider's page it gets only `deliveryId` and loads the delivery when it opens,
 // so the page never needs the offer's exact time; the delivery page passes the `delivery` it already holds.
-export const WithdrawOfferDialog: React.FC<{ deliveryId: string; delivery?: DeliveryAdminDto; show: boolean }> = ({
-  deliveryId,
-  delivery,
-  show,
-}) => {
+// `expectedCourierId` (review): from the board or a rider's page, the rider the page showed the offer to. If the loaded
+// offer is to someone else (the old one ended and matching offered it on), the dialog says so and never withdraws it.
+export const WithdrawOfferDialog: React.FC<{
+  deliveryId: string
+  delivery?: DeliveryAdminDto
+  expectedCourierId?: string
+  show: boolean
+}> = ({ deliveryId, delivery, expectedCourierId, show }) => {
   const [open, setOpen] = useState(false)
   const [reason, setReason] = useState('')
   const [seen, setSeen] = useState<SeenOffer | null>(null)
@@ -78,7 +81,16 @@ export const WithdrawOfferDialog: React.FC<{ deliveryId: string; delivery?: Deli
         setSeen(null)
         loadDelivery({ id: deliveryId })
           .unwrap()
-          .then((loaded) => setSeen(seenOfferOf(loaded)))
+          .then((loaded) => {
+            const offer = seenOfferOf(loaded)
+            // No open offer, or one to another rider than the page showed: say so, keep Withdraw off.
+            if (!offer || (expectedCourierId && offer.courierId !== expectedCourierId)) {
+              setSeen(null)
+              setFailure(keyMessage('deliveries.withdrawDialog.offerChanged'))
+              return
+            }
+            setSeen(offer)
+          })
           .catch(() => setFailure(keyMessage('deliveries.withdrawDialog.failed')))
       }
     }

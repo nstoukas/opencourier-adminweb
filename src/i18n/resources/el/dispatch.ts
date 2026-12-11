@@ -47,6 +47,8 @@ export const dispatch: Translations['dispatch'] = {
     red: 'Δεν το έχει αναλάβει κανείς.',
     yellow: 'Σε εξέλιξη.',
     minutes: ' · {{minutes}} λεπτά',
+    // Spec 0069 (AC-2): μια κολλημένη πρόταση παλαιότερη από μία μέρα.
+    stuckSince: ' · από {{date}}',
     fromRestaurant: 'από {{name}}',
     addOn: 'Μία ακόμη παραγγελία στον δρόμο, προστέθηκε στη δουλειά',
     pair: 'Δύο παραγγελίες μαζί, με',

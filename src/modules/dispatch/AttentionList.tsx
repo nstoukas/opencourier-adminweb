@@ -9,6 +9,7 @@ import { AssignCourierCell } from '@/modules/deliveries/components/AssignCourier
 import { WithdrawOfferDialog } from '@/modules/deliveries/components/WithdrawOfferDialog'
 import { shortId } from '@/utils/shortId'
 import { useServerText } from '@/i18n/useServerText'
+import { useFormat } from '@/i18n/useFormat'
 import { isRedRow, minutesSince, rowHref } from './dispatchDisplay'
 import { ApproveRemovalButton, DeclineRemovalButton } from './RemovalRequestActions'
 
@@ -57,7 +58,7 @@ function RowActions({ row }: { row: DispatchAttentionRowDto }) {
       return row.deliveryId && row.status ? (
         <>
           <AssignCourierCell delivery={{ id: row.deliveryId, status: row.status, courierId: row.courierId }} />
-          <WithdrawOfferDialog deliveryId={row.deliveryId} show />
+          <WithdrawOfferDialog deliveryId={row.deliveryId} expectedCourierId={row.offeredCourierId} show />
         </>
       ) : null
     case 'RIDER_REPORT':
@@ -90,6 +91,7 @@ function RowActions({ row }: { row: DispatchAttentionRowDto }) {
 
 function AttentionRow({ row, nowMs }: { row: DispatchAttentionRowDto; nowMs: number }) {
   const { t } = useTranslation()
+  const f = useFormat()
   const { sentenceText } = useServerText()
   // The row's sentence in the reader's language from its code, else the server's English (spec 0054,
   // review of 2026-11-22). After the first line `detail` holds only a note, the person's own words, which
@@ -128,7 +130,14 @@ function AttentionRow({ row, nowMs }: { row: DispatchAttentionRowDto; nowMs: num
               {reference}
               {headline}
             </Link>
-            {minutes !== null ? <span className="font-normal text-muted-foreground">{t('dispatch.attention.minutes', { minutes })}</span> : null}
+            {minutes !== null ? (
+              <span className="font-normal text-muted-foreground">
+                {/* Spec 0069 (AC-2): a stuck offer older than a day says since when, not thousands of minutes. */}
+                {row.stuck === true && minutes >= 24 * 60 && row.since
+                  ? t('dispatch.attention.stuckSince', { date: f.dateTime(row.since) })
+                  : t('dispatch.attention.minutes', { minutes })}
+              </span>
+            ) : null}
           </p>
           {second ? <p className="whitespace-pre-wrap break-words text-muted-foreground">{second}</p> : null}
           {/* Spec 0048 (AC-12): one of two orders offered together to one rider, answered together. */}

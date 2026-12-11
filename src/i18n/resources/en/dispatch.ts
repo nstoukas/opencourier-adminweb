@@ -47,6 +47,8 @@ export const dispatch = {
     red: 'Nobody has taken this.',
     yellow: 'Running.',
     minutes: ' · {{minutes}} min',
+    // Spec 0069 (AC-2): a stuck offer older than a day.
+    stuckSince: ' · since {{date}}',
     fromRestaurant: 'from {{name}}',
     addOn: 'One more order on the way, added to the job',
     pair: 'Two orders together, with',
