@@ -1,5 +1,7 @@
 import React from 'react'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
+import { I18nextProvider } from 'react-i18next'
+import { createI18n } from '../../i18n/createI18n'
 import { DispatchPage } from './DispatchPage'
 import { useGetDispatchBoardQuery } from '../../api/dispatchBoardApi'
 import { useGetInstanceConfigQuery } from '../../api/configApi'
@@ -441,6 +443,179 @@ describe('DispatchPage (spec 0034, AC-1, AC-2, AC-11, AC-15, AC-16)', () => {
       render(<DispatchPage />)
 
       expect(screen.queryByText('Dispatch is stopped')).toBeNull()
+    })
+  })
+
+  describe('Row 221: Couriers card shows unreachable online riders (noPosition) and backend free count', () => {
+    it('shows the no recent position count joined with " · " in English when noPosition > 0, and shows the backend free number as sent', () => {
+      // Backend counts only reachable riders as free (4) and reports the other 7 online riders in noPosition (4 + 7 = 11 total).
+      mockUseGetDispatchBoardQuery.mockReturnValue({
+        data: {
+          ...defaultBoardData,
+          cards: {
+            ...defaultBoardData.cards,
+            couriers: { total: 11, busy: 0, free: 4, lastCall: 0, noPosition: 7 },
+          },
+        },
+        isError: false,
+        refetch: mockRefetch,
+        fulfilledTimeStamp: Date.now(),
+      })
+
+      render(<DispatchPage />)
+
+      const couriersCard = screen.getByTestId('stat-Couriers online')
+      expect(within(couriersCard).getByText('11')).toBeInTheDocument()
+      expect(
+        within(couriersCard).getByText('0 busy · 4 free · 0 on Last Call · 7 with no recent position'),
+      ).toBeInTheDocument()
+    })
+
+    it('shows the no recent position count joined with " · " in Greek when noPosition > 0', () => {
+      mockUseGetDispatchBoardQuery.mockReturnValue({
+        data: {
+          ...defaultBoardData,
+          cards: {
+            ...defaultBoardData.cards,
+            couriers: { total: 11, busy: 2, free: 3, lastCall: 1, noPosition: 5 },
+          },
+        },
+        isError: false,
+        refetch: mockRefetch,
+        fulfilledTimeStamp: Date.now(),
+      })
+
+      // Wrap in I18nextProvider with a Greek instance; Jest's shared test instance defaults to English.
+      render(
+        <I18nextProvider i18n={createI18n('el')}>
+          <DispatchPage />
+        </I18nextProvider>,
+      )
+
+      const couriersCard = screen.getByTestId('stat-Διανομείς σε σύνδεση')
+      expect(within(couriersCard).getByText('11')).toBeInTheDocument()
+      expect(
+        within(couriersCard).getByText(
+          '2 απασχολημένοι · 3 ελεύθεροι · 1 σε «Τελευταία παραγγελία» · 5 χωρίς πρόσφατη θέση',
+        ),
+      ).toBeInTheDocument()
+    })
+
+    it('shows the no recent position part when noPosition is 1 and free is 0 (all idle online riders unreachable)', () => {
+      mockUseGetDispatchBoardQuery.mockReturnValue({
+        data: {
+          ...defaultBoardData,
+          cards: {
+            ...defaultBoardData.cards,
+            couriers: { total: 3, busy: 2, free: 0, lastCall: 0, noPosition: 1 },
+          },
+        },
+        isError: false,
+        refetch: mockRefetch,
+        fulfilledTimeStamp: Date.now(),
+      })
+
+      render(<DispatchPage />)
+
+      const couriersCard = screen.getByTestId('stat-Couriers online')
+      expect(within(couriersCard).getByText('3')).toBeInTheDocument()
+      expect(
+        within(couriersCard).getByText('2 busy · 0 free · 0 on Last Call · 1 with no recent position'),
+      ).toBeInTheDocument()
+    })
+
+    it('leaves out the no recent position part in English and Greek when noPosition is 0', () => {
+      mockUseGetDispatchBoardQuery.mockReturnValue({
+        data: {
+          ...defaultBoardData,
+          cards: {
+            ...defaultBoardData.cards,
+            couriers: { total: 6, busy: 2, free: 3, lastCall: 1, noPosition: 0 },
+          },
+        },
+        isError: false,
+        refetch: mockRefetch,
+        fulfilledTimeStamp: Date.now(),
+      })
+
+      // 1. English
+      const { unmount } = render(<DispatchPage />)
+      const englishCard = screen.getByTestId('stat-Couriers online')
+      expect(within(englishCard).getByText('2 busy · 3 free · 1 on Last Call')).toBeInTheDocument()
+      expect(englishCard).not.toHaveTextContent(/no recent position/i)
+      unmount()
+
+      // 2. Greek
+      render(
+        <I18nextProvider i18n={createI18n('el')}>
+          <DispatchPage />
+        </I18nextProvider>,
+      )
+      const greekCard = screen.getByTestId('stat-Διανομείς σε σύνδεση')
+      expect(
+        within(greekCard).getByText('2 απασχολημένοι · 3 ελεύθεροι · 1 σε «Τελευταία παραγγελία»'),
+      ).toBeInTheDocument()
+      expect(greekCard).not.toHaveTextContent(/χωρίς πρόσφατη θέση/i)
+    })
+
+    it('leaves out the no recent position part in English and Greek when noPosition is missing (older backend)', () => {
+      // Simulate an older backend answer where the optional `noPosition` field is omitted.
+      mockUseGetDispatchBoardQuery.mockReturnValue({
+        data: {
+          ...defaultBoardData,
+          cards: {
+            ...defaultBoardData.cards,
+            couriers: { total: 6, busy: 4, free: 2, lastCall: 0 },
+          },
+        },
+        isError: false,
+        refetch: mockRefetch,
+        fulfilledTimeStamp: Date.now(),
+      })
+
+      // 1. English
+      const { unmount } = render(<DispatchPage />)
+      const englishCard = screen.getByTestId('stat-Couriers online')
+      expect(within(englishCard).getByText('4 busy · 2 free · 0 on Last Call')).toBeInTheDocument()
+      expect(englishCard).not.toHaveTextContent(/no recent position/i)
+      expect(englishCard).not.toHaveTextContent(/undefined/i)
+      unmount()
+
+      // 2. Greek
+      render(
+        <I18nextProvider i18n={createI18n('el')}>
+          <DispatchPage />
+        </I18nextProvider>,
+      )
+      const greekCard = screen.getByTestId('stat-Διανομείς σε σύνδεση')
+      expect(
+        within(greekCard).getByText('4 απασχολημένοι · 2 ελεύθεροι · 0 σε «Τελευταία παραγγελία»'),
+      ).toBeInTheDocument()
+      expect(greekCard).not.toHaveTextContent(/χωρίς πρόσφατη θέση/i)
+      expect(greekCard).not.toHaveTextContent(/undefined/i)
+    })
+
+    it('keeps showing the last good couriers noPosition line when a later poll fails', () => {
+      // Failure case: RTK Query retains the last good board data while isError is true.
+      mockUseGetDispatchBoardQuery.mockReturnValue({
+        data: {
+          ...defaultBoardData,
+          cards: {
+            ...defaultBoardData.cards,
+            couriers: { total: 7, busy: 4, free: 0, lastCall: 0, noPosition: 3 },
+          },
+        },
+        isError: true,
+        refetch: mockRefetch,
+        fulfilledTimeStamp: Date.now(),
+      })
+
+      render(<DispatchPage />)
+
+      const couriersCard = screen.getByTestId('stat-Couriers online')
+      expect(
+        within(couriersCard).getByText('4 busy · 0 free · 0 on Last Call · 3 with no recent position'),
+      ).toBeInTheDocument()
     })
   })
 })
