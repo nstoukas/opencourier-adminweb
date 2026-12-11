@@ -21,6 +21,7 @@ export const dispatch: Translations['dispatch'] = {
     oldestWaiting: 'Η παλαιότερη περιμένει {{minutes}} λεπτά',
     couriers: 'Διανομείς σε σύνδεση',
     couriersLine: '{{busy}} απασχολημένοι · {{free}} ελεύθεροι · {{lastCall}} σε «Τελευταία παραγγελία»',
+    couriersNoPosition: '{{count}} χωρίς πρόσφατη θέση',
     delivered: 'Παραδόθηκαν σήμερα',
     noDeliveries: 'Καμία παράδοση ακόμη',
     median: 'Διάμεσος {{minutes}} λεπτά από πόρτα σε πόρτα',

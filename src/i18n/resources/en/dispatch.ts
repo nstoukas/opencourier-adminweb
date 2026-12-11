@@ -19,6 +19,7 @@ export const dispatch = {
     oldestWaiting: 'Oldest waiting {{minutes}} min',
     couriers: 'Couriers online',
     couriersLine: '{{busy}} busy · {{free}} free · {{lastCall}} on Last Call',
+    couriersNoPosition: '{{count}} with no recent position',
     delivered: 'Delivered today',
     noDeliveries: 'No deliveries yet',
     median: 'Median {{minutes}} min door to door',

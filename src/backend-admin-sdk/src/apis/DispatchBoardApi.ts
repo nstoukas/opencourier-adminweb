@@ -11,7 +11,8 @@ import type { DeliveryAdminDtoStatusEnum } from '../models/DeliveryAdminDto';
 export interface DispatchBoardCardsDto {
     active: { total: number; toPickup: number; toDropoff: number };
     waiting: { total: number; oldestWaitingMinutes: number | null };
-    couriers: { total: number; busy: number; free: number; lastCall: number };
+    // Row 221: `free` counts only riders matching can reach; `noPosition` the free ones it cannot (an older backend omits it).
+    couriers: { total: number; busy: number; free: number; lastCall: number; noPosition?: number };
     deliveredToday: { total: number; medianMinutes: number | null };
 }
 

@@ -84,7 +84,13 @@ function Cards({ cards }: { cards: DispatchBoardDto['cards'] }) {
       <StatCard
         label={t('dispatch.cards.couriers')}
         value={couriers.total}
-        line={t('dispatch.cards.couriersLine', { busy: couriers.busy, free: couriers.free, lastCall: couriers.lastCall })}
+        // Row 221: Online riders matching cannot reach (no position, or too old) are said, not counted as free.
+        line={[
+          t('dispatch.cards.couriersLine', { busy: couriers.busy, free: couriers.free, lastCall: couriers.lastCall }),
+          couriers.noPosition ? t('dispatch.cards.couriersNoPosition', { count: couriers.noPosition }) : null,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
       />
       <StatCard
         label={t('dispatch.cards.delivered')}
