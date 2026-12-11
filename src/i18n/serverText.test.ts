@@ -231,9 +231,165 @@ describe('serverText helpers (spec 0054, AC-4, AC-6)', () => {
         'Η απόρριψη είναι απάντηση του διανομέα. Για να μετακινήσετε την πρόταση, δώστε τη σε άλλον διανομέα.'
       )
     })
+
+    describe('Row 251: quote and setting refusal codes in English and Greek', () => {
+      // Raw fallback text that differs from every template, proving the code lookup runs instead of echoing message.
+      const rawMessage = 'Raw backend refusal that must not be shown when a code is known'
+
+      const cases: Array<{
+        code: string
+        statusCode: number
+        params?: Record<string, string | number>
+        expectedEn: string
+        expectedEl: string
+      }> = [
+        {
+          code: 'QUOTE_OUTSIDE_AREA',
+          statusCode: 503,
+          expectedEn: 'Pickup or dropoff location is beyond the geo area this instance serves.',
+          expectedEl: 'Η παραλαβή ή η παράδοση είναι έξω από την περιοχή που εξυπηρετεί ο συνεταιρισμός.',
+        },
+        {
+          code: 'QUOTE_NO_COURIER',
+          statusCode: 503,
+          expectedEn: 'No couriers are currently available to fulfill this delivery quote.',
+          expectedEl: 'Δεν υπάρχει διαθέσιμος διανομέας αυτή τη στιγμή.',
+        },
+        {
+          code: 'SETTING_NOT_NUMBER',
+          statusCode: 400,
+          params: { setting: 'reviewAnswerDays' },
+          expectedEn: 'reviewAnswerDays must be a number',
+          expectedEl: 'Η ρύθμιση reviewAnswerDays πρέπει να είναι αριθμός.',
+        },
+        {
+          code: 'SETTING_NEGATIVE',
+          statusCode: 400,
+          params: { setting: 'quoteBaseFee' },
+          expectedEn: 'quoteBaseFee cannot be negative',
+          expectedEl: 'Η ρύθμιση quoteBaseFee δεν μπορεί να είναι αρνητική.',
+        },
+        {
+          code: 'SETTING_WHOLE_CENTS',
+          statusCode: 400,
+          params: { setting: 'quoteBaseFee' },
+          expectedEn: 'quoteBaseFee must be a whole number of cents',
+          expectedEl: 'Η ρύθμιση quoteBaseFee πρέπει να είναι ακέραια λεπτά του ευρώ.',
+        },
+        {
+          code: 'SETTING_WHOLE_NUMBER',
+          statusCode: 400,
+          params: { setting: 'reviewAnswerDays' },
+          expectedEn: 'reviewAnswerDays must be a whole number',
+          expectedEl: 'Η ρύθμιση reviewAnswerDays πρέπει να είναι ακέραιος αριθμός.',
+        },
+        {
+          code: 'SETTING_ZERO_REFUSED',
+          statusCode: 400,
+          params: { setting: 'quoteExpirationMinutes' },
+          expectedEn: 'quoteExpirationMinutes cannot be 0',
+          expectedEl: 'Η ρύθμιση quoteExpirationMinutes δεν μπορεί να είναι 0.',
+        },
+        {
+          code: 'SETTING_MIN',
+          statusCode: 400,
+          params: { setting: 'reviewAnswerDays', min: 1 },
+          expectedEn: 'reviewAnswerDays must be 1 or more',
+          expectedEl: 'Η ρύθμιση reviewAnswerDays πρέπει να είναι 1 ή περισσότερο.',
+        },
+        {
+          code: 'SETTING_MIN_OR_OFF',
+          statusCode: 400,
+          params: { setting: 'positionMaxAgeMinutes', min: 5 },
+          expectedEn: 'positionMaxAgeMinutes must be 5 or more, or 0 to switch it off',
+          expectedEl: 'Η ρύθμιση positionMaxAgeMinutes πρέπει να είναι 5 ή περισσότερο, ή 0 για απενεργοποίηση.',
+        },
+        {
+          code: 'SETTING_MAX',
+          statusCode: 400,
+          params: { setting: 'reviewAnswerDays', max: 14 },
+          expectedEn: 'reviewAnswerDays must be 14 or less',
+          expectedEl: 'Η ρύθμιση reviewAnswerDays πρέπει να είναι 14 ή λιγότερο.',
+        },
+      ]
+
+      it.each(cases)(
+        'words $code in both English and Greek and fills its params instead of returning raw message',
+        ({ code, statusCode, params, expectedEn, expectedEl }) => {
+          const err: ServerError = {
+            statusCode,
+            code,
+            ...(params ? { params } : {}),
+            message: rawMessage,
+          }
+
+          const textEn = serverErrorText(i18nEn, err)
+          expect(textEn).toBe(expectedEn)
+          expect(textEn).not.toBe(rawMessage)
+          expect(textEn).not.toContain('{{')
+
+          const textEl = serverErrorText(i18nEl, err)
+          expect(textEl).toBe(expectedEl)
+          expect(textEl).not.toBe(rawMessage)
+          expect(textEl).not.toContain('{{')
+        }
+      )
+
+      it('fills a numeric 0 param without dropping it as falsy', () => {
+        const err: ServerError = {
+          statusCode: 400,
+          code: 'SETTING_MIN',
+          params: { setting: 'feePercentageAmount', min: 0 },
+          message: rawMessage,
+        }
+
+        expect(serverErrorText(i18nEn, err)).toBe('feePercentageAmount must be 0 or more')
+        expect(serverErrorText(i18nEl, err)).toBe('Η ρύθμιση feePercentageAmount πρέπει να είναι 0 ή περισσότερο.')
+      })
+
+      it('words SETTING_MAX and QUOTE_NO_COURIER even when the error carries no message field', () => {
+        expect(
+          serverErrorText(i18nEl, {
+            statusCode: 400,
+            code: 'SETTING_MAX',
+            params: { setting: 'reviewAnswerDays', max: 14 },
+          })
+        ).toBe('Η ρύθμιση reviewAnswerDays πρέπει να είναι 14 ή λιγότερο.')
+
+        expect(
+          serverErrorText(i18nEl, {
+            statusCode: 503,
+            code: 'QUOTE_NO_COURIER',
+          })
+        ).toBe('Δεν υπάρχει διαθέσιμος διανομέας αυτή τη στιγμή.')
+      })
+
+      it('returns undefined when a SETTING_MAX refusal has no statusCode (dropped connection)', () => {
+        expect(
+          serverErrorText(i18nEl, {
+            code: 'SETTING_MAX',
+            params: { setting: 'reviewAnswerDays', max: 14 },
+            message: 'reviewAnswerDays must be 14 or less',
+          })
+        ).toBeUndefined()
+      })
+    })
   })
 
   describe('renderServerText and interpolation formatting', () => {
+    it('renders server.chat.REPORT_LINE in English and Greek with the translated issue reason (row 251)', () => {
+      expect(hasServerText(i18nEn, 'server.chat.REPORT_LINE')).toBe(true)
+
+      expect(renderServerText(i18nEn, 'server.chat.REPORT_LINE', { reason: 'OTHER' })).toBe('Reported: Other')
+      expect(renderServerText(i18nEl, 'server.chat.REPORT_LINE', { reason: 'OTHER' })).toBe('Αναφορά: Άλλο')
+
+      expect(renderServerText(i18nEn, 'server.chat.REPORT_LINE', { reason: 'WRONG_ADDRESS' })).toBe(
+        'Reported: Wrong address'
+      )
+      expect(renderServerText(i18nEl, 'server.chat.REPORT_LINE', { reason: 'WRONG_ADDRESS' })).toBe(
+        'Αναφορά: Λάθος διεύθυνση'
+      )
+    })
     it('formats ISO time with clock format into Athens time HH:mm', () => {
       // 2026-11-20 10:00 UTC = 12:00 in Athens
       const text = renderServerText(i18nEn, 'server.event.FOOD_READY', { at: '2026-11-20T10:00:00Z' })
