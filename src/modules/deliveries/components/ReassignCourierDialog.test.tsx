@@ -1,4 +1,5 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { I18nextProvider } from 'react-i18next'
 import {
   ReassignCourierDialog,
   canReassignDelivery,
@@ -6,6 +7,7 @@ import {
 import { Toaster } from '../../../admin-web-components'
 import type { DeliveryAdminDto } from '../../../backend-admin-sdk'
 import { EnumDeliveryStatus } from '../../../shared-types'
+import { createI18n } from '../../../i18n/createI18n'
 import { useReassignDeliveryMutation } from '../../../api/deliveriesApi'
 import { useGetAllCouriersQuery } from '../../../api/couriersApi'
 import { useGetInstanceConfigQuery } from '../../../api/configApi'
@@ -44,12 +46,17 @@ jest.mock('@radix-ui/react-select', () => {
     Portal: ({ children }: any) => <div>{children}</div>,
     Content: ({ children }: any) => <div>{children}</div>,
     Viewport: ({ children }: any) => <div>{children}</div>,
-    Item: ({ children, value, ...props }: any) => {
+    Item: ({ children, value, disabled, ...props }: any) => {
       const { onValueChange } = React.useContext(SelectContext)
       return (
         <div
           role="option"
-          onClick={() => onValueChange && onValueChange(value)}
+          // Mirror real Radix SelectPrimitive.Item: mark disabled options and ignore clicks on them.
+          aria-disabled={disabled ? 'true' : undefined}
+          data-disabled={disabled ? '' : undefined}
+          onClick={() => {
+            if (!disabled && onValueChange) onValueChange(value)
+          }}
           {...props}
         >
           {children}
@@ -581,6 +588,351 @@ describe('ReassignCourierDialog component', () => {
       fireEvent.click(screen.getByText(/Yannis Dimitriou/))
       const submitButtonB = screen.getByRole('button', { name: /reassign rider/i })
       expect(submitButtonB).not.toHaveAttribute('aria-describedby')
+    })
+  })
+
+  // Row 219: the Reassign picker shows each rider's status, lists riders who can take the job
+  // first (Online, then Last Call, then Offline), blocks Offline riders, keeps deactivated riders
+  // out, and shows Greek server refusal sentences for 409 RIDER_OFFLINE and COURIER_IN_SOS.
+  describe('rider status, ordering, offline blocking, and server refusals (row 219)', () => {
+    // Helper: return only the options from the first Select (the rider picker, not payout policy).
+    const getRiderOptions = () => {
+      const riderSelectRoot = screen.getAllByTestId('radix-select-root')[0]
+      return within(riderSelectRoot).getAllByRole('option')
+    }
+
+    it('shows each rider status in English (Online, Last Call, Offline)', async () => {
+      mockUseGetAllCouriersQuery.mockReturnValue({
+        data: [
+          { id: 'c1', firstName: 'Nikos', lastName: 'Papadopoulos', phoneNumber: '+306911111111', status: 'ONLINE' },
+          { id: 'c2', firstName: 'Eleni', lastName: 'Georgiou', phoneNumber: '+306922222222', status: 'ONLINE' },
+          { id: 'c3', firstName: 'Yannis', lastName: 'Dimitriou', phoneNumber: '+306933333333', status: 'LAST_CALL' },
+          // Edge case: no phone number should still show the status without a dangling separator.
+          { id: 'c4', firstName: 'Kostas', lastName: 'Petrou', phoneNumber: null, status: 'OFFLINE' },
+        ],
+        isLoading: false,
+      })
+
+      render(<ReassignCourierDialog delivery={sampleDelivery} />)
+      fireEvent.click(screen.getByRole('button', { name: /reassign rider/i }))
+      expect(await screen.findByText(/reassign delivery/i)).toBeInTheDocument()
+
+      const texts = getRiderOptions().map((el) => el.textContent ?? '')
+      expect(texts).toEqual([
+        'Eleni Georgiou · +306922222222 · Online',
+        'Yannis Dimitriou · +306933333333 · Last Call',
+        'Kostas Petrou · Offline',
+      ])
+    })
+
+    it('shows each rider status in Greek (Σε σύνδεση, Τελευταία παραγγελία, Εκτός σύνδεσης)', async () => {
+      mockUseGetAllCouriersQuery.mockReturnValue({
+        data: [
+          { id: 'c1', firstName: 'Nikos', lastName: 'Papadopoulos', phoneNumber: '+306911111111', status: 'ONLINE' },
+          { id: 'c2', firstName: 'Eleni', lastName: 'Georgiou', phoneNumber: '+306922222222', status: 'ONLINE' },
+          { id: 'c3', firstName: 'Yannis', lastName: 'Dimitriou', phoneNumber: '+306933333333', status: 'LAST_CALL' },
+          { id: 'c4', firstName: 'Kostas', lastName: 'Petrou', phoneNumber: null, status: 'OFFLINE' },
+        ],
+        isLoading: false,
+      })
+
+      // Wrap in I18nextProvider with a Greek instance so labels render in Greek (jest.setup.js uses en).
+      render(
+        <I18nextProvider i18n={createI18n('el')}>
+          <ReassignCourierDialog delivery={sampleDelivery} />
+        </I18nextProvider>
+      )
+      fireEvent.click(screen.getByRole('button', { name: 'Αλλαγή διανομέα' }))
+      expect(await screen.findByRole('dialog')).toBeInTheDocument()
+
+      const texts = getRiderOptions().map((el) => el.textContent ?? '')
+      expect(texts).toEqual([
+        'Eleni Georgiou · +306922222222 · Σε σύνδεση',
+        'Yannis Dimitriou · +306933333333 · Τελευταία παραγγελία',
+        'Kostas Petrou · Εκτός σύνδεσης',
+      ])
+    })
+
+    it('falls back to the raw status value and sorts it after Offline for an unknown future status', async () => {
+      mockUseGetAllCouriersQuery.mockReturnValue({
+        data: [
+          { id: 'c1', firstName: 'Nikos', lastName: 'Papadopoulos', status: 'ONLINE' },
+          { id: 'c-unk', firstName: 'Spyros', lastName: 'Unknown', status: 'ON_BREAK' },
+          { id: 'c-off', firstName: 'Kostas', lastName: 'Offline', status: 'OFFLINE' },
+          { id: 'c-on', firstName: 'Eleni', lastName: 'Online', status: 'ONLINE' },
+        ],
+        isLoading: false,
+      })
+
+      render(<ReassignCourierDialog delivery={sampleDelivery} />)
+      fireEvent.click(screen.getByRole('button', { name: /reassign rider/i }))
+      expect(await screen.findByText(/reassign delivery/i)).toBeInTheDocument()
+
+      const texts = getRiderOptions().map((el) => el.textContent ?? '')
+      expect(texts).toEqual([
+        'Eleni Online · Online',
+        'Kostas Offline · Offline',
+        'Spyros Unknown · ON_BREAK',
+      ])
+    })
+
+    it('orders riders Online, then Last Call, then Offline while keeping original order within each group', async () => {
+      // Deliberately scrambled input with two riders in each status to prove both grouping and tie order.
+      mockUseGetAllCouriersQuery.mockReturnValue({
+        data: [
+          { id: 'c1', firstName: 'Nikos', lastName: 'Current', status: 'ONLINE' },
+          { id: 'off1', firstName: 'Offline', lastName: 'First', status: 'OFFLINE' },
+          { id: 'lc1', firstName: 'LastCall', lastName: 'First', status: 'LAST_CALL' },
+          { id: 'on1', firstName: 'Online', lastName: 'First', status: 'ONLINE' },
+          { id: 'off2', firstName: 'Offline', lastName: 'Second', status: 'OFFLINE' },
+          { id: 'on2', firstName: 'Online', lastName: 'Second', status: 'ONLINE' },
+          { id: 'lc2', firstName: 'LastCall', lastName: 'Second', status: 'LAST_CALL' },
+        ],
+        isLoading: false,
+      })
+
+      render(<ReassignCourierDialog delivery={sampleDelivery} />)
+      fireEvent.click(screen.getByRole('button', { name: /reassign rider/i }))
+      expect(await screen.findByText(/reassign delivery/i)).toBeInTheDocument()
+
+      const texts = getRiderOptions().map((el) => el.textContent ?? '')
+      expect(texts).toEqual([
+        'Online First · Online',
+        'Online Second · Online',
+        'LastCall First · Last Call',
+        'LastCall Second · Last Call',
+        'Offline First · Offline',
+        'Offline Second · Offline',
+      ])
+    })
+
+    it('disables Offline riders so they cannot be chosen or submitted, while Online riders can', async () => {
+      mockReassignDeliveryMutation.mockReturnValue({
+        unwrap: () => Promise.resolve({ ...sampleDelivery, courierId: 'c-on' }),
+      })
+      mockUseGetAllCouriersQuery.mockReturnValue({
+        data: [
+          { id: 'c1', firstName: 'Nikos', lastName: 'Current', status: 'ONLINE' },
+          { id: 'c-off', firstName: 'Kostas', lastName: 'Offline', status: 'OFFLINE' },
+          { id: 'c-on', firstName: 'Eleni', lastName: 'Online', status: 'ONLINE' },
+          { id: 'c-lc', firstName: 'Yannis', lastName: 'LastCall', status: 'LAST_CALL' },
+        ],
+        isLoading: false,
+      })
+
+      render(<ReassignCourierDialog delivery={sampleDelivery} />)
+      fireEvent.click(screen.getByRole('button', { name: /reassign rider/i }))
+      expect(await screen.findByText(/reassign delivery/i)).toBeInTheDocument()
+
+      const [onlineOption, lastCallOption, offlineOption] = getRiderOptions()
+      expect(onlineOption).not.toHaveAttribute('aria-disabled', 'true')
+      expect(onlineOption).not.toHaveAttribute('data-disabled')
+      expect(lastCallOption).not.toHaveAttribute('aria-disabled', 'true')
+      expect(lastCallOption).not.toHaveAttribute('data-disabled')
+      expect(offlineOption).toHaveAttribute('aria-disabled', 'true')
+      expect(offlineOption).toHaveAttribute('data-disabled', '')
+
+      // Clicking the Offline rider must not select them or unlock submit.
+      fireEvent.click(offlineOption)
+      const submitButton = within(screen.getByRole('dialog')).getByRole('button', { name: /reassign rider/i })
+      expect(submitButton).toBeDisabled()
+      fireEvent.click(submitButton)
+      expect(mockReassignDeliveryMutation).not.toHaveBeenCalled()
+
+      // Choosing the Online rider enables submit and sends their id.
+      fireEvent.click(onlineOption)
+      expect(submitButton).not.toBeDisabled()
+      fireEvent.click(submitButton)
+
+      await waitFor(() => {
+        expect(mockReassignDeliveryMutation).toHaveBeenCalledTimes(1)
+        expect(mockReassignDeliveryMutation).toHaveBeenCalledWith({
+          deliveryId: 'd1',
+          courierId: 'c-on',
+          payoutPolicy: 'HALF',
+          message: undefined,
+          confirmOverCapacity: false,
+        })
+      })
+    })
+
+    it('allows choosing and submitting a Last Call rider, and clicking an Offline rider afterward does not overwrite the choice', async () => {
+      mockReassignDeliveryMutation.mockReturnValue({
+        unwrap: () => Promise.resolve({ ...sampleDelivery, courierId: 'c-lc' }),
+      })
+      mockUseGetAllCouriersQuery.mockReturnValue({
+        data: [
+          { id: 'c1', firstName: 'Nikos', lastName: 'Current', status: 'ONLINE' },
+          { id: 'c-lc', firstName: 'Yannis', lastName: 'LastCall', status: 'LAST_CALL' },
+          { id: 'c-off', firstName: 'Kostas', lastName: 'Offline', status: 'OFFLINE' },
+        ],
+        isLoading: false,
+      })
+
+      render(<ReassignCourierDialog delivery={sampleDelivery} />)
+      fireEvent.click(screen.getByRole('button', { name: /reassign rider/i }))
+      expect(await screen.findByText(/reassign delivery/i)).toBeInTheDocument()
+
+      const [lastCallOption, offlineOption] = getRiderOptions()
+      fireEvent.click(lastCallOption)
+      // Clicking a disabled Offline rider after choosing Last Call must not replace the chosen rider.
+      fireEvent.click(offlineOption)
+
+      const submitButton = within(screen.getByRole('dialog')).getByRole('button', { name: /reassign rider/i })
+      expect(submitButton).not.toBeDisabled()
+      fireEvent.click(submitButton)
+
+      await waitFor(() => {
+        expect(mockReassignDeliveryMutation).toHaveBeenCalledTimes(1)
+        expect(mockReassignDeliveryMutation).toHaveBeenCalledWith({
+          deliveryId: 'd1',
+          courierId: 'c-lc',
+          payoutPolicy: 'HALF',
+          message: undefined,
+          confirmOverCapacity: false,
+        })
+      })
+    })
+
+    it('keeps deactivated riders out of the list even when their status is Online or Last Call', async () => {
+      mockUseGetAllCouriersQuery.mockReturnValue({
+        data: [
+          { id: 'c1', firstName: 'Nikos', lastName: 'Current', status: 'ONLINE', deactivatedAt: null },
+          { id: 'c-deact-on', firstName: 'Dimitris', lastName: 'DeactOnline', status: 'ONLINE', deactivatedAt: new Date('2026-12-01T10:00:00Z') },
+          { id: 'c-deact-lc', firstName: 'Maria', lastName: 'DeactLastCall', status: 'LAST_CALL', deactivatedAt: new Date('2026-12-01T10:00:00Z') },
+          { id: 'c-deact-off', firstName: 'Petros', lastName: 'DeactOffline', status: 'OFFLINE', deactivatedAt: new Date('2026-12-01T10:00:00Z') },
+          { id: 'c-active-off', firstName: 'Kostas', lastName: 'ActiveOffline', status: 'OFFLINE', deactivatedAt: null },
+          { id: 'c-active-on', firstName: 'Eleni', lastName: 'ActiveOnline', status: 'ONLINE', deactivatedAt: null },
+        ],
+        isLoading: false,
+      })
+
+      render(<ReassignCourierDialog delivery={sampleDelivery} />)
+      fireEvent.click(screen.getByRole('button', { name: /reassign rider/i }))
+      expect(await screen.findByText(/reassign delivery/i)).toBeInTheDocument()
+
+      const texts = getRiderOptions().map((el) => el.textContent ?? '')
+      expect(texts).toEqual([
+        'Eleni ActiveOnline · Online',
+        'Kostas ActiveOffline · Offline',
+      ])
+      expect(screen.queryByText(/DeactOnline/)).toBeNull()
+      expect(screen.queryByText(/DeactLastCall/)).toBeNull()
+      expect(screen.queryByText(/DeactOffline/)).toBeNull()
+    })
+
+    it('shows the Greek sentence when the server refuses with 409 RIDER_OFFLINE', async () => {
+      const englishServerMessage = 'This rider is Offline, so they cannot be given a job.'
+      mockUseGetAllCouriersQuery.mockReturnValue({
+        data: [
+          { id: 'c1', firstName: 'Nikos', lastName: 'Current', status: 'ONLINE' },
+          { id: 'c2', firstName: 'Eleni', lastName: 'Georgiou', status: 'ONLINE' },
+        ],
+        isLoading: false,
+      })
+      // Race case: rider was Online when the dialog opened, then went Offline before submit.
+      mockReassignDeliveryMutation.mockReturnValue({
+        unwrap: () =>
+          Promise.reject({
+            statusCode: 409,
+            code: 'RIDER_OFFLINE',
+            message: englishServerMessage,
+          }),
+      })
+
+      render(
+        <I18nextProvider i18n={createI18n('el')}>
+          <Toaster />
+          <ReassignCourierDialog delivery={sampleDelivery} />
+        </I18nextProvider>
+      )
+      fireEvent.click(screen.getByRole('button', { name: 'Αλλαγή διανομέα' }))
+      const dialog = await screen.findByRole('dialog')
+
+      fireEvent.click(getRiderOptions()[0])
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Αλλαγή διανομέα' }))
+
+      expect(
+        await screen.findByText('Ο διανομέας είναι εκτός σύνδεσης, οπότε δεν μπορεί να πάρει δουλειά.')
+      ).toBeInTheDocument()
+      expect(screen.queryByText(englishServerMessage)).toBeNull()
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+      expect(screen.queryByRole('alert')).toBeNull()
+    })
+
+    it('shows the Greek sentence when the server refuses with 409 COURIER_IN_SOS', async () => {
+      const englishServerMessage = 'This rider has an active SOS and cannot be given a delivery until it ends.'
+      mockUseGetAllCouriersQuery.mockReturnValue({
+        data: [
+          { id: 'c1', firstName: 'Nikos', lastName: 'Current', status: 'ONLINE' },
+          { id: 'c2', firstName: 'Eleni', lastName: 'Georgiou', status: 'ONLINE' },
+        ],
+        isLoading: false,
+      })
+      mockReassignDeliveryMutation.mockReturnValue({
+        unwrap: () =>
+          Promise.reject({
+            statusCode: 409,
+            code: 'COURIER_IN_SOS',
+            message: englishServerMessage,
+          }),
+      })
+
+      render(
+        <I18nextProvider i18n={createI18n('el')}>
+          <Toaster />
+          <ReassignCourierDialog delivery={sampleDelivery} />
+        </I18nextProvider>
+      )
+      fireEvent.click(screen.getByRole('button', { name: 'Αλλαγή διανομέα' }))
+      const dialog = await screen.findByRole('dialog')
+
+      fireEvent.click(getRiderOptions()[0])
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Αλλαγή διανομέα' }))
+
+      expect(
+        await screen.findByText('Ο διανομέας έχει ενεργό SOS και δεν μπορεί να πάρει παραγγελία μέχρι να λήξει.')
+      ).toBeInTheDocument()
+      expect(screen.queryByText(englishServerMessage)).toBeNull()
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+      expect(screen.queryByRole('alert')).toBeNull()
+    })
+
+    it('resolves 409 RIDER_OFFLINE from English server resources instead of the raw fallback message', async () => {
+      mockUseGetAllCouriersQuery.mockReturnValue({
+        data: [
+          { id: 'c1', firstName: 'Nikos', lastName: 'Current', status: 'ONLINE' },
+          { id: 'c2', firstName: 'Eleni', lastName: 'Georgiou', status: 'ONLINE' },
+        ],
+        isLoading: false,
+      })
+      mockReassignDeliveryMutation.mockReturnValue({
+        unwrap: () =>
+          Promise.reject({
+            statusCode: 409,
+            code: 'RIDER_OFFLINE',
+            message: 'Raw fallback that must not win over the code translation',
+          }),
+      })
+
+      render(
+        <>
+          <Toaster />
+          <ReassignCourierDialog delivery={sampleDelivery} />
+        </>
+      )
+      fireEvent.click(screen.getByRole('button', { name: /reassign rider/i }))
+      const dialog = await screen.findByRole('dialog')
+
+      fireEvent.click(getRiderOptions()[0])
+      fireEvent.click(within(dialog).getByRole('button', { name: /reassign rider/i }))
+
+      expect(
+        await screen.findByText('This rider is Offline, so they cannot be given a job.')
+      ).toBeInTheDocument()
+      expect(
+        screen.queryByText('Raw fallback that must not win over the code translation')
+      ).toBeNull()
     })
   })
 })
