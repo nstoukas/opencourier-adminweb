@@ -1,5 +1,7 @@
 import { useAssignDeliveryToCourierMutation } from '@/api/deliveriesApi'
 import { useGetAllCouriersQuery } from '@/api/couriersApi'
+import { enumLabel } from '@/i18n/enumLabel'
+import { canBeGivenWork, ridersForAssignment } from '../utils/ridersForAssignment'
 import {
   Button,
   Dialog,
@@ -54,8 +56,11 @@ export function AssignCourierCell({ delivery }: { delivery: AssignableDelivery }
   // errorText: the server's refusal in the reader's language, else our own sentence.
   const { errorText } = useServerText()
   const [assignCourier, { isLoading }] = useAssignDeliveryToCourierMutation()
-  const { data: couriers = [], isLoading: couriersLoading } = useGetAllCouriersQuery(undefined, {
+  // Row 219: read afresh each time the dialog opens, so each rider's status is the current one; the picker stays
+  // locked until the fresh list lands.
+  const { data: couriers = [], isFetching: couriersLoading } = useGetAllCouriersQuery(undefined, {
     skip: !open,
+    refetchOnMountOrArgChange: true,
   })
 
   const canAssign = isDeliveryAwaitingCourierAssignment(delivery)
@@ -142,11 +147,13 @@ export function AssignCourierCell({ delivery }: { delivery: AssignableDelivery }
                 <SelectValue placeholder={couriersLoading ? t('common.loading') : t('deliveries.assign.selectCourier')} />
               </SelectTrigger>
               <SelectContent>
-                {/* Spec 0051 (cross check 14, row 108 review): a deactivated rider is never offered as a choice. */}
-                {couriers.filter((c) => !c.deactivatedAt).map((c) => (
-                  <SelectItem key={c.id} value={c.id}>
+                {/* Spec 0051: a deactivated rider is never offered as a choice. Row 219: riders who can take the job
+                    first, each with their status; an Offline rider would never see the job, so cannot be picked. */}
+                {ridersForAssignment(couriers).map((c) => (
+                  <SelectItem key={c.id} value={c.id} disabled={!canBeGivenWork(c)}>
                     {c.firstName} {c.lastName}
                     {c.phoneNumber ? ` · ${c.phoneNumber}` : ''}
+                    {` · ${enumLabel(t, 'courierStatus', c.status)}`}
                   </SelectItem>
                 ))}
               </SelectContent>
