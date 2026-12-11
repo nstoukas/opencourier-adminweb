@@ -1,9 +1,12 @@
 import React from 'react'
 import { render, screen, fireEvent, within, waitFor } from '@testing-library/react'
+import { I18nextProvider } from 'react-i18next'
+import { createI18n } from '@/i18n/createI18n'
+import { formatDateTime } from '@/i18n/format'
 import { CourierDetails } from './CourierDetails'
 import ViewCourierPage from '@/pages/couriers/[courierId]'
 import { EnumCourierStatus, EnumDeliveryStatus } from '@/shared-types'
-import type { CourierAdminDto, DeliveryAdminDto } from '@/backend-admin-sdk'
+import { CourierAdminDtoFromJSON, type CourierAdminDto, type DeliveryAdminDto } from '@/backend-admin-sdk'
 
 // Mock DefaultLayout to isolate the page
 jest.mock('../../components/layouts/DefaultLayout', () => ({
@@ -47,8 +50,12 @@ jest.mock('../../api/couriersApi', () => ({
 }))
 
 const mockUseGetDeliveriesQuery = jest.fn()
+const mockLoadDelivery = jest.fn()
+const mockWithdrawOffer = jest.fn()
 jest.mock('../../api/deliveriesApi', () => ({
   useGetDeliveriesQuery: (args: any, options: any) => mockUseGetDeliveriesQuery(args, options),
+  useLazyGetDeliveryQuery: () => [mockLoadDelivery, { isFetching: false }],
+  useWithdrawOfferMutation: () => [mockWithdrawOffer, { isLoading: false }],
 }))
 
 jest.mock('../../api/chatApi', () => ({
@@ -862,6 +869,268 @@ describe('Courier details page (CourierDetails) (spec 0012, AC-2 to AC-6)', () =
         { id: 'courier-router-id' },
         { skip: false, pollingInterval: 30000 }
       )
+    })
+  })
+
+  describe('Spec 0069 (AC-5): Open offers under Right now', () => {
+    const fixedNowMs = new Date('2026-12-12T10:00:00.000Z').getTime()
+
+    afterEach(() => {
+      jest.restoreAllMocks()
+    })
+
+    it('lists open offers instead of "Not carrying a delivery", showing minutes under a day, date over a day, and no time when offeredAt is null (EN and EL)', () => {
+      jest.spyOn(Date, 'now').mockReturnValue(fixedNowMs)
+      const twelveMinAgo = new Date(fixedNowMs - 12 * 60_000).toISOString()
+      const eightDaysAgo = new Date(fixedNowMs - 8 * 24 * 60 * 60_000).toISOString()
+
+      const courierWithOffers = {
+        ...baseCourier,
+        openOffers: [
+          {
+            deliveryId: 'del-old-8days-111111',
+            orderReference: 'ORD-OLD',
+            restaurantName: 'Souvlaki Bar',
+            offeredAt: eightDaysAgo,
+            inStack: false,
+          },
+          {
+            deliveryId: 'del-recent-12m-222222',
+            orderReference: null,
+            restaurantName: 'Pizza Mia',
+            offeredAt: twelveMinAgo,
+            inStack: true,
+          },
+          {
+            deliveryId: 'del-deadline-333333',
+            orderReference: 'ORD-TIMED',
+            restaurantName: 'Bakery',
+            offeredAt: null, // Review ruling: offer with running deadline sends no time (value 5)
+            inStack: false,
+          },
+        ],
+      }
+
+      mockUseGetCourierQuery.mockReturnValue({
+        currentData: courierWithOffers,
+        isLoading: false,
+        isError: false,
+      })
+      activeDeliveriesResult = { data: { data: [] }, isLoading: false, isError: false }
+
+      // 1. English
+      const { unmount } = render(<CourierDetails courierId="c1" />)
+      const nowCard = screen.getByText('Right now').closest('.rounded-lg') as HTMLElement
+
+      // Must NOT say "Not carrying a delivery" while open offers exist.
+      expect(within(nowCard).queryByText('Not carrying a delivery')).toBeNull()
+
+      const offerRows = within(nowCard).getAllByTestId('open-offer')
+      expect(offerRows).toHaveLength(3)
+
+      // 8-day-old offer: shows order reference link, restaurant, date (not raw minutes), and Withdraw offer.
+      const row0 = offerRows[0] as HTMLElement
+      expect(row0).toHaveTextContent('Open offer')
+      const link0 = within(row0).getByRole('link', { name: '#ORD-OLD' })
+      expect(link0).toHaveAttribute('href', '/deliveries/del-old-8days-111111')
+      expect(row0).toHaveTextContent('Souvlaki Bar')
+      expect(row0).toHaveTextContent(`offered ${formatDateTime(eightDaysAgo, 'en')}`)
+      expect(row0).not.toHaveTextContent('11520 min')
+      expect(within(row0).getByRole('button', { name: 'Withdraw offer' })).toBeInTheDocument()
+
+      // 12-minute-old offer with null orderReference: falls back to last 6 chars of deliveryId and shows minutes.
+      const row1 = offerRows[1] as HTMLElement
+      const link1 = within(row1).getByRole('link', { name: '222222' })
+      expect(link1).toHaveAttribute('href', '/deliveries/del-recent-12m-222222')
+      expect(row1).toHaveTextContent('Pizza Mia')
+      expect(row1).toHaveTextContent('offered 12 min ago')
+      expect(within(row1).getByRole('button', { name: 'Withdraw offer' })).toBeInTheDocument()
+
+      // Running-deadline offer (offeredAt: null): shows link, restaurant, Withdraw, and NO age/date.
+      const row2 = offerRows[2] as HTMLElement
+      expect(within(row2).getByRole('link', { name: '#ORD-TIMED' })).toHaveAttribute(
+        'href',
+        '/deliveries/del-deadline-333333'
+      )
+      expect(row2).toHaveTextContent('Bakery')
+      expect(row2).not.toHaveTextContent(/offered \d|min ago|NaN/i)
+      expect(within(row2).getByRole('button', { name: 'Withdraw offer' })).toBeInTheDocument()
+      unmount()
+
+      // 2. Greek
+      render(
+        <I18nextProvider i18n={createI18n('el')}>
+          <CourierDetails courierId="c1" />
+        </I18nextProvider>
+      )
+      const elRows = screen.getAllByTestId('open-offer')
+      expect(elRows[0]).toHaveTextContent('Ανοιχτή πρόταση')
+      expect(elRows[0]).toHaveTextContent(`προτάθηκε στις ${formatDateTime(eightDaysAgo, 'el')}`)
+      expect(elRows[1]).toHaveTextContent('προτάθηκε πριν από 12 λεπτά')
+    })
+
+    it('renders both active deliveries and open offers together without "Not carrying a delivery"', () => {
+      jest.spyOn(Date, 'now').mockReturnValue(fixedNowMs)
+      const activeDelivery: DeliveryAdminDto = {
+        id: 'del-active-444444',
+        orderReference: 'ORD-ACT',
+        status: EnumDeliveryStatus.PICKED_UP,
+        pickupBusinessName: 'Grill House',
+        dropoffName: 'Kostas',
+        createdAt: new Date('2026-12-12T09:30:00.000Z'),
+      } as any
+
+      activeDeliveriesResult = { data: { data: [activeDelivery] }, isLoading: false, isError: false }
+      mockUseGetCourierQuery.mockReturnValue({
+        currentData: {
+          ...baseCourier,
+          openOffers: [
+            {
+              deliveryId: 'del-addon-555555',
+              orderReference: 'ORD-ADD',
+              restaurantName: 'Cafe',
+              offeredAt: new Date(fixedNowMs - 5 * 60_000).toISOString(),
+              inStack: false,
+            },
+          ],
+        },
+        isLoading: false,
+        isError: false,
+      })
+
+      render(<CourierDetails courierId="c1" />)
+      const nowCard = screen.getByText('Right now').closest('.rounded-lg') as HTMLElement
+
+      expect(within(nowCard).queryByText('Not carrying a delivery')).toBeNull()
+      expect(within(nowCard).getByRole('link', { name: /ORD-ACT · 444444/ })).toBeInTheDocument()
+      expect(within(nowCard).getByRole('link', { name: '#ORD-ADD' })).toBeInTheDocument()
+    })
+
+    it('shows "Not carrying a delivery" only when both active deliveries and openOffers are empty', () => {
+      activeDeliveriesResult = { data: { data: [] }, isLoading: false, isError: false }
+      mockUseGetCourierQuery.mockReturnValue({
+        currentData: { ...baseCourier, openOffers: [] },
+        isLoading: false,
+        isError: false,
+      })
+
+      render(<CourierDetails courierId="c1" />)
+      expect(screen.getByText('Not carrying a delivery')).toBeInTheDocument()
+      expect(screen.queryByTestId('open-offer')).toBeNull()
+    })
+
+    it('Withdraw on an open offer opens WithdrawOfferDialog with deliveryId and expectedCourierId set to this rider', async () => {
+      jest.spyOn(Date, 'now').mockReturnValue(fixedNowMs)
+      mockUseGetCourierQuery.mockReturnValue({
+        currentData: {
+          ...baseCourier,
+          id: 'c1',
+          openOffers: [
+            {
+              deliveryId: 'del-offer-rider-page',
+              orderReference: 'ORD-77',
+              restaurantName: 'Taverna',
+              offeredAt: new Date(fixedNowMs - 20 * 60_000).toISOString(),
+              inStack: false,
+            },
+          ],
+        },
+        isLoading: false,
+        isError: false,
+      })
+
+      // 1. Happy path: loaded delivery's open offer is still to c1
+      mockLoadDelivery.mockReturnValueOnce({
+        unwrap: () =>
+          Promise.resolve({
+            id: 'del-offer-rider-page',
+            status: 'ASSIGNING_COURIER',
+            courierId: null,
+            matchedCourierId: 'c1',
+            offeredAt: new Date(fixedNowMs - 20 * 60_000),
+            offerGroupId: null,
+            offeredRiderHasJob: false,
+          } as unknown as DeliveryAdminDto),
+      })
+      mockWithdrawOffer.mockReturnValueOnce({
+        unwrap: () => Promise.resolve({ id: 'del-offer-rider-page', matchedCourierId: null, offeredAt: null }),
+      })
+
+      const { unmount } = render(<CourierDetails courierId="c1" />)
+      fireEvent.click(screen.getByRole('button', { name: 'Withdraw offer' }))
+
+      await waitFor(() => {
+        expect(mockLoadDelivery).toHaveBeenCalledWith({ id: 'del-offer-rider-page' })
+      })
+      const withdrawBtn = await screen.findByRole('button', { name: 'Withdraw' })
+      await waitFor(() => expect(withdrawBtn).toBeEnabled())
+
+      fireEvent.click(withdrawBtn)
+      await waitFor(() => {
+        expect(mockWithdrawOffer).toHaveBeenCalledWith({
+          deliveryId: 'del-offer-rider-page',
+          courierId: 'c1',
+          offeredAt: new Date(fixedNowMs - 20 * 60_000).toISOString(),
+        })
+      })
+      unmount()
+
+      // 2. Race path: offer moved to another rider before dialog loaded -> refused with offerChanged
+      mockLoadDelivery.mockReturnValueOnce({
+        unwrap: () =>
+          Promise.resolve({
+            id: 'del-offer-rider-page',
+            status: 'ASSIGNING_COURIER',
+            courierId: null,
+            matchedCourierId: 'c-other',
+            offeredAt: new Date(fixedNowMs - 5_000),
+            offerGroupId: null,
+            offeredRiderHasJob: false,
+          } as unknown as DeliveryAdminDto),
+      })
+
+      render(<CourierDetails courierId="c1" />)
+      fireEvent.click(screen.getByRole('button', { name: 'Withdraw offer' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'This offer is no longer open, or it went to another rider. Look at the order again.'
+      )
+      expect(screen.getByRole('button', { name: 'Withdraw' })).toBeDisabled()
+      expect(mockWithdrawOffer).toHaveBeenCalledTimes(1)
+    })
+
+    it('deserializes openOffers and hasJob in CourierAdminDtoFromJSON with safe defaults', () => {
+      const baseJson = {
+        id: 'c-dto-1',
+        firstName: 'Nikos',
+        lastName: 'Pappas',
+        status: 'ONLINE',
+        deliverySetting: 'AUTO_ACCEPT',
+        userId: 'u-1',
+        createdAt: '2026-07-15T10:00:00.000Z',
+      }
+
+      const withOffers = CourierAdminDtoFromJSON({
+        ...baseJson,
+        hasJob: true,
+        openOffers: [
+          {
+            deliveryId: 'd-1',
+            orderReference: 'REF-1',
+            restaurantName: 'Grill',
+            offeredAt: '2026-12-10T10:00:00.000Z',
+            inStack: false,
+          },
+        ],
+      })
+      expect(withOffers.hasJob).toBe(true)
+      expect(withOffers.openOffers).toHaveLength(1)
+      expect(withOffers.openOffers?.[0]?.deliveryId).toBe('d-1')
+
+      // Missing fields from older backend or list endpoint default cleanly
+      const withoutOffers = CourierAdminDtoFromJSON(baseJson)
+      expect(withoutOffers.hasJob).toBe(false)
+      expect(withoutOffers.openOffers).toEqual([])
     })
   })
 })

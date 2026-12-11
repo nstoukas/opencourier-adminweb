@@ -1,18 +1,29 @@
 import React from 'react'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { I18nextProvider } from 'react-i18next'
+import { createI18n } from '@/i18n/createI18n'
+import { formatDateTime } from '@/i18n/format'
 import { AttentionList } from './AttentionList'
-import type { DispatchAttentionRowDto } from '@/backend-admin-sdk'
+import type { DeliveryAdminDto, DispatchAttentionRowDto } from '@/backend-admin-sdk'
 import { DeliveryAdminDtoStatusEnum } from '@/backend-admin-sdk'
-import { useMarkDeliveryIssueHandledMutation } from '../../api/deliveriesApi'
+import {
+  useLazyGetDeliveryQuery,
+  useMarkDeliveryIssueHandledMutation,
+  useWithdrawOfferMutation,
+} from '../../api/deliveriesApi'
 import { useToast } from '../../admin-web-components'
 
 const mockMarkHandledUnwrap = jest.fn()
 const mockMarkHandled = jest.fn(() => ({ unwrap: mockMarkHandledUnwrap }))
 const mockToast = jest.fn()
+const mockLoadDelivery = jest.fn()
+const mockWithdrawOffer = jest.fn()
 
 jest.mock('../../api/deliveriesApi', () => ({
   useMarkDeliveryIssueHandledMutation: jest.fn(),
   useAssignDeliveryToCourierMutation: jest.fn(() => [jest.fn(), { isLoading: false }]),
+  useLazyGetDeliveryQuery: jest.fn(),
+  useWithdrawOfferMutation: jest.fn(),
 }))
 
 jest.mock('../../api/couriersApi', () => ({
@@ -33,6 +44,8 @@ jest.mock('../../admin-web-components', () => {
 })
 
 const mockUseMarkDeliveryIssueHandledMutation = useMarkDeliveryIssueHandledMutation as jest.Mock
+const mockUseLazyGetDeliveryQuery = useLazyGetDeliveryQuery as jest.Mock
+const mockUseWithdrawOfferMutation = useWithdrawOfferMutation as jest.Mock
 const mockUseToast = useToast as jest.Mock
 
 describe('AttentionList (spec 0034, AC-3 to AC-9)', () => {
@@ -42,6 +55,8 @@ describe('AttentionList (spec 0034, AC-3 to AC-9)', () => {
     jest.clearAllMocks()
     mockMarkHandledUnwrap.mockResolvedValue({})
     mockUseMarkDeliveryIssueHandledMutation.mockReturnValue([mockMarkHandled, { isLoading: false }])
+    mockUseLazyGetDeliveryQuery.mockReturnValue([mockLoadDelivery, { isFetching: false }])
+    mockUseWithdrawOfferMutation.mockReturnValue([mockWithdrawOffer, { isLoading: false }])
     mockUseToast.mockReturnValue({ toast: mockToast })
   })
 
@@ -964,6 +979,300 @@ describe('AttentionList (spec 0034, AC-3 to AC-9)', () => {
       expect(link).toBeInTheDocument()
       expect(link).toHaveAttribute('href', `/deliveries/${pairedDeliveryId}`)
       expect(link).toHaveAttribute('title', pairedDeliveryId)
+    })
+  })
+
+  describe('Stuck offers and Withdraw button (spec 0069, AC-2, AC-3)', () => {
+    const baseOfferRow: DispatchAttentionRowDto = {
+      id: 'r-offer-69',
+      kind: 'OFFER_UNANSWERED',
+      since: '2026-11-09T14:15:00.000Z', // 15 min before nowMs
+      deliveryId: 'del-stuck-1',
+      sosId: null,
+      issueId: null,
+      threadId: null,
+      status: DeliveryAdminDtoStatusEnum.AssigningCourier,
+      courierId: null,
+      offeredCourierId: 'c-offered-1',
+      offeredRiderHasJob: false,
+      stuck: false,
+      orderReference: 'STK1',
+      restaurantName: 'Souvlaki Bar',
+      riderName: 'Nikos',
+      customerLabel: 'Maria P.',
+      detail: 'Offered to Nikos, unanswered',
+      detailCode: 'OFFERED',
+      detailParams: { rider: 'Nikos' },
+      held: false,
+    }
+
+    it('renders Withdraw beside Assign on single, pair, and add-on OFFER_UNANSWERED rows, and never on other kinds (AC-3)', () => {
+      const rows: DispatchAttentionRowDto[] = [
+        { ...baseOfferRow, id: 'r-single', deliveryId: 'del-single' },
+        {
+          ...baseOfferRow,
+          id: 'r-pair',
+          deliveryId: 'del-pair',
+          stuck: true,
+          pairedDeliveryId: 'del-pair-other',
+          pairedOrderReference: 'P2',
+          detailCode: 'STUCK_OFFER_PAIR',
+          detailParams: { rider: 'Nikos', otherOrder: '#P2' },
+        },
+        {
+          ...baseOfferRow,
+          id: 'r-addon',
+          deliveryId: 'del-addon',
+          stuck: true,
+          addOn: true,
+          pairedDeliveryId: 'del-job',
+          pairedOrderReference: 'J1',
+          detailCode: 'STUCK_OFFER_ADD_ON',
+          detailParams: { rider: 'Nikos', job: '#J1' },
+        },
+        {
+          id: 'r-waiting',
+          kind: 'WAITING_FOR_RIDER',
+          since: '2026-11-09T14:20:00.000Z',
+          deliveryId: 'del-wait',
+          sosId: null,
+          issueId: null,
+          threadId: null,
+          status: DeliveryAdminDtoStatusEnum.AssigningCourier,
+          courierId: null,
+          orderReference: 'W1',
+          restaurantName: 'Grill',
+          riderName: null,
+          customerLabel: 'Kostas',
+          detail: 'Waiting for rider',
+          held: false,
+        },
+        {
+          id: 'r-sos',
+          kind: 'SOS',
+          since: '2026-11-09T14:25:00.000Z',
+          deliveryId: null,
+          sosId: 'sos-1',
+          issueId: null,
+          threadId: null,
+          status: null,
+          courierId: 'c-1',
+          orderReference: null,
+          restaurantName: null,
+          riderName: 'Giorgos',
+          customerLabel: null,
+          detail: 'SOS: Giorgos',
+          held: false,
+        },
+      ]
+
+      render(<AttentionList rows={rows} more={0} nowMs={nowMs} />)
+      const renderedRows = screen.getAllByTestId('attention-row')
+      expect(renderedRows).toHaveLength(5)
+
+      // Single, pair, and add-on OFFER_UNANSWERED rows all have Assign Courier and Withdraw offer.
+      for (const idx of [0, 1, 2]) {
+        const rowEl = renderedRows[idx] as HTMLElement
+        expect(within(rowEl).getByRole('button', { name: /Assign Courier/i })).toBeInTheDocument()
+        expect(within(rowEl).getByRole('button', { name: 'Withdraw offer' })).toBeInTheDocument()
+      }
+
+      // WAITING_FOR_RIDER and SOS rows do NOT have Withdraw offer.
+      expect(within(renderedRows[3] as HTMLElement).queryByRole('button', { name: 'Withdraw offer' })).toBeNull()
+      expect(within(renderedRows[4] as HTMLElement).queryByRole('button', { name: 'Withdraw offer' })).toBeNull()
+    })
+
+    it('passes offeredCourierId as expectedCourierId to WithdrawOfferDialog: allows matching offer and refuses if offer went to another rider (AC-3, review Major)', async () => {
+      // 1. Happy path: loaded delivery's open offer is still to row.offeredCourierId
+      mockLoadDelivery.mockReturnValueOnce({
+        unwrap: () =>
+          Promise.resolve({
+            id: 'del-stuck-1',
+            status: 'ASSIGNING_COURIER',
+            courierId: null,
+            matchedCourierId: 'c-offered-1',
+            offeredAt: new Date('2026-11-09T14:15:00.000Z'),
+            offerGroupId: 'og-1',
+            offeredRiderHasJob: false,
+          } as unknown as DeliveryAdminDto),
+      })
+      mockWithdrawOffer.mockReturnValueOnce({
+        unwrap: () => Promise.resolve({ id: 'del-stuck-1', matchedCourierId: null, offeredAt: null }),
+      })
+
+      const { unmount } = render(<AttentionList rows={[baseOfferRow]} more={0} nowMs={nowMs} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Withdraw offer' }))
+
+      await waitFor(() => {
+        expect(mockLoadDelivery).toHaveBeenCalledWith({ id: 'del-stuck-1' })
+      })
+      const withdrawBtn = await screen.findByRole('button', { name: 'Withdraw' })
+      await waitFor(() => expect(withdrawBtn).toBeEnabled())
+      // Pair note shown because loaded delivery has offerGroupId
+      expect(screen.getByRole('note')).toHaveTextContent(
+        'The other order of this offer stays offered to the rider alone.'
+      )
+
+      fireEvent.click(withdrawBtn)
+      await waitFor(() => {
+        expect(mockWithdrawOffer).toHaveBeenCalledWith({
+          deliveryId: 'del-stuck-1',
+          courierId: 'c-offered-1',
+          offeredAt: '2026-11-09T14:15:00.000Z',
+        })
+      })
+      unmount()
+
+      // 2. Failure / race path: loaded delivery is now offered to a DIFFERENT rider
+      mockLoadDelivery.mockReturnValueOnce({
+        unwrap: () =>
+          Promise.resolve({
+            id: 'del-stuck-1',
+            status: 'ASSIGNING_COURIER',
+            courierId: null,
+            matchedCourierId: 'c-different-rider',
+            offeredAt: new Date('2026-11-09T14:29:55.000Z'),
+            offerGroupId: null,
+            offeredRiderHasJob: false,
+          } as unknown as DeliveryAdminDto),
+      })
+
+      render(<AttentionList rows={[baseOfferRow]} more={0} nowMs={nowMs} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Withdraw offer' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'This offer is no longer open, or it went to another rider. Look at the order again.'
+      )
+      expect(screen.getByRole('button', { name: 'Withdraw' })).toBeDisabled()
+      expect(mockWithdrawOffer).toHaveBeenCalledTimes(1)
+    })
+
+    it('marks a stuck offer row red (bg-destructive, sr-only red, data-stuck="true") and keeps a non-stuck offer yellow (AC-2)', () => {
+      const stuckRow: DispatchAttentionRowDto = {
+        ...baseOfferRow,
+        id: 'r-stuck',
+        stuck: true,
+        detail: 'Stuck offer: Nikos has not answered',
+        detailCode: 'STUCK_OFFER',
+        detailParams: { rider: 'Nikos' },
+      }
+      const normalOfferRow: DispatchAttentionRowDto = {
+        ...baseOfferRow,
+        id: 'r-normal-offer',
+        stuck: false,
+      }
+
+      render(<AttentionList rows={[stuckRow, normalOfferRow]} more={0} nowMs={nowMs} />)
+      const renderedRows = screen.getAllByTestId('attention-row')
+      expect(renderedRows).toHaveLength(2)
+
+      // Stuck row is red with data-stuck="true"
+      const stuckEl = renderedRows[0] as HTMLElement
+      expect(stuckEl).toHaveAttribute('data-stuck', 'true')
+      const stuckDot = stuckEl.querySelector('span[aria-hidden="true"]')
+      expect(stuckDot).toHaveClass('bg-destructive')
+      expect(stuckDot).not.toHaveClass('bg-warning')
+      expect(stuckEl.querySelector('.sr-only')).toHaveTextContent('Nobody has taken this.')
+      expect(stuckEl).toHaveTextContent('Stuck offer: Nikos has not answered')
+
+      // Non-stuck OFFER_UNANSWERED row stays yellow with no data-stuck
+      const normalEl = renderedRows[1] as HTMLElement
+      expect(normalEl).not.toHaveAttribute('data-stuck')
+      const normalDot = normalEl.querySelector('span[aria-hidden="true"]')
+      expect(normalDot).toHaveClass('bg-warning')
+      expect(normalDot).not.toHaveClass('bg-destructive')
+      expect(normalEl.querySelector('.sr-only')).toHaveTextContent('Running.')
+    })
+
+    it('renders stuck row headlines in Greek using STUCK_OFFER, STUCK_OFFER_PAIR, and STUCK_OFFER_ADD_ON codes (AC-2, AC-7)', () => {
+      const rows: DispatchAttentionRowDto[] = [
+        {
+          ...baseOfferRow,
+          id: 'r-el-1',
+          stuck: true,
+          detailCode: 'STUCK_OFFER',
+          detailParams: { rider: 'Νίκος' },
+        },
+        {
+          ...baseOfferRow,
+          id: 'r-el-2',
+          stuck: true,
+          detailCode: 'STUCK_OFFER_PAIR',
+          detailParams: { rider: 'Νίκος', otherOrder: '#ORD2' },
+        },
+        {
+          ...baseOfferRow,
+          id: 'r-el-3',
+          stuck: true,
+          detailCode: 'STUCK_OFFER_ADD_ON',
+          detailParams: { rider: 'Νίκος', job: '#JOB1' },
+        },
+      ]
+
+      render(
+        <I18nextProvider i18n={createI18n('el')}>
+          <AttentionList rows={rows} more={0} nowMs={nowMs} />
+        </I18nextProvider>
+      )
+
+      const renderedRows = screen.getAllByTestId('attention-row')
+      expect(renderedRows[0]).toHaveTextContent('Κολλημένη πρόταση: Νίκος, χωρίς απάντηση')
+      expect(renderedRows[0]?.querySelector('.sr-only')).toHaveTextContent('Δεν το έχει αναλάβει κανείς.')
+      expect(renderedRows[1]).toHaveTextContent('Κολλημένη πρόταση: Νίκος, μαζί με την παραγγελία #ORD2, χωρίς απάντηση')
+      expect(renderedRows[2]).toHaveTextContent('Κολλημένη πρόταση: Νίκος, μία ακόμα παραγγελία με την παραγγελία #JOB1, χωρίς απάντηση')
+    })
+
+    it('shows minutes on a stuck row under 24 hours and "since <date>" (EN / EL) when 24 hours or older (AC-2)', () => {
+      // 1. Stuck row 23h59m (1439 min) ago -> still shows minutes
+      const almostDaySince = new Date(nowMs - 1439 * 60_000).toISOString()
+      const almostDayRow: DispatchAttentionRowDto = {
+        ...baseOfferRow,
+        id: 'r-stuck-under-day',
+        stuck: true,
+        since: almostDaySince,
+      }
+
+      // 2. Stuck row 8 days ago -> shows "· since <formatted date>", NOT raw minutes
+      const eightDaysSince = new Date(nowMs - 8 * 24 * 60 * 60_000).toISOString()
+      const eightDaysRow: DispatchAttentionRowDto = {
+        ...baseOfferRow,
+        id: 'r-stuck-8-days',
+        stuck: true,
+        since: eightDaysSince,
+      }
+
+      // 3. Non-stuck row 8 days ago -> shows raw minutes, not "since"
+      const nonStuckOldRow: DispatchAttentionRowDto = {
+        ...baseOfferRow,
+        id: 'r-not-stuck-8-days',
+        stuck: false,
+        since: eightDaysSince,
+      }
+
+      const { unmount } = render(
+        <AttentionList rows={[almostDayRow, eightDaysRow, nonStuckOldRow]} more={0} nowMs={nowMs} />
+      )
+      const renderedRows = screen.getAllByTestId('attention-row')
+
+      expect(renderedRows[0]).toHaveTextContent('· 1439 min')
+      expect(renderedRows[0]).not.toHaveTextContent('since')
+
+      const expectedEnDate = formatDateTime(eightDaysSince, 'en')
+      expect(renderedRows[1]).toHaveTextContent(`· since ${expectedEnDate}`)
+      expect(renderedRows[1]).not.toHaveTextContent('11520 min')
+
+      expect(renderedRows[2]).toHaveTextContent('· 11520 min')
+      expect(renderedRows[2]).not.toHaveTextContent('since')
+      unmount()
+
+      // Greek reader for the 8-day stuck row
+      render(
+        <I18nextProvider i18n={createI18n('el')}>
+          <AttentionList rows={[eightDaysRow]} more={0} nowMs={nowMs} />
+        </I18nextProvider>
+      )
+      const expectedElDate = formatDateTime(eightDaysSince, 'el')
+      expect(screen.getByTestId('attention-row')).toHaveTextContent(`· από ${expectedElDate}`)
     })
   })
 })

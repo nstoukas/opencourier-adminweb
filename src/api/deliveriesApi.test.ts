@@ -13,6 +13,7 @@ import {
   useReassignDeliveryMutation,
   useFinishForRiderMutation,
   useWithdrawOfferMutation,
+  useLazyGetDeliveryQuery,
 } from './deliveriesApi'
 import { prepareAdminSdk } from '.'
 import { Tags } from './utils/tags'
@@ -1009,6 +1010,131 @@ describe('deliveriesApi endpoints', () => {
 
       subDelivery.unsubscribe()
       subEvents.unsubscribe()
+    })
+
+    it('exports useLazyGetDeliveryQuery for the Withdraw dialog lazy load (spec 0069, AC-3)', () => {
+      expect(typeof useLazyGetDeliveryQuery).toBe('function')
+    })
+
+    it('sends setRiderOffline: true only when ticked, and omits it when false or absent (spec 0069, AC-4)', async () => {
+      const store = setupTestStore('valid-admin-token')
+      const mockDelivery: DeliveryAdminDto = {
+        id: 'del-69-1',
+        status: 'ASSIGNING_COURIER',
+        currencyCode: 'EUR',
+        riderSetOffline: true,
+      } as any
+
+      // 1. setRiderOffline: true -> included in SDK input
+      mockWithdrawOffer.mockResolvedValueOnce(mockDelivery)
+      const result = await store.dispatch(
+        deliveriesApi.endpoints.withdrawOffer.initiate({
+          deliveryId: 'del-69-1',
+          courierId: 'c-1',
+          offeredAt: '2026-12-10T10:05:00.000Z',
+          setRiderOffline: true,
+        })
+      )
+      expect(mockWithdrawOffer).toHaveBeenLastCalledWith({
+        id: 'del-69-1',
+        deliveryWithdrawOfferAdminInput: {
+          courierId: 'c-1',
+          offeredAt: '2026-12-10T10:05:00.000Z',
+          setRiderOffline: true,
+        },
+      })
+      expect('data' in result ? result.data : undefined).toEqual(mockDelivery)
+
+      // 2. setRiderOffline: false -> omitted from SDK input
+      mockWithdrawOffer.mockResolvedValueOnce(mockDelivery)
+      await store.dispatch(
+        deliveriesApi.endpoints.withdrawOffer.initiate({
+          deliveryId: 'del-69-1',
+          courierId: 'c-1',
+          offeredAt: '2026-12-10T10:05:00.000Z',
+          setRiderOffline: false,
+        })
+      )
+      const falseInput = mockWithdrawOffer.mock.calls[mockWithdrawOffer.mock.calls.length - 1][0].deliveryWithdrawOfferAdminInput
+      expect('setRiderOffline' in falseInput).toBe(false)
+    })
+
+    it('preserves 409 RIDER_HAS_JOB ApiError on rejection (spec 0069, AC-4)', async () => {
+      const store = setupTestStore('valid-admin-token')
+      const apiError = new ApiError(
+        'RIDER_HAS_JOB' as any,
+        'This rider has a job in progress, so they are not set Offline.',
+        409
+      )
+      mockWithdrawOffer.mockRejectedValueOnce(apiError)
+
+      const result: any = await store.dispatch(
+        deliveriesApi.endpoints.withdrawOffer.initiate({
+          deliveryId: 'del-69-2',
+          courierId: 'c-2',
+          offeredAt: '2026-12-10T10:05:00.000Z',
+          setRiderOffline: true,
+        })
+      )
+
+      expect(result.error).toBe(apiError)
+      expect(result.error.code).toBe('RIDER_HAS_JOB')
+      expect(result.data).toBeUndefined()
+    })
+
+    it('invalidates couriers tag alongside deliveries and deliveryEvents so rider page drops the offer and refreshes status (spec 0069, AC-4, AC-5)', async () => {
+      const { couriersApi } = require('./couriersApi')
+      const dispatchedActions: any[] = []
+      const store = configureStore({
+        reducer: {
+          [deliveriesApi.reducerPath]: deliveriesApi.reducer,
+          [authSlice.name]: authSlice.reducer,
+        },
+        middleware: (getDefaultMiddleware) =>
+          getDefaultMiddleware({ serializableCheck: false, immutableCheck: false })
+            .concat(deliveriesApi.middleware)
+            .concat(() => (next) => (action) => {
+              dispatchedActions.push(action)
+              return next(action)
+            }),
+        preloadedState: { auth: { accessToken: 'valid-admin-token' } },
+      })
+
+      mockGetDeliveries.mockResolvedValue({ data: [], pagination: { total: 0, page: 1, perPage: 10 } })
+      mockGetDeliveryEvents.mockResolvedValue([])
+      mockWithdrawOffer.mockResolvedValueOnce({ id: 'del-69-3', status: 'ASSIGNING_COURIER', riderSetOffline: true })
+      mockPrepareAdminSdk.mockReturnValue({
+        deliveries: () => ({
+          getDeliveries: mockGetDeliveries,
+          getDeliveryEvents: mockGetDeliveryEvents,
+          withdrawOffer: mockWithdrawOffer,
+        }),
+        couriers: () => ({
+          getCourierById: jest.fn().mockResolvedValue({ id: 'c-1', status: 'ONLINE', openOffers: [] }),
+        }),
+      })
+
+      await store.dispatch(deliveriesApi.endpoints.getDeliveries.initiate({}))
+      await store.dispatch(deliveriesApi.endpoints.getDeliveryEvents.initiate({ deliveryId: 'del-69-3' }))
+      await store.dispatch(couriersApi.endpoints.getCourier.initiate({ id: 'c-1' }))
+      dispatchedActions.length = 0
+
+      await store.dispatch(
+        deliveriesApi.endpoints.withdrawOffer.initiate({
+          deliveryId: 'del-69-3',
+          courierId: 'c-1',
+          offeredAt: '2026-12-10T10:05:00.000Z',
+          setRiderOffline: true,
+        })
+      )
+
+      const refetchedEndpoints = dispatchedActions
+        .filter((a) => a.type === 'api/executeQuery/pending')
+        .map((a) => a.meta?.arg?.endpointName)
+
+      expect(refetchedEndpoints).toContain('getDeliveries')
+      expect(refetchedEndpoints).toContain('getDeliveryEvents')
+      expect(refetchedEndpoints).toContain('getCourier')
     })
   })
 })

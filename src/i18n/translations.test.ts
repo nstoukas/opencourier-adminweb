@@ -648,5 +648,28 @@ describe('Translations completeness (spec 0054, AC-8)', () => {
       expect(partParamMismatches).toEqual([])
       expect(EVENT_PART_CODES).toEqual(backendMsgModule.EVENT_PART_CODES)
     })
+
+    it('defines Spec 0069 (AC-7) RIDER_HAS_JOB and STUCK_OFFER* templates in both languages', () => {
+      expect(en.server.error.RIDER_HAS_JOB).toBe(
+        'This rider has a job in progress, so they are not set Offline.'
+      )
+      expect(el.server.error.RIDER_HAS_JOB).toBe(
+        'Ο διανομέας έχει διανομή σε εξέλιξη, οπότε δεν ορίζεται εκτός σύνδεσης.'
+      )
+      expect(en.server.board.STUCK_OFFER).toBe('Stuck offer: {{rider}} has not answered')
+      expect(el.server.board.STUCK_OFFER).toBe('Κολλημένη πρόταση: {{rider}}, χωρίς απάντηση')
+      expect(en.server.board.STUCK_OFFER_PAIR).toBe(
+        'Stuck offer: {{rider}} has not answered, together with {{otherOrder}}'
+      )
+      expect(el.server.board.STUCK_OFFER_PAIR).toBe(
+        'Κολλημένη πρόταση: {{rider}}, μαζί με την παραγγελία {{otherOrder}}, χωρίς απάντηση'
+      )
+      expect(en.server.board.STUCK_OFFER_ADD_ON).toBe(
+        'Stuck offer: {{rider}} has not answered, one more order with {{job}}'
+      )
+      expect(el.server.board.STUCK_OFFER_ADD_ON).toBe(
+        'Κολλημένη πρόταση: {{rider}}, μία ακόμα παραγγελία με την παραγγελία {{job}}, χωρίς απάντηση'
+      )
+    })
   })
 })

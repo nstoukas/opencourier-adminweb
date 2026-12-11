@@ -112,6 +112,7 @@ jest.mock('../../../api/deliveriesApi', () => ({
   useAssignDeliveryToCourierMutation: jest.fn(),
   useFinishForRiderMutation: jest.fn(),
   useWithdrawOfferMutation: jest.fn(),
+  useLazyGetDeliveryQuery: jest.fn(() => [jest.fn(), { isFetching: false }]),
   useGetDeliveryEventsQuery: jest.fn(),
   useGetDeliveryIssuesQuery: jest.fn(),
   useGetDeliveryProductReportsQuery: jest.fn(),
