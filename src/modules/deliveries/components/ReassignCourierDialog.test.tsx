@@ -597,8 +597,9 @@ describe('ReassignCourierDialog component', () => {
   describe('rider status, ordering, offline blocking, and server refusals (row 219)', () => {
     // Helper: return only the options from the first Select (the rider picker, not payout policy).
     const getRiderOptions = () => {
-      const riderSelectRoot = screen.getAllByTestId('radix-select-root')[0]
-      return within(riderSelectRoot).getAllByRole('option')
+      const selectRoots = screen.getAllByTestId('radix-select-root')
+      expect(selectRoots.length).toBeGreaterThan(0)
+      return within(selectRoots[0]!).getAllByRole('option')
     }
 
     it('shows each rider status in English (Online, Last Call, Offline)', async () => {
@@ -724,7 +725,11 @@ describe('ReassignCourierDialog component', () => {
       fireEvent.click(screen.getByRole('button', { name: /reassign rider/i }))
       expect(await screen.findByText(/reassign delivery/i)).toBeInTheDocument()
 
-      const [onlineOption, lastCallOption, offlineOption] = getRiderOptions()
+      const options = getRiderOptions()
+      expect(options).toHaveLength(3)
+      const onlineOption = options[0]!
+      const lastCallOption = options[1]!
+      const offlineOption = options[2]!
       expect(onlineOption).not.toHaveAttribute('aria-disabled', 'true')
       expect(onlineOption).not.toHaveAttribute('data-disabled')
       expect(lastCallOption).not.toHaveAttribute('aria-disabled', 'true')
@@ -773,7 +778,10 @@ describe('ReassignCourierDialog component', () => {
       fireEvent.click(screen.getByRole('button', { name: /reassign rider/i }))
       expect(await screen.findByText(/reassign delivery/i)).toBeInTheDocument()
 
-      const [lastCallOption, offlineOption] = getRiderOptions()
+      const options = getRiderOptions()
+      expect(options).toHaveLength(2)
+      const lastCallOption = options[0]!
+      const offlineOption = options[1]!
       fireEvent.click(lastCallOption)
       // Clicking a disabled Offline rider after choosing Last Call must not replace the chosen rider.
       fireEvent.click(offlineOption)
@@ -849,7 +857,9 @@ describe('ReassignCourierDialog component', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Αλλαγή διανομέα' }))
       const dialog = await screen.findByRole('dialog')
 
-      fireEvent.click(getRiderOptions()[0])
+      const options = getRiderOptions()
+      expect(options).toHaveLength(1)
+      fireEvent.click(options[0]!)
       fireEvent.click(within(dialog).getByRole('button', { name: 'Αλλαγή διανομέα' }))
 
       expect(
@@ -887,7 +897,9 @@ describe('ReassignCourierDialog component', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Αλλαγή διανομέα' }))
       const dialog = await screen.findByRole('dialog')
 
-      fireEvent.click(getRiderOptions()[0])
+      const options = getRiderOptions()
+      expect(options).toHaveLength(1)
+      fireEvent.click(options[0]!)
       fireEvent.click(within(dialog).getByRole('button', { name: 'Αλλαγή διανομέα' }))
 
       expect(
@@ -924,7 +936,9 @@ describe('ReassignCourierDialog component', () => {
       fireEvent.click(screen.getByRole('button', { name: /reassign rider/i }))
       const dialog = await screen.findByRole('dialog')
 
-      fireEvent.click(getRiderOptions()[0])
+      const options = getRiderOptions()
+      expect(options).toHaveLength(1)
+      fireEvent.click(options[0]!)
       fireEvent.click(within(dialog).getByRole('button', { name: /reassign rider/i }))
 
       expect(
@@ -933,6 +947,66 @@ describe('ReassignCourierDialog component', () => {
       expect(
         screen.queryByText('Raw fallback that must not win over the code translation')
       ).toBeNull()
+    })
+
+    it('asks for a fresh rider list on open (refetchOnMountOrArgChange: true)', async () => {
+      render(<ReassignCourierDialog delivery={sampleDelivery} />)
+
+      // While closed, the query stays skipped and already opts into fresh reads on open.
+      expect(mockUseGetAllCouriersQuery).toHaveBeenCalledWith(undefined, {
+        skip: true,
+        refetchOnMountOrArgChange: true,
+      })
+
+      fireEvent.click(screen.getByRole('button', { name: /reassign rider/i }))
+      expect(await screen.findByText(/reassign delivery/i)).toBeInTheDocument()
+
+      expect(mockUseGetAllCouriersQuery).toHaveBeenLastCalledWith(undefined, {
+        skip: false,
+        refetchOnMountOrArgChange: true,
+      })
+    })
+
+    it('keeps the rider select disabled while the fresh rider list is fetching even if cached riders exist', async () => {
+      // Cached riders are already in `data` and `isLoading` is false, while `isFetching` is true during refetch.
+      mockUseGetAllCouriersQuery.mockReturnValue({
+        data: [
+          { id: 'c1', firstName: 'Nikos', lastName: 'Current', status: 'ONLINE' },
+          { id: 'c2', firstName: 'Eleni', lastName: 'Georgiou', status: 'ONLINE' },
+        ],
+        isLoading: false,
+        isFetching: true,
+      })
+
+      render(<ReassignCourierDialog delivery={sampleDelivery} />)
+      fireEvent.click(screen.getByRole('button', { name: /reassign rider/i }))
+      expect(await screen.findByText(/reassign delivery/i)).toBeInTheDocument()
+
+      const selectRoots = screen.getAllByTestId('radix-select-root')
+      expect(selectRoots.length).toBeGreaterThan(0)
+      const riderCombobox = within(selectRoots[0]!).getByRole('combobox')
+      expect(riderCombobox).toBeDisabled()
+      expect(riderCombobox).toHaveTextContent('Loading riders…')
+    })
+
+    it('enables the rider select once the fresh rider list finishes fetching', async () => {
+      mockUseGetAllCouriersQuery.mockReturnValue({
+        data: [
+          { id: 'c1', firstName: 'Nikos', lastName: 'Current', status: 'ONLINE' },
+          { id: 'c2', firstName: 'Eleni', lastName: 'Georgiou', status: 'ONLINE' },
+        ],
+        isLoading: false,
+        isFetching: false,
+      })
+
+      render(<ReassignCourierDialog delivery={sampleDelivery} />)
+      fireEvent.click(screen.getByRole('button', { name: /reassign rider/i }))
+      expect(await screen.findByText(/reassign delivery/i)).toBeInTheDocument()
+
+      const selectRoots = screen.getAllByTestId('radix-select-root')
+      expect(selectRoots.length).toBeGreaterThan(0)
+      const riderCombobox = within(selectRoots[0]!).getByRole('combobox')
+      expect(riderCombobox).not.toBeDisabled()
     })
   })
 })
