@@ -435,6 +435,18 @@ export function MatchingCard({ form, set, options, loaded }: CardProps) {
             description={t('settings.matching.positionMaxAgeHelp')}
             onChange={(value) => set('positionMaxAgeMinutes', value)}
           />
+          {/* Spec 0069 (row 220): the Dispatch board marks an unanswered offer with no deadline as stuck after this many
+              minutes, so an admin withdraws it. 0 never marks one. */}
+          <NumberField
+            id="offerStuckMinutes"
+            label={labelOf(t, 'offerStuckMinutes')}
+            value={form.offerStuckMinutes}
+            min={0}
+            max={1440}
+            disabled={!loaded}
+            description={t('settings.matching.offerStuckHelp')}
+            onChange={(value) => set('offerStuckMinutes', value)}
+          />
         </div>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           <OptionSelect

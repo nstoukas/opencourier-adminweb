@@ -15,6 +15,37 @@ import { MessageButton } from '@/modules/chat/MessageButton'
 import { CourierTimeWorkedCard } from '@/modules/time-worked/CourierTimeWorkedCard'
 import { CourierAccountCard } from './CourierAccountCard'
 import { CourierStatementsCard } from './CourierStatementsCard'
+import Link from 'next/link'
+import type { CourierOpenOfferAdmin } from '@/backend-admin-sdk'
+import { WithdrawOfferDialog } from '@/modules/deliveries/components/WithdrawOfferDialog'
+
+// Spec 0069 (AC-5): one open offer to this rider (offered, not taken): the order, the restaurant, how long ago (the date
+// once it is older than a day), and Withdraw. About the offer only, never a count of the rider's answers (value 5).
+function OpenOfferRow({ offer }: { offer: CourierOpenOfferAdmin }) {
+  const { t } = useTranslation()
+  const f = useFormat()
+  const offeredMs = offer.offeredAt ? Date.parse(offer.offeredAt) : null
+  const minutes = offeredMs === null ? null : Math.max(0, Math.floor((Date.now() - offeredMs) / 60_000))
+  const age =
+    minutes === null
+      ? null
+      : minutes < 24 * 60
+        ? t('couriers.details.offeredMinutesAgo', { minutes })
+        : t('couriers.details.offeredOn', { date: f.dateTime(offer.offeredAt as string) })
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-2 py-1" data-testid="open-offer">
+      <span className="min-w-0">
+        {t('couriers.details.openOffer')}{' '}
+        <Link href={`/deliveries/${offer.deliveryId}`} className="underline">
+          {offer.orderReference ? `#${offer.orderReference}` : offer.deliveryId.slice(-6)}
+        </Link>
+        {` · ${offer.restaurantName}`}
+        {age ? <span className="text-muted-foreground">{` · ${age}`}</span> : null}
+      </span>
+      <WithdrawOfferDialog deliveryId={offer.deliveryId} show />
+    </li>
+  )
+}
 
 // How many deliveries each card asks for (spec 0012). A rider carries one or two at a time.
 const DELIVERIES_PER_CARD = 10
@@ -134,14 +165,24 @@ export function CourierDetails({ courierId }: { courierId: string }) {
                 <p className="text-muted-foreground">{t('common.loading')}</p>
               ) : nowQuery.isError ? (
                 <p className="text-destructive">{t('couriers.details.loadDeliveriesFailed')}</p>
-              ) : (nowQuery.data?.data ?? []).length === 0 ? (
+              ) : (nowQuery.data?.data ?? []).length === 0 && (courier.openOffers ?? []).length === 0 ? (
                 <p className="text-muted-foreground">{t('couriers.details.notCarrying')}</p>
               ) : (
-                <ul>
-                  {(nowQuery.data?.data ?? []).map((delivery) => (
-                    <DeliveryRow key={delivery.id} delivery={delivery} onOpen={goToDeliveryDetails} />
-                  ))}
-                </ul>
+                <>
+                  <ul>
+                    {(nowQuery.data?.data ?? []).map((delivery) => (
+                      <DeliveryRow key={delivery.id} delivery={delivery} onOpen={goToDeliveryDetails} />
+                    ))}
+                  </ul>
+                  {/* Spec 0069 (AC-5): open offers too, so an offer held for days is never "not carrying". */}
+                  {(courier.openOffers ?? []).length > 0 ? (
+                    <ul className="mt-2 border-t border-border pt-2">
+                      {(courier.openOffers ?? []).map((offer) => (
+                        <OpenOfferRow key={offer.deliveryId} offer={offer} />
+                      ))}
+                    </ul>
+                  ) : null}
+                </>
               )}
             </CardContent>
           </Card>

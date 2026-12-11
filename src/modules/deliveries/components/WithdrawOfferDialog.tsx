@@ -13,7 +13,7 @@ import {
   useToast,
 } from '@/admin-web-components'
 import type { DeliveryAdminDto } from '@/backend-admin-sdk'
-import { useWithdrawOfferMutation } from '@/api/deliveriesApi'
+import { useLazyGetDeliveryQuery, useWithdrawOfferMutation } from '@/api/deliveriesApi'
 import { useServerText } from '@/i18n/useServerText'
 import { keyMessage, showMessage, textMessage, type ShownMessage } from '@/i18n/shownMessage'
 
@@ -22,22 +22,38 @@ const REASON_MAX = 300
 
 // The offer as the page showed it when the dialog opened: the rider and the offer time (null for an old untimed
 // offer). A poll that brings a newer offer meanwhile must not change which offer the admin asked to withdraw (AC-9).
-type SeenOffer = { courierId: string; offeredAt: string | null; inStack: boolean }
+// Spec 0069 (AC-4): `riderHasJob` disables the Offline tick (the server would refuse it, RIDER_HAS_JOB).
+type SeenOffer = { courierId: string; offeredAt: string | null; inStack: boolean; riderHasJob: boolean }
 
 function seenOfferOf(delivery: DeliveryAdminDto): SeenOffer | null {
-  if (!delivery.matchedCourierId) return null
+  // An offer taken meanwhile (a rider's id on it) is no open offer.
+  if (!delivery.matchedCourierId || delivery.courierId) return null
   // The SDK types offeredAt as a Date; a missing one is an old offer made before offers were timed.
   const offeredAt = delivery.offeredAt ? new Date(delivery.offeredAt).toISOString() : null
-  return { courierId: delivery.matchedCourierId, offeredAt, inStack: !!delivery.offerGroupId }
+  return {
+    courierId: delivery.matchedCourierId,
+    offeredAt,
+    inStack: !!delivery.offerGroupId,
+    riderHasJob: delivery.offeredRiderHasJob === true,
+  }
 }
 
-// Spec 0058 (AC-9): an admin ends an open offer as their own act. The order goes back to matching, and the rider is
-// not offered it again for a while. `show` says whether the button belongs on the page now (an open offer); it is a
-// prop so an open dialog stays mounted when its own answer's refetch clears the offer (as FinishForRiderDialog).
-export const WithdrawOfferDialog: React.FC<{ delivery: DeliveryAdminDto; show: boolean }> = ({ delivery, show }) => {
+// Spec 0058 (AC-9): an admin ends an open offer as their own act. The order goes back to matching, and (spec 0069) the
+// rider is never offered it again. `show` says whether the button belongs on the page now (an open offer); it is a prop so
+// an open dialog stays mounted when its own answer's refetch clears the offer (as FinishForRiderDialog).
+// Spec 0069 (AC-3, AC-5): from the board or a rider's page it gets only `deliveryId` and loads the delivery when it opens,
+// so the page never needs the offer's exact time; the delivery page passes the `delivery` it already holds.
+export const WithdrawOfferDialog: React.FC<{ deliveryId: string; delivery?: DeliveryAdminDto; show: boolean }> = ({
+  deliveryId,
+  delivery,
+  show,
+}) => {
   const [open, setOpen] = useState(false)
   const [reason, setReason] = useState('')
   const [seen, setSeen] = useState<SeenOffer | null>(null)
+  // Spec 0069 (AC-4): also set the rider Offline (off by default).
+  const [setOffline, setSetOffline] = useState(false)
+  const [loadDelivery, { isFetching: isLoadingOffer }] = useLazyGetDeliveryQuery()
   // The refusal kept as a key or the server's words (src/i18n/shownMessage.ts), so a language switch reaches it.
   const [failure, setFailure] = useState<ShownMessage | null>(null)
   // The opening button: focus goes back to it when the dialog closes (adminweb AGENTS.md gotcha).
@@ -54,7 +70,17 @@ export const WithdrawOfferDialog: React.FC<{ delivery: DeliveryAdminDto; show: b
     if (next) {
       setReason('')
       setFailure(null)
-      setSeen(seenOfferOf(delivery))
+      setSetOffline(false)
+      if (delivery) {
+        setSeen(seenOfferOf(delivery))
+      } else {
+        // The offer as it is now, read when the dialog opens (spec 0069).
+        setSeen(null)
+        loadDelivery({ id: deliveryId })
+          .unwrap()
+          .then((loaded) => setSeen(seenOfferOf(loaded)))
+          .catch(() => setFailure(keyMessage('deliveries.withdrawDialog.failed')))
+      }
     }
     setOpen(next)
   }
@@ -63,14 +89,22 @@ export const WithdrawOfferDialog: React.FC<{ delivery: DeliveryAdminDto; show: b
     if (!seen) return
     setFailure(null)
     const trimmed = reason.trim()
+    const offline = setOffline && !seen.riderHasJob
     try {
-      await withdrawOffer({
-        deliveryId: delivery.id,
+      const answer = await withdrawOffer({
+        deliveryId,
         courierId: seen.courierId,
         offeredAt: seen.offeredAt,
         ...(trimmed ? { reason: trimmed } : {}),
+        ...(offline ? { setRiderOffline: true } : {}),
       }).unwrap()
-      toast({ title: t('deliveries.withdrawDialog.done') })
+      // Spec 0069 (AC-4): the withdraw stands even when the Offline step failed; say so.
+      toast({
+        title:
+          offline && !answer.riderSetOffline
+            ? t('deliveries.withdrawDialog.doneNotOffline')
+            : t('deliveries.withdrawDialog.done'),
+      })
       setOpen(false)
     } catch (error: unknown) {
       // The server's refusal in the reader's language when it has one; else our own sentence, kept as a key.
@@ -101,10 +135,34 @@ export const WithdrawOfferDialog: React.FC<{ delivery: DeliveryAdminDto; show: b
           <DialogTitle>{t('deliveries.withdrawDialog.title')}</DialogTitle>
           <DialogDescription>{t('deliveries.withdrawDialog.body')}</DialogDescription>
         </DialogHeader>
+        {isLoadingOffer ? (
+          <p className="text-sm text-muted-foreground">{t('deliveries.withdrawDialog.loading')}</p>
+        ) : null}
         {seen?.inStack ? (
           <p className="text-sm text-muted-foreground" role="note">
-            {t('deliveries.withdrawDialog.stackNote')}
+            {setOffline ? t('deliveries.withdrawDialog.stackNoteOffline') : t('deliveries.withdrawDialog.stackNote')}
           </p>
+        ) : null}
+        {/* Spec 0069 (AC-4): for a phone that seems dead. Disabled while the rider holds a job. */}
+        {seen ? (
+          <div className="space-y-1">
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={setOffline && !seen.riderHasJob}
+                disabled={seen.riderHasJob || isLoading}
+                aria-describedby={seen.riderHasJob ? 'withdraw-has-job' : undefined}
+                onChange={(event) => setSetOffline(event.target.checked)}
+                className="size-4"
+              />
+              {t('deliveries.withdrawDialog.offlineTick')}
+            </label>
+            {seen.riderHasJob ? (
+              <p id="withdraw-has-job" className="text-sm text-muted-foreground">
+                {t('deliveries.withdrawDialog.hasJobNote')}
+              </p>
+            ) : null}
+          </div>
         ) : null}
         <div className="space-y-1">
           <Label htmlFor="withdraw-reason">{t('deliveries.withdrawDialog.reason')}</Label>

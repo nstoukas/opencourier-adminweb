@@ -82,6 +82,10 @@ export const couriers = {
     rightNow: 'Right now',
     loadDeliveriesFailed: 'Could not load deliveries.',
     notCarrying: 'Not carrying a delivery',
+    // Spec 0069 (AC-5): an open offer to the rider.
+    openOffer: 'Open offer',
+    offeredMinutesAgo: 'offered {{minutes}} min ago',
+    offeredOn: 'offered {{date}}',
     recent: 'Recent deliveries',
     noDeliveries: 'No deliveries yet',
     setup: 'Setup',

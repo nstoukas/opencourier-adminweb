@@ -271,9 +271,15 @@ export const deliveries = {
   withdrawDialog: {
     button: 'Withdraw offer',
     title: 'Withdraw this offer?',
-    body: 'The order goes back to matching and is not offered to the same rider again for a while.',
+    body: 'The order goes back to matching and is never offered to this rider again (you can still hand it to them).',
     reason: 'Reason (optional)',
     stackNote: 'The other order of this offer stays offered to the rider alone.',
+    // Spec 0069 (AC-4): the Offline tick, its refusal while the rider holds a job, and the pair note with it ticked.
+    offlineTick: 'Also set this rider Offline',
+    hasJobNote: 'The rider has a job in progress',
+    stackNoteOffline: 'Setting the rider Offline also ends the offer of the other order.',
+    loading: 'Loading the offer…',
+    doneNotOffline: 'Offer withdrawn, but the rider could not be set Offline.',
     keep: 'Not now',
     confirm: 'Withdraw',
     withdrawing: 'Withdrawing…',

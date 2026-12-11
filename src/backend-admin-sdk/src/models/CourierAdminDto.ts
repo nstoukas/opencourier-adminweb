@@ -75,6 +75,19 @@ export interface CourierAdminDto {
     createdAt: Date;
     // Hand edited (spec 0051): set while the rider's account is deactivated.
     deactivatedAt?: Date | null;
+    // Hand edited (spec 0069): only the get by id answer carries these: the open offers to this rider, oldest first,
+    // and whether they hold a job.
+    openOffers?: CourierOpenOfferAdmin[];
+    hasJob?: boolean;
+}
+
+// Hand edited (spec 0069): one open offer as the rider's page lists it.
+export interface CourierOpenOfferAdmin {
+    deliveryId: string;
+    orderReference: string | null;
+    restaurantName: string;
+    offeredAt: string | null;
+    inStack: boolean;
 }
 
 
@@ -138,6 +151,8 @@ export function CourierAdminDtoFromJSONTyped(json: any, ignoreDiscriminator: boo
         'userId': json['userId'],
         'createdAt': (new Date(json['createdAt'])),
         'deactivatedAt': json['deactivatedAt'] ? new Date(json['deactivatedAt']) : null,
+        'openOffers': Array.isArray(json['openOffers']) ? json['openOffers'] : [],
+        'hasJob': json['hasJob'] === true,
     };
 }
 

@@ -98,6 +98,8 @@ export interface DeliveryWithdrawOfferAdminInput {
     courierId: string;
     offeredAt: string | null;
     reason?: string;
+    // Hand edited (spec 0069): also set the rider Offline; refused 409 RIDER_HAS_JOB while they hold a job.
+    setRiderOffline?: boolean;
 }
 
 export interface DeliveriesApiWithdrawOfferRequest {

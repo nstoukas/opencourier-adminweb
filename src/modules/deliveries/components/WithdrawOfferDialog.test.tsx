@@ -48,21 +48,22 @@ describe('WithdrawOfferDialog component (spec 0058, AC-9)', () => {
   })
 
   it('shows the trigger button only when show is true', () => {
-    const { rerender } = render(<WithdrawOfferDialog delivery={baseOfferedDelivery} show={false} />)
+    const { rerender } = render(<WithdrawOfferDialog deliveryId={(baseOfferedDelivery).id} delivery={baseOfferedDelivery} show={false} />)
     expect(screen.queryByRole('button', { name: 'Withdraw offer' })).toBeNull()
 
-    rerender(<WithdrawOfferDialog delivery={baseOfferedDelivery} show={true} />)
+    rerender(<WithdrawOfferDialog deliveryId={(baseOfferedDelivery).id} delivery={baseOfferedDelivery} show={true} />)
     expect(screen.getByRole('button', { name: 'Withdraw offer' })).toBeInTheDocument()
   })
 
   it('stays mounted while open when show turns false, and unmounts once closed', async () => {
-    const { rerender } = render(<WithdrawOfferDialog delivery={baseOfferedDelivery} show={true} />)
+    const { rerender } = render(<WithdrawOfferDialog deliveryId={(baseOfferedDelivery).id} delivery={baseOfferedDelivery} show={true} />)
     fireEvent.click(screen.getByRole('button', { name: 'Withdraw offer' }))
     expect(await screen.findByRole('heading', { name: 'Withdraw this offer?' })).toBeInTheDocument()
 
     // Simulate a poll clearing the open offer while the admin still has the dialog open
     rerender(
       <WithdrawOfferDialog
+        deliveryId={baseOfferedDelivery.id}
         delivery={{ ...baseOfferedDelivery, matchedCourierId: null, offeredAt: null } as unknown as DeliveryAdminDto}
         show={false}
       />
@@ -82,7 +83,7 @@ describe('WithdrawOfferDialog component (spec 0058, AC-9)', () => {
       unwrap: () => Promise.resolve({ ...baseOfferedDelivery, matchedCourierId: null, offeredAt: null }),
     })
 
-    const { rerender } = render(<WithdrawOfferDialog delivery={baseOfferedDelivery} show={true} />)
+    const { rerender } = render(<WithdrawOfferDialog deliveryId={(baseOfferedDelivery).id} delivery={baseOfferedDelivery} show={true} />)
     fireEvent.click(screen.getByRole('button', { name: 'Withdraw offer' }))
     expect(await screen.findByRole('heading', { name: 'Withdraw this offer?' })).toBeInTheDocument()
 
@@ -92,7 +93,7 @@ describe('WithdrawOfferDialog component (spec 0058, AC-9)', () => {
       matchedCourierId: 'c-second-from-poll',
       offeredAt: new Date('2026-12-01T10:07:00.000Z'),
     } as unknown as DeliveryAdminDto
-    rerender(<WithdrawOfferDialog delivery={polledDelivery} show={true} />)
+    rerender(<WithdrawOfferDialog deliveryId={(polledDelivery).id} delivery={polledDelivery} show={true} />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Withdraw' }))
 
@@ -117,13 +118,14 @@ describe('WithdrawOfferDialog component (spec 0058, AC-9)', () => {
       offeredAt: null,
     } as unknown as DeliveryAdminDto
 
-    const { rerender } = render(<WithdrawOfferDialog delivery={untimedDelivery} show={true} />)
+    const { rerender } = render(<WithdrawOfferDialog deliveryId={(untimedDelivery).id} delivery={untimedDelivery} show={true} />)
     fireEvent.click(screen.getByRole('button', { name: 'Withdraw offer' }))
     expect(await screen.findByRole('heading', { name: 'Withdraw this offer?' })).toBeInTheDocument()
 
     // Even if a poll brings an offer with a timestamp, the captured null offeredAt is sent
     rerender(
       <WithdrawOfferDialog
+        deliveryId={baseOfferedDelivery.id}
         delivery={{
           ...untimedDelivery,
           matchedCourierId: 'c-newer',
@@ -149,7 +151,7 @@ describe('WithdrawOfferDialog component (spec 0058, AC-9)', () => {
       unwrap: () => Promise.resolve({ ...baseOfferedDelivery, matchedCourierId: null }),
     })
 
-    render(<WithdrawOfferDialog delivery={baseOfferedDelivery} show={true} />)
+    render(<WithdrawOfferDialog deliveryId={(baseOfferedDelivery).id} delivery={baseOfferedDelivery} show={true} />)
 
     // 1. Open and check maxLength=300; submit with whitespace-only reason -> omitted
     fireEvent.click(screen.getByRole('button', { name: 'Withdraw offer' }))
@@ -195,7 +197,7 @@ describe('WithdrawOfferDialog component (spec 0058, AC-9)', () => {
 
   it('shows the stack note only when offerGroupId is set at open', async () => {
     // 1. Single offer: no stack note
-    const { rerender } = render(<WithdrawOfferDialog delivery={baseOfferedDelivery} show={true} />)
+    const { rerender } = render(<WithdrawOfferDialog deliveryId={(baseOfferedDelivery).id} delivery={baseOfferedDelivery} show={true} />)
     fireEvent.click(screen.getByRole('button', { name: 'Withdraw offer' }))
     expect(await screen.findByRole('heading', { name: 'Withdraw this offer?' })).toBeInTheDocument()
     expect(screen.queryByRole('note')).toBeNull()
@@ -213,7 +215,7 @@ describe('WithdrawOfferDialog component (spec 0058, AC-9)', () => {
       ...baseOfferedDelivery,
       offerGroupId: 'og-stack-42',
     } as unknown as DeliveryAdminDto
-    rerender(<WithdrawOfferDialog delivery={stackedDelivery} show={true} />)
+    rerender(<WithdrawOfferDialog deliveryId={(stackedDelivery).id} delivery={stackedDelivery} show={true} />)
     fireEvent.click(screen.getByRole('button', { name: 'Withdraw offer' }))
 
     const note = await screen.findByRole('note')
@@ -233,7 +235,7 @@ describe('WithdrawOfferDialog component (spec 0058, AC-9)', () => {
     })
 
     // 1. English reader
-    const { rerender, unmount } = render(<WithdrawOfferDialog delivery={baseOfferedDelivery} show={true} />)
+    const { rerender, unmount } = render(<WithdrawOfferDialog deliveryId={(baseOfferedDelivery).id} delivery={baseOfferedDelivery} show={true} />)
     fireEvent.click(screen.getByRole('button', { name: 'Withdraw offer' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Withdraw' }))
 
@@ -249,6 +251,7 @@ describe('WithdrawOfferDialog component (spec 0058, AC-9)', () => {
     })
     rerender(
       <WithdrawOfferDialog
+        deliveryId={baseOfferedDelivery.id}
         delivery={{ ...baseOfferedDelivery, matchedCourierId: 'c-new' } as unknown as DeliveryAdminDto}
         show={true}
       />
@@ -261,7 +264,7 @@ describe('WithdrawOfferDialog component (spec 0058, AC-9)', () => {
     // 2. Greek reader
     render(
       <I18nextProvider i18n={createI18n('el')}>
-        <WithdrawOfferDialog delivery={baseOfferedDelivery} show={true} />
+        <WithdrawOfferDialog deliveryId={(baseOfferedDelivery).id} delivery={baseOfferedDelivery} show={true} />
       </I18nextProvider>
     )
     fireEvent.click(screen.getByRole('button', { name: 'Απόσυρση πρότασης' }))
@@ -277,7 +280,7 @@ describe('WithdrawOfferDialog component (spec 0058, AC-9)', () => {
       unwrap: () => Promise.reject(new Error()),
     })
 
-    render(<WithdrawOfferDialog delivery={baseOfferedDelivery} show={true} />)
+    render(<WithdrawOfferDialog deliveryId={(baseOfferedDelivery).id} delivery={baseOfferedDelivery} show={true} />)
     fireEvent.click(screen.getByRole('button', { name: 'Withdraw offer' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Withdraw' }))
 
@@ -290,7 +293,7 @@ describe('WithdrawOfferDialog component (spec 0058, AC-9)', () => {
       unwrap: () => Promise.resolve({ ...baseOfferedDelivery, matchedCourierId: null, offeredAt: null }),
     })
 
-    render(<WithdrawOfferDialog delivery={baseOfferedDelivery} show={true} />)
+    render(<WithdrawOfferDialog deliveryId={(baseOfferedDelivery).id} delivery={baseOfferedDelivery} show={true} />)
     fireEvent.click(screen.getByRole('button', { name: 'Withdraw offer' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Withdraw' }))
 
@@ -301,7 +304,7 @@ describe('WithdrawOfferDialog component (spec 0058, AC-9)', () => {
   })
 
   it('returns focus to the Withdraw offer button when closed with Not now', async () => {
-    render(<WithdrawOfferDialog delivery={baseOfferedDelivery} show={true} />)
+    render(<WithdrawOfferDialog deliveryId={(baseOfferedDelivery).id} delivery={baseOfferedDelivery} show={true} />)
     const trigger = screen.getByRole('button', { name: 'Withdraw offer' })
 
     fireEvent.click(trigger)
@@ -316,12 +319,12 @@ describe('WithdrawOfferDialog component (spec 0058, AC-9)', () => {
   })
 
   it('disables buttons and ignores close while the request is loading', async () => {
-    const { rerender } = render(<WithdrawOfferDialog delivery={baseOfferedDelivery} show={true} />)
+    const { rerender } = render(<WithdrawOfferDialog deliveryId={(baseOfferedDelivery).id} delivery={baseOfferedDelivery} show={true} />)
     fireEvent.click(screen.getByRole('button', { name: 'Withdraw offer' }))
     expect(await screen.findByRole('heading', { name: 'Withdraw this offer?' })).toBeInTheDocument()
 
     mockUseWithdrawOfferMutation.mockReturnValue([mockWithdrawOffer, { isLoading: true }])
-    rerender(<WithdrawOfferDialog delivery={baseOfferedDelivery} show={true} />)
+    rerender(<WithdrawOfferDialog deliveryId={(baseOfferedDelivery).id} delivery={baseOfferedDelivery} show={true} />)
 
     expect(screen.getByRole('button', { name: 'Withdrawing…' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Not now' })).toBeDisabled()

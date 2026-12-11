@@ -83,6 +83,10 @@ export const couriers: Translations['couriers'] = {
     rightNow: 'Αυτή τη στιγμή',
     loadDeliveriesFailed: 'Δεν φορτώθηκαν οι παραγγελίες.',
     notCarrying: 'Δεν μεταφέρει παραγγελία',
+    // Spec 0069 (AC-5): μια ανοιχτή πρόταση στον διανομέα.
+    openOffer: 'Ανοιχτή πρόταση',
+    offeredMinutesAgo: 'προτάθηκε πριν από {{minutes}} λεπτά',
+    offeredOn: 'προτάθηκε στις {{date}}',
     recent: 'Πρόσφατες παραγγελίες',
     noDeliveries: 'Καμία παραγγελία ακόμη',
     setup: 'Ρυθμίσεις',

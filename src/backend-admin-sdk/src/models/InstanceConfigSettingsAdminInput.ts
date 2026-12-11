@@ -282,6 +282,7 @@ export interface InstanceConfigSettingsAdminInput {
    * @memberof InstanceConfigSettingsAdminInput
    */
   positionMaxAgeMinutes?: number;
+  offerStuckMinutes?: number;
   /**
    * Shifts on or off (spec 0026). Hand edited (row 77).
    */
@@ -571,6 +572,7 @@ export function InstanceConfigSettingsAdminInputFromJSONTyped(
       ? undefined
       : json["arrivalRadiusMetres"],
     positionMaxAgeMinutes: !exists(json, "positionMaxAgeMinutes") ? undefined : json["positionMaxAgeMinutes"],
+    offerStuckMinutes: !exists(json, "offerStuckMinutes") ? undefined : json["offerStuckMinutes"],
     shiftsEnabled: !exists(json, "shiftsEnabled") ? undefined : json["shiftsEnabled"],
     shiftDropNoticeHours: !exists(json, "shiftDropNoticeHours") ? undefined : json["shiftDropNoticeHours"],
     shiftBreakMinutes: !exists(json, "shiftBreakMinutes") ? undefined : json["shiftBreakMinutes"],
@@ -674,6 +676,7 @@ export function InstanceConfigSettingsAdminInputToJSON(
     fairnessMinOnlineMinutes: value.fairnessMinOnlineMinutes,
     arrivalRadiusMetres: value.arrivalRadiusMetres,
     positionMaxAgeMinutes: value.positionMaxAgeMinutes,
+    offerStuckMinutes: value.offerStuckMinutes,
     // Without these lines a save would drop the Shifts settings before they left the browser (row 77).
     shiftsEnabled: value.shiftsEnabled,
     shiftDropNoticeHours: value.shiftDropNoticeHours,

@@ -6,6 +6,7 @@ import { useMarkDeliveryIssueHandledMutation } from '@/api/deliveriesApi'
 import { Button, Card, CardContent, CardHeader, CardTitle, useToast } from '@/admin-web-components'
 import type { DispatchAttentionRowDto } from '@/backend-admin-sdk'
 import { AssignCourierCell } from '@/modules/deliveries/components/AssignCourierCell'
+import { WithdrawOfferDialog } from '@/modules/deliveries/components/WithdrawOfferDialog'
 import { shortId } from '@/utils/shortId'
 import { useServerText } from '@/i18n/useServerText'
 import { isRedRow, minutesSince, rowHref } from './dispatchDisplay'
@@ -48,9 +49,16 @@ function RowActions({ row }: { row: DispatchAttentionRowDto }) {
   const { t } = useTranslation()
   switch (row.kind) {
     case 'WAITING_FOR_RIDER':
-    case 'OFFER_UNANSWERED':
       return row.deliveryId && row.status ? (
         <AssignCourierCell delivery={{ id: row.deliveryId, status: row.status, courierId: row.courierId }} />
+      ) : null
+    // Spec 0069 (AC-3): an offer nobody answered can be withdrawn from the row; the dialog loads the order itself.
+    case 'OFFER_UNANSWERED':
+      return row.deliveryId && row.status ? (
+        <>
+          <AssignCourierCell delivery={{ id: row.deliveryId, status: row.status, courierId: row.courierId }} />
+          <WithdrawOfferDialog deliveryId={row.deliveryId} show />
+        </>
       ) : null
     case 'RIDER_REPORT':
       return (
@@ -98,19 +106,22 @@ function AttentionRow({ row, nowMs }: { row: DispatchAttentionRowDto; nowMs: num
   const second =
     rest.join('\n') || (row.kind === 'WAITING_FOR_RIDER' || row.kind === 'OFFER_UNANSWERED' ? whoAndWhere : '')
 
+  // Spec 0069 (AC-2): a stuck offer is red, like a delivery nobody has.
+  const red = isRedRow(row.kind) || row.stuck === true
   return (
     <li
       data-testid="attention-row"
       data-kind={row.kind}
+      data-stuck={row.stuck === true ? 'true' : undefined}
       className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3"
     >
       <div className="flex min-w-0 flex-1 items-start gap-3">
         <span
           aria-hidden="true"
-          className={`mt-1.5 size-2.5 shrink-0 rounded-full ${isRedRow(row.kind) ? 'bg-destructive' : 'bg-warning'}`}
+          className={`mt-1.5 size-2.5 shrink-0 rounded-full ${red ? 'bg-destructive' : 'bg-warning'}`}
         />
         {/* The dot's meaning for anyone who cannot see its colour. */}
-        <span className="sr-only">{isRedRow(row.kind) ? t('dispatch.attention.red') : t('dispatch.attention.yellow')}</span>
+        <span className="sr-only">{red ? t('dispatch.attention.red') : t('dispatch.attention.yellow')}</span>
         <div className="min-w-0 space-y-0.5 text-sm">
           <p className="break-words font-medium">
             <Link href={rowHref(row)} className="hover:underline">

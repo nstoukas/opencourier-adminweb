@@ -447,6 +447,10 @@ export interface DeliveryAdminDto {
      * carries them. `candidates` holds other riders' figures (admin only). Hand edited (rows 12 and 13).
      */
     offerReasons?: OfferReasonAdmin[];
+    /** Spec 0069: whether the rider it is offered to holds a job (get by id only; null when nobody is offered it). Hand edited. */
+    offeredRiderHasJob?: boolean | null;
+    /** Spec 0069: on a withdraw's answer only, whether the rider was set Offline as asked. Hand edited. */
+    riderSetOffline?: boolean;
     /**
      * Spec 0046 (AC-6, cross check 5): "leg 1 of 2" of an order sent as several deliveries (both null for a
      * single delivery), every leg of the order with its status and rider, and the leg numbers never sent.
@@ -664,6 +668,8 @@ export function DeliveryAdminDtoFromJSONTyped(json: any, ignoreDiscriminator: bo
         'partnerCharge': !exists(json, 'partnerCharge') ? null : json['partnerCharge'],
         'waitCharges': !exists(json, 'waitCharges') ? [] : json['waitCharges'],
         'offerReasons': !exists(json, 'offerReasons') ? [] : json['offerReasons'],
+        'offeredRiderHasJob': !exists(json, 'offeredRiderHasJob') ? null : json['offeredRiderHasJob'],
+        'riderSetOffline': json['riderSetOffline'] === true,
         'legNumber': !exists(json, 'legNumber') ? null : json['legNumber'],
         'legCount': !exists(json, 'legCount') ? null : json['legCount'],
         'orderLegs': !exists(json, 'orderLegs') ? [] : json['orderLegs'],

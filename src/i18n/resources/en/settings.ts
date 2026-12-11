@@ -51,6 +51,7 @@ export const settings = {
     maxDriftDistance: 'Max drift distance',
     arrivalRadiusMetres: 'Arrival radius (metres)',
     positionMaxAgeMinutes: 'Position max age (minutes)',
+    offerStuckMinutes: 'Stuck offer after (minutes)',
     quoteExpirationMinutes: 'Quote stays valid for',
     geoCalculationType: 'Measure distance by',
     deliveryDurationCalculationType: 'Delivery duration calculation',
@@ -151,6 +152,8 @@ export const settings = {
     amountPerMile: '{{money}} per mile of travel.',
   },
   matching: {
+    offerStuckHelp:
+      'The Dispatch board marks an offer nobody answered, with no deadline, as stuck after this many minutes, so you can withdraw it. 0 never marks one; otherwise 1 to 1440.',
     positionMaxAgeHelp:
       'Offers skip a rider whose phone has sent no position for this many minutes. 0 switches this off; otherwise 5 to 60. Suggested: 10, once every rider runs the app that refreshes its position.',
     quoteValidFor: 'Quote stays valid for (minutes)',
@@ -469,6 +472,7 @@ export const settings = {
     delays: 'Restaurant delay settings apply to waits that end from now on; a wait already paid keeps its amount.',
     arrival: "Riders' apps use the new arrival radius within ten minutes.",
     positionMaxAge: 'Offers and quotes use the new position age at once.',
+    offerStuck: 'The Dispatch board uses the new stuck offer time at once.',
     shifts: 'Riders see nothing of shifts until shift booking is built.',
     shiftBreak: "Every rider's time worked, past shifts included, is worked out again with the new break length.",
     handBack: 'The hand back applies to the next accept; a running hand back keeps its end.',

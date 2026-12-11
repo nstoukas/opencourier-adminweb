@@ -250,15 +250,21 @@ export const deliveriesApi = baseApi.injectEndpoints({
      *  POST /api/admin/v1/deliveries/:id/withdraw-offer). A refusal comes back with its code (OFFER_NOT_OPEN). */
     withdrawOffer: build.mutation<
       DeliveryAdminDto,
-      { deliveryId: string; courierId: string; offeredAt: string | null; reason?: string }
+      { deliveryId: string; courierId: string; offeredAt: string | null; reason?: string; setRiderOffline?: boolean }
     >({
-      queryFn: async ({ deliveryId, courierId, offeredAt, reason }, api) => {
+      queryFn: async ({ deliveryId, courierId, offeredAt, reason, setRiderOffline }, api) => {
         try {
           const { accessToken } = (api.getState() as AppState).auth
           const sdk = prepareAdminSdk(accessToken || '')
           const data = await sdk.deliveries().withdrawOffer({
             id: deliveryId,
-            deliveryWithdrawOfferAdminInput: { courierId, offeredAt, ...(reason ? { reason } : {}) },
+            deliveryWithdrawOfferAdminInput: {
+              courierId,
+              offeredAt,
+              ...(reason ? { reason } : {}),
+              // Spec 0069 (AC-4): sent only when ticked.
+              ...(setRiderOffline ? { setRiderOffline: true } : {}),
+            },
           })
           return { data }
         } catch (error) {
@@ -267,7 +273,8 @@ export const deliveriesApi = baseApi.injectEndpoints({
           }
         }
       },
-      invalidatesTags: [Tags.deliveries, Tags.deliveryEvents],
+      // Spec 0069: the rider may be set Offline, and their page lists their open offers.
+      invalidatesTags: [Tags.deliveries, Tags.deliveryEvents, Tags.couriers],
     }),
     /** Spec 0055: an admin marks a picked up delivery delivered for its rider (opencourier-backend
      *  POST /api/admin/v1/deliveries/:id/finish-for-rider): one ordinary drop off, the admin's, so the rider is
@@ -301,6 +308,8 @@ export const deliveriesApi = baseApi.injectEndpoints({
 export const {
   useGetDeliveriesQuery,
   useGetDeliveryQuery,
+  // Spec 0069: the Withdraw dialog loads its delivery when it opens from the board or a rider's page.
+  useLazyGetDeliveryQuery,
   useGetDeliveryEventsQuery,
   useGetDeliveryIssuesQuery,
   useGetDeliveryProductReportsQuery,

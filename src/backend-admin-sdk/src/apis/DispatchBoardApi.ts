@@ -49,6 +49,11 @@ export interface DispatchAttentionRowDto {
     // Row 81 (AC-12): true on the row of an add on, one more order offered to a rider on a job; the paired
     // fields then name that job. Optional: an older backend sends none.
     addOn?: boolean;
+    // Spec 0069, only on an OFFER_UNANSWERED row: the rider it is offered to (courierId stays the holder), whether that
+    // rider holds a job, and whether the offer is stuck. Optional: an older backend sends none.
+    offeredCourierId?: string;
+    offeredRiderHasJob?: boolean;
+    stuck?: boolean;
 }
 
 export interface DispatchMapCourierDto {
