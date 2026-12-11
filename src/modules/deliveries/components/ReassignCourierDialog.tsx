@@ -29,6 +29,7 @@ import {
 import type { DeliveryAdminDto } from '@/backend-admin-sdk'
 import { useReassignDeliveryMutation } from '@/api/deliveriesApi'
 import { useGetAllCouriersQuery } from '@/api/couriersApi'
+import { enumLabel } from '@/i18n/enumLabel'
 import { useGetInstanceConfigQuery } from '@/api/configApi'
 import { listPayoutPolicies, previewReassignmentPayout } from '@/utils/reassignmentPayout'
 import { useFormat } from '@/i18n/useFormat'
@@ -117,7 +118,13 @@ export const ReassignCourierDialog: React.FC<ReassignCourierDialogProps> = ({
     : (delivery.courierId ?? '')
 
   // Spec 0051 (cross check 14, row 108 review): a deactivated rider is never offered as a choice.
-  const availableCouriers = couriers.filter((c) => c.id !== delivery.courierId && !c.deactivatedAt)
+  // Row 219: riders who can take the job first (Online, then Last call), Offline last; the order within each stays.
+  const STATUS_ORDER: Record<string, number> = { ONLINE: 0, LAST_CALL: 1, OFFLINE: 2 }
+  const availableCouriers = couriers
+    .filter((c) => c.id !== delivery.courierId && !c.deactivatedAt)
+    .map((c, index) => ({ c, index }))
+    .sort((a, b) => (STATUS_ORDER[a.c.status] ?? 3) - (STATUS_ORDER[b.c.status] ?? 3) || a.index - b.index)
+    .map(({ c }) => c)
 
   // The SDK types this `number | null`, but its FromJSON copies the key with no default, so a
   // response that omits it leaves `undefined` here. This is the piece-rate a dropped rider is
@@ -211,9 +218,12 @@ export const ReassignCourierDialog: React.FC<ReassignCourierDialogProps> = ({
                 </SelectTrigger>
                 <SelectContent>
                   {availableCouriers.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
+                    // Row 219: each rider's status is shown, and an Offline rider cannot be picked: they would never
+                    // see the job (the server refuses it too).
+                    <SelectItem key={c.id} value={c.id} disabled={c.status === 'OFFLINE'}>
                       {c.firstName} {c.lastName}
                       {c.phoneNumber ? ` · ${c.phoneNumber}` : ''}
+                      {` · ${enumLabel(t, 'courierStatus', c.status)}`}
                     </SelectItem>
                   ))}
                 </SelectContent>
