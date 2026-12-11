@@ -159,7 +159,7 @@ describe('InstanceConfigurationPage coded setting refusals (row 251)', () => {
       expect(mockSetInstanceConfig).toHaveBeenCalledWith({ reviewAnswerDays: 15 })
       expect(mockToast).toHaveBeenCalledWith({
         title: 'Δεν αποθηκεύτηκε',
-        description: 'Η ρύθμιση reviewAnswerDays πρέπει να είναι 14 ή λιγότερο.',
+        description: 'Η ρύθμιση reviewAnswerDays πρέπει να είναι το πολύ 14.',
         variant: 'destructive',
       })
     })

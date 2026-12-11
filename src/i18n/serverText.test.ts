@@ -247,7 +247,7 @@ describe('serverText helpers (spec 0054, AC-4, AC-6)', () => {
           code: 'QUOTE_OUTSIDE_AREA',
           statusCode: 503,
           expectedEn: 'Pickup or dropoff location is beyond the geo area this instance serves.',
-          expectedEl: 'Η παραλαβή ή η παράδοση είναι έξω από την περιοχή που εξυπηρετεί ο συνεταιρισμός.',
+          expectedEl: 'Η παραλαβή ή η παράδοση είναι εκτός της περιοχής που εξυπηρετεί ο συνεταιρισμός.',
         },
         {
           code: 'QUOTE_NO_COURIER',
@@ -274,7 +274,7 @@ describe('serverText helpers (spec 0054, AC-4, AC-6)', () => {
           statusCode: 400,
           params: { setting: 'quoteBaseFee' },
           expectedEn: 'quoteBaseFee must be a whole number of cents',
-          expectedEl: 'Η ρύθμιση quoteBaseFee πρέπει να είναι ακέραια λεπτά του ευρώ.',
+          expectedEl: 'Η ρύθμιση quoteBaseFee πρέπει να είναι ακέραιος αριθμός λεπτών.',
         },
         {
           code: 'SETTING_WHOLE_NUMBER',
@@ -295,21 +295,21 @@ describe('serverText helpers (spec 0054, AC-4, AC-6)', () => {
           statusCode: 400,
           params: { setting: 'reviewAnswerDays', min: 1 },
           expectedEn: 'reviewAnswerDays must be 1 or more',
-          expectedEl: 'Η ρύθμιση reviewAnswerDays πρέπει να είναι 1 ή περισσότερο.',
+          expectedEl: 'Η ρύθμιση reviewAnswerDays πρέπει να είναι τουλάχιστον 1.',
         },
         {
           code: 'SETTING_MIN_OR_OFF',
           statusCode: 400,
           params: { setting: 'positionMaxAgeMinutes', min: 5 },
           expectedEn: 'positionMaxAgeMinutes must be 5 or more, or 0 to switch it off',
-          expectedEl: 'Η ρύθμιση positionMaxAgeMinutes πρέπει να είναι 5 ή περισσότερο, ή 0 για απενεργοποίηση.',
+          expectedEl: 'Η ρύθμιση positionMaxAgeMinutes πρέπει να είναι τουλάχιστον 5, ή 0 για απενεργοποίηση.',
         },
         {
           code: 'SETTING_MAX',
           statusCode: 400,
           params: { setting: 'reviewAnswerDays', max: 14 },
           expectedEn: 'reviewAnswerDays must be 14 or less',
-          expectedEl: 'Η ρύθμιση reviewAnswerDays πρέπει να είναι 14 ή λιγότερο.',
+          expectedEl: 'Η ρύθμιση reviewAnswerDays πρέπει να είναι το πολύ 14.',
         },
       ]
 
@@ -344,7 +344,7 @@ describe('serverText helpers (spec 0054, AC-4, AC-6)', () => {
         }
 
         expect(serverErrorText(i18nEn, err)).toBe('feePercentageAmount must be 0 or more')
-        expect(serverErrorText(i18nEl, err)).toBe('Η ρύθμιση feePercentageAmount πρέπει να είναι 0 ή περισσότερο.')
+        expect(serverErrorText(i18nEl, err)).toBe('Η ρύθμιση feePercentageAmount πρέπει να είναι τουλάχιστον 0.')
       })
 
       it('words SETTING_MAX and QUOTE_NO_COURIER even when the error carries no message field', () => {
@@ -354,7 +354,7 @@ describe('serverText helpers (spec 0054, AC-4, AC-6)', () => {
             code: 'SETTING_MAX',
             params: { setting: 'reviewAnswerDays', max: 14 },
           })
-        ).toBe('Η ρύθμιση reviewAnswerDays πρέπει να είναι 14 ή λιγότερο.')
+        ).toBe('Η ρύθμιση reviewAnswerDays πρέπει να είναι το πολύ 14.')
 
         expect(
           serverErrorText(i18nEl, {
