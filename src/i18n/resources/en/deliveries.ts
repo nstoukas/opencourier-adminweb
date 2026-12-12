@@ -466,6 +466,7 @@ export const deliveries = {
       payPerHour: 'Pay per hour today',
       waiting: 'Waiting',
       onShift: 'On a shift',
+      // Row 258: the column heading too says cost, never "score" (value 5).
       score: 'Matching cost',
       offered: '(offered)',
       estimated: '(estimated)',

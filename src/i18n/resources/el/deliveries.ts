@@ -448,6 +448,7 @@ export const deliveries: Translations['deliveries'] = {
       payPerHour: 'Αμοιβή ανά ώρα σήμερα',
       waiting: 'Αναμονή',
       onShift: 'Σε βάρδια',
+      // Row 258: και η επικεφαλίδα λέει κόστος, ποτέ «Βαθμολογία» (value 5).
       score: 'Κόστος αντιστοίχισης',
       offered: '(του προτάθηκε)',
       estimated: '(εκτίμηση)',
