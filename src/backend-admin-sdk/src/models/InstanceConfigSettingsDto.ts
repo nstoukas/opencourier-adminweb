@@ -312,6 +312,13 @@ export interface InstanceConfigSettingsDto {
    * @memberof InstanceConfigSettingsDto
    */
   dispatchPhoneNumber?: string | null;
+  /**
+   * Spec 0072 (AC-6): the town riders see as the drop off area when no neighbourhood is known, in Greek.
+   * '' when none is set. Hand edited.
+   * @type {string}
+   * @memberof InstanceConfigSettingsDto
+   */
+  townName?: string | null;
   // Chat (spec 0034): the two preset lists and the days messages are kept. Since spec 0054 (AC-7) each
   // preset is a pair, its Greek and its English (hand edited).
   chatQuickRepliesDispatch?: Array<ChatPreset> | null;
@@ -560,6 +567,7 @@ export function InstanceConfigSettingsDtoFromJSONTyped(
     dispatchPhoneNumber: !exists(json, "dispatchPhoneNumber")
       ? null
       : json["dispatchPhoneNumber"],
+    townName: !exists(json, "townName") ? null : json["townName"],
     chatQuickRepliesDispatch: !exists(json, "chatQuickRepliesDispatch")
       ? null
       : json["chatQuickRepliesDispatch"],
@@ -654,6 +662,7 @@ export function InstanceConfigSettingsDtoToJSON(
     shiftBreakMinutes: value.shiftBreakMinutes,
     feePercentageCeiling: value.feePercentageCeiling,
     dispatchPhoneNumber: value.dispatchPhoneNumber,
+    townName: value.townName,
     chatQuickRepliesDispatch: value.chatQuickRepliesDispatch,
     chatQuickRepliesCourier: value.chatQuickRepliesCourier,
     chatRetentionDays: value.chatRetentionDays,

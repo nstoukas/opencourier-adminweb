@@ -86,6 +86,7 @@ export const settings = {
     restaurantHistoryDays: 'Restaurant order history (days)',
     sosLocationRetentionDays: 'SOS location kept for (days)',
     dispatchPhoneNumber: 'Dispatch phone number',
+    townName: 'Town name',
     chatQuickRepliesDispatch: 'Dispatch quick replies',
     chatQuickRepliesCourier: 'Courier quick replies',
     chatRetentionDays: 'Chat messages kept for (days)',
@@ -365,6 +366,7 @@ export const settings = {
       'A note about a place (by a rider, an admin or a restaurant) that no rider other than its author upvotes for this many days is deleted, at 03:30. Each such upvote restarts the period. Riders are told the period. Whole days, 30 to 730; 182 is about 6 months.',
     phoneHelp:
       'Riders call it from the job screen. Digits, optionally starting with +; spaces and dashes are fine. Leave it empty and riders see no Call dispatch button.',
+    townHelp: 'In Greek. Riders see it as the drop off area when no neighbourhood is known. At most 60 characters; empty shows nothing.',
     presetsCourierHelp:
       'The presets riders tap above their message box, to write to dispatch without typing. At most 8, each in Greek and in English, up to 100 characters each. Each rider sees the language of their app.',
     presetsDispatchHelp:
@@ -457,6 +459,7 @@ export const settings = {
     empty: '{{label}} is empty',
     presetsTooMany: '{{label}}: at most {{max}} presets',
     presetsTooLong: '{{label}}: each at most {{max}} characters',
+    textTooLong: '{{label}}: at most {{max}} characters',
     presetsIncomplete: '{{label}}: fill in both the Greek and the English of each new or changed preset',
     feeAboveCeiling: "{{label}} is {{fee}}, above the co-op's ceiling of {{ceiling}} %",
     smallAboveMedium: 'Small ({{small}} units) cannot take more room than Medium ({{medium}} units)',

@@ -114,6 +114,7 @@ describe('settingsDiff unit tests (spec 0010)', () => {
     restaurantHistoryDays: '30',
     sosLocationRetentionDays: '30',
     dispatchPhoneNumber: '+302421012345',
+    townName: '',
     shiftsEnabled: false,
     shiftDropNoticeHours: '12',
     shiftBreakMinutes: '30',

@@ -118,6 +118,7 @@ export enum ConfigKey {
   SHIFTS_ENABLED = 'shiftsEnabled',
   SHIFT_DROP_NOTICE_HOURS = 'shiftDropNoticeHours',
   DISPATCH_PHONE_NUMBER = 'dispatchPhoneNumber',
+  TOWN_NAME = 'townName',
   CANCELLATION_PAYOUT_POLICY = 'cancellationPayoutPolicy',
   CHAT_QUICK_REPLIES_DISPATCH = 'chatQuickRepliesDispatch',
   CHAT_QUICK_REPLIES_COURIER = 'chatQuickRepliesCourier',

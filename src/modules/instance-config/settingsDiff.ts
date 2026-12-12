@@ -65,6 +65,8 @@ export type SettingsForm = {
   restaurantHistoryDays: string
   sosLocationRetentionDays: string
   dispatchPhoneNumber: string
+  // Spec 0072 (AC-6): the town riders see when no neighbourhood is known, as typed ('' shows none).
+  townName: string
   // Shifts (spec 0026): the co-op switch, unknown until loaded, and the drop notice in hours.
   shiftsEnabled: boolean | null
   shiftDropNoticeHours: string
@@ -109,7 +111,7 @@ export type SettingKey = keyof SettingsForm
 
 // How a setting is compared, shown, checked and sent.
 type Kind =
-  | 'text' // a free text detail (name)
+  | 'text' // free text, compared and sent trimmed (name, a detail; townName)
   | 'url' // a link detail, compared trimmed and without a trailing slash
   | 'region' // the service area drawing, a detail
   | 'select' // one option of a list, sent as is
@@ -174,6 +176,8 @@ export const SETTINGS: SettingDefinition[] = [
   { key: 'restaurantHistoryDays', labelKey: 'settings.labels.restaurantHistoryDays', kind: 'number' },
   { key: 'sosLocationRetentionDays', labelKey: 'settings.labels.sosLocationRetentionDays', kind: 'number' },
   { key: 'dispatchPhoneNumber', labelKey: 'settings.labels.dispatchPhoneNumber', kind: 'phone' },
+  // Spec 0072 (AC-6): the only top level text setting; the other 'text' (name) is a detail.
+  { key: 'townName', labelKey: 'settings.labels.townName', kind: 'text' },
   // Chat (spec 0034).
   { key: 'chatQuickRepliesDispatch', labelKey: 'settings.labels.chatQuickRepliesDispatch', kind: 'presets' },
   { key: 'chatQuickRepliesCourier', labelKey: 'settings.labels.chatQuickRepliesCourier', kind: 'presets' },
@@ -262,6 +266,8 @@ export function incompletePresetRows(rows: ChatPreset[], savedRows: ChatPreset[]
 // lets the bar say why before anything is sent.
 export const QUICK_REPLIES_MAX_ENTRIES = 8
 export const QUICK_REPLY_MAX_LENGTH = 100
+// The backend's TOWN_NAME_MAX_LENGTH (spec 0072, src/domains/config/town-name.ts).
+export const TOWN_NAME_MAX_LENGTH = 60
 
 // A link as it is saved: trimmed, without a trailing slash (today's sanitizeURL).
 export const sanitizeURL = (url: string): string => url.trim().replace(/\/$/, '')
@@ -429,6 +435,11 @@ export function blockers(
       }
     }
   }
+  // Spec 0072 (AC-6): the town name is at most 60 characters once trimmed, counted as a person sees them
+  // (Array.from, as the backend counts `[...text]`). The backend refuses longer with TOWN_NAME_TOO_LONG and has the last word.
+  if (changed.has('townName') && Array.from(edited.townName.trim()).length > TOWN_NAME_MAX_LENGTH) {
+    found.push(t('settings.blockers.textTooLong', { label: labelOf(t, 'townName'), max: TOWN_NAME_MAX_LENGTH }))
+  }
   // Spec 0041 (AC-8): the fee may not end above the ceiling. Checked when either changed, with the
   // values the save would leave in effect; the backend checks the same and has the last word.
   if (changed.has('feePercentageAmount') || changed.has('feePercentageCeiling')) {
@@ -531,6 +542,9 @@ export function savePayload(
     } else if (definition.kind === 'presets') {
       // Always pairs (spec 0054, AC-7): the backend reads `{ el, en }`.
       payload[definition.key] = cleanPresets(value as ChatPreset[])
+    } else if (definition.kind === 'text') {
+      // Spec 0072: sent as compared, trimmed; '' clears the town name.
+      payload[definition.key] = String(value ?? '').trim()
     } else {
       payload[definition.key] = value
     }
@@ -600,6 +614,7 @@ export function formFromSettings(data: Record<string, any>): SettingsForm {
     restaurantHistoryDays: text(data.restaurantHistoryDays),
     sosLocationRetentionDays: text(data.sosLocationRetentionDays),
     dispatchPhoneNumber: data.dispatchPhoneNumber ?? '',
+    townName: data.townName ?? '',
     shiftsEnabled: data.shiftsEnabled ?? null,
     shiftDropNoticeHours: text(data.shiftDropNoticeHours),
     shiftBreakMinutes: text(data.shiftBreakMinutes),

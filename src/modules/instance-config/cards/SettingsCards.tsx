@@ -1281,6 +1281,20 @@ export function InstanceCard({
             />
             <FieldDescription>{t('settings.instance.phoneHelp')}</FieldDescription>
           </Field>
+          {/* Spec 0072 (AC-6): the town riders see as the drop off area when no neighbourhood is known. */}
+          <Field>
+            <FieldLabel htmlFor="townName">{labelOf(t, 'townName')}</FieldLabel>
+            <Input
+              id="townName"
+              lang="el"
+              autoComplete="off"
+              placeholder="Βόλος"
+              value={form.townName}
+              disabled={!loaded}
+              onChange={(event) => set('townName', event.target.value)}
+            />
+            <FieldDescription>{t('settings.instance.townHelp')}</FieldDescription>
+          </Field>
         </div>
         {/* Chat (spec 0034, AC-13 and AC-18): the one tap presets above each message box, and how long
             messages are kept. Since spec 0054 (AC-7) each preset is a Greek and English pair. */}

@@ -307,6 +307,13 @@ export interface InstanceConfigSettingsAdminInput {
    * @memberof InstanceConfigSettingsAdminInput
    */
   dispatchPhoneNumber?: string;
+  /**
+   * Spec 0072 (AC-6): the town riders see when no neighbourhood is known, in Greek. Trimmed, at most 60
+   * characters (the backend refuses longer with TOWN_NAME_TOO_LONG); an empty text clears it. Hand edited.
+   * @type {string}
+   * @memberof InstanceConfigSettingsAdminInput
+   */
+  townName?: string;
   // Chat (spec 0034). Without the ToJSON lines below a save would drop them silently.
   // Pairs since spec 0054 (AC-7): { el, en } per preset.
   chatQuickRepliesDispatch?: Array<ChatPreset>;
@@ -580,6 +587,7 @@ export function InstanceConfigSettingsAdminInputFromJSONTyped(
     dispatchPhoneNumber: !exists(json, "dispatchPhoneNumber")
       ? undefined
       : json["dispatchPhoneNumber"],
+    townName: !exists(json, "townName") ? undefined : json["townName"],
     chatQuickRepliesDispatch: !exists(json, "chatQuickRepliesDispatch")
       ? undefined
       : json["chatQuickRepliesDispatch"],
@@ -685,6 +693,8 @@ export function InstanceConfigSettingsAdminInputToJSON(
     feePercentageCeiling: value.feePercentageCeiling,
     // Without this line a save would drop the dispatch number before it left the browser.
     dispatchPhoneNumber: value.dispatchPhoneNumber,
+    // Without this line a save would drop the town name before it left the browser (spec 0072).
+    townName: value.townName,
     chatQuickRepliesDispatch: value.chatQuickRepliesDispatch,
     chatQuickRepliesCourier: value.chatQuickRepliesCourier,
     chatRetentionDays: value.chatRetentionDays,
