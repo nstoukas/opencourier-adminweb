@@ -466,6 +466,51 @@ export const settings = {
     mediumAboveLarge: 'Medium ({{medium}} units) cannot take more room than Large ({{large}} units)',
     weightsAllZero: '{{roadTime}}, {{earnings}} and {{waiting}} cannot all be 0',
   },
+  // Row 252: a number setting outside its limits (settingLimits.ts), under its box and in the save bar, and
+  // a box's range where its help does not say it.
+  limits: {
+    notNumber: '{{label}} must be a number',
+    negative: '{{label}} cannot be negative',
+    wholeCents: '{{label}} must be a whole number of cents',
+    wholeNumber: '{{label}} must be a whole number',
+    zeroRefused: '{{label}} cannot be 0: {{why}}',
+    min: '{{label}} must be {{min}} or more',
+    minOrOff: '{{label}} must be {{min}} or more, or 0 to switch {{off}} off',
+    max: '{{label}} must be {{max}} or less',
+    range: 'Allowed: {{min}} to {{max}}.',
+    rangeOrOff: 'Allowed: {{min}} to {{max}}, or 0 to switch {{off}} off.',
+    aboveZero: 'Allowed: more than 0.',
+    zeroOrMore: 'Allowed: 0 or more.',
+    // Why 0 is refused, by setting (the backend's whyZeroIsRefused, which its refusal leaves out).
+    zeroWhy: {
+      maxAssignmentDistance: 'the matcher reads 0 as "no limit" and would offer deliveries to riders at any distance',
+      quoteExpirationMinutes: 'a quote would expire the moment it is made, so no delivery could be booked',
+      defaultMaxWorkingHours: 'a rider given this default would have no time to work',
+      offerExpirySeconds: 'an offer would end the moment it reaches the rider',
+      waitLimitMinutes: 'a rider could leave the moment they arrive',
+      splitAnswerMinutes: 'a rider could leave the moment they flag a split',
+      boxUnitsSmall: 'every order takes some room in the box',
+      boxUnitsMedium: 'every order takes some room in the box',
+      boxUnitsLarge: 'every order takes some room in the box',
+      fairnessCandidateLimit: 'no rider could be compared at all',
+      offerTimingCandidates: 'no rider could be compared at all',
+      noCourierRetrySeconds: 'a delivery nobody can take would be matched again without any pause',
+      savedCustomerRetentionMonths: 'every saved customer would be deleted the day it was saved',
+      chatRetentionDays: 'every chat message would be deleted the day it was written',
+      addressNoteRetentionDays: 'every address note would be deleted the night it was written',
+      reviewAnswerDays: 'every review request would be overdue the moment it was sent',
+      reviewCorrectionMaxCents: "no review could ever put a rider's pay right",
+      restaurantHistoryDays: 'a restaurant would not see the orders it sent today once they ended',
+      sosLocationRetentionDays: 'the positions shared during an SOS would be deleted the day they were recorded',
+      offerSkipMinutes: 'a rider who declined an offer could be offered the same delivery again at once',
+    },
+    // What 0 switches off, by setting (the backend's zeroSwitchesOff).
+    off: {
+      arrivalRadiusMetres: 'arrival detection',
+      positionMaxAgeMinutes: 'the position age check',
+      offerStuckMinutes: 'the stuck offer mark',
+    },
+  },
   // The words after a save (settingsDiff.ts successMessage).
   success: {
     saved: 'Saved: {{labels}}.',

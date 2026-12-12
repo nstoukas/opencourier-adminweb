@@ -128,8 +128,6 @@ export function RemovalReasonsCard({ form, set, loaded }: Pick<CardProps, 'form'
             id="returnTripPayPercent"
             label={labelOf(t, 'returnTripPayPercent')}
             value={form.returnTripPayPercent}
-            min={0}
-            max={100}
             disabled={!loaded}
             description={t('settings.removalReasons.returnTripHelp')}
             onChange={(value) => set('returnTripPayPercent', value)}

@@ -38,6 +38,7 @@ import {
   type SettingKey,
   type SettingsForm,
 } from '../settingsDiff'
+import { boxBounds, limitProblem, rangeText } from '../settingLimits'
 
 // The option lists the backend offers for each choice (today's options query).
 export type SettingsOptions = {
@@ -187,7 +188,10 @@ function OptionSelect({
   )
 }
 
-// A number box holding the text typed; an emptied box stays empty, never 0 (row 56).
+// A number box holding the text typed; an emptied box stays empty, never 0 (row 56). Its id is the
+// setting's key, which picks its limits (row 252): the arrows stay inside them, and a value outside them is
+// said under the box, as the save bar says it. An `error` passed in (the fee above the ceiling, cents
+// that are not whole) comes first.
 export function NumberField({
   id,
   label,
@@ -195,20 +199,19 @@ export function NumberField({
   description,
   error,
   disabled,
-  min,
-  max,
   onChange,
 }: {
-  id: string
+  id: SettingKey
   label: string
   value: string
   description?: ReactNode
   error?: string
   disabled: boolean
-  min?: number
-  max?: number
   onChange: (value: string) => void
 }) {
+  const { t } = useTranslation()
+  const { min, max } = boxBounds(id)
+  const shownError = error ?? limitProblem(t, id, label, value) ?? undefined
   return (
     <Field>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
@@ -220,11 +223,11 @@ export function NumberField({
         step={1}
         value={value}
         disabled={disabled}
-        aria-invalid={error ? true : undefined}
+        aria-invalid={shownError ? true : undefined}
         onChange={(event) => onChange(event.target.value)}
       />
       {description && <FieldDescription>{description}</FieldDescription>}
-      {error && <FieldError>{error}</FieldError>}
+      {shownError && <FieldError>{shownError}</FieldError>}
     </Field>
   )
 }
@@ -255,7 +258,6 @@ export function PricingCard({ form, set, options, loaded }: CardProps) {
               id="quoteBaseFee"
               label={t('settings.field.withCents', { label: labelOf(t, 'quoteBaseFee') })}
               value={form.quoteBaseFee}
-              min={0}
               disabled={!loaded}
               description={describeBaseFee(t, language, baseFee, form.currency)}
               error={loaded && baseFee === null ? CENTS_ERROR(t, labelOf(t, 'quoteBaseFee')) : undefined}
@@ -265,7 +267,6 @@ export function PricingCard({ form, set, options, loaded }: CardProps) {
               id="quoteRatePerDistanceUnit"
               label={t('settings.field.withCents', { label: labelOf(t, 'quoteRatePerDistanceUnit', form) })}
               value={form.quoteRatePerDistanceUnit}
-              min={0}
               disabled={!loaded}
               description={
                 rate === null
@@ -279,7 +280,6 @@ export function PricingCard({ form, set, options, loaded }: CardProps) {
               id="feePercentageAmount"
               label={labelOf(t, 'feePercentageAmount')}
               value={form.feePercentageAmount}
-              min={0}
               disabled={!loaded}
               description={
                 // Only a ceiling the backend would accept (a whole number, 0 to 100) is named here (review).
@@ -296,8 +296,6 @@ export function PricingCard({ form, set, options, loaded }: CardProps) {
               id="feePercentageCeiling"
               label={labelOf(t, 'feePercentageCeiling')}
               value={form.feePercentageCeiling}
-              min={0}
-              max={100}
               disabled={!loaded}
               description={t('settings.pricing.ceilingHelp')}
               onChange={(value) => set('feePercentageCeiling', value)}
@@ -389,26 +387,24 @@ export function MatchingCard({ form, set, options, loaded }: CardProps) {
             id="maxAssignmentDistance"
             label={t('settings.field.withUnit', { label: labelOf(t, 'maxAssignmentDistance'), unit })}
             value={form.maxAssignmentDistance}
-            min={0}
             disabled={!loaded}
-            description={t('settings.matching.maxAssignmentHelp')}
+            description={`${t('settings.matching.maxAssignmentHelp')} ${rangeText(t, 'maxAssignmentDistance')}`}
             onChange={(value) => set('maxAssignmentDistance', value)}
           />
           <NumberField
             id="quoteExpirationMinutes"
             label={t('settings.matching.quoteValidFor')}
             value={form.quoteExpirationMinutes}
-            min={0}
             disabled={!loaded}
+            description={rangeText(t, 'quoteExpirationMinutes')}
             onChange={(value) => set('quoteExpirationMinutes', value)}
           />
           <NumberField
             id="maxDriftDistance"
             label={t('settings.field.withUnit', { label: labelOf(t, 'maxDriftDistance'), unit })}
             value={form.maxDriftDistance}
-            min={0}
             disabled={!loaded}
-            description={t('settings.matching.maxDriftHelp')}
+            description={`${t('settings.matching.maxDriftHelp')} ${rangeText(t, 'maxDriftDistance')}`}
             onChange={(value) => set('maxDriftDistance', value)}
           />
           {/* Spec 0021: the rider's app records an arrival within this distance of the restaurant or the
@@ -417,8 +413,6 @@ export function MatchingCard({ form, set, options, loaded }: CardProps) {
             id="arrivalRadiusMetres"
             label={labelOf(t, 'arrivalRadiusMetres')}
             value={form.arrivalRadiusMetres}
-            min={0}
-            max={300}
             disabled={!loaded}
             description={t('settings.matching.arrivalHelp')}
             onChange={(value) => set('arrivalRadiusMetres', value)}
@@ -429,8 +423,6 @@ export function MatchingCard({ form, set, options, loaded }: CardProps) {
             id="positionMaxAgeMinutes"
             label={labelOf(t, 'positionMaxAgeMinutes')}
             value={form.positionMaxAgeMinutes}
-            min={0}
-            max={60}
             disabled={!loaded}
             description={t('settings.matching.positionMaxAgeHelp')}
             onChange={(value) => set('positionMaxAgeMinutes', value)}
@@ -441,8 +433,6 @@ export function MatchingCard({ form, set, options, loaded }: CardProps) {
             id="offerStuckMinutes"
             label={labelOf(t, 'offerStuckMinutes')}
             value={form.offerStuckMinutes}
-            min={0}
-            max={1440}
             disabled={!loaded}
             description={t('settings.matching.offerStuckHelp')}
             onChange={(value) => set('offerStuckMinutes', value)}
@@ -493,8 +483,6 @@ export function BoxCard({ form, set, loaded }: CardProps) {
             id="boxUnitsSmall"
             label={labelOf(t, 'boxUnitsSmall')}
             value={form.boxUnitsSmall}
-            min={1}
-            max={100}
             disabled={!loaded}
             description={unitsHint('SMALL')}
             onChange={(value) => set('boxUnitsSmall', value)}
@@ -503,8 +491,6 @@ export function BoxCard({ form, set, loaded }: CardProps) {
             id="boxUnitsMedium"
             label={labelOf(t, 'boxUnitsMedium')}
             value={form.boxUnitsMedium}
-            min={1}
-            max={100}
             disabled={!loaded}
             description={unitsHint('MEDIUM')}
             onChange={(value) => set('boxUnitsMedium', value)}
@@ -513,8 +499,6 @@ export function BoxCard({ form, set, loaded }: CardProps) {
             id="boxUnitsLarge"
             label={labelOf(t, 'boxUnitsLarge')}
             value={form.boxUnitsLarge}
-            min={1}
-            max={100}
             disabled={!loaded}
             description={t('settings.box.largeHelp')}
             onChange={(value) => set('boxUnitsLarge', value)}
@@ -551,8 +535,6 @@ export function FairnessCard({ form, set, loaded }: CardProps) {
             id="fairnessWeightRoadTime"
             label={labelOf(t, 'fairnessWeightRoadTime')}
             value={form.fairnessWeightRoadTime}
-            min={0}
-            max={100}
             disabled={!loaded}
             description={t('settings.fairness.roadTimeHelp')}
             onChange={(value) => set('fairnessWeightRoadTime', value)}
@@ -561,8 +543,6 @@ export function FairnessCard({ form, set, loaded }: CardProps) {
             id="fairnessWeightEarnings"
             label={labelOf(t, 'fairnessWeightEarnings')}
             value={form.fairnessWeightEarnings}
-            min={0}
-            max={100}
             disabled={!loaded}
             description={t('settings.fairness.earningsHelp')}
             onChange={(value) => set('fairnessWeightEarnings', value)}
@@ -571,8 +551,6 @@ export function FairnessCard({ form, set, loaded }: CardProps) {
             id="fairnessWeightWaiting"
             label={labelOf(t, 'fairnessWeightWaiting')}
             value={form.fairnessWeightWaiting}
-            min={0}
-            max={100}
             disabled={!loaded}
             description={t('settings.fairness.waitingHelp')}
             onChange={(value) => set('fairnessWeightWaiting', value)}
@@ -583,8 +561,6 @@ export function FairnessCard({ form, set, loaded }: CardProps) {
             id="fairnessCandidateLimit"
             label={labelOf(t, 'fairnessCandidateLimit')}
             value={form.fairnessCandidateLimit}
-            min={1}
-            max={50}
             disabled={!loaded}
             description={t('settings.fairness.candidateHelp')}
             onChange={(value) => set('fairnessCandidateLimit', value)}
@@ -593,8 +569,6 @@ export function FairnessCard({ form, set, loaded }: CardProps) {
             id="fairnessMinOnlineMinutes"
             label={labelOf(t, 'fairnessMinOnlineMinutes')}
             value={form.fairnessMinOnlineMinutes}
-            min={0}
-            max={240}
             disabled={!loaded}
             description={t('settings.fairness.minOnlineHelp')}
             onChange={(value) => set('fairnessMinOnlineMinutes', value)}
@@ -606,8 +580,6 @@ export function FairnessCard({ form, set, loaded }: CardProps) {
             id="fairnessWeightShift"
             label={labelOf(t, 'fairnessWeightShift')}
             value={form.fairnessWeightShift}
-            min={0}
-            max={100}
             disabled={!loaded}
             description={t('settings.fairness.shiftHelp')}
             onChange={(value) => set('fairnessWeightShift', value)}
@@ -680,8 +652,6 @@ export function TwoOrdersCard({ form, set, loaded }: CardProps) {
             id="twoOrderDelayLimitMinutes"
             label={labelOf(t, 'twoOrderDelayLimitMinutes')}
             value={form.twoOrderDelayLimitMinutes}
-            min={0}
-            max={30}
             disabled={!loaded || notLoaded}
             description={t('settings.twoOrders.delayHelp')}
             onChange={(value) => set('twoOrderDelayLimitMinutes', value)}
@@ -691,8 +661,6 @@ export function TwoOrdersCard({ form, set, loaded }: CardProps) {
             id="stackPairBlockMinutes"
             label={labelOf(t, 'stackPairBlockMinutes')}
             value={form.stackPairBlockMinutes}
-            min={0}
-            max={60}
             disabled={!loaded || notLoaded}
             description={t('settings.twoOrders.pairBlockHelp')}
             onChange={(value) => set('stackPairBlockMinutes', value)}
@@ -764,8 +732,6 @@ export function OffersCard({ form, set, loaded }: CardProps) {
             id="offerExpirySeconds"
             label={t('settings.labels.offerExpirySeconds')}
             value={form.offerExpirySeconds}
-            min={20}
-            max={300}
             disabled={!loaded || notLoaded}
             description={t('settings.offers.expirySecondsHelp')}
             onChange={(value) => set('offerExpirySeconds', value)}
@@ -774,8 +740,6 @@ export function OffersCard({ form, set, loaded }: CardProps) {
             id="noCourierRetrySeconds"
             label={t('settings.labels.noCourierRetrySeconds')}
             value={form.noCourierRetrySeconds}
-            min={10}
-            max={300}
             disabled={!loaded || notLoaded}
             description={t('settings.offers.retryHelp')}
             onChange={(value) => set('noCourierRetrySeconds', value)}
@@ -785,8 +749,6 @@ export function OffersCard({ form, set, loaded }: CardProps) {
             id="handBackSeconds"
             label={labelOf(t, 'handBackSeconds')}
             value={form.handBackSeconds}
-            min={0}
-            max={300}
             disabled={!loaded}
             description={t('settings.offers.handBackHelp')}
             onChange={(value) => set('handBackSeconds', value)}
@@ -796,8 +758,6 @@ export function OffersCard({ form, set, loaded }: CardProps) {
             id="offerSkipMinutes"
             label={labelOf(t, 'offerSkipMinutes')}
             value={form.offerSkipMinutes}
-            min={1}
-            max={60}
             disabled={!loaded}
             description={t('settings.offers.offerSkipHelp')}
             onChange={(value) => set('offerSkipMinutes', value)}
@@ -825,8 +785,6 @@ export function OffersCard({ form, set, loaded }: CardProps) {
             id="offerLeadMinutes"
             label={labelOf(t, 'offerLeadMinutes')}
             value={form.offerLeadMinutes}
-            min={0}
-            max={30}
             disabled={!loaded || form.offerTimingEnabled === null}
             description={t('settings.offers.leadHelp')}
             onChange={(value) => set('offerLeadMinutes', value)}
@@ -835,8 +793,6 @@ export function OffersCard({ form, set, loaded }: CardProps) {
             id="offerTimingCandidates"
             label={labelOf(t, 'offerTimingCandidates')}
             value={form.offerTimingCandidates}
-            min={1}
-            max={20}
             disabled={!loaded || form.offerTimingEnabled === null}
             description={t('settings.offers.candidatesHelp')}
             onChange={(value) => set('offerTimingCandidates', value)}
@@ -878,8 +834,6 @@ export function RestaurantDelaysCard({ form, set, loaded }: CardProps) {
             id="waitPayFreeMinutes"
             label={labelOf(t, 'waitPayFreeMinutes')}
             value={form.waitPayFreeMinutes}
-            min={0}
-            max={60}
             disabled={!loaded || notLoaded}
             description={t('settings.restaurantDelays.freeMinutesHelp')}
             onChange={(value) => set('waitPayFreeMinutes', value)}
@@ -888,8 +842,6 @@ export function RestaurantDelaysCard({ form, set, loaded }: CardProps) {
             id="waitPayCentsPerMinute"
             label={labelOf(t, 'waitPayCentsPerMinute')}
             value={form.waitPayCentsPerMinute}
-            min={0}
-            max={200}
             disabled={!loaded || notLoaded}
             description={t('settings.restaurantDelays.centsPerMinuteHelp')}
             onChange={(value) => set('waitPayCentsPerMinute', value)}
@@ -898,8 +850,6 @@ export function RestaurantDelaysCard({ form, set, loaded }: CardProps) {
             id="waitLimitMinutes"
             label={labelOf(t, 'waitLimitMinutes')}
             value={form.waitLimitMinutes}
-            min={1}
-            max={60}
             disabled={!loaded || notLoaded}
             description={t('settings.restaurantDelays.waitLimitHelp')}
             onChange={(value) => set('waitLimitMinutes', value)}
@@ -909,8 +859,6 @@ export function RestaurantDelaysCard({ form, set, loaded }: CardProps) {
             id="splitAnswerMinutes"
             label={labelOf(t, 'splitAnswerMinutes')}
             value={form.splitAnswerMinutes}
-            min={1}
-            max={60}
             disabled={!loaded || notLoaded}
             description={t('settings.restaurantDelays.splitAnswerHelp')}
             onChange={(value) => set('splitAnswerMinutes', value)}
@@ -954,8 +902,6 @@ export function ShiftsCard({ form, set, loaded }: CardProps) {
             id="shiftDropNoticeHours"
             label={labelOf(t, 'shiftDropNoticeHours')}
             value={form.shiftDropNoticeHours}
-            min={0}
-            max={168}
             disabled={!loaded}
             description={t('settings.shifts.dropNoticeHelp')}
             onChange={(value) => set('shiftDropNoticeHours', value)}
@@ -983,8 +929,6 @@ export function TimeWorkedCard({ form, set, loaded }: CardProps) {
             id="shiftBreakMinutes"
             label={labelOf(t, 'shiftBreakMinutes')}
             value={form.shiftBreakMinutes}
-            min={0}
-            max={240}
             disabled={!loaded}
             description={t('settings.timeWorked.breakHelp')}
             onChange={(value) => set('shiftBreakMinutes', value)}
@@ -1019,8 +963,6 @@ export function ReviewRequestsCard({ form, set, loaded }: CardProps) {
           id="reviewAnswerDays"
           label={labelOf(t, 'reviewAnswerDays')}
           value={form.reviewAnswerDays}
-          min={1}
-          max={14}
           disabled={!loaded}
           description={t('settings.reviewRequests.answerDaysHelp')}
           onChange={(value) => set('reviewAnswerDays', value)}
@@ -1029,8 +971,6 @@ export function ReviewRequestsCard({ form, set, loaded }: CardProps) {
           id="reviewCorrectionMaxCents"
           label={labelOf(t, 'reviewCorrectionMaxCents')}
           value={form.reviewCorrectionMaxCents}
-          min={1}
-          max={100000}
           disabled={!loaded}
           description={t('settings.reviewRequests.correctionHelp')}
           onChange={(value) => set('reviewCorrectionMaxCents', value)}
@@ -1094,16 +1034,16 @@ export function RiderPayCard({
             id="defaultCourierPayRate"
             label={t('settings.labels.defaultCourierPayRate')}
             value={form.defaultCourierPayRate}
-            min={0}
             disabled={!loaded}
+            description={rangeText(t, 'defaultCourierPayRate')}
             onChange={(value) => set('defaultCourierPayRate', value)}
           />
           <NumberField
             id="defaultMaxWorkingHours"
             label={t('settings.labels.defaultMaxWorkingHours')}
             value={form.defaultMaxWorkingHours}
-            min={0}
             disabled={!loaded}
+            description={rangeText(t, 'defaultMaxWorkingHours')}
             onChange={(value) => set('defaultMaxWorkingHours', value)}
           />
           <OptionSelect
@@ -1225,8 +1165,6 @@ export function InstanceCard({
             id="savedCustomerRetentionMonths"
             label={labelOf(t, 'savedCustomerRetentionMonths')}
             value={form.savedCustomerRetentionMonths}
-            min={1}
-            max={36}
             disabled={!loaded}
             description={t('settings.instance.savedCustomerHelp')}
             onChange={(value) => set('savedCustomerRetentionMonths', value)}
@@ -1238,8 +1176,6 @@ export function InstanceCard({
             id="restaurantHistoryDays"
             label={labelOf(t, 'restaurantHistoryDays')}
             value={form.restaurantHistoryDays}
-            min={1}
-            max={365}
             disabled={!loaded}
             description={t('settings.instance.historyHelp')}
             onChange={(value) => set('restaurantHistoryDays', value)}
@@ -1250,8 +1186,6 @@ export function InstanceCard({
             id="sosLocationRetentionDays"
             label={labelOf(t, 'sosLocationRetentionDays')}
             value={form.sosLocationRetentionDays}
-            min={1}
-            max={365}
             disabled={!loaded}
             description={t('settings.instance.sosHelp')}
             onChange={(value) => set('sosLocationRetentionDays', value)}
@@ -1261,8 +1195,6 @@ export function InstanceCard({
             id="addressNoteRetentionDays"
             label={labelOf(t, 'addressNoteRetentionDays')}
             value={form.addressNoteRetentionDays}
-            min={30}
-            max={730}
             disabled={!loaded}
             description={t('settings.instance.addressNoteHelp')}
             onChange={(value) => set('addressNoteRetentionDays', value)}
@@ -1321,8 +1253,6 @@ export function InstanceCard({
             id="chatRetentionDays"
             label={labelOf(t, 'chatRetentionDays')}
             value={form.chatRetentionDays}
-            min={7}
-            max={365}
             disabled={!loaded}
             description={t('settings.instance.chatRetentionHelp')}
             onChange={(value) => set('chatRetentionDays', value)}

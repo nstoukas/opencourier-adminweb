@@ -4,6 +4,7 @@ import type { ChatPreset } from '@/backend-admin-sdk/src/models/InstanceConfigSe
 import { formatMoney } from '@/i18n/format'
 import type { Language } from '@/i18n/language'
 import { parseQuoteRateInput } from '@/utils/quoteRate'
+import { limitProblem } from './settingLimits'
 
 /**
  * The co-op settings page's save bar (spec 0010): what the boxes hold, how each setting is
@@ -117,7 +118,7 @@ type Kind =
   | 'select' // one option of a list, sent as is
   | 'multi' // several options of a list
   | 'cents' // whole cents, zero or more, checked here
-  | 'number' // a number box; range rules stay with the backend
+  | 'number' // a number box, checked against its limits in settingLimits.ts (row 252)
   | 'switch' // on or off
   | 'phone' // a phone number, compared without the spaces, dashes, dots and brackets the backend removes
   | 'presets' // a list of { el, en } pairs, sent trimmed, with rows left empty in both languages dropped
@@ -419,6 +420,12 @@ export function blockers(
     }
     if (definition.kind === 'number' && String(value ?? '').trim() === '') {
       found.push(t('settings.blockers.empty', { label }))
+    }
+    // Row 252: a number outside its setting's limits, in the backend's words and order. The backend checks
+    // the same and has the last word.
+    if (definition.kind === 'number') {
+      const problem = limitProblem(t, definition.key, label, String(value ?? ''))
+      if (problem) found.push(problem)
     }
     if (definition.kind === 'presets') {
       const rows = (value as ChatPreset[] | undefined) ?? []
