@@ -30,7 +30,8 @@ import {
 const incidentPath = (id: string) => `/sos/${encodeURIComponent(id)}`
 
 // Spec 0022 (AC-8): on top of every admin page. Asks the backend for active and awaiting close SOS
-// incidents every 10 s, in a background tab too, and shows one red banner each. An active one also
+// incidents every 10 s, in a background tab too, and shows one red banner each (row 264: those awaiting close fold
+// into one line when there are two or more). An active one also
 // plays a sound on every poll and raises one browser notification, once "Enable SOS alerts" was
 // clicked on this browser.
 export function SosAlerts() {
@@ -45,6 +46,12 @@ export function SosAlerts() {
   // would not show. Said in words, so a blind page never looks like a quiet one (row 73 review).
   const unreachable = signedIn && isError
   const now = useNow(10_000)
+  // Row 264: an active SOS always has its own red banner, however many there are (safety beats tidiness).
+  // Ones the rider already ended (safe, false alarm) only wait for an admin's close: one is shown as before,
+  // two or more fold into one line that opens the SOS list, so old ones no longer stack on every page.
+  const active = incidents.filter((incident) => incident.state === 'ACTIVE')
+  const awaiting = incidents.filter((incident) => incident.state !== 'ACTIVE')
+  const shown = awaiting.length > 1 ? active : [...active, ...awaiting]
 
   // Whether the admin turned alerts on here, and whether the browser lets this page play sound
   // right now (it locks it again after every reload, until the next click).
@@ -152,26 +159,38 @@ export function SosAlerts() {
           aria-relevant="additions"
           data-testid="sos-banners"
         >
-          {incidents.map((incident) => {
-            const active = incident.state === 'ACTIVE'
+          {shown.map((incident) => {
+            const isActive = incident.state === 'ACTIVE'
             return (
               <li key={incident.id}>
                 <Link
                   href={incidentPath(incident.id)}
                   className={cn(
                     'flex items-center gap-3 rounded-md px-4 py-3 text-sm font-semibold shadow-sm',
-                    active
+                    isActive
                       ? 'bg-destructive text-destructive-foreground'
                       : 'border border-destructive bg-destructive/10 text-destructive',
                   )}
                 >
-                  <Siren size={20} aria-hidden="true" weight="fill" className={active ? 'animate-pulse' : undefined} />
+                  <Siren size={20} aria-hidden="true" weight="fill" className={isActive ? 'animate-pulse' : undefined} />
                   <span className="flex-1">{bannerText(incident, now, t)}</span>
                   <span className="text-xs font-normal underline">{t('common.open')}</span>
                 </Link>
               </li>
             )
           })}
+          {awaiting.length > 1 ? (
+            <li data-testid="sos-awaiting-summary">
+              <Link
+                href="/sos"
+                className="flex items-center gap-3 rounded-md border border-destructive bg-destructive/10 px-4 py-3 text-sm font-semibold text-destructive shadow-sm"
+              >
+                <Siren size={20} aria-hidden="true" weight="fill" />
+                <span className="flex-1">{t('sos.banner.awaitingMany', { number: awaiting.length })}</span>
+                <span className="text-xs font-normal underline">{t('sos.banner.openList')}</span>
+              </Link>
+            </li>
+          ) : null}
         </ul>
       )}
     </div>

@@ -117,7 +117,9 @@ function AttentionRow({ row, nowMs }: { row: DispatchAttentionRowDto; nowMs: num
       data-stuck={row.stuck === true ? 'true' : undefined}
       className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3"
     >
-      <div className="flex min-w-0 flex-1 items-start gap-3">
+      {/* Row 264: the words keep at least 16rem; when the buttons would leave less, they move to their own line
+          below instead of squeezing the sentence into a narrow column (the board's half width card at 1280 px). */}
+      <div className="flex min-w-0 flex-[1_1_16rem] items-start gap-3">
         <span
           aria-hidden="true"
           className={`mt-1.5 size-2.5 shrink-0 rounded-full ${red ? 'bg-destructive' : 'bg-warning'}`}
@@ -156,7 +158,7 @@ function AttentionRow({ row, nowMs }: { row: DispatchAttentionRowDto; nowMs: num
           ) : null}
         </div>
       </div>
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
+      <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2">
         <RowActions row={row} />
       </div>
     </li>

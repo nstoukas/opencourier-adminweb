@@ -21,8 +21,8 @@ import {
 } from '@/admin-web-components'
 import { PlacesAutocomplete } from '@/components/places-autocomplete'
 import { transformAddress } from '@/ui-shared-utils/utils/address'
-import { EnumCountryCodeAdmin } from '@/backend-admin-sdk'
 import { useTranslation } from 'react-i18next'
+import { countryOptions } from '../countryOptions'
 
 const libraries: ('places')[] = ['places']
 
@@ -33,7 +33,7 @@ interface PickupAddressFieldsProps {
 // Form section for editing a restaurant's single pickup address and geographic coordinates.
 export const PickupAddressFields: React.FC<PickupAddressFieldsProps> = ({ form }) => {
   // useTranslation gives t, which looks a key up in the reader's language.
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY ?? ''
   const { isLoaded } = useLoadScript({
     googleMapsApiKey: apiKey,
@@ -173,9 +173,9 @@ export const PickupAddressFields: React.FC<PickupAddressFieldsProps> = ({ form }
                   </SelectTrigger>
                 </FormControl>
                 <SelectContent>
-                  {Object.entries(EnumCountryCodeAdmin).map(([label, code]) => (
+                  {countryOptions(i18n.language).map(({ code, name }) => (
                     <SelectItem key={code} value={code}>
-                      {code} ({label})
+                      {name}
                     </SelectItem>
                   ))}
                 </SelectContent>

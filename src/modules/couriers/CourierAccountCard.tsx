@@ -29,6 +29,7 @@ import {
 } from '@/api/courierAccountApi'
 import { useFormat } from '@/i18n/useFormat'
 import { useServerText } from '@/i18n/useServerText'
+import { compactEmergencyPhone, isValidEmail, isValidRiderPhone, phoneWithoutSpaces } from './courierAccountRules'
 
 // Spec 0051 (row 108, AC-6): a rider's account. The login email and the emergency contact, Deactivate or
 // Reactivate, an edit of every detail, and the record of every account action, newest first. A person
@@ -328,7 +329,20 @@ function EditDetailsDialog({
   const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm((current) => ({ ...current, [key]: e.target.value }))
   const emailChanged = form.email.trim().toLowerCase() !== email.trim().toLowerCase()
-  const canSubmit = form.firstName.trim() !== '' && form.lastName.trim() !== '' && form.email.trim() !== ''
+  // Row 264: the same checks as Add rider, so an edit cannot save what an add would refuse. The phone may be
+  // emptied (the backend clears it); the emergency phone follows the rule the rider's own screen has (row 227).
+  const problems: Partial<Record<keyof typeof form, string>> = {
+    phoneNumber:
+      form.phoneNumber.trim() !== '' && !isValidRiderPhone(form.phoneNumber) ? t('couriers.add.phoneProblem') : undefined,
+    email: form.email.trim() !== '' && !isValidEmail(form.email) ? t('couriers.add.emailProblem') : undefined,
+    emergencyContactPhone:
+      compactEmergencyPhone(form.emergencyContactPhone) === null ? t('couriers.account.emergencyPhoneProblem') : undefined,
+  }
+  const canSubmit =
+    form.firstName.trim() !== '' &&
+    form.lastName.trim() !== '' &&
+    form.email.trim() !== '' &&
+    !Object.values(problems).some(Boolean)
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -340,10 +354,11 @@ function EditDetailsDialog({
         input: {
           firstName: form.firstName,
           lastName: form.lastName,
-          phoneNumber: form.phoneNumber,
+          // Saved without spaces (and the emergency phone without dashes or brackets), so it dials as kept.
+          phoneNumber: phoneWithoutSpaces(form.phoneNumber),
           email: form.email,
           emergencyContactName: form.emergencyContactName,
-          emergencyContactPhone: form.emergencyContactPhone,
+          emergencyContactPhone: compactEmergencyPhone(form.emergencyContactPhone) ?? form.emergencyContactPhone,
         },
       }).unwrap()
       toast({ title: t('couriers.account.editSaved') })
@@ -353,12 +368,27 @@ function EditDetailsDialog({
     }
   }
 
-  const field = (key: keyof typeof form, label: string, type = 'text') => (
-    <div className="space-y-1">
-      <Label htmlFor={`edit-${key}`}>{label}</Label>
-      <Input id={`edit-${key}`} type={type} value={form[key]} onChange={set(key)} />
-    </div>
-  )
+  const field = (key: keyof typeof form, label: string, type = 'text') => {
+    const problem = problems[key]
+    return (
+      <div className="space-y-1">
+        <Label htmlFor={`edit-${key}`}>{label}</Label>
+        <Input
+          id={`edit-${key}`}
+          type={type}
+          value={form[key]}
+          onChange={set(key)}
+          aria-invalid={problem ? true : undefined}
+          aria-describedby={problem ? `edit-${key}-problem` : undefined}
+        />
+        {problem ? (
+          <p id={`edit-${key}-problem`} className="text-xs text-destructive">
+            {problem}
+          </p>
+        ) : null}
+      </div>
+    )
+  }
 
   return (
     <Dialog open onOpenChange={(open) => (open ? null : onClose())}>

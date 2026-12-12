@@ -134,6 +134,7 @@ export const couriers = {
     editSaved: 'Details saved.',
     editFailed: 'The details could not be saved. Please try again.',
     editDescription: 'Every change is recorded, and the rider sees it in their account history.',
+    emergencyPhoneProblem: 'A plus and the country code, e.g. +30 690 000 0000.',
     emailNote: 'A new login email signs the rider out on every phone. Their old address is told about the change.',
   },
   statements: {

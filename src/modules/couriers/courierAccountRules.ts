@@ -12,6 +12,16 @@ export function isValidRiderPhone(phone: string): boolean {
   return /^\+\d{8,15}$/.test(phoneWithoutSpaces(phone))
 }
 
+// Row 264: an emergency contact's phone, by the rule the backend gives the rider's own (row 227,
+// emergency-contact-phone.ts): spaces, dashes, dots and brackets removed, then + and the country code
+// (never 0) and 7 to 15 digits in all, the only shape that dials from any phone during an SOS.
+// '' when nothing was typed (the contact's phone is cleared), null when it is not such a number.
+export function compactEmergencyPhone(typed: string): string | null {
+  const compact = typed.replace(/[\s().-]/g, '')
+  if (compact === '') return ''
+  return /^\+[1-9][0-9]{6,14}$/.test(compact) ? compact : null
+}
+
 // A plain shape check (something@something.something); the backend validates it properly.
 export function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())

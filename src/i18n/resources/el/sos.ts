@@ -27,6 +27,8 @@ export const sos: Translations['sos'] = {
     falseAlarm: '{{name}}: δήλωσε ψευδή συναγερμό, αναμένει κλείσιμο',
     safe: '{{name}}: δήλωσε ότι είναι ασφαλής, αναμένει κλείσιμο',
     label: 'SOS διανομέων',
+    awaitingMany: '{{number}} SOS αναμένουν κλείσιμο',
+    openList: 'Άνοιγμα λίστας',
   },
   riderEnd: {
     safe: 'Ασφαλής: {{time}}',

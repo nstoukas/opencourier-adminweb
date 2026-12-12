@@ -14,7 +14,7 @@ export const productReports = {
   },
   // One report (ProductReportRow).
   row: {
-    delivery: 'Delivery',
+    delivery: 'Order #{{code}}',
     // The code joins the sender after it, so the trailing space stays.
     from: 'From ',
     resolved: 'Resolved {{date}}',

@@ -6,6 +6,7 @@ import {
 } from '../backend-admin-sdk/src/models'
 import { buildPickupFormattedAddress } from './partnerPickupAddress'
 import { keyMessage, type ShownMessage } from '@/i18n/shownMessage'
+import { compactPhone } from './phone'
 
 export type PickupAddressFormValues = {
   street: string
@@ -186,6 +187,10 @@ export function buildPartnerCreateInput(v: PartnerCreateFormValues): BuildResult
     else usualPrepMinutes = parsed
   }
 
+  // Row 264: saved without spaces, dashes or brackets; refused when it is not a phone number.
+  const phoneNumber = compactPhone(v.phoneNumber ?? '')
+  if (phoneNumber === null) errors.push(keyMessage('partners.validation.phoneInvalid'))
+
   if (errors.length > 0) {
     return { ok: false, errors }
   }
@@ -196,7 +201,7 @@ export function buildPartnerCreateInput(v: PartnerCreateFormValues): BuildResult
       name,
       email,
       password,
-      phoneNumber: v.phoneNumber?.trim() || undefined,
+      phoneNumber: phoneNumber || undefined,
       pickupAddress,
       ...(usualPrepMinutes !== undefined && { usualPrepMinutes }),
     },
@@ -218,7 +223,10 @@ export function buildPartnerUpdateInput(v: PartnerUpdateFormValues): BuildResult
   }
 
   if (v.phoneNumber !== undefined) {
-    result.phoneNumber = v.phoneNumber === null || !v.phoneNumber.trim() ? null : v.phoneNumber.trim()
+    // Row 264: an empty box clears the phone; anything else is saved compact, or refused.
+    const phoneNumber = compactPhone(v.phoneNumber ?? '')
+    if (phoneNumber === null) errors.push(keyMessage('partners.validation.phoneInvalid'))
+    else result.phoneNumber = phoneNumber || null
   }
 
   if (v.logo !== undefined) {

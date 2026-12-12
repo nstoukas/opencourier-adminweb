@@ -14,7 +14,7 @@ export const productReports: Translations['productReports'] = {
     ADMIN: 'Διαχειριστής',
   },
   row: {
-    delivery: 'Παραγγελία',
+    delivery: 'Παραγγελία #{{code}}',
     from: 'Από ',
     resolved: 'Επιλύθηκε {{date}}',
     resolution: 'Επίλυση',

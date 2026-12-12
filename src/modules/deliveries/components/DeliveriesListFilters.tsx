@@ -61,9 +61,11 @@ export function DeliveriesListFilters({
   }, [settled])
 
   return (
-    <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+    // Row 264: the controls wrap as whole controls (the search moves to the next line) rather than the
+    // segmented control breaking its own buttons over two or three lines, as it did at 820 px.
+    <div className="mb-4 flex flex-wrap items-center gap-3">
       {/* A segmented control: plain buttons, the pressed one marked with aria-pressed. */}
-      <div role="group" aria-label={t('deliveries.filters.show')} className="inline-flex flex-wrap rounded-md border border-input p-0.5">
+      <div role="group" aria-label={t('deliveries.filters.show')} className="inline-flex max-w-full flex-wrap rounded-md border border-input p-0.5">
         {DELIVERY_LIST_STATES.map((option) => {
           const pressed = option.value === state
           return (
@@ -87,7 +89,7 @@ export function DeliveriesListFilters({
           aria-label={t('deliveries.filters.restaurant')}
           value={partnerId}
           onChange={(event) => onPartnerChange(event.target.value)}
-          className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm md:max-w-[14rem]"
+          className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm md:w-56"
         >
           <option value="">{t('deliveries.filters.allRestaurants')}</option>
           {restaurants.map((restaurant) => (
@@ -101,7 +103,7 @@ export function DeliveriesListFilters({
           ) : null}
         </select>
       ) : null}
-      <div className="relative w-full md:max-w-xs">
+      <div className="relative w-full md:ml-auto md:w-80">
         <MagnifyingGlass
           aria-hidden="true"
           className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"

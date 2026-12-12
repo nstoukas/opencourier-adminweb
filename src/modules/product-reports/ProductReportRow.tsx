@@ -6,6 +6,7 @@ import type { ProductReportAdminDto } from '@/backend-admin-sdk'
 import { useTranslation } from 'react-i18next'
 import { useServerText } from '@/i18n/useServerText'
 import { useFormat } from '@/i18n/useFormat'
+import { shortId } from '@/utils/shortId'
 
 // The two kinds of report, in the order the Add form offers them. Their words are
 // `productReports.kind.<KIND>` and the senders' `productReports.source.<SOURCE>` (src/i18n/resources).
@@ -40,8 +41,10 @@ export function ProductReportRow({ report }: { report: ProductReportAdminDto }) 
           {t(`productReports.kind.${report.kind}`, { defaultValue: report.kind })}
           {report.itemName ? `: ${report.itemName}` : ''}
         </span>
-        <Link href={`/deliveries/${report.deliveryId}`} className="text-xs underline">
-          {t('productReports.row.delivery')}
+        {/* Row 264: the order code (the id's last 6 characters, what riders and restaurants read), the full id
+            in the title. */}
+        <Link href={`/deliveries/${report.deliveryId}`} className="text-xs underline" title={report.deliveryId}>
+          {t('productReports.row.delivery', { code: shortId(report.deliveryId) })}
         </Link>
         <span className="text-xs text-muted-foreground">{f.dateTime(report.createdAt)}</span>
       </div>

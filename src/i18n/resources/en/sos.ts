@@ -25,6 +25,8 @@ export const sos = {
     falseAlarm: '{{name}} marked false alarm, awaiting close',
     safe: '{{name}} marked safe, awaiting close',
     label: "Riders' SOS",
+    awaitingMany: '{{number}} SOS awaiting close',
+    openList: 'Open the list',
   },
   riderEnd: {
     safe: 'Safe at {{time}}',

@@ -117,6 +117,7 @@ export const partners = {
     latitudeInvalid: 'Latitude must be a valid number between -90 and 90 (got "{{value}}")',
     longitudeRequired: 'Longitude is required when adding a pickup address',
     longitudeInvalid: 'Longitude must be a valid number between -180 and 180 (got "{{value}}")',
+    phoneInvalid: 'Phone: digits only, optionally starting with +, for example +30 24210 12345',
   },
   // The pickup address part of the form (PickupAddressFields).
   pickup: {
