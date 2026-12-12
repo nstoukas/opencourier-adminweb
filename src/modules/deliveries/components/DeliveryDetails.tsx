@@ -6,7 +6,7 @@ import { legText } from '@/utils/legs'
 import { StackedOrderCard } from '@/modules/deliveries/components/StackedOrderCard'
 import { OrderLegsCard } from '@/modules/deliveries/components/OrderLegsCard'
 import { OfferReasonsCard } from '@/modules/deliveries/components/OfferReasonsCard'
-import { useGetDeliveryQuery, useSubmitDeliveryEventMutation } from '@/api/deliveriesApi'
+import { useGetDeliveryEventsQuery, useGetDeliveryQuery, useSubmitDeliveryEventMutation } from '@/api/deliveriesApi'
 import { useGetAllCouriersQuery } from '@/api/couriersApi'
 import { useNow } from '@/hooks/useNow'
 import { usePageVisible } from '@/hooks/usePageVisible'
@@ -27,7 +27,8 @@ import { FileComplaintCard } from '@/modules/complaints/FileComplaintCard'
 import { OfferSummary } from '@/modules/deliveries/components/OfferSummary'
 import { deliveryOffer, isLookingForRider, minutesWaiting, riderNameText } from '@/modules/deliveries/utils/offer'
 import { optionalDateTime } from '@/modules/deliveries/utils/optionalDate'
-import { useFormat } from '@/i18n/useFormat'
+import { dropoffTimeLine, pickupTimeLine, stepReached, type TimeLine } from '@/modules/deliveries/utils/deliveryTimes'
+import { type Formats, useFormat } from '@/i18n/useFormat'
 import { useServerText } from '@/i18n/useServerText'
 import { eventTypeLabel } from '@/utils/deliveryEventDisplay'
 import {
@@ -207,6 +208,11 @@ function FactsCard({ title, items }: { title: string; items: DetailListItem[] })
 const yesNo = (value: boolean, t: TFunction) => (value ? t('common.yes') : t('common.no'))
 const joined = (list: string[], separator = ', ') => (list.length ? list.join(separator) : null)
 
+// Row 242: a time line as a DetailList item under its own name, or nothing while it cannot be named.
+// Takes `t` and `f` so the label and the date are in the reader's language.
+const timeItems = (line: TimeLine | null, t: TFunction, f: Formats): DetailListItem[] =>
+  line ? [{ label: t(`deliveries.details.${line.labelKey}`), value: optionalDateTime(f, line.value) }] : []
+
 // A delivery's page in the redesign (spec 0011): breadcrumb, title, status and actions; on the
 // left what is happening and what happened, on the right the facts. Everything the old page
 // showed is still here (AC-3).
@@ -230,6 +236,13 @@ export function DeliveryDetails(props: DeliveryDetailsProps) {
   // one loads, so after a click on another leg its Assign, Reassign, Cancel and status buttons would
   // act on the previous leg (agy's review of row 10). A poll of the same id keeps `currentData`.
   const delivery = getDeliveryResponse.currentData
+  // Row 242: the events say whether a cancelled or failed delivery was picked up or delivered first,
+  // which names its times. The same request and 30 s poll as the timeline below, so RTK Query sends it
+  // once for both. `currentData` for the same reason as the delivery: never another id's events.
+  const { currentData: events } = useGetDeliveryEventsQuery(
+    { deliveryId: props.deliveryId },
+    { pollingInterval: pageVisible ? 30_000 : 0 }
+  )
   const now = useNow(30_000)
   // Every rider's name by id, so the event timeline can say who an offer went to.
   const { data: couriers = [] } = useGetAllCouriersQuery()
@@ -287,6 +300,10 @@ export function DeliveryDetails(props: DeliveryDetailsProps) {
   const possibleEvents = allowedEvents.filter((eventType) => eventType !== EnumDeliveryEventType.CANCELED)
   // The order reference and the end of the id: the legs of one order share a reference (locked
   // design: N legs, one orderReference), so the id is what tells them apart (row 88 review).
+  // Row 242: each time named for what it holds now (the backend reuses the ready fields for the
+  // pickup and delivered moments; see utils/deliveryTimes.ts).
+  const pickupTime = pickupTimeLine(delivery.pickupReadyAt, stepReached('PICKED_UP', delivery.status, events))
+  const dropoffTime = dropoffTimeLine(delivery.dropoffReadyAt, stepReached('DROPPED_OFF', delivery.status, events))
   const title = delivery.orderReference
     ? t('deliveries.details.titleWithReference', { reference: delivery.orderReference, id: shortId(delivery.id) })
     : t('deliveries.details.title', { id: shortId(delivery.id) })
@@ -353,7 +370,7 @@ export function DeliveryDetails(props: DeliveryDetailsProps) {
               { label: t('deliveries.details.business'), value: delivery.pickupBusinessName },
               { label: t('deliveries.details.name'), value: delivery.pickupName },
               { label: t('deliveries.details.phone'), value: delivery.pickupPhoneNumber },
-              { label: t('deliveries.details.ready'), value: optionalDateTime(f, delivery.pickupReadyAt) },
+              ...timeItems(pickupTime, t, f),
               { label: t('deliveries.details.deadline'), value: optionalDateTime(f, delivery.pickupDeadlineAt) },
               { label: t('deliveries.details.notes'), value: delivery.pickupNotes },
               { label: t('deliveries.details.verification'), value: displayText(delivery.pickupVerification) },
@@ -368,8 +385,9 @@ export function DeliveryDetails(props: DeliveryDetailsProps) {
               // Row 99: their own fields, not only inside the composed note.
               { label: t('deliveries.details.floor'), value: displayText(delivery.dropoffFloor) },
               { label: t('deliveries.details.doorbell'), value: displayText(delivery.dropoffDoorbell) },
-              { label: t('deliveries.details.eta'), value: optionalDateTime(f, delivery.dropoffEta) },
-              { label: t('deliveries.details.ready'), value: optionalDateTime(f, delivery.dropoffReadyAt) },
+              // Worked out once when the order was priced; it never moves, so it says so.
+              { label: t('deliveries.details.etaAtOrder'), value: optionalDateTime(f, delivery.dropoffEta) },
+              ...timeItems(dropoffTime, t, f),
               { label: t('deliveries.details.deadline'), value: optionalDateTime(f, delivery.dropoffDeadlineAt) },
               { label: t('deliveries.details.notes'), value: delivery.dropoffNotes },
               { label: t('deliveries.details.sellerNotes'), value: delivery.dropoffSellerNotes },
