@@ -5,6 +5,8 @@ import { useAdminPageNavigator } from '@/hooks/useAdminPageNavigator'
 import { useOrderStatusForm } from '@/modules/deliveries/hooks/form/useOrderStatusForm'
 import { OrderEventFormValues } from '@/modules/deliveries/types'
 import { adminEventsForStatus, courierIdForAdminEvent } from '@/modules/deliveries/utils/adminEvents'
+import { CancelDeliveryDialog } from '@/modules/deliveries/components/CancelDeliveryDialog'
+import { EnumDeliveryEventType } from '@/shared-types'
 import { eventTypeLabel, statusText } from '@/utils/deliveryEventDisplay'
 import { useServerText } from '@/i18n/useServerText'
 import {
@@ -90,7 +92,11 @@ const DeliveryStatusPage: NextPage = () => {
     }
   }
 
-  const possibleEvents = data ? adminEventsForStatus(data.status, data) : []
+  const allowedEvents = data ? adminEventsForStatus(data.status, data) : []
+  // Row 254: a cancel goes only through its own dialog, which asks who asked for it (spec 0015, AC-5), as on the
+  // delivery page; the menu here offers every other step.
+  const canCancel = allowedEvents.includes(EnumDeliveryEventType.CANCELED)
+  const possibleEvents = allowedEvents.filter((eventType) => eventType !== EnumDeliveryEventType.CANCELED)
 
   return (
     <DefaultLayout>
@@ -164,11 +170,17 @@ const DeliveryStatusPage: NextPage = () => {
                     </div>
                   </form>
                 </Form>
-              ) : (
+              ) : canCancel ? null : (
                 <span className="text-muted-foreground">
                   {t('deliveries.statusPage.noChangePossible', { status: statusText(t, data.status) })}
                 </span>
               )}
+              {canCancel ? (
+                <div className="flex flex-col items-start gap-2">
+                  <span className="text-sm text-muted-foreground">{t('deliveries.statusPage.cancelThroughDialog')}</span>
+                  <CancelDeliveryDialog delivery={data} />
+                </div>
+              ) : null}
             </CardContent>
           </Card>
         </>

@@ -18,6 +18,11 @@ export const ADMIN_PATH_EVENTS: EnumDeliveryEventType[] = [
   EnumDeliveryEventType.FAILED,
 ]
 
+// Row 254: the steps only a rider takes on the job (set off for the restaurant, picked up). The state machine allows
+// DISPATCHED from "Assigning Courier", where nobody holds the order yet, and the backend refuses it there
+// (400 ADMIN_STEP_NEEDS_RIDER), so the menus leave these out while the delivery has no rider.
+const RIDER_STEP_EVENTS: EnumDeliveryEventType[] = [EnumDeliveryEventType.DISPATCHED, EnumDeliveryEventType.PICKED_UP]
+
 // Events the admin menus never offer, even where the state machine allows them.
 // FAILED stays out, as it always has on the delivery page.
 const DISALLOWED_EVENTS: EnumDeliveryEventType[] = [EnumDeliveryEventType.FAILED]
@@ -26,8 +31,9 @@ const DISALLOWED_EVENTS: EnumDeliveryEventType[] = [EnumDeliveryEventType.FAILED
  * The events an admin may submit by hand for a delivery in `status`.
  * Shared by the delivery page's "Trigger event" menu and the status page,
  * so the two admin paths cannot drift apart. When the delivery's rider ids are
- * passed, ACCEPTED is left out while there is no rider to accept it for,
- * because the backend would refuse it.
+ * passed, ACCEPTED is left out while there is no rider to accept it for, and the
+ * rider's own steps (DISPATCHED, PICKED_UP) while no rider holds it (row 254),
+ * because the backend would refuse them.
  */
 export function adminEventsForStatus(
   status: string,
@@ -39,7 +45,9 @@ export function adminEventsForStatus(
     (eventType) =>
       ADMIN_PATH_EVENTS.includes(eventType) &&
       !DISALLOWED_EVENTS.includes(eventType) &&
-      !(riders && eventType === EnumDeliveryEventType.ACCEPTED && courierIdForAdminEvent(eventType, riders) === undefined)
+      !(riders && eventType === EnumDeliveryEventType.ACCEPTED && courierIdForAdminEvent(eventType, riders) === undefined) &&
+      // `!riders.courierId` is true for null, undefined and an empty string alike: no rider holds the order.
+      !(riders && RIDER_STEP_EVENTS.includes(eventType) && !riders.courierId)
   )
 }
 

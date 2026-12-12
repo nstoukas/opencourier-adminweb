@@ -482,6 +482,7 @@ export const deliveries: Translations['deliveries'] = {
     eventRequired: 'Επιλέξτε συμβάν',
     submit: 'Καταχώριση συμβάντος',
     noChangePossible: 'Καμία αλλαγή κατάστασης δεν είναι δυνατή από «{{status}}».',
+    cancelThroughDialog: 'Για ακύρωση, πείτε ποιος τη ζήτησε:',
     confirm: 'Καταχώριση του «{{event}}» για αυτή την παραγγελία; Η κατάστασή της τώρα: {{status}}.',
     nothingChanged: 'Δεν άλλαξε τίποτα',
     notApplied: 'Ο διακομιστής δεν εφάρμοσε το «{{event}}». Η κατάσταση παραμένει: {{status}}.',

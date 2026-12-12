@@ -502,6 +502,7 @@ export const deliveries = {
     eventRequired: 'Status is required',
     submit: 'Submit event',
     noChangePossible: 'No status change is possible from {{status}}.',
+    cancelThroughDialog: 'To cancel, say who asked for it:',
     confirm: 'Submit "{{event}}" for this delivery? Its status is now {{status}}.',
     nothingChanged: 'Nothing changed',
     notApplied: 'The server did not apply "{{event}}". Status is still {{status}}.',
