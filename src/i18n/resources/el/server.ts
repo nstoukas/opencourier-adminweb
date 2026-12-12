@@ -41,6 +41,8 @@ export const serverEl: ServerTranslations = {
         'Ο διαχειριστής {{admin}} απέσυρε την πρόταση προς τον διανομέα {{courierId}}: {{note}}',
       NO_COURIER_AVAILABLE:
         'Κανένας διανομέας διαθέσιμος· η παραγγελία περιμένει και θα προταθεί ξανά μόλις βρεθεί κάποιος',
+      NO_COURIER_AVAILABLE_SKIPPING:
+        'Κανένας άλλος διανομέας διαθέσιμος· δεν προτείνεται ξανά {{skipped, list}}. Θα προταθεί ξανά μόλις βρεθεί διανομέας ή περάσει αυτή η ώρα',
       OFFER_EXPIRED_AFTER: 'Η πρόταση έληξε μετά από {{seconds}} δευτ.',
       OFFER_EXPIRED_AFTER_STACK:
         'Η πρόταση έληξε μετά από {{seconds}} δευτ. (μία από δύο παραγγελίες που προτάθηκαν μαζί)',
@@ -193,6 +195,7 @@ export const serverEl: ServerTranslations = {
       STOP_PICKUP: 'παραλαβή {{shortId}}',
       STOP_DROPOFF: 'παράδοση {{shortId}}',
       BOX: '$t(server.enum.boxSize.{{size}})',
+      SKIPPED_UNTIL: 'στον διανομέα {{courierId}} έως τις {{until, clock}}',
     },
 
     enum: {

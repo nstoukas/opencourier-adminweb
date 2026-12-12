@@ -42,6 +42,8 @@ export const serverEn = {
       OFFER_WITHDRAWN_BY_ADMIN: 'Admin {{admin}} withdrew the offer to courier {{courierId}}',
       OFFER_WITHDRAWN_BY_ADMIN_WITH_REASON: 'Admin {{admin}} withdrew the offer to courier {{courierId}}: {{note}}',
       NO_COURIER_AVAILABLE: 'No rider free; the delivery waits and is matched again when one is',
+      NO_COURIER_AVAILABLE_SKIPPING:
+        'No other rider free; not offered again to {{skipped, list}}. It is matched again when a rider is free or that time passes',
       OFFER_EXPIRED_AFTER: 'Offer expired after {{seconds}} s',
       OFFER_EXPIRED_AFTER_STACK: 'Offer expired after {{seconds}} s (one of two orders offered together)',
       RIDER_WENT_OFFLINE: 'Rider went offline',
@@ -182,6 +184,7 @@ export const serverEn = {
       STOP_PICKUP: 'pickup {{shortId}}',
       STOP_DROPOFF: 'drop off {{shortId}}',
       BOX: '$t(server.enum.boxSize.{{size}})',
+      SKIPPED_UNTIL: 'courier {{courierId}} until {{until, clock}}',
     },
 
     // Enum values as words, for the templates above (and for the apps).
