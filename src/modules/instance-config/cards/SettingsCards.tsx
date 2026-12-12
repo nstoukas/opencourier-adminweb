@@ -1288,7 +1288,7 @@ export function InstanceCard({
               id="townName"
               lang="el"
               autoComplete="off"
-              placeholder="Βόλος"
+              placeholder="π.χ. Βόλος"
               value={form.townName}
               disabled={!loaded}
               onChange={(event) => set('townName', event.target.value)}
