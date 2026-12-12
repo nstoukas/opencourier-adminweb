@@ -17,6 +17,9 @@ import {
 } from "../../../i18n/format";
 import type { Formats } from "../../../i18n/useFormat";
 
+// Row 255: the admin labels hook asks the backend through RTK Query; here no admin is named, so ids show as before.
+jest.mock('../../../hooks/useAdminLabels', () => ({ useAdminLabels: () => () => null }))
+
 const i18n = createI18n("en");
 const t = i18n.t;
 const makeFormats = (language: "en" | "el" = "en"): Formats => ({

@@ -3,6 +3,9 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { DispatchPanel } from './DispatchPanel'
 import type { DispatchStopAdminDto } from '../../backend-admin-sdk'
 
+// Row 255: the admin labels hook asks the backend through RTK Query; here no admin is named, so ids show as before.
+jest.mock('../../hooks/useAdminLabels', () => ({ useAdminLabels: () => () => null }))
+
 const mockToast = jest.fn()
 jest.mock('../../admin-web-components', () => {
   const actual = jest.requireActual('../../admin-web-components')

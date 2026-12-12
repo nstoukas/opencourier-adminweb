@@ -8,6 +8,9 @@ import {
 } from "../../../backend-admin-sdk/src/models/DeliveryAdminDto";
 import { createI18n } from "../../../i18n/createI18n";
 
+// Row 255: the admin labels hook asks the backend through RTK Query; here no admin is named, so ids show as before.
+jest.mock('../../../hooks/useAdminLabels', () => ({ useAdminLabels: () => () => null }))
+
 const en = createI18n("en");
 const el = createI18n("el");
 

@@ -22,6 +22,9 @@ import { useGetAllCouriersQuery } from '../../../api/couriersApi'
 import { useGetInstanceConfigQuery } from '../../../api/configApi'
 import { useGetDeliveryRemovalRequestsQuery } from '../../../api/removalRequestApi'
 
+// Row 255: the admin labels hook asks the backend through RTK Query; here no admin is named, so ids show as before.
+jest.mock('../../../hooks/useAdminLabels', () => ({ useAdminLabels: () => () => null }))
+
 // Mock Radix DropdownMenu primitive so dropdown menu content renders cleanly in JSDOM environment
 jest.mock('@radix-ui/react-dropdown-menu', () => {
   const DummyComponent = ({

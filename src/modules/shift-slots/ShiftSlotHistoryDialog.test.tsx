@@ -4,6 +4,9 @@ import type { ShiftSlotAdminDto, ShiftSlotChangeAdminDto } from '@/backend-admin
 import { formatTime, formatWeekdayDate } from '@/i18n/format'
 import { ShiftSlotHistoryDialog } from './ShiftSlotHistoryDialog'
 
+// Row 255: the admin labels hook asks the backend through RTK Query; here no admin is named, so ids show as before.
+jest.mock('../../hooks/useAdminLabels', () => ({ useAdminLabels: () => () => null }))
+
 const slotDateTime = (iso: string) => `${formatWeekdayDate(iso, 'en')}, ${formatTime(iso, 'en')}`
 
 const mockUseChanges = jest.fn()

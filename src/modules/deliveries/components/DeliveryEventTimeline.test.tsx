@@ -6,6 +6,9 @@ import { DeliveryEventTimeline } from './DeliveryEventTimeline'
 import { useGetDeliveryEventsQuery } from '../../../api/deliveriesApi'
 import type { DeliveryEventAdminDto } from '../../../backend-admin-sdk'
 
+// Row 255: the admin labels hook asks the backend through RTK Query; here no admin is named, so ids show as before.
+jest.mock('../../../hooks/useAdminLabels', () => ({ useAdminLabels: () => () => null }))
+
 jest.mock('../../../api/deliveriesApi', () => ({
   useGetDeliveryEventsQuery: jest.fn(),
 }))
