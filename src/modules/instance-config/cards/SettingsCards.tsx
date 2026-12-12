@@ -22,7 +22,7 @@ import type { ChatPreset } from '@/backend-admin-sdk/src/models/InstanceConfigSe
 import { enumLabel } from '@/i18n/enumLabel'
 import { useFormat } from '@/i18n/useFormat'
 import Link from 'next/link'
-import { describeBaseFee } from '@/utils/baseFee'
+import { describeBaseFee, parseBaseFeeInput } from '@/utils/baseFee'
 import { describeOfferExpiry } from '@/utils/offerExpiry'
 import { describeQuoteRate, parseQuoteRateInput } from '@/utils/quoteRate'
 import { PricingExample } from '../PricingExample'
@@ -240,7 +240,7 @@ export function PricingCard({ form, set, options, loaded }: CardProps) {
   // useTranslation gives t (a key to words); useFormat's language sets how an amount reads.
   const { t } = useTranslation()
   const { language } = useFormat()
-  const baseFee = parseQuoteRateInput(form.quoteBaseFee)
+  const baseFee = parseBaseFeeInput(form.quoteBaseFee)
   const rate = parseQuoteRateInput(form.quoteRatePerDistanceUnit)
   // Spec 0041 (AC-8): said beside the fee, as well as in the save bar's list.
   const above = feeAboveCeiling(form)
@@ -273,7 +273,13 @@ export function PricingCard({ form, set, options, loaded }: CardProps) {
                   ? t('settings.pricing.roadDistance')
                   : describeQuoteRate(t, language, rate, form.currency, form.distanceUnit)
               }
-              error={loaded && rate === null ? CENTS_ERROR(t, labelOf(t, 'quoteRatePerDistanceUnit', form)) : undefined}
+              // Row 252 review: fractions are fine here, as in the backend. An empty box is said here; a negative or
+              // unreadable value is said by the box itself, from the setting's limits (settingLimits.ts).
+              error={
+                loaded && form.quoteRatePerDistanceUnit.trim() === ''
+                  ? t('settings.blockers.empty', { label: labelOf(t, 'quoteRatePerDistanceUnit', form) })
+                  : undefined
+              }
               onChange={(value) => set('quoteRatePerDistanceUnit', value)}
             />
             <NumberField

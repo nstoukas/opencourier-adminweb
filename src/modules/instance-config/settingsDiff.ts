@@ -3,6 +3,7 @@ import type { TFunction } from 'i18next'
 import type { ChatPreset } from '@/backend-admin-sdk/src/models/InstanceConfigSettingsDto'
 import { formatMoney } from '@/i18n/format'
 import type { Language } from '@/i18n/language'
+import { parseBaseFeeInput } from '@/utils/baseFee'
 import { parseQuoteRateInput } from '@/utils/quoteRate'
 import { limitProblem } from './settingLimits'
 
@@ -118,6 +119,7 @@ type Kind =
   | 'select' // one option of a list, sent as is
   | 'multi' // several options of a list
   | 'cents' // whole cents, zero or more, checked here
+  | 'rate' // cents per distance unit, fractions allowed as in the backend, checked like a number box (row 252 review)
   | 'number' // a number box, checked against its limits in settingLimits.ts (row 252)
   | 'switch' // on or off
   | 'phone' // a phone number, compared without the spaces, dashes, dots and brackets the backend removes
@@ -131,7 +133,7 @@ export type SettingDefinition = { key: SettingKey; labelKey: string; kind: Kind;
 // live inside the backend's `details` object, which is replaced whole (spec 0010, AC-12).
 export const SETTINGS: SettingDefinition[] = [
   { key: 'quoteBaseFee', labelKey: 'settings.labels.quoteBaseFee', kind: 'cents' },
-  { key: 'quoteRatePerDistanceUnit', labelKey: 'settings.labels.quoteRatePerDistanceUnit', kind: 'cents' },
+  { key: 'quoteRatePerDistanceUnit', labelKey: 'settings.labels.quoteRatePerDistanceUnit', kind: 'rate' },
   { key: 'feePercentageAmount', labelKey: 'settings.labels.feePercentageAmount', kind: 'number' },
   { key: 'feePercentageCeiling', labelKey: 'settings.labels.feePercentageCeiling', kind: 'number' },
   { key: 'currency', labelKey: 'settings.labels.currency', kind: 'select' },
@@ -354,8 +356,8 @@ function shown(
   const text = definition.kind === 'url' ? sanitizeURL(String(value ?? '')) : String(value ?? '').trim()
   if (text === '') return t(EMPTY_SHOWN_KEY)
   if (definition.kind === 'select') return optionLabel(definition.key, text)
-  if (definition.kind === 'cents') {
-    const cents = parseQuoteRateInput(text)
+  if (definition.kind === 'cents' || definition.kind === 'rate') {
+    const cents = definition.kind === 'cents' ? parseBaseFeeInput(text) : parseQuoteRateInput(text)
     return cents === null ? text : formatMoney(cents, currency, language)
   }
   return text
@@ -415,15 +417,15 @@ export function blockers(
     if (definition.kind === 'multi' && ((value as string[] | undefined) ?? []).length === 0) {
       found.push(t('settings.blockers.nothingSelected', { label }))
     }
-    if (definition.kind === 'cents' && parseQuoteRateInput(String(value ?? '')) === null) {
+    if (definition.kind === 'cents' && parseBaseFeeInput(String(value ?? '')) === null) {
       found.push(CENTS_ERROR(t, label))
     }
-    if (definition.kind === 'number' && String(value ?? '').trim() === '') {
+    if ((definition.kind === 'number' || definition.kind === 'rate') && String(value ?? '').trim() === '') {
       found.push(t('settings.blockers.empty', { label }))
     }
     // Row 252: a number outside its setting's limits, in the backend's words and order. The backend checks
     // the same and has the last word.
-    if (definition.kind === 'number') {
+    if (definition.kind === 'number' || definition.kind === 'rate') {
       const problem = limitProblem(t, definition.key, label, String(value ?? ''))
       if (problem) found.push(problem)
     }
@@ -544,7 +546,7 @@ export function savePayload(
       continue
     }
     const value = edited[definition.key]
-    if (definition.kind === 'cents' || definition.kind === 'number') {
+    if (definition.kind === 'cents' || definition.kind === 'rate' || definition.kind === 'number') {
       payload[definition.key] = Number(String(value).trim())
     } else if (definition.kind === 'presets') {
       // Always pairs (spec 0054, AC-7): the backend reads `{ el, en }`.

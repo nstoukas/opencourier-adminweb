@@ -147,7 +147,7 @@ export const settings = {
   },
   // The line under the rate box (src/utils/quoteRate.ts).
   quoteRate: {
-    invalid: 'Enter a whole number of cents, zero or more.',
+    invalid: 'Enter a number of cents, zero or more.',
     zero: '0: the distance part of every DeliveryQuote is zero. Riders are then paid only the base fee.',
     amountPerKilometre: '{{money}} per kilometre of travel.',
     amountPerMile: '{{money}} per mile of travel.',

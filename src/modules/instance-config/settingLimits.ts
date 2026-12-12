@@ -31,7 +31,7 @@ export type SettingLimit = {
 export const SETTING_LIMITS: Partial<Record<SettingKey, SettingLimit>> = {
   feePercentageAmount: {},
   feePercentageCeiling: { wholeNumber: true, min: 0, max: 100 }, // FEE_PERCENTAGE_CEILING_MIN, _MAX
-  quoteRatePerDistanceUnit: {},
+  quoteRatePerDistanceUnit: {}, // fractions allowed (87.5 cents per km), as in the backend
   quoteBaseFee: { wholeCents: true },
   defaultCourierPayRate: {},
   maxDriftDistance: {},
@@ -75,11 +75,14 @@ export const SETTING_LIMITS: Partial<Record<SettingKey, SettingLimit>> = {
 }
 
 // The lowest and highest value a number box lets its arrows reach. A setting whose 0 switches something
-// off starts at 0, since 0 is a valid value there.
+// off starts at 0, since 0 is a valid value there. A setting that refuses 0 and has no lower limit
+// (maxAssignmentDistance, quoteExpirationMinutes, defaultMaxWorkingHours) starts at 1, the lowest value its
+// arrows (steps of 1) can reach that it accepts; a fraction above 0 can still be typed (row 252 review).
 export function boxBounds(key: string): { min: number; max?: number } {
   const limit = SETTING_LIMITS[key as SettingKey]
   if (!limit) return { min: 0 }
-  return { min: limit.zeroSwitchesOff ? 0 : limit.min ?? 0, max: limit.max }
+  if (limit.zeroSwitchesOff) return { min: 0, max: limit.max }
+  return { min: limit.min ?? (limit.zeroRefused ? 1 : 0), max: limit.max }
 }
 
 // Why a typed value is outside its setting's limits, in the reader's language, else null. The checks run

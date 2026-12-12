@@ -2,12 +2,13 @@ import type { TFunction } from 'i18next'
 import { formatMoney } from '@/i18n/format'
 import type { Language } from '@/i18n/language'
 
-// Checks if a numeric quote rate is a finite, non-negative integer (in minor currency units/cents).
+// Checks if a numeric quote rate is a finite number of cents, 0 or more. Fractions are allowed (87.5 cents per
+// km), as the backend allows them (row 252 review): its rule for this setting has no whole cents check.
 export function isValidQuoteRate(rate: number): boolean {
-  return Number.isFinite(rate) && Number.isInteger(rate) && rate >= 0
+  return Number.isFinite(rate) && rate >= 0
 }
 
-// Parses string input into a valid quote rate integer or null if empty or invalid.
+// Parses string input into a valid quote rate or null if empty or invalid.
 export function parseQuoteRateInput(text: string): number | null {
   if (text.trim() === '') {
     return null

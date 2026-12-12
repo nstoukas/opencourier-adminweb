@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { useFormat } from '@/i18n/useFormat'
+import { parseBaseFeeInput } from '@/utils/baseFee'
 import { parseQuoteRateInput } from '@/utils/quoteRate'
 
 // The distance the worked example uses, in the instance's own unit (spec 0010, AC-6).
@@ -13,7 +14,7 @@ export type PricingBreakdown = {
   customerPays: number
 }
 
-// The same sums the backend makes for a quote (all in whole cents):
+// The same sums the backend makes for a quote (in cents; the rate alone may be a fraction, the rest are whole):
 // distance fee = round(distance × rate) (simple-quote-calculation.service.ts),
 // rider pay = base fee + distance fee, co-op fee = round(pay × fee% / 100), or 0 when the pay
 // or the fee % is 0 or less (delivery-calculation.service.ts, calculateCoopFee),
@@ -24,7 +25,7 @@ export function pricingBreakdown(
   feePercentText: string,
   distance: number = EXAMPLE_DISTANCE,
 ): PricingBreakdown | null {
-  const baseFee = parseQuoteRateInput(baseFeeText)
+  const baseFee = parseBaseFeeInput(baseFeeText)
   const rate = parseQuoteRateInput(rateText)
   const feePercent = feePercentText.trim() === '' ? NaN : Number(feePercentText)
   if (baseFee === null || rate === null || !Number.isFinite(feePercent)) return null

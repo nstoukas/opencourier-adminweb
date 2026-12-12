@@ -1,11 +1,21 @@
 import type { TFunction } from 'i18next'
 import { formatMoney } from '@/i18n/format'
 import type { Language } from '@/i18n/language'
-import { isValidQuoteRate, parseQuoteRateInput } from './quoteRate'
 
-// The base fee follows the same rule as the quote rate: a whole number of cents, 0 or more,
-// and an empty box is not a value. One parser for both means the two fields can't drift apart.
-export const parseBaseFeeInput = parseQuoteRateInput
+// The base fee is a whole number of cents, 0 or more (the backend's `mustBeWholeCents`). Unlike the per km
+// rate, a fraction is refused: the backend stores the fee on each quote as is.
+export function isValidBaseFee(fee: number): boolean {
+  return Number.isFinite(fee) && Number.isInteger(fee) && fee >= 0
+}
+
+// The text of the base fee box as a fee, or null when it is empty or not a valid fee.
+export function parseBaseFeeInput(text: string): number | null {
+  if (text.trim() === '') {
+    return null
+  }
+  const fee = Number(text)
+  return isValidBaseFee(fee) ? fee : null
+}
 
 // The line under the base fee box on the co-op settings page, in the reader's language (spec 0054):
 // `t` is the function useTranslation gives a component, `language` sets how the amount reads.
@@ -15,7 +25,7 @@ export function describeBaseFee(
   fee: number | null,
   currencyCode: string | null | undefined,
 ): string {
-  if (fee === null || !isValidQuoteRate(fee)) {
+  if (fee === null || !isValidBaseFee(fee)) {
     return t('settings.baseFee.invalid')
   }
   if (fee === 0) {
