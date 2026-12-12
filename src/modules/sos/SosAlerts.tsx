@@ -49,9 +49,11 @@ export function SosAlerts() {
   // Row 264: an active SOS always has its own red banner, however many there are (safety beats tidiness).
   // Ones the rider already ended (safe, false alarm) only wait for an admin's close: one is shown as before,
   // two or more fold into one line that opens the SOS list, so old ones no longer stack on every page.
-  const active = incidents.filter((incident) => incident.state === 'ACTIVE')
-  const awaiting = incidents.filter((incident) => incident.state !== 'ACTIVE')
-  const shown = awaiting.length > 1 ? active : [...active, ...awaiting]
+  // Only AWAITING_CLOSE folds (row 264 review): a state this page does not know yet keeps its own banner, so an
+  // unknown SOS fails toward being seen, not toward being tidied away.
+  const awaiting = incidents.filter((incident) => incident.state === 'AWAITING_CLOSE')
+  const ownBanner = incidents.filter((incident) => incident.state !== 'AWAITING_CLOSE')
+  const shown = awaiting.length > 1 ? ownBanner : [...ownBanner, ...awaiting]
 
   // Whether the admin turned alerts on here, and whether the browser lets this page play sound
   // right now (it locks it again after every reload, until the next click).

@@ -19,7 +19,7 @@ import {
   Spinner,
   useToast,
 } from '@/admin-web-components'
-import type { CourierAccountChangeAdminDto, CourierAdminDto } from '@/backend-admin-sdk'
+import type { CourierAccountChangeAdminDto, CourierAdminDto, CourierUpdateAdminInput } from '@/backend-admin-sdk'
 import {
   useDeactivateCourierMutation,
   useEditCourierDetailsMutation,
@@ -316,7 +316,8 @@ function EditDetailsDialog({
   const { errorText } = useServerText()
   const { toast } = useToast()
   const [save, { isLoading }] = useEditCourierDetailsMutation()
-  const [form, setForm] = useState({
+  // What the dialog opened with, kept apart from the boxes (useState's first value is read once, on the first render).
+  const [opened] = useState({
     firstName: courier.firstName,
     lastName: courier.lastName,
     phoneNumber: courier.phoneNumber ?? '',
@@ -324,43 +325,48 @@ function EditDetailsDialog({
     emergencyContactName,
     emergencyContactPhone,
   })
+  const [form, setForm] = useState(opened)
   // What the server threw, kept as it came: its words are worked out when drawn, in the current language.
   const [failure, setFailure] = useState<{ error: unknown } | null>(null)
   const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm((current) => ({ ...current, [key]: e.target.value }))
   const emailChanged = form.email.trim().toLowerCase() !== email.trim().toLowerCase()
-  // Row 264: the same checks as Add rider, so an edit cannot save what an add would refuse. The phone may be
-  // emptied (the backend clears it); the emergency phone follows the rule the rider's own screen has (row 227).
+  // Row 264 review: only a box the admin changed is checked, compacted and sent. A saved value nobody touched
+  // (an emergency phone kept from before the stricter rule, a phone saved with spaces) is never refused, never
+  // rewritten and never recorded in the rider's history as an admin's edit, and it never locks Save.
+  const changed = (key: keyof typeof form) => form[key] !== opened[key]
+  const emergencyPhone = compactEmergencyPhone(form.emergencyContactPhone)
+  // The same checks as Add rider, so an edit cannot save what an add would refuse. The phone may be emptied (the
+  // backend clears it); the emergency phone follows the rule the rider's own screen has (row 227).
   const problems: Partial<Record<keyof typeof form, string>> = {
     phoneNumber:
-      form.phoneNumber.trim() !== '' && !isValidRiderPhone(form.phoneNumber) ? t('couriers.add.phoneProblem') : undefined,
-    email: form.email.trim() !== '' && !isValidEmail(form.email) ? t('couriers.add.emailProblem') : undefined,
+      changed('phoneNumber') && form.phoneNumber.trim() !== '' && !isValidRiderPhone(form.phoneNumber)
+        ? t('couriers.add.phoneProblem')
+        : undefined,
+    email:
+      changed('email') && form.email.trim() !== '' && !isValidEmail(form.email) ? t('couriers.add.emailProblem') : undefined,
     emergencyContactPhone:
-      compactEmergencyPhone(form.emergencyContactPhone) === null ? t('couriers.account.emergencyPhoneProblem') : undefined,
+      changed('emergencyContactPhone') && emergencyPhone === null ? t('couriers.account.emergencyPhoneProblem') : undefined,
   }
-  const canSubmit =
-    form.firstName.trim() !== '' &&
-    form.lastName.trim() !== '' &&
-    form.email.trim() !== '' &&
-    !Object.values(problems).some(Boolean)
+  // A name or email the admin emptied cannot be saved; one left as it opened never blocks Save.
+  const emptied = (['firstName', 'lastName', 'email'] as const).some((key) => changed(key) && form[key].trim() === '')
+  const canSubmit = !emptied && !Object.values(problems).some(Boolean)
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
     if (!canSubmit || isLoading) return
     setFailure(null)
+    // Both names are required by the backend, so they always go (an untouched one exactly as it was saved).
+    // Every other field goes only when changed: one left out is kept by the backend as it is.
+    const input: CourierUpdateAdminInput = { firstName: form.firstName, lastName: form.lastName }
+    // Saved without spaces (and the emergency phone without dashes or brackets), so it dials as kept.
+    if (changed('phoneNumber')) input.phoneNumber = phoneWithoutSpaces(form.phoneNumber)
+    if (changed('email')) input.email = form.email
+    if (changed('emergencyContactName')) input.emergencyContactName = form.emergencyContactName
+    // '' clears the contact's phone; canSubmit already refused a number that is not one (null).
+    if (changed('emergencyContactPhone') && emergencyPhone !== null) input.emergencyContactPhone = emergencyPhone
     try {
-      await save({
-        id: courier.id,
-        input: {
-          firstName: form.firstName,
-          lastName: form.lastName,
-          // Saved without spaces (and the emergency phone without dashes or brackets), so it dials as kept.
-          phoneNumber: phoneWithoutSpaces(form.phoneNumber),
-          email: form.email,
-          emergencyContactName: form.emergencyContactName,
-          emergencyContactPhone: compactEmergencyPhone(form.emergencyContactPhone) ?? form.emergencyContactPhone,
-        },
-      }).unwrap()
+      await save({ id: courier.id, input }).unwrap()
       toast({ title: t('couriers.account.editSaved') })
       onClose()
     } catch (err: unknown) {
