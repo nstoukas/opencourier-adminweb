@@ -84,7 +84,6 @@ export const enums: Translations['enums'] = {
   },
   quoteCalculationType: {
     BY_DISTANCE: 'Με βάση την απόσταση',
-    SURGE: 'Δυναμική τιμολόγηση',
     // Row 173: the backend's own warning (src/shared-types/quote-calculation.ts): this mode randomises rider pay.
     CUSTOM: '⚠ Τυχαίες τιμές, ΜΟΝΟ ΓΙΑ ΔΟΚΙΜΕΣ (αγνοεί την απόσταση· η αμοιβή του διανομέα γίνεται τυχαία)',
   },

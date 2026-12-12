@@ -81,6 +81,9 @@ export interface SettingChangeAdminDto {
     oldValue: unknown;
     newValue: unknown;
     changedBy: string | null;
+    // Spec 0074 (AC-3b): why the app itself made the change, when no admin did; null on an admin's
+    // save. Optional (`?`) because a backend from before spec 0074 does not send it at all.
+    reason?: string | null;
 }
 
 export interface SettingChangeAdminPageDto {

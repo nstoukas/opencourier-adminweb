@@ -58,6 +58,18 @@ export function settingLabel(
   return known ? t(known.labelKey) : change.key
 }
 
+// Who saved a change, for the "Saved by" column. An admin's login when there is one. With no admin, a
+// row the app wrote itself carries a reason (spec 0074, AC-3b: the startup replacement of SURGE), shown
+// as stored; a row with neither was saved by an admin who has since been deleted.
+export function savedByText(
+  t: TFunction,
+  change: { changedBy: string | null; reason?: string | null },
+): string {
+  if (change.changedBy) return change.changedBy
+  if (change.reason) return t('settings.changeHistory.byApp', { reason: change.reason })
+  return t('settings.changeHistory.removedAdmin')
+}
+
 // Spec 0038 (AC-13): every change to the co-op's settings, newest first, with the login of the
 // person who saved it. Riders see the changes that affect their work, credited to "a representative";
 // this list is the admins' full record. It starts on the day spec 0038 shipped.
@@ -101,7 +113,7 @@ export function ChangeHistoryCard() {
                   <TableCell>{settingLabel(t, i18n.language, change)}</TableCell>
                   <TableCell className="max-w-xs break-words">{describeSettingValue(t, change.oldValue, change.key)}</TableCell>
                   <TableCell className="max-w-xs break-words">{describeSettingValue(t, change.newValue, change.key)}</TableCell>
-                  <TableCell>{change.changedBy ?? t('settings.changeHistory.removedAdmin')}</TableCell>
+                  <TableCell>{savedByText(t, change)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

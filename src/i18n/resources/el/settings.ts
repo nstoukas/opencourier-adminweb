@@ -420,6 +420,8 @@ export const settings: Translations['settings'] = {
     after: 'Μετά',
     savedBy: 'Αποθήκευσε',
     removedAdmin: 'διαχειριστής που αφαιρέθηκε',
+    // Spec 0074 (AC-3b): a change the app made itself, with the reason it recorded (stored text, as is).
+    byApp: 'Η εφαρμογή: {{reason}}',
     newer: 'Νεότερες',
     older: 'Παλαιότερες',
     page: 'Σελίδα {{page}} από {{total}}',

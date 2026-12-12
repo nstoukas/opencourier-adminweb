@@ -432,6 +432,8 @@ export const settings = {
     after: 'After',
     savedBy: 'Saved by',
     removedAdmin: 'a removed admin',
+    // Spec 0074 (AC-3b): a change the app made itself, with the reason it recorded (stored text, as is).
+    byApp: 'The app: {{reason}}',
     newer: 'Newer',
     older: 'Older',
     page: 'Page {{page}} of {{total}}',

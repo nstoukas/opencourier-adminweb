@@ -363,7 +363,6 @@ export type InstanceConfigSettingsAdminInputCourierMatcherTypeEnum =
  */
 export const InstanceConfigSettingsAdminInputQuoteCalculationTypeEnum = {
   ByDistance: "BY_DISTANCE",
-  Surge: "SURGE",
   Custom: "CUSTOM",
 } as const;
 export type InstanceConfigSettingsAdminInputQuoteCalculationTypeEnum =
