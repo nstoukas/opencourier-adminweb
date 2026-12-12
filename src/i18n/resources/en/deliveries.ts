@@ -115,6 +115,7 @@ export const deliveries = {
     action: 'Action',
     requested: 'Requested',
     moreColumns: 'More columns',
+    noName: 'No name',
   },
   filters: {
     show: 'Show deliveries',

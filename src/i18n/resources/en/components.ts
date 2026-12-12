@@ -14,6 +14,7 @@ export const components = {
     firstLabel: 'Go to the first page',
     lastLabel: 'Go to the last page, page {{page}}',
     morePages: 'More pages',
+    pageOf: 'Page {{page}} of {{total}}',
   },
   sidebar: {
     menu: 'Menu',

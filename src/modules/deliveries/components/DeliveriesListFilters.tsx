@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Input } from '@/admin-web-components'
 import type { DeliveriesApiGetDeliveriesRequest } from '@/backend-admin-sdk'
 import { useDebouncedValue } from '@/ui-shared-utils'
+import type { RestaurantOption } from '../utils/restaurantNames'
 
 // The deliveries list's filter row (row 96, the board's ToggleGroup and search): which deliveries
 // to show, and a search by order reference, customer, restaurant or the end of the id. Both reach
@@ -22,9 +23,6 @@ export const DELIVERY_LIST_STATES: { value: DeliveryListState; labelKey: string 
 
 // How long after the last key the search is sent, so typing a word sends one request, not one per letter.
 export const SEARCH_DELAY_MS = 300
-
-// A restaurant the Restaurant select offers (spec 0017, AC-7).
-export type RestaurantOption = { id: string; name: string }
 
 type Props = {
   state: DeliveryListState

@@ -81,9 +81,12 @@ const OrdersPage: NextPage = () => {
   const { data: partnersPayload } = useGetPartnersQuery({ page: 1, perPage: 500 })
   // One label per restaurant account, shared by the select and the Restaurant column, so the
   // filter offers exactly the names the column shows (row 256).
-  const restaurants = useMemo(() => restaurantOptions(partnersPayload?.data ?? []), [partnersPayload?.data])
-  const restaurantLabelById = useMemo(
-    () => new Map(restaurants.map((restaurant) => [restaurant.id, restaurant.name])),
+  const restaurants = useMemo(
+    () => restaurantOptions(partnersPayload?.data ?? [], t('deliveries.list.noName')),
+    [partnersPayload?.data, t],
+  )
+  const restaurantById = useMemo(
+    () => new Map(restaurants.map((restaurant) => [restaurant.id, restaurant])),
     [restaurants],
   )
   // Size, Deliver to and Price are hidden until asked for (row 256), so the key columns fit a
@@ -151,7 +154,7 @@ const OrdersPage: NextPage = () => {
         cell: ({ row }) => {
           // The restaurant account (what the Restaurant filter picks), and under it the pickup
           // name the restaurant typed, when that says something else (row 256).
-          const { account, pickup } = restaurantCell(row.original, restaurantLabelById)
+          const { account, pickup } = restaurantCell(row.original, restaurantById)
           return (
             <div className="flex flex-col">
               <span className="text-sm">{account ?? pickup ?? '—'}</span>
@@ -228,7 +231,7 @@ const OrdersPage: NextPage = () => {
     // goToDeliveryDetails is left out: the navigator builds a new one each render, which would
     // rebuild every column for nothing; the one it closes over always works.
     // t and f change with the language, so the headers and amounts follow a switch.
-    [courierNameById, restaurantLabelById, now, t, f],
+    [courierNameById, restaurantById, now, t, f],
   )
   // The columns shown: every one, or the key ones only (row 256).
   const shownColumns = useMemo(

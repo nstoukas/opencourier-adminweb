@@ -1,6 +1,8 @@
 import { cn } from '../../../ui-shared-utils'
 import Image from 'next/image'
 import * as React from 'react'
+// useTranslation gives t, which looks a key up in the reader's language.
+import { useTranslation } from 'react-i18next'
 import { Icons } from './Icons'
 import {
   Pagination,
@@ -140,8 +142,10 @@ const TablePagination = ({
   setPageIndex,
 }: TablePaginationProps) => {
   const lastIndex = pageCount - 1
+  const { t } = useTranslation()
   return (
-    <Pagination className={cn(className)}>
+    // flex-wrap and items-center: "Page X of Y" sits beside the buttons, or under them on a narrow pane.
+    <Pagination className={cn('flex-wrap items-center gap-x-3 gap-y-1', className)}>
       {/* flex-wrap: on a narrow pane the pager takes two lines rather than widening the page. */}
       <PaginationContent className="flex-wrap justify-center">
         <PaginationItem>
@@ -166,6 +170,10 @@ const TablePagination = ({
           <PaginationLast onClick={() => setPageIndex(lastIndex)} disabled={!canNextPage} pageCount={pageCount} />
         </PaginationItem>
       </PaginationContent>
+      {/* The page count in plain sight (row 256 review): a tablet has no hover to read Last's label. */}
+      <span className="whitespace-nowrap text-sm text-muted-foreground">
+        {t('components.pagination.pageOf', { page: pageIndex + 1, total: pageCount })}
+      </span>
     </Pagination>
   )
 }

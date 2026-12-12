@@ -16,6 +16,7 @@ export const components: Translations['components'] = {
     firstLabel: 'Μετάβαση στην πρώτη σελίδα',
     lastLabel: 'Μετάβαση στην τελευταία σελίδα, σελίδα {{page}}',
     morePages: 'Περισσότερες σελίδες',
+    pageOf: 'Σελίδα {{page}} από {{total}}',
   },
   sidebar: {
     menu: 'Μενού',

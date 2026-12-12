@@ -108,6 +108,7 @@ export const deliveries: Translations['deliveries'] = {
     action: 'Ενέργεια',
     requested: 'Ζητήθηκε',
     moreColumns: 'Περισσότερες στήλες',
+    noName: 'Χωρίς όνομα',
   },
   filters: {
     show: 'Εμφάνιση παραγγελιών',

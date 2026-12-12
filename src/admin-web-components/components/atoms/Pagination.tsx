@@ -55,7 +55,7 @@ const PaginationPrevious = ({ className, ...props }: React.ComponentProps<typeof
   const { t } = useTranslation()
   return (
     <PaginationLink aria-label={t('components.pagination.previousLabel')} size="default" className={cn('gap-1 pl-2.5', className)} {...props}>
-      <CaretLeft className="h-4 w-4" />
+      <CaretLeft aria-hidden className="h-4 w-4" />
       <span>{t('components.pagination.previous')}</span>
     </PaginationLink>
   )
@@ -67,19 +67,20 @@ const PaginationNext = ({ className, ...props }: React.ComponentProps<typeof Pag
   return (
     <PaginationLink aria-label={t('components.pagination.nextLabel')} size="default" className={cn('gap-1 pr-2.5', className)} {...props}>
       <span>{t('components.pagination.next')}</span>
-      <CaretRight className="h-4 w-4" />
+      <CaretRight aria-hidden className="h-4 w-4" />
     </PaginationLink>
   )
 }
 
 // The pager's ends (row 256): it shows a few page numbers around the current one, so these two
-// reach the first and the last page. Icons only, to stay narrow; the label says it in words.
+// reach the first and the last page. Icons only, to stay narrow; the label says it in words, so
+// the icons are hidden from screen readers (row 256 review).
 const PaginationFirst = ({ className, ...props }: React.ComponentProps<typeof PaginationLink>) => {
   const { t } = useTranslation()
   const label = t('components.pagination.firstLabel')
   return (
     <PaginationLink aria-label={label} title={label} className={className} {...props}>
-      <CaretDoubleLeft className="h-4 w-4" />
+      <CaretDoubleLeft aria-hidden className="h-4 w-4" />
     </PaginationLink>
   )
 }
@@ -95,7 +96,7 @@ const PaginationLast = ({
   const label = t('components.pagination.lastLabel', { page: pageCount })
   return (
     <PaginationLink aria-label={label} title={label} className={className} {...props}>
-      <CaretDoubleRight className="h-4 w-4" />
+      <CaretDoubleRight aria-hidden className="h-4 w-4" />
     </PaginationLink>
   )
 }
