@@ -70,6 +70,14 @@ export function RestaurantDetails({ partnerId }: { partnerId: string }) {
   // `currentData` is the answer for THIS id only, so going back between two restaurants never
   // shows the previous one's name while the next loads.
   const partner = partnerQuery.currentData
+  // Opening Set New Password asks for the restaurant again, so a key made seconds ago (in another
+  // tab, or by another admin) is warned about before the admin confirms (row 257 review, minor 2).
+  // The dialog opens at once; the warning appears as soon as the fresh answer lands.
+  const openPasswordDialog = () => {
+    // `void`: we do not wait for the answer here (the query's own state carries it), and this says so.
+    void partnerQuery.refetch()
+    setRotateDialogOpen(true)
+  }
   // Both delivery queries wait for the restaurant, so a wrong id asks for nothing more.
   const liveQuery = useGetDeliveriesQuery(
     { partnerId, state: ACTIVE, page: 1, perPage: 1 },
@@ -133,7 +141,7 @@ export function RestaurantDetails({ partnerId }: { partnerId: string }) {
               name={partner.name}
               disabledReason={partner.userId ? undefined : NO_LOGIN_REASON}
             />
-            <Button ref={passwordButtonRef} type="button" variant="outline" onClick={() => setRotateDialogOpen(true)}>
+            <Button ref={passwordButtonRef} type="button" variant="outline" onClick={openPasswordDialog}>
               <Key aria-hidden="true" className="mr-2 h-4 w-4" />
               {t('partners.details.setNewPassword')}
             </Button>

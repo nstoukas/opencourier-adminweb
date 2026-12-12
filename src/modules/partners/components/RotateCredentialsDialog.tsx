@@ -28,8 +28,9 @@ interface RotateCredentialsDialogProps {
   // The button that opened the dialog: Radix does not give it focus back here, so we do.
   returnFocusTo?: React.RefObject<HTMLElement>
   // Whether the restaurant has an API key now. A password change replaces it (spec 0037), so the
-  // first step says so before the admin confirms (row 257). Left out, the dialog says nothing.
-  hasApiKey?: boolean
+  // first step says so before the admin confirms (row 257). Required, so a new caller cannot
+  // forget it and leave the warning silent (row 257 review, nit 2).
+  hasApiKey: boolean
 }
 
 // Modal dialog for rotating a restaurant's login password.
@@ -39,7 +40,7 @@ export const RotateCredentialsDialog: React.FC<RotateCredentialsDialogProps> = (
   partnerId,
   partnerName,
   returnFocusTo,
-  hasApiKey = false,
+  hasApiKey,
 }) => {
   const { toast } = useToast()
   // useTranslation gives t, which looks a key up in the reader's language.

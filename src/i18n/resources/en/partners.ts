@@ -52,7 +52,7 @@ export const partners = {
     description:
       "Sets a new password for this restaurant's login. The current password stops working immediately. It cannot be read back — note it down before you close this.",
     keyWillBeReplaced:
-      "The restaurant's API key is replaced too. The old key stops working at once, and the new one is shown here only once.",
+      "The restaurant's API key is replaced too. The old key stops working immediately. The new one will be shown here once, right after you set the password.",
     newPassword: 'New password',
     confirmPassword: 'Confirm new password',
     atLeast8: 'At least 8 characters',
