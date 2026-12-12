@@ -192,7 +192,7 @@ export const settings = {
   },
   fairness: {
     description:
-      'Used when Who gets the offer first is Fairness. Among the nearest free riders, each offer goes to the lowest score: road time to the restaurant, what the co-op paid the rider per hour today (tips never count) and how long they have waited since their last job, each weighed as set here. A change applies to the next offer.',
+      'Used when Who gets the offer first is Fairness. Among the nearest free riders, each offer goes to the rider with the lowest matching cost, made of road time to the restaurant, what the co-op paid the rider per hour today (tips never count) and how long they have waited since their last job, each weighed as set here. A change applies to the next offer.',
     roadTimeHelp: '0 to 100. Higher sends offers more to whoever is closest by road.',
     earningsHelp: '0 to 100. Higher sends offers more to whoever has earned least per hour today.',
     waitingHelp: '0 to 100. Higher sends offers more to whoever has waited longest. The three cannot all be 0.',
@@ -200,7 +200,7 @@ export const settings = {
     minOnlineHelp:
       "0 to 240. Until a rider has been online this long today, their pay per hour counts as the co-op's average.",
     shiftHelp:
-      '0 to 100, starts at 0. Only while Shifts is on: a rider on a booked shift right now is offered sooner. It is a fixed yes or no, so it moves a score by the same amount every time. It does not count toward the three above.',
+      '0 to 100, starts at 0. Only while Shifts is on: a rider on a booked shift right now is offered sooner. It is a fixed yes or no, so it moves the matching cost by the same amount every time. It does not count toward the three above.',
   },
   twoOrders: {
     description: 'Whether one rider may be offered two orders at once, and within which limits.',
