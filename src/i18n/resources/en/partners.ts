@@ -51,6 +51,8 @@ export const partners = {
     title: 'Set New Password for {{name}}',
     description:
       "Sets a new password for this restaurant's login. The current password stops working immediately. It cannot be read back — note it down before you close this.",
+    keyWillBeReplaced:
+      "The restaurant's API key is replaced too. The old key stops working at once, and the new one is shown here only once.",
     newPassword: 'New password',
     confirmPassword: 'Confirm new password',
     atLeast8: 'At least 8 characters',

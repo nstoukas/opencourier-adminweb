@@ -258,6 +258,8 @@ export function RestaurantDetails({ partnerId }: { partnerId: string }) {
         partnerId={partner.id}
         partnerName={partner.name}
         returnFocusTo={passwordButtonRef}
+        // Same test as the API key card's: a key exists when it has a date (spec 0037, row 257).
+        hasApiKey={partner.apiKeyCreatedAt != null}
       />
     </>
   )

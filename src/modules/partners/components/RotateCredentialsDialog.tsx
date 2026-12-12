@@ -1,5 +1,8 @@
 import React, { useState, useEffect } from 'react'
+import { Key } from '@phosphor-icons/react'
 import {
+  Alert,
+  AlertDescription,
   Button,
   Dialog,
   DialogContent,
@@ -24,6 +27,9 @@ interface RotateCredentialsDialogProps {
   partnerName: string
   // The button that opened the dialog: Radix does not give it focus back here, so we do.
   returnFocusTo?: React.RefObject<HTMLElement>
+  // Whether the restaurant has an API key now. A password change replaces it (spec 0037), so the
+  // first step says so before the admin confirms (row 257). Left out, the dialog says nothing.
+  hasApiKey?: boolean
 }
 
 // Modal dialog for rotating a restaurant's login password.
@@ -33,6 +39,7 @@ export const RotateCredentialsDialog: React.FC<RotateCredentialsDialogProps> = (
   partnerId,
   partnerName,
   returnFocusTo,
+  hasApiKey = false,
 }) => {
   const { toast } = useToast()
   // useTranslation gives t, which looks a key up in the reader's language.
@@ -128,6 +135,15 @@ export const RotateCredentialsDialog: React.FC<RotateCredentialsDialogProps> = (
               <DialogTitle>{t('partners.password.title', { name: partnerName })}</DialogTitle>
               <DialogDescription>{t('partners.password.description')}</DialogDescription>
             </DialogHeader>
+
+            {/* Row 257: say the key goes too before the admin confirms, not only after. role="note":
+                Alert's own role="alert" is for news, and this sentence is there from the start. */}
+            {hasApiKey ? (
+              <Alert variant="warning" role="note">
+                <Key aria-hidden="true" className="h-4 w-4" />
+                <AlertDescription>{t('partners.password.keyWillBeReplaced')}</AlertDescription>
+              </Alert>
+            ) : null}
 
             {error ? (
           <div role="alert" className="text-sm text-destructive font-medium">
