@@ -1,5 +1,5 @@
 import { cn } from '../../../ui-shared-utils';
-import { CaretLeft, CaretRight, DotsThree } from '@phosphor-icons/react'
+import { CaretDoubleLeft, CaretDoubleRight, CaretLeft, CaretRight, DotsThree } from '@phosphor-icons/react'
 import * as React from 'react'
 // useTranslation gives t, which looks a key up in the reader's language.
 import { useTranslation } from 'react-i18next'
@@ -72,6 +72,35 @@ const PaginationNext = ({ className, ...props }: React.ComponentProps<typeof Pag
   )
 }
 
+// The pager's ends (row 256): it shows a few page numbers around the current one, so these two
+// reach the first and the last page. Icons only, to stay narrow; the label says it in words.
+const PaginationFirst = ({ className, ...props }: React.ComponentProps<typeof PaginationLink>) => {
+  const { t } = useTranslation()
+  const label = t('components.pagination.firstLabel')
+  return (
+    <PaginationLink aria-label={label} title={label} className={className} {...props}>
+      <CaretDoubleLeft className="h-4 w-4" />
+    </PaginationLink>
+  )
+}
+PaginationFirst.displayName = 'PaginationFirst'
+
+// `pageCount` is said in the label, so the reader knows how many pages there are.
+const PaginationLast = ({
+  className,
+  pageCount,
+  ...props
+}: React.ComponentProps<typeof PaginationLink> & { pageCount: number }) => {
+  const { t } = useTranslation()
+  const label = t('components.pagination.lastLabel', { page: pageCount })
+  return (
+    <PaginationLink aria-label={label} title={label} className={className} {...props}>
+      <CaretDoubleRight className="h-4 w-4" />
+    </PaginationLink>
+  )
+}
+PaginationLast.displayName = 'PaginationLast'
+
 const PaginationEllipsis = ({ className, ...props }: React.ComponentProps<'span'>) => {
   const { t } = useTranslation()
   return (
@@ -86,7 +115,9 @@ export {
   Pagination,
   PaginationContent,
   PaginationEllipsis,
+  PaginationFirst,
   PaginationItem,
+  PaginationLast,
   PaginationLink,
   PaginationNext,
   PaginationPrevious,

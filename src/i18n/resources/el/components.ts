@@ -13,6 +13,8 @@ export const components: Translations['components'] = {
     previous: 'Προηγούμενη',
     nextLabel: 'Μετάβαση στην επόμενη σελίδα',
     next: 'Επόμενη',
+    firstLabel: 'Μετάβαση στην πρώτη σελίδα',
+    lastLabel: 'Μετάβαση στην τελευταία σελίδα, σελίδα {{page}}',
     morePages: 'Περισσότερες σελίδες',
   },
   sidebar: {

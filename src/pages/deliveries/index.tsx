@@ -25,6 +25,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/router'
 import { useTranslation } from 'react-i18next'
 import { useGetPartnersQuery } from '@/api/partnersApi'
+import { restaurantCell, restaurantOptions } from '@/modules/deliveries/utils/restaurantNames'
 
 function CourierResolvedName({
   courierId,
@@ -39,6 +40,10 @@ function CourierResolvedName({
   }
   return <span className="break-all font-mono text-xs text-muted-foreground">{courierId}</span>
 }
+
+// The columns hidden until "More columns" is pressed (row 256). The key ones (order, status,
+// restaurant, rider, time and the buttons) always show, and fit a 1280 or 820 px wide window.
+const MORE_COLUMNS = ['boxSize', 'deliverTo', 'price']
 
 // How often the Offer column is refreshed, in milliseconds.
 const OFFER_REFRESH_MS = 30_000
@@ -74,13 +79,16 @@ const OrdersPage: NextPage = () => {
     void router.replace({ pathname: router.pathname, query }, undefined, { shallow: true })
   }
   const { data: partnersPayload } = useGetPartnersQuery({ page: 1, perPage: 500 })
-  const restaurants = useMemo(
-    () =>
-      (partnersPayload?.data ?? [])
-        .map((partner) => ({ id: partner.id, name: partner.name || partner.id }))
-        .sort((a, b) => a.name.localeCompare(b.name)),
-    [partnersPayload?.data],
+  // One label per restaurant account, shared by the select and the Restaurant column, so the
+  // filter offers exactly the names the column shows (row 256).
+  const restaurants = useMemo(() => restaurantOptions(partnersPayload?.data ?? []), [partnersPayload?.data])
+  const restaurantLabelById = useMemo(
+    () => new Map(restaurants.map((restaurant) => [restaurant.id, restaurant.name])),
+    [restaurants],
   )
+  // Size, Deliver to and Price are hidden until asked for (row 256), so the key columns fit a
+  // laptop or tablet pane; every one of them is also on the delivery's own page.
+  const [showMoreColumns, setShowMoreColumns] = useState(false)
 
   // The Offer column changes on its own (an offer expires, moves to the next rider, a rider
   // comes free), so the list asks the backend again every 30 s; `pollingInterval` is RTK
@@ -140,10 +148,21 @@ const OrdersPage: NextPage = () => {
       {
         id: 'restaurant',
         header: t('deliveries.list.restaurant'),
-        cell: ({ row }) => <span className="text-sm">{row.original.pickupBusinessName || '—'}</span>,
+        cell: ({ row }) => {
+          // The restaurant account (what the Restaurant filter picks), and under it the pickup
+          // name the restaurant typed, when that says something else (row 256).
+          const { account, pickup } = restaurantCell(row.original, restaurantLabelById)
+          return (
+            <div className="flex flex-col">
+              <span className="text-sm">{account ?? pickup ?? '—'}</span>
+              {account && pickup ? <span className="text-xs text-muted-foreground">{pickup}</span> : null}
+            </div>
+          )
+        },
       },
       {
         // Spec 0043 (AC-8): the box size and its units, "assumed" when the restaurant sent none.
+        // One of the columns behind "More columns" (row 256).
         id: 'boxSize',
         header: t('deliveries.list.size'),
         cell: ({ row }) => <span className="text-sm">{boxSizeText(row.original, t) ?? '—'}</span>,
@@ -165,6 +184,18 @@ const OrdersPage: NextPage = () => {
           // The offer's own words, or "Looking for a rider" before the first offer goes out.
           return deliveryOffer(d) ? <OfferSummary delivery={d} now={now} /> : <span>{t('deliveries.offer.lookingForRider')}</span>
         },
+      },
+      {
+        // When the restaurant asked for the delivery (row 256): the time, and the day under it,
+        // in Athens time like every time on this dashboard.
+        id: 'created',
+        header: t('deliveries.list.requested'),
+        cell: ({ row }) => (
+          <div className="flex flex-col whitespace-nowrap">
+            <span className="text-sm tabular-nums">{f.time(row.original.createdAt)}</span>
+            <span className="text-xs tabular-nums text-muted-foreground">{f.date(row.original.createdAt)}</span>
+          </div>
+        ),
       },
       {
         id: 'price',
@@ -197,7 +228,12 @@ const OrdersPage: NextPage = () => {
     // goToDeliveryDetails is left out: the navigator builds a new one each render, which would
     // rebuild every column for nothing; the one it closes over always works.
     // t and f change with the language, so the headers and amounts follow a switch.
-    [courierNameById, now, t, f],
+    [courierNameById, restaurantLabelById, now, t, f],
+  )
+  // The columns shown: every one, or the key ones only (row 256).
+  const shownColumns = useMemo(
+    () => (showMoreColumns ? columns : columns.filter((column) => !column.id || !MORE_COLUMNS.includes(column.id))),
+    [columns, showMoreColumns],
   )
 
   return (
@@ -224,8 +260,22 @@ const OrdersPage: NextPage = () => {
         onPartnerChange={changePartner}
       />
 
+      {/* A toggle button: its words stay the same, and aria-pressed (with the filled look) says
+          whether the extra columns are showing; pressed takes the ink fill, as every selected toggle here does (DESIGN.md). */}
+      <div className="mb-2 flex justify-end">
+        <Button
+          type="button"
+          variant={showMoreColumns ? 'default' : 'outline'}
+          size="sm"
+          aria-pressed={showMoreColumns}
+          onClick={() => setShowMoreColumns((shown) => !shown)}
+        >
+          {t('deliveries.list.moreColumns')}
+        </Button>
+      </div>
+
       <DataTable
-        columns={columns}
+        columns={shownColumns}
         data={getOrdersResponse.data?.data ?? []}
         serverPagination={true}
         pagination={pagination}

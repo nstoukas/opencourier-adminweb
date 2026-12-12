@@ -11,6 +11,8 @@ export const components = {
     previous: 'Previous',
     nextLabel: 'Go to next page',
     next: 'Next',
+    firstLabel: 'Go to the first page',
+    lastLabel: 'Go to the last page, page {{page}}',
     morePages: 'More pages',
   },
   sidebar: {

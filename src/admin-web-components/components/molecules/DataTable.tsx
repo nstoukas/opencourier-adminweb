@@ -15,7 +15,6 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableFooter,
   TableHead,
   TableHeader,
   TablePagination,
@@ -132,25 +131,22 @@ export function DataTable<TData extends ObjectWithId>({
             </TableRow>
           )}
         </TableBody>
-
-        {table.getPageCount() > 1 ? (
-          <TableFooter>
-            <TableRow>
-              <TableCell colSpan={columns.length}>
-                <TablePagination
-                  pageIndex={table.getState().pagination.pageIndex}
-                  pageCount={table.getPageCount()}
-                  canPreviousPage={table.getCanPreviousPage()}
-                  canNextPage={table.getCanNextPage()}
-                  previousPage={() => table.previousPage()}
-                  nextPage={() => table.nextPage()}
-                  setPageIndex={(idx) => table.setPageIndex(idx)}
-                />
-              </TableCell>
-            </TableRow>
-          </TableFooter>
-        ) : null}
       </Table>
+
+      {/* The pager sits below the table, not in a footer row of it: a row's cell is as wide as the
+          table, so a pager inside one set the table's width (row 256: 2271 px in a 976 px pane). */}
+      {table.getPageCount() > 1 ? (
+        <TablePagination
+          className="mt-4"
+          pageIndex={table.getState().pagination.pageIndex}
+          pageCount={table.getPageCount()}
+          canPreviousPage={table.getCanPreviousPage()}
+          canNextPage={table.getCanNextPage()}
+          previousPage={() => table.previousPage()}
+          nextPage={() => table.nextPage()}
+          setPageIndex={(idx) => table.setPageIndex(idx)}
+        />
+      ) : null}
     </div>
   )
 }

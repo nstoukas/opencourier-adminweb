@@ -113,6 +113,8 @@ export const deliveries = {
     courier: 'Courier',
     price: 'Price',
     action: 'Action',
+    requested: 'Requested',
+    moreColumns: 'More columns',
   },
   filters: {
     show: 'Show deliveries',

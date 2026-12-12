@@ -5,7 +5,9 @@ import { Icons } from './Icons'
 import {
   Pagination,
   PaginationContent,
+  PaginationFirst,
   PaginationItem,
+  PaginationLast,
   PaginationLink,
   PaginationNext,
   PaginationPrevious,
@@ -103,6 +105,20 @@ const TableCaption = React.forwardRef<HTMLTableCaptionElement, React.HTMLAttribu
 )
 TableCaption.displayName = 'TableCaption'
 
+// How many page numbers the pager shows at most, around the current page (row 256): 46 numbered
+// buttons made the deliveries list 2271 px wide.
+export const PAGE_WINDOW = 5
+
+// The page indexes (0 based) the pager shows as numbers: at most `size` of them, the current
+// page in the middle where it can be, slid inward at either end. First and Last reach the rest.
+export function pageWindow(pageIndex: number, pageCount: number, size: number = PAGE_WINDOW): number[] {
+  if (pageCount <= 0) return []
+  const count = Math.min(size, pageCount)
+  // Start half a window before the current page, but never before page 0 nor so late the window runs off the end.
+  const start = Math.max(0, Math.min(pageIndex - Math.floor(count / 2), pageCount - count))
+  return Array.from({ length: count }, (_, i) => start + i)
+}
+
 type TablePaginationProps = {
   canPreviousPage: boolean
   canNextPage: boolean
@@ -123,32 +139,31 @@ const TablePagination = ({
   className,
   setPageIndex,
 }: TablePaginationProps) => {
+  const lastIndex = pageCount - 1
   return (
     <Pagination className={cn(className)}>
-      <PaginationContent>
+      {/* flex-wrap: on a narrow pane the pager takes two lines rather than widening the page. */}
+      <PaginationContent className="flex-wrap justify-center">
+        <PaginationItem>
+          <PaginationFirst onClick={() => setPageIndex(0)} disabled={!canPreviousPage} />
+        </PaginationItem>
         <PaginationItem>
           <PaginationPrevious onClick={previousPage} disabled={!canPreviousPage} />
         </PaginationItem>
 
-        {/* TODO: Slice page list in chunks and add elipsis. */}
-        {Array(pageCount)
-          .fill(0)
-          .map((_, idx) => {
-            return (
-              <PaginationItem key={idx}>
-                <PaginationLink onClick={() => setPageIndex(idx)} isActive={pageIndex === idx}>
-                  {idx + 1}
-                </PaginationLink>
-              </PaginationItem>
-            )
-          })}
-
-        {/* <PaginationItem>
-          <PaginationEllipsis />
-        </PaginationItem> */}
+        {pageWindow(pageIndex, pageCount).map((idx) => (
+          <PaginationItem key={idx}>
+            <PaginationLink onClick={() => setPageIndex(idx)} isActive={pageIndex === idx}>
+              {idx + 1}
+            </PaginationLink>
+          </PaginationItem>
+        ))}
 
         <PaginationItem>
           <PaginationNext onClick={nextPage} disabled={!canNextPage} />
+        </PaginationItem>
+        <PaginationItem>
+          <PaginationLast onClick={() => setPageIndex(lastIndex)} disabled={!canNextPage} pageCount={pageCount} />
         </PaginationItem>
       </PaginationContent>
     </Pagination>
