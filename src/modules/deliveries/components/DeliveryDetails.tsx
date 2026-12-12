@@ -35,7 +35,9 @@ import {
   type TimeLine,
 } from '@/modules/deliveries/utils/deliveryTimes'
 import { type Formats, useFormat } from '@/i18n/useFormat'
+import { isSameAthensDay } from '@/i18n/format'
 import { useServerText } from '@/i18n/useServerText'
+import { enumLabel } from '@/i18n/enumLabel'
 import { eventTypeLabel } from '@/utils/deliveryEventDisplay'
 import {
   Accordion,
@@ -145,6 +147,9 @@ function OfferCard({ delivery, now }: { delivery: DeliveryAdminDto; now: Date })
   const { t } = useTranslation()
   // Times with seconds, on Athens time (spec 0054, AC-3).
   const f = useFormat()
+  // Row 255: a time of today alone, an older one with its date (an 8 day old offer read as a time of day).
+  const timeOrDate = (value: Date | string) =>
+    isSameAthensDay(value, now) ? f.timeSeconds(value) : f.dateTimeSeconds(value)
   const offer = deliveryOffer(delivery)
   if (!offer) return null
 
@@ -163,7 +168,7 @@ function OfferCard({ delivery, now }: { delivery: DeliveryAdminDto; now: Date })
             label: t('deliveries.offerCard.offeredAt'),
             value: offer.since
               ? t('deliveries.offerCard.timeAgo', {
-                  time: f.timeSeconds(offer.since),
+                  time: timeOrDate(offer.since),
                   ago: minutesWaiting(offer.since, now, t),
                 })
               : null,
@@ -171,12 +176,12 @@ function OfferCard({ delivery, now }: { delivery: DeliveryAdminDto; now: Date })
           {
             label: overdue ? t('deliveries.offerCard.overdueSince') : t('deliveries.offerCard.offerEnds'),
             value: delivery.offerExpiresAt
-              ? f.timeSeconds(delivery.offerExpiresAt)
+              ? timeOrDate(delivery.offerExpiresAt)
               : t('deliveries.offerCard.notOnItsOwn'),
           },
         ]
       : [
-          { label: t('deliveries.offerCard.noRiderFreeSince'), value: f.timeSeconds(offer.since) },
+          { label: t('deliveries.offerCard.noRiderFreeSince'), value: timeOrDate(offer.since) },
           { label: t('deliveries.offerCard.waiting'), value: minutesWaiting(offer.since, now, t) },
         ]
 
@@ -375,7 +380,11 @@ export function DeliveryDetails(props: DeliveryDetailsProps) {
           <ProductReportsCard deliveryId={delivery.id} />
           {/* Spec 0052 (AC-3): file a complaint about the rider for someone who phoned in. */}
           <FileComplaintCard deliveryId={delivery.id} />
-          <DeliveryEventTimeline deliveryId={delivery.id} courierNameById={courierNameById} />
+          <DeliveryEventTimeline
+            deliveryId={delivery.id}
+            courierNameById={courierNameById}
+            restaurant={{ id: delivery.partnerId, name: delivery.pickupBusinessName }}
+          />
         </div>
 
         <div className="flex min-w-0 flex-col gap-6">
@@ -410,8 +419,8 @@ export function DeliveryDetails(props: DeliveryDetailsProps) {
               { label: t('deliveries.details.notes'), value: delivery.dropoffNotes },
               { label: t('deliveries.details.sellerNotes'), value: delivery.dropoffSellerNotes },
               { label: t('deliveries.details.verification'), value: displayText(delivery.dropoffVerification) },
-              { label: t('deliveries.details.whenDelivered'), value: delivery.deliverableAction },
-              { label: t('deliveries.details.whenUndeliverable'), value: delivery.undeliverableAction },
+              { label: t('deliveries.details.whenDelivered'), value: enumLabel(t, 'deliverableAction', delivery.deliverableAction) },
+              { label: t('deliveries.details.whenUndeliverable'), value: enumLabel(t, 'undeliverableAction', delivery.undeliverableAction) },
               { label: t('deliveries.details.undeliverableReason'), value: delivery.undeliverableReason },
             ]}
           />

@@ -20,6 +20,7 @@ import type { DispatchBoardDto } from '@/backend-admin-sdk'
 import { PageHeader } from '@/components/layouts/PageHeader'
 import { usePageVisible } from '@/hooks/usePageVisible'
 import { useFormat } from '@/i18n/useFormat'
+import { minutesText } from '@/utils/durationText'
 import { athensEnd } from '@/modules/dispatch-stop/dispatchStopDisplay'
 import { AttentionList } from './AttentionList'
 import { BUSY_COLOR, FREE_COLOR, STALE_AFTER_SECONDS, WAITING_COLOR } from './dispatchDisplay'
@@ -77,7 +78,7 @@ function Cards({ cards }: { cards: DispatchBoardDto['cards'] }) {
         line={
           waiting.oldestWaitingMinutes === null
             ? t('dispatch.cards.nothingWaiting')
-            : t('dispatch.cards.oldestWaiting', { minutes: waiting.oldestWaitingMinutes })
+            : t('dispatch.cards.oldestWaiting', { duration: minutesText(waiting.oldestWaitingMinutes, t) })
         }
         warning={waiting.total > 0}
       />
@@ -98,7 +99,7 @@ function Cards({ cards }: { cards: DispatchBoardDto['cards'] }) {
         line={
           deliveredToday.medianMinutes === null
             ? t('dispatch.cards.noDeliveries')
-            : t('dispatch.cards.median', { minutes: deliveredToday.medianMinutes })
+            : t('dispatch.cards.median', { duration: minutesText(deliveredToday.medianMinutes, t) })
         }
       />
     </div>

@@ -103,4 +103,13 @@ export const enums: Translations['enums'] = {
     SEAFOOD_FREE: 'Χωρίς θαλασσινά',
     OTHER: 'Άλλο',
   },
+  deliverableAction: {
+    MEET_AT_DOOR: 'Παράδοση στο χέρι, στην πόρτα',
+    LEAVE_AT_DOOR: 'Αφήνεται στην πόρτα',
+  },
+  undeliverableAction: {
+    LEAVE_AT_DOOR: 'Αφήνεται στην πόρτα',
+    RETURN: 'Επιστρέφει στο κατάστημα',
+    DISCARD: 'Πετιέται',
+  },
 }

@@ -30,6 +30,7 @@ import type { DeliveryAdminDto } from '@/backend-admin-sdk'
 import { useReassignDeliveryMutation } from '@/api/deliveriesApi'
 import { useGetAllCouriersQuery } from '@/api/couriersApi'
 import { enumLabel } from '@/i18n/enumLabel'
+import { payoutPolicyName } from '@/utils/payoutPolicyName'
 import { canBeGivenWork, ridersForAssignment } from '../utils/ridersForAssignment'
 import { useGetInstanceConfigQuery } from '@/api/configApi'
 import { listPayoutPolicies, previewReassignmentPayout } from '@/utils/reassignmentPayout'
@@ -238,7 +239,7 @@ export const ReassignCourierDialog: React.FC<ReassignCourierDialogProps> = ({
                 <SelectContent>
                   {policyOptions.map((opt) => (
                     <SelectItem key={opt.key} value={opt.key}>
-                      {t('deliveries.reassign.policyOption', { policy: opt.key, percent: opt.percent })}{' '}
+                      {t('deliveries.reassign.policyOption', { policy: payoutPolicyName(t, opt.key), percent: opt.percent })}{' '}
                       {opt.isDefault ? t('deliveries.reassign.default') : ''}
                     </SelectItem>
                   ))}

@@ -17,6 +17,7 @@ import { useTranslation } from 'react-i18next'
 import { useFormat } from '@/i18n/useFormat'
 import { useServerText } from '@/i18n/useServerText'
 import { athensDateTime, athensEnd, effectiveEnd, reasonLabel, stopOutcome } from './dispatchStopDisplay'
+import { useAdminLabels } from '@/hooks/useAdminLabels'
 import { StopDispatchDialog } from './StopDispatchDialog'
 
 // Who sees this: any admin. It shows whether dispatch is on, the stop on now, and the next one, with
@@ -33,6 +34,10 @@ export function DispatchPanel() {
   // while the tab is visible, as the deliveries list does.
   const pageVisible = usePageVisible()
   const overview = useGetDispatchStopsQuery(undefined, { pollingInterval: pageVisible ? 30_000 : 0 })
+  // Row 255: the admins who started, restarted or cancelled each stop in the history, by name.
+  const adminLabel = useAdminLabels(
+    (overview.data?.history ?? []).flatMap((stop) => [stop.createdByUserId, stop.cancelledByUserId, stop.endedByUserId]),
+  )
   const [endStop, { isLoading: ending }] = useEndDispatchStopMutation()
   // Open and mode are kept apart, so closing the dialog changes only `open`: Radix plays the closing
   // animation with the same title and the same focus target (row 29 review).
@@ -169,10 +174,14 @@ export function DispatchPanel() {
                     <td className="py-2 pr-3">
                       {stop.endsAt ? athensDateTime(stop.endsAt, language) : t('dispatchStop.panel.untilRestarted')}
                     </td>
-                    <td className="py-2 pr-3 font-mono" title={stop.createdByUserId}>
-                      {stop.createdByUserId.slice(-6)}
+                    {/* Row 255: the admin's email or username; the end of the id only while it loads or is unknown. */}
+                    <td
+                      className={`py-2 pr-3 ${adminLabel(stop.createdByUserId) ? '' : 'font-mono'}`}
+                      title={stop.createdByUserId}
+                    >
+                      {adminLabel(stop.createdByUserId) ?? stop.createdByUserId.slice(-6)}
                     </td>
-                    <td className="py-2">{stopOutcome(t, language, stop)}</td>
+                    <td className="py-2">{stopOutcome(t, language, stop, adminLabel)}</td>
                   </tr>
                 ))}
               </tbody>

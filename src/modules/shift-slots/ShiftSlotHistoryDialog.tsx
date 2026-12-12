@@ -7,6 +7,7 @@ import { useGetShiftSlotChangesQuery } from '@/api/shiftSlotApi'
 import { useFormat } from '@/i18n/useFormat'
 import type { Language } from '@/i18n/language'
 import { describeSlot } from './shiftSlotDisplay'
+import { useAdminLabels } from '@/hooks/useAdminLabels'
 
 // What a change did, in words: the new slot, the old one, or both.
 function changeText(change: ShiftSlotChangeAdminDto, t: TFunction, language: Language): string {
@@ -32,6 +33,8 @@ export function ShiftSlotHistoryDialog({
   const { t } = useTranslation()
   const f = useFormat()
   const { data, isLoading, isError } = useGetShiftSlotChangesQuery({ id: slot.id })
+  // Row 255: the admin who made each change, by email or username rather than the end of their id.
+  const adminLabel = useAdminLabels((data ?? []).map((change) => change.changedByUserId))
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-lg" onCloseAutoFocus={onCloseAutoFocus}>
@@ -54,8 +57,8 @@ export function ShiftSlotHistoryDialog({
                   {`${t(`shiftSlots.history.${change.action}`, { defaultValue: change.action })} · ${f.weekdayDate(
                     change.createdAt,
                   )}, ${f.time(change.createdAt)} · ${t('shiftSlots.history.by')} `}
-                  <span className="font-mono" title={change.changedByUserId}>
-                    {change.changedByUserId.slice(-6)}
+                  <span className={adminLabel(change.changedByUserId) ? '' : 'font-mono'} title={change.changedByUserId}>
+                    {adminLabel(change.changedByUserId) ?? change.changedByUserId.slice(-6)}
                   </span>
                 </p>
                 <p className="text-muted-foreground">{changeText(change, t, f.language)}</p>

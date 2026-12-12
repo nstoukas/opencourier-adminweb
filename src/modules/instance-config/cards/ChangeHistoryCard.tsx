@@ -5,7 +5,7 @@ import { Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow }
 import { useGetSettingChangesQuery } from '@/api/reviewRequestApi'
 import { athensDayTime } from '@/utils/athensMonth'
 import { SETTINGS } from '../settingsDiff'
-import { SettingsSection } from './SettingsCards'
+import { SettingsSection, optionLabel } from './SettingsCards'
 
 export const CHANGE_HISTORY_PAGE_SIZE = 20
 
@@ -13,11 +13,17 @@ export const CHANGE_HISTORY_PAGE_SIZE = 20
 // as "name: value" pairs; anything else is a number, a word, a switch or a list. "none" stands for a
 // create or a removal. The stored names and values are data, shown as stored; only none, on and off are
 // the page's own words, so it takes `t` (from useTranslation).
-export function describeSettingValue(t: TFunction, value: unknown): string {
+// Row 255: with the setting's `key`, a choice reads in the page's own words ("Whenever the two orders fit"), as
+// the save bar shows it, never its code ("WHENEVER_FITS"); a value of a setting the page does not know stays as stored.
+export function describeSettingValue(t: TFunction, value: unknown, key?: string): string {
   if (value === null || value === undefined || value === '') return t('settings.changeHistory.none')
   if (typeof value === 'boolean') return t(value ? 'settings.changeHistory.on' : 'settings.changeHistory.off')
-  if (typeof value === 'string' || typeof value === 'number') return String(value)
-  if (Array.isArray(value)) return value.map((part) => describeSettingValue(t, part)).join(', ')
+  if (typeof value === 'string') {
+    const known = key ? SETTINGS.find((setting) => setting.key === key) : undefined
+    return known ? optionLabel(t, known.key, value) : value
+  }
+  if (typeof value === 'number') return String(value)
+  if (Array.isArray(value)) return value.map((part) => describeSettingValue(t, part, key)).join(', ')
   if (typeof value === 'object') {
     const entries = Object.entries(value as Record<string, unknown>)
     if (entries.length === 0) return t('settings.changeHistory.none')
@@ -80,8 +86,8 @@ export function ChangeHistoryCard() {
                 <TableRow key={change.id}>
                   <TableCell className="whitespace-nowrap">{athensDayTime(change.at)}</TableCell>
                   <TableCell>{settingLabel(t, i18n.language, change)}</TableCell>
-                  <TableCell className="max-w-xs break-words">{describeSettingValue(t, change.oldValue)}</TableCell>
-                  <TableCell className="max-w-xs break-words">{describeSettingValue(t, change.newValue)}</TableCell>
+                  <TableCell className="max-w-xs break-words">{describeSettingValue(t, change.oldValue, change.key)}</TableCell>
+                  <TableCell className="max-w-xs break-words">{describeSettingValue(t, change.newValue, change.key)}</TableCell>
                   <TableCell>{change.changedBy ?? t('settings.changeHistory.removedAdmin')}</TableCell>
                 </TableRow>
               ))}

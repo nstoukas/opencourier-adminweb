@@ -103,4 +103,14 @@ export const enums = {
     SEAFOOD_FREE: 'Seafood Free',
     OTHER: 'Other',
   },
+  // Row 255: what the rider does at the door (EnumDeliverableAction), and when nobody answers (EnumUndeliverableAction).
+  deliverableAction: {
+    MEET_AT_DOOR: 'Hand it over at the door',
+    LEAVE_AT_DOOR: 'Leave it at the door',
+  },
+  undeliverableAction: {
+    LEAVE_AT_DOOR: 'Leave it at the door',
+    RETURN: 'Take it back to the restaurant',
+    DISCARD: 'Throw it away',
+  },
 }

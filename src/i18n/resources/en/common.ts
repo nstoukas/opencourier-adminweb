@@ -31,6 +31,9 @@ export const common = {
   to: 'to',
   minutes_one: '{{count}} min',
   minutes_other: '{{count}} min',
+  // Row 255: longer waits (src/utils/durationText.ts).
+  hoursMinutes: '{{hours}} h {{minutes}} min',
+  daysHours: '{{days}} d {{hours}} h',
   // "at" before a time of day, through useFormat().atTime. Two keys because Greek uses another word at
   // one o'clock ("στη 01:05", "στις 13:05"); English says "at" for both (decision 47.16).
   atTime: 'at {{time}}',

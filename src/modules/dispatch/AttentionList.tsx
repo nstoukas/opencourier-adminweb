@@ -10,6 +10,7 @@ import { WithdrawOfferDialog } from '@/modules/deliveries/components/WithdrawOff
 import { shortId } from '@/utils/shortId'
 import { useServerText } from '@/i18n/useServerText'
 import { useFormat } from '@/i18n/useFormat'
+import { minutesText } from '@/utils/durationText'
 import { isRedRow, minutesSince, rowHref } from './dispatchDisplay'
 import { ApproveRemovalButton, DeclineRemovalButton } from './RemovalRequestActions'
 
@@ -137,7 +138,7 @@ function AttentionRow({ row, nowMs }: { row: DispatchAttentionRowDto; nowMs: num
                 {/* Spec 0069 (AC-2): a stuck offer older than a day says since when, not thousands of minutes. */}
                 {row.stuck === true && minutes >= 24 * 60 && row.since
                   ? t('dispatch.attention.stuckSince', { date: f.dateTime(row.since) })
-                  : t('dispatch.attention.minutes', { minutes })}
+                  : t('dispatch.attention.minutes', { duration: minutesText(minutes, t) })}
               </span>
             ) : null}
           </p>

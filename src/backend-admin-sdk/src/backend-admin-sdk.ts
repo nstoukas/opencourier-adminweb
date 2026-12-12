@@ -1,5 +1,5 @@
 import { BaseAPI, Configuration, ConfigurationParameters } from './runtime'
-import { AuthApi, ChatApi, ComplaintApi, ConfigApi, CourierApi, CourierSettingsApi, DeliveriesApi, DispatchBoardApi, DispatchStopApi, LocationsApi, PartnerApi, PartnerChargeApi, RemovalRequestApi, ReviewRequestApi, SavedCustomersApi, CourierAccountApi, ShiftOfflineEventApi, AddressNoteApi, StatementApi, SplitRequestApi, ShiftSlotApi, SosApi, TimeWorkedApi } from "./apis";
+import { AdminLabelsApi, AuthApi, ChatApi, ComplaintApi, ConfigApi, CourierApi, CourierSettingsApi, DeliveriesApi, DispatchBoardApi, DispatchStopApi, LocationsApi, PartnerApi, PartnerChargeApi, RemovalRequestApi, ReviewRequestApi, SavedCustomersApi, CourierAccountApi, ShiftOfflineEventApi, AddressNoteApi, StatementApi, SplitRequestApi, ShiftSlotApi, SosApi, TimeWorkedApi } from "./apis";
 import { ApiError } from './errors'
 
 // The answers that are files, not JSON: their bytes must reach the caller untouched.
@@ -80,6 +80,11 @@ export class BackendAdminSdk {
 
   couriers(): CourierApi {
     return this.getOrCreateApi(CourierApi)
+  }
+
+  // Row 255: who an admin user id is, for records that keep only the id.
+  adminLabels(): AdminLabelsApi {
+    return this.getOrCreateApi(AdminLabelsApi)
   }
 
   // Stopping dispatch for heat or a storm (spec 0014).

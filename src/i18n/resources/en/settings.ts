@@ -284,13 +284,19 @@ export const settings = {
       "A rider whose job is cancelled after they accepted it (by the restaurant, the customer or the co-op) is paid this share of the job's pay. Choose from the payout policies above; a policy added there can be chosen here once it is saved.",
   },
   // The dropped rider pay editor inside the Rider pay card (ReassignmentPayoutPolicyEditor.tsx).
+  // Row 255: the built in pay policy names in words (src/utils/payoutPolicyName.ts).
+  policyNames: {
+    FULL_COMPENSATION: 'Full compensation',
+    HALF_COMPENSATION: 'Half compensation',
+    NO_COMPENSATION: 'No compensation',
+  },
   payoutPolicies: {
     title: 'Reassignment payout policies',
     intro:
       "How much of a dropped rider's piece-rate they keep when a Delivery is reassigned to someone else. 100% is the worker-centered default.",
-    // <c>…</c> marks a code name, shown in code type and kept in English.
+    // Row 255: plain words, no table names (it named CourierCompensation and DeliveryEvent).
     pastUnchanged:
-      'Renaming or removing a policy does not change past reassignments — a <c>CourierCompensation</c> row and its <c>DeliveryEvent</c> keep the name that was in force when it happened.',
+      "Renaming or removing a policy does not change past reassignments: the pay already recorded and its line on the delivery's timeline keep the name that was in force when it happened.",
     namePlaceholder: 'Policy name (e.g. FULL_COMPENSATION)',
     makeDefault: 'Make {{name}} the default',
     thisPolicy: 'this policy',

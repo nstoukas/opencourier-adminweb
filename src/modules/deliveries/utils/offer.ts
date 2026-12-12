@@ -1,4 +1,5 @@
 import type { TFunction } from 'i18next'
+import { minutesText } from '@/utils/durationText'
 import type { DeliveryAdminDto } from '../../../backend-admin-sdk'
 import { EnumDeliveryStatus } from '../../../shared-types'
 
@@ -67,10 +68,11 @@ export function shortRiderName(fullName: string): string {
 
 // Whole minutes from `since` to `now`, rounded down. Under a minute reads "under 1 min"
 // rather than "0 min", and a `since` slightly ahead of this browser's clock reads the same.
+// Row 255: past an hour it reads in hours, past a day in days (minutesText), never "11430 min".
 // Takes `t` (i18next's lookup function) so the words are the reader's language (spec 0054).
 export function minutesWaiting(since: Date, now: Date, t: TFunction): string {
   const minutes = Math.floor((now.getTime() - since.getTime()) / 60_000)
-  return minutes < 1 ? t('deliveries.offer.underOneMinute') : t('common.minutes', { count: minutes })
+  return minutes < 1 ? t('deliveries.offer.underOneMinute') : minutesText(minutes, t)
 }
 
 // The text itself: "Ana P., 2 min", "No rider free, 4 min", or null for an empty cell.

@@ -93,6 +93,18 @@ export function isOneOClock(value: DateInput): boolean {
   return hour?.value === '01'
 }
 
+/**
+ * Row 255: whether two instants fall on the same calendar day on Greek time. A time of day alone is only
+ * clear for today; an older one needs its date ("an 8 day old offer time with no date").
+ */
+export function isSameAthensDay(value: DateInput, other: Date): boolean {
+  const date = toDate(value)
+  if (!date) return false
+  // 'en-CA' writes YYYY-MM-DD, so two days compare as plain text.
+  const day = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE }).format(d)
+  return day(date) === day(other)
+}
+
 /** True only for a trimmed three letter code such as "EUR", which is what Intl accepts. */
 function usableCurrency(code: string | null | undefined): string | null {
   return typeof code === 'string' && /^[A-Za-z]{3}$/.test(code.trim()) ? code.trim().toUpperCase() : null

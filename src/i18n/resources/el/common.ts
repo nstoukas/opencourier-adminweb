@@ -32,6 +32,8 @@ export const common: Translations['common'] = {
   to: 'έως',
   minutes_one: '{{count}} λεπτό',
   minutes_other: '{{count}} λεπτά',
+  hoursMinutes: '{{hours}} ώρ. {{minutes}} λεπ.',
+  daysHours: '{{days}} ημ. {{hours}} ώρ.',
   atTime: 'στις {{time}}',
   atOneOClock: 'στη {{time}}',
   serverError: 'Κάτι πήγε στραβά. Δοκιμάστε ξανά σε ένα λεπτό.',

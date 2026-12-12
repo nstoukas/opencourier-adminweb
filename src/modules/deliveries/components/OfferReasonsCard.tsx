@@ -11,6 +11,7 @@ import type { OfferReasonAdmin } from "../../../backend-admin-sdk/src/models/Del
 import { useFormat, type Formats } from "@/i18n/useFormat";
 import { shortId } from "@/utils/shortId";
 import { optionalDateTime } from "../utils/optionalDate";
+import { useAdminLabels } from "@/hooks/useAdminLabels";
 
 // Spec 0044 (AC-8): why each offer of this delivery went to its rider, as the backend recorded it at the
 // offer (OfferReason). Read only. The candidates table shows other riders' figures, which is why it lives
@@ -63,7 +64,14 @@ function scoreText(score: unknown, f: Formats): string {
 // The chosen rider's figures in words, per strategy (spec 0044, cross check 10). An add on (row 81) was not
 // chosen by the matcher's figures, so it has only its own lines (addOnLines); the strategy in its heading is
 // the co-op's matcher setting at the time.
-export function reasonLines(reason: OfferReasonAdmin, t: TFunction, f: Formats): string[] {
+// `adminLabel` (row 255) names the admin of a hand offer by email or username; without it, or while it loads, the
+// end of their user id is shown as before.
+export function reasonLines(
+  reason: OfferReasonAdmin,
+  t: TFunction,
+  f: Formats,
+  adminLabel: (id: string) => string | null = () => null,
+): string[] {
   const v = reason.values;
   if (reason.kind === "ADD_ON") return [];
   switch (reason.strategy) {
@@ -110,7 +118,7 @@ export function reasonLines(reason: OfferReasonAdmin, t: TFunction, f: Formats):
       // Review fix: the admin's user id, the one thing this reason records beyond the heading.
       return [
         typeof v.adminUserId === "string"
-          ? t("deliveries.offerReasons.adminUser", { id: v.adminUserId.slice(-6) })
+          ? t("deliveries.offerReasons.adminUser", { id: adminLabel(v.adminUserId) ?? v.adminUserId.slice(-6) })
           : t("deliveries.offerReasons.noAdmin"),
       ];
     case "STATIC":
@@ -218,6 +226,10 @@ export function OfferReasonsCard({
   // Dates, money and numbers in the reader's language (spec 0054, AC-3).
   const f = useFormat();
   const list = reasons ?? [];
+  // Row 255: the admins of the hand offers on this delivery, by email or username.
+  const adminLabel = useAdminLabels(
+    list.map((reason) => (typeof reason.values.adminUserId === "string" ? reason.values.adminUserId : null)),
+  );
   const name = (id: unknown) =>
     typeof id === "string"
       ? courierNameById.get(id) || t("deliveries.offerReasons.courierFallback", { id: id.slice(-6) })
@@ -266,7 +278,7 @@ export function OfferReasonsCard({
               ) : null}
               <ul className="list-disc pl-5">
                 {[
-                  ...reasonLines(reason, t, f),
+                  ...reasonLines(reason, t, f, adminLabel),
                   ...stackLines(reason, t),
                   ...addOnLines(reason, t, f),
                   ...stalePositionLines(reason, t),

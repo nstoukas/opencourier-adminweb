@@ -58,18 +58,25 @@ export function athensToday(now: Date = new Date()): string {
 
 // What happened to a stop, in words, for the history. It takes `t` (from useTranslation) because its
 // sentence carries a time and a user, and the language for the time's words.
-// Who ended or cancelled it is shown by the end of their user id, as who started it is (row 29 review).
-export function stopOutcome(t: TFunction, language: Language, stop: DispatchStopAdminDto): string {
+// Who ended or cancelled it is named by `adminLabel` (row 255: their email or username), else by the end of their
+// user id, as who started it is (row 29 review).
+export function stopOutcome(
+  t: TFunction,
+  language: Language,
+  stop: DispatchStopAdminDto,
+  adminLabel: (id: string) => string | null = () => null,
+): string {
+  const who = (id: string) => adminLabel(id) ?? id.slice(-6)
   if (stop.cancelledAt) {
     const time = athensDateTime(stop.cancelledAt, language)
     return stop.cancelledByUserId
-      ? t('dispatchStop.outcome.cancelledBy', { time, user: stop.cancelledByUserId.slice(-6) })
+      ? t('dispatchStop.outcome.cancelledBy', { time, user: who(stop.cancelledByUserId) })
       : t('dispatchStop.outcome.cancelled', { time })
   }
   if (stop.endedAt) {
     const time = athensDateTime(stop.endedAt, language)
     return stop.endedByUserId
-      ? t('dispatchStop.outcome.restartedBy', { time, user: stop.endedByUserId.slice(-6) })
+      ? t('dispatchStop.outcome.restartedBy', { time, user: who(stop.endedByUserId) })
       : t('dispatchStop.outcome.restarted', { time })
   }
   if (stop.endWorkDoneAt) return t('dispatchStop.outcome.endedAsPlanned')

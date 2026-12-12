@@ -7,16 +7,21 @@ import { eventTypeLabel, describeTransition, lateStepOf, leftOutNoRecentPosition
 import { enumLabel } from '@/i18n/enumLabel'
 import { useFormat } from '@/i18n/useFormat'
 import { useServerText } from '@/i18n/useServerText'
+import { useAdminLabels } from '@/hooks/useAdminLabels'
+import { adminIdsIn, namedEventParams, type EventNames } from '@/utils/eventPeople'
+import { payoutPolicyName } from '@/utils/payoutPolicyName'
 
 interface DeliveryEventTimelineProps {
   deliveryId: string
   // Rider names by id, to name the rider an OFFERED or OFFER_EXPIRED event is about. Optional:
   // without it (or for a rider not in it) the timeline shows the rider's id instead.
   courierNameById?: Map<string, string>
+  // Row 255: the delivery's restaurant, so a line naming it by id ("from partner cmx…") names it instead.
+  restaurant?: { id: string | null; name: string | null }
 }
 
 // Renders the recorded DeliveryEvent history of a delivery, oldest first.
-export function DeliveryEventTimeline({ deliveryId, courierNameById }: DeliveryEventTimelineProps) {
+export function DeliveryEventTimeline({ deliveryId, courierNameById, restaurant }: DeliveryEventTimelineProps) {
   // useTranslation gives t, which looks a key up in the reader's language.
   const { t } = useTranslation()
   // Dates and times on Athens time, in the reader's language (spec 0054, AC-3).
@@ -37,6 +42,16 @@ export function DeliveryEventTimeline({ deliveryId, courierNameById }: DeliveryE
   // so TypeScript reads the `error` checks below as dead code. At runtime RTK Query really
   // does put the rejected request's ApiError here.
   const error: unknown = eventsQuery.error
+  // Row 255: the admins the lines name by id (a split), by email or username.
+  const adminLabel = useAdminLabels((events ?? []).flatMap((event) => adminIdsIn(event.messageParams)))
+  // Row 255: each line names people, not ids: riders from the courier list, the restaurant by its name, admins by
+  // label, and a pay policy in words. An id nobody can name stays as it was.
+  const names: EventNames = {
+    rider: (id) => courierNameById?.get(id) || null,
+    restaurant: (id) => (restaurant && restaurant.id === id && restaurant.name ? restaurant.name : null),
+    admin: adminLabel,
+    policy: (name) => payoutPolicyName(t, name),
+  }
 
   return (
     <Card className="mt-4">
@@ -64,7 +79,9 @@ export function DeliveryEventTimeline({ deliveryId, courierNameById }: DeliveryE
               // reason keeps "Did not take effect" and its message (row 88 review).
               const notApplied = isFailed && late !== null && !event.newStatus
               // The line in the reader's language, or the stored English of an older row (AC-4).
-              const message = eventText(event)
+              const message = eventText(
+                event.messageParams ? { ...event, messageParams: namedEventParams(event.messageParams, names) } : event,
+              )
               const leftOut = leftOutNoRecentPositionOf(event)
 
               return (

@@ -20,6 +20,7 @@ import {
 } from '@/admin-web-components'
 import type { ChatPreset } from '@/backend-admin-sdk/src/models/InstanceConfigSettingsDto'
 import { enumLabel } from '@/i18n/enumLabel'
+import { payoutPolicyName } from '@/utils/payoutPolicyName'
 import { useFormat } from '@/i18n/useFormat'
 import Link from 'next/link'
 import { describeBaseFee, parseBaseFeeInput } from '@/utils/baseFee'
@@ -94,6 +95,9 @@ export function optionLabel(t: TFunction, key: SettingKey, option: string): stri
     // Row 81: the add on moment in the card's words too.
     case 'addOnMoment':
       return t(`settings.addOnMoment.${option}`, { defaultValue: option })
+    // Row 255: "Full compensation", not FULL_COMPENSATION.
+    case 'cancellationPayoutPolicy':
+      return payoutPolicyName(t, option)
     default:
       return option
   }
@@ -1021,7 +1025,7 @@ export function RiderPayCard({
             )}
             {Object.entries(menu).map(([policy, percent]) => (
               <option key={policy} value={policy}>
-                {t('settings.riderPay.policyOption', { policy, percent })}
+                {t('settings.riderPay.policyOption', { policy: payoutPolicyName(t, policy), percent })}
               </option>
             ))}
             {/* The rule in force may have left the menu (riders are then paid in full, with a warning
@@ -1029,7 +1033,7 @@ export function RiderPayCard({
                 another (row 32 review). */}
             {current !== '' && !Object.prototype.hasOwnProperty.call(menu, current) && (
               <option value={current} disabled>
-                {t('settings.riderPay.offMenu', { policy: current })}
+                {t('settings.riderPay.offMenu', { policy: payoutPolicyName(t, current) })}
               </option>
             )}
           </NativeSelect>
