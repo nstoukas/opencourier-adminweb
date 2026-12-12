@@ -149,6 +149,9 @@ export const deliveries = {
     pickedUp: 'Picked up',
     dropoffAsked: 'Drop off time asked',
     delivered: 'Delivered',
+    // Row 242 rulings: the same times under neutral names, when the events read failed.
+    pickupTime: 'Pickup time',
+    dropoffTime: 'Drop off time',
     deadline: 'Deadline',
     notes: 'Notes',
     verification: 'Verification',

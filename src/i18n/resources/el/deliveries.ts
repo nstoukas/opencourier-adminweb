@@ -142,6 +142,9 @@ export const deliveries: Translations['deliveries'] = {
     pickedUp: 'Παραλήφθηκε',
     dropoffAsked: 'Ζητούμενη ώρα παράδοσης',
     delivered: 'Παραδόθηκε',
+    // Row 242 rulings: the same times under neutral names, when the events read failed.
+    pickupTime: 'Ώρα παραλαβής',
+    dropoffTime: 'Ώρα παράδοσης',
     deadline: 'Προθεσμία',
     notes: 'Σημειώσεις',
     verification: 'Επαλήθευση',

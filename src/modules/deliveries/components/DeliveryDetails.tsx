@@ -236,10 +236,11 @@ export function DeliveryDetails(props: DeliveryDetailsProps) {
   // one loads, so after a click on another leg its Assign, Reassign, Cancel and status buttons would
   // act on the previous leg (agy's review of row 10). A poll of the same id keeps `currentData`.
   const delivery = getDeliveryResponse.currentData
-  // Row 242: the events say whether a cancelled or failed delivery was picked up or delivered first,
-  // which names its times. The same request and 30 s poll as the timeline below, so RTK Query sends it
+  // Row 242: unless the status proves a pickup, the events say whether the food was picked up (a
+  // reassign after pickup goes back to ASSIGNING_COURIER), which names the pickup time. The same request and 30 s poll as the timeline below, so RTK Query sends it
   // once for both. `currentData` for the same reason as the delivery: never another id's events.
-  const { currentData: events } = useGetDeliveryEventsQuery(
+  // `isError` too: if the read fails, the times are shown under neutral labels instead of hidden.
+  const { currentData: events, isError: eventsFailed } = useGetDeliveryEventsQuery(
     { deliveryId: props.deliveryId },
     { pollingInterval: pageVisible ? 30_000 : 0 }
   )
@@ -302,8 +303,16 @@ export function DeliveryDetails(props: DeliveryDetailsProps) {
   // design: N legs, one orderReference), so the id is what tells them apart (row 88 review).
   // Row 242: each time named for what it holds now (the backend reuses the ready fields for the
   // pickup and delivered moments; see utils/deliveryTimes.ts).
-  const pickupTime = pickupTimeLine(delivery.pickupReadyAt, stepReached('PICKED_UP', delivery.status, events))
-  const dropoffTime = dropoffTimeLine(delivery.dropoffReadyAt, stepReached('DROPPED_OFF', delivery.status, events))
+  const pickupTime = pickupTimeLine(
+    delivery.pickupReadyAt,
+    stepReached('PICKED_UP', delivery.status, events),
+    eventsFailed
+  )
+  const dropoffTime = dropoffTimeLine(
+    delivery.dropoffReadyAt,
+    stepReached('DROPPED_OFF', delivery.status, events),
+    eventsFailed
+  )
   const title = delivery.orderReference
     ? t('deliveries.details.titleWithReference', { reference: delivery.orderReference, id: shortId(delivery.id) })
     : t('deliveries.details.title', { id: shortId(delivery.id) })

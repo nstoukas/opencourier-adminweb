@@ -10,55 +10,60 @@ import { EnumDeliveryStatus } from '../../../shared-types'
 // - `dropoffEta` is worked out once, when the order is priced, and never moves after.
 // So the page has to know whether each step happened before it can name the time.
 
-// Statuses before any pickup. A delivery never goes back to one of these once picked up
-// (the state machine has no such move; a reassign after pickup keeps the status).
-// Written with the enum copy's names, so a misspelt status fails typecheck instead of never matching.
-const BEFORE_PICKUP_STATUSES: string[] = [
-  EnumDeliveryStatus.CREATED,
-  EnumDeliveryStatus.ASSIGNING_COURIER,
-  EnumDeliveryStatus.ACCEPTED,
-  EnumDeliveryStatus.DISPATCHED,
-  EnumDeliveryStatus.COURIER_ARRIVED_AT_PICKUP_LOCATION,
-]
-
 // The two parts of an event this needs; the full DeliveryEventAdminDto fits.
 type StepEvent = { newStatus: string | null; transitionSuccessful: boolean }
 
 // Did the delivery ever reach `step` (PICKED_UP or DROPPED_OFF)? true or false, or null when it
-// cannot be told yet: a cancelled or failed delivery could have ended before or after the step,
-// and only its events say which, so it stays null until they have loaded.
+// cannot be told yet (its events have not loaded).
+// - Drop off: DROPPED_OFF has no way out in the state machine, so the status alone answers.
+// - Pickup: a status can prove only "yes". A status before pickup proves nothing, because an admin
+//   reassign after pickup sends the delivery back to ASSIGNING_COURIER (stateMachine.ts, REASSIGNED
+//   from PICKED_UP, ON_THE_WAY and COURIER_ARRIVED_AT_DROPOFF_LOCATION), and from there it runs
+//   ACCEPTED, DISPATCHED and so on again while `pickupReadyAt` already holds the first pickup moment.
+//   Cancelled and failed deliveries are the same: they could have ended before or after a pickup.
+//   For all of these the applied events decide.
 export function stepReached(
   step: 'PICKED_UP' | 'DROPPED_OFF',
   status: string,
   events: StepEvent[] | undefined
 ): boolean | null {
   if (status === EnumDeliveryStatus.DROPPED_OFF) return true
-  if (PICKED_UP_STATUSES.includes(status)) return step === 'PICKED_UP'
-  if (BEFORE_PICKUP_STATUSES.includes(status)) return false
+  if (step === 'DROPPED_OFF') return false
+  if (PICKED_UP_STATUSES.includes(status)) return true
   if (!events) return null
-  // A refused event's statuses are not the delivery's (the backend swaps them on that path), so
-  // only an applied one counts.
+  // A refused event's row is not a step the delivery took: it keeps the status the delivery was in
+  // as `oldStatus` and the status it tried for (or none, or the same one) as `newStatus`. So only an
+  // applied one counts.
   return events.some((event) => event.transitionSuccessful && event.newStatus === step)
 }
 
-// Which line a time field is shown as, by the i18n key under `deliveries.details` that names it.
-export type TimeLine = { labelKey: string; value: Date | null | undefined }
+// The i18n keys under `deliveries.details` a time line can be named by. A union of the exact keys,
+// so a misspelt one fails typecheck instead of showing the raw key on the page.
+export type TimeLabelKey = 'readyAsked' | 'pickedUp' | 'pickupTime' | 'dropoffAsked' | 'delivered' | 'dropoffTime'
+
+// Which line a time field is shown as.
+export type TimeLine = { labelKey: TimeLabelKey; value: Date | null | undefined }
 
 // The pickup card's time: "Picked up" once the rider has the food, else the ready time asked.
-// null while it cannot be told (the line is left out rather than named wrongly).
+// While it cannot be told: left out during the events load (rather than named wrongly), and if the
+// events read failed, shown under the neutral "Pickup time" so the time is not lost.
+// `eventsFailed = false` is a default value: a caller that leaves the argument out gets false.
 export function pickupTimeLine(
   pickupReadyAt: Date | null | undefined,
-  pickedUp: boolean | null
+  pickedUp: boolean | null,
+  eventsFailed = false
 ): TimeLine | null {
-  if (pickedUp === null) return null
+  if (pickedUp === null) return eventsFailed ? { labelKey: 'pickupTime', value: pickupReadyAt } : null
   return { labelKey: pickedUp ? 'pickedUp' : 'readyAsked', value: pickupReadyAt }
 }
 
-// The drop off card's time: "Delivered" once dropped off, else the drop off time asked.
+// The drop off card's time: "Delivered" once dropped off, else the drop off time asked. Same rule
+// as the pickup line when it cannot be told ("Drop off time" if the events read failed).
 export function dropoffTimeLine(
   dropoffReadyAt: Date | null | undefined,
-  delivered: boolean | null
+  delivered: boolean | null,
+  eventsFailed = false
 ): TimeLine | null {
-  if (delivered === null) return null
+  if (delivered === null) return eventsFailed ? { labelKey: 'dropoffTime', value: dropoffReadyAt } : null
   return { labelKey: delivered ? 'delivered' : 'dropoffAsked', value: dropoffReadyAt }
 }
