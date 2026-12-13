@@ -110,11 +110,11 @@ describe("OfferReasonsCard and shifts (spec 0049, AC-3)", () => {
       expect(lines).toHaveLength(4);
     });
 
-    it("adds exactly one line to the four of spec 0044, before the score", () => {
+    it("adds exactly one line to the four of spec 0044, before the matching cost", () => {
       const lines = reasonLines(shiftsOn);
       expect(lines).toHaveLength(5);
       expect(lines[3]).toBe("On a booked shift");
-      expect(lines[4]).toMatch(/^Score /);
+      expect(lines[4]).toMatch(/^Matching cost /);
     });
 
     it("a value that is not a yes or no is not worded", () => {
@@ -162,9 +162,9 @@ describe("OfferReasonsCard and shifts (spec 0049, AC-3)", () => {
       const table = screen.getByRole("table");
       const headers = within(table).getAllByRole("columnheader").map((th) => th.textContent);
       expect(headers).toContain("On a shift");
-      // Before the score, which stays the last column.
+      // Before the matching cost, which stays the last column.
       expect(headers.indexOf("On a shift")).toBe(headers.length - 2);
-      expect(headers[headers.length - 1]).toBe("Score");
+      expect(headers[headers.length - 1]).toBe("Matching cost");
 
       const column = headers.indexOf("On a shift");
       const cellOf = (name: RegExp | string) => {

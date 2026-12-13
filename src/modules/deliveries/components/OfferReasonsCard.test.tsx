@@ -123,7 +123,7 @@ describe("OfferReasonsCard and formatting helpers (spec 0044, AC-6, AC-8)", () =
       expect(lines[0]).toBe("Road time 4 min 05 s");
       expect(lines[1]).toBe("Pay per hour today €8.40 per hour");
       expect(lines[2]).toBe("Waiting since the last job, or since going Online 15 min 00 s");
-      expect(lines[3]).toBe("Score 0.123, lowest of 5 compared (8 in range)");
+      expect(lines[3]).toBe("Matching cost 0.123, lowest of 5 compared (8 in range)");
     });
 
     it("notes estimated road time when roadEstimated is true", () => {
@@ -442,14 +442,14 @@ describe("OfferReasonsCard and formatting helpers (spec 0044, AC-6, AC-8)", () =
         )
       ).toBeInTheDocument();
       expect(
-        screen.getByText("Score 0.123, lowest of 2 compared (3 in range)")
+        screen.getByText("Matching cost 0.123, lowest of 2 compared (3 in range)")
       ).toBeInTheDocument();
 
       // Candidates table
       const table = screen.getByRole("table");
       expect(table).toBeInTheDocument();
       expect(
-        screen.getByText("Riders compared for this offer, lowest score first")
+        screen.getByText("Riders compared for this offer, lowest matching cost first")
       ).toBeInTheDocument();
 
       // Offered candidate marked and rider cells are row headers (th scope="row")
