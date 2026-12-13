@@ -330,7 +330,8 @@ describe('SettingsCards components (row 87 review fixes)', () => {
   describe('PricingCard quoteCalculationType random prices warning (row 173)', () => {
     const optionsWithCustom = {
       ...dummyOptions,
-      quoteCalculationType: ['BY_DISTANCE', 'SURGE', 'CUSTOM'],
+      // Row 259 (spec 0074): the backend offers these two only; SURGE is gone.
+      quoteCalculationType: ['BY_DISTANCE', 'CUSTOM'],
     }
 
     it('renders the CUSTOM quoteCalculationType option with warning that it randomises courier pay in English', () => {
@@ -392,7 +393,7 @@ describe('SettingsCards components (row 87 review fixes)', () => {
         <PricingCard
           form={{ ...dummyForm, quoteCalculationType: 'BY_DISTANCE' }}
           set={jest.fn()}
-          options={{ ...dummyOptions, quoteCalculationType: ['BY_DISTANCE', 'SURGE'] }}
+          options={{ ...dummyOptions, quoteCalculationType: ['BY_DISTANCE'] }}
           loaded={true}
         />
       )
@@ -418,13 +419,50 @@ describe('SettingsCards components (row 87 review fixes)', () => {
       expect(mockSet).toHaveBeenCalledWith('quoteCalculationType', 'CUSTOM')
     })
 
-    it('standard quote calculation options (BY_DISTANCE, SURGE) do not warn about randomising courier pay', () => {
+    it('the standard quote calculation option (BY_DISTANCE) does not warn about randomising courier pay', () => {
       const i18nEn = createI18n('en')
       const byDistanceLabel = optionLabel(i18nEn.t, 'quoteCalculationType', 'BY_DISTANCE')
-      const surgeLabel = optionLabel(i18nEn.t, 'quoteCalculationType', 'SURGE')
 
       expect(byDistanceLabel).not.toMatch(/randomise|randomize|random/i)
-      expect(surgeLabel).not.toMatch(/randomise|randomize|random/i)
+    })
+
+    // Row 259 (spec 0074, AC-4): the page offers only the two remaining choices, the ⚠ on CUSTOM unchanged.
+    it.each([
+      [
+        'en',
+        /^Quote calculation/i,
+        ['By distance', '⚠ Random prices — DEVELOPMENT ONLY (ignores distance; randomises courier pay)'],
+      ],
+      [
+        'el',
+        /^Υπολογισμός τιμής/i,
+        [
+          'Με βάση την απόσταση',
+          '⚠ Τυχαίες τιμές, ΜΟΝΟ ΓΙΑ ΔΟΚΙΜΕΣ (αγνοεί την απόσταση· η αμοιβή του διανομέα γίνεται τυχαία)',
+        ],
+      ],
+    ])('row 259: in %s, Quote calculation offers exactly the two choices, worded', (language, labelPattern, words) => {
+      render(
+        <I18nextProvider i18n={createI18n(language as 'en' | 'el')}>
+          <PricingCard
+            form={{ ...dummyForm, quoteCalculationType: 'BY_DISTANCE' }}
+            set={jest.fn()}
+            options={optionsWithCustom}
+            loaded={true}
+          />
+        </I18nextProvider>
+      )
+
+      const select = screen.getByLabelText(labelPattern) as HTMLSelectElement
+      const offered = Array.from(select.options)
+      expect(offered.map((option) => option.value)).toEqual(['BY_DISTANCE', 'CUSTOM'])
+      expect(offered.map((option) => option.textContent)).toEqual(words)
+      expect(select.textContent).not.toMatch(/surge|δυναμικ/iu)
+    })
+
+    it('row 259: a SURGE from an older backend has no surge label in either language', () => {
+      expect(optionLabel(createI18n('en').t, 'quoteCalculationType', 'SURGE')).toBe('SURGE')
+      expect(optionLabel(createI18n('el').t, 'quoteCalculationType', 'SURGE')).toBe('SURGE')
     })
 
     it('falls back to raw option code when quoteCalculationType is unknown', () => {

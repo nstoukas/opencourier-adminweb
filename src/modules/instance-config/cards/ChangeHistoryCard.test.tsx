@@ -1,8 +1,10 @@
 import React from 'react'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, within } from '@testing-library/react'
+import { I18nextProvider } from 'react-i18next'
 import {
   ChangeHistoryCard,
   describeSettingValue as rawDescribeSettingValue,
+  savedByText,
   settingLabel as rawSettingLabel,
   CHANGE_HISTORY_PAGE_SIZE,
 } from './ChangeHistoryCard'
@@ -217,6 +219,130 @@ describe('ChangeHistoryCard (spec 0038, AC-13)', () => {
         perPage: CHANGE_HISTORY_PAGE_SIZE,
       })
       expect(CHANGE_HISTORY_PAGE_SIZE).toBe(20)
+    })
+  })
+})
+
+// Scope row 259, spec 0074 (AC-3b's display, AC-4): the "Saved by" column names the admin; a change the
+// app made itself (the startup replacement of a stored SURGE) reads "The app: <reason>", the reason shown
+// as the backend stored it; a row with neither is a removed admin's. An old row's stored "SURGE" stays raw.
+describe('ChangeHistoryCard, row 259 (spec 0074)', () => {
+  const REASON = 'SURGE pricing removed (spec 0074)'
+  const en = createI18n('en')
+  const el = createI18n('el')
+
+  const appRow: SettingChangeAdminDto = {
+    id: 'ch-app',
+    key: 'quoteCalculationType',
+    label: 'quoteCalculationType',
+    subject: null,
+    oldValue: 'SURGE',
+    newValue: 'BY_DISTANCE',
+    at: '2026-12-13T08:00:00Z',
+    changedBy: null,
+    reason: REASON,
+  }
+
+  function renderRows(rows: SettingChangeAdminDto[], i18n = en) {
+    mockUseGetSettingChangesQuery.mockReturnValue({
+      data: { data: rows, pagination: { currentPage: 1, totalPages: 1, totalItems: rows.length } },
+      isLoading: false,
+      isFetching: false,
+      isError: false,
+    })
+    return render(
+      <I18nextProvider i18n={i18n}>
+        <ChangeHistoryCard />
+      </I18nextProvider>
+    )
+  }
+
+  // The texts of the last row's cells: When, Setting, Before, After, Saved by.
+  function lastRowTexts(): Array<string | null> {
+    const last = screen.getAllByRole('row').pop()
+    if (!last) throw new Error('the table has no row')
+    return within(last).getAllByRole('cell').map((cell) => cell.textContent)
+  }
+
+  // The "Saved by" cell of the only row, read by its column (the fifth).
+  function savedByCell(): string | null | undefined {
+    return lastRowTexts()[4]
+  }
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+  })
+
+  describe('point 5: savedByText', () => {
+    it("an admin's save shows the admin's login, in both languages", () => {
+      const change = { changedBy: 'admin@opencourier.gr', reason: null }
+      expect(savedByText(en.t, change)).toBe('admin@opencourier.gr')
+      expect(savedByText(el.t, change)).toBe('admin@opencourier.gr')
+    })
+
+    it('no admin and a reason: "The app: <reason>" / «Η εφαρμογή: <reason>», the reason as stored', () => {
+      expect(savedByText(en.t, { changedBy: null, reason: REASON })).toBe(`The app: ${REASON}`)
+      expect(savedByText(el.t, { changedBy: null, reason: REASON })).toBe(`Η εφαρμογή: ${REASON}`)
+    })
+
+    it('no admin and no reason (null, empty, or an older backend that sends no field): a removed admin', () => {
+      for (const change of [
+        { changedBy: null, reason: null },
+        { changedBy: null, reason: '' },
+        { changedBy: null },
+      ]) {
+        expect(savedByText(en.t, change)).toBe('a removed admin')
+        expect(savedByText(el.t, change)).toBe('διαχειριστής που αφαιρέθηκε')
+      }
+    })
+  })
+
+  describe('point 5: the card', () => {
+    it('the app\'s own change reads "The app: <reason>" under Saved by, never "a removed admin" (English)', () => {
+      renderRows([appRow])
+      expect(savedByCell()).toBe(`The app: ${REASON}`)
+      expect(screen.queryByText('a removed admin')).toBeNull()
+    })
+
+    it('the app\'s own change reads «Η εφαρμογή: <reason>» under «Αποθήκευσε» (Greek)', () => {
+      renderRows([appRow], el)
+      expect(screen.getByRole('columnheader', { name: 'Αποθήκευσε' })).toBeInTheDocument()
+      expect(savedByCell()).toBe(`Η εφαρμογή: ${REASON}`)
+      expect(screen.queryByText('διαχειριστής που αφαιρέθηκε')).toBeNull()
+    })
+
+    it('a row with no admin and a null reason still reads "a removed admin" (English)', () => {
+      renderRows([{ ...appRow, reason: null }])
+      expect(savedByCell()).toBe('a removed admin')
+    })
+
+    it('a row from an older backend (no reason field) reads «διαχειριστής που αφαιρέθηκε» (Greek)', () => {
+      const { reason: _dropped, ...olderBackendRow } = appRow
+      renderRows([olderBackendRow as SettingChangeAdminDto], el)
+      expect(savedByCell()).toBe('διαχειριστής που αφαιρέθηκε')
+    })
+
+    it("an admin's row shows the login, in English and Greek", () => {
+      const adminRow = { ...appRow, changedBy: 'rep@opencourier.gr', reason: null }
+      const { unmount } = renderRows([adminRow])
+      expect(savedByCell()).toBe('rep@opencourier.gr')
+      unmount()
+      renderRows([adminRow], el)
+      expect(savedByCell()).toBe('rep@opencourier.gr')
+    })
+  })
+
+  describe('point 6: an old row that stored SURGE prints it raw', () => {
+    it('describeSettingValue keeps "SURGE" as stored, in both languages', () => {
+      expect(rawDescribeSettingValue(en.t, 'SURGE')).toBe('SURGE')
+      expect(rawDescribeSettingValue(el.t, 'SURGE')).toBe('SURGE')
+    })
+
+    it('the card shows Before "SURGE" and After "BY_DISTANCE" as stored', () => {
+      renderRows([appRow])
+      const texts = lastRowTexts()
+      expect(texts[2]).toBe('SURGE')
+      expect(texts[3]).toBe('BY_DISTANCE')
     })
   })
 })
