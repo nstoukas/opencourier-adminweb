@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
+  Label,
   useToast,
 } from '@/admin-web-components'
 import type { DeliveryAdminDto } from '@/backend-admin-sdk'
@@ -21,11 +22,16 @@ import { keyMessage, showMessage, textMessage, type ShownMessage } from '@/i18n/
 // The order the choices appear in: the co-op's own decision first, as the backend's default.
 const CHOICES: CancelledBy[] = ['COOP', 'RESTAURANT', 'CUSTOMER']
 
+// Row 253: the longest written reason the backend takes (after trimming).
+export const CANCEL_REASON_MAX_LENGTH = 300
+
 // Spec 0015, AC-5: an admin's cancel always says who asked, because it decides whether the
 // restaurant is charged. The rider who holds the job is paid whichever it is.
 export const CancelDeliveryDialog: React.FC<{ delivery: DeliveryAdminDto }> = ({ delivery }) => {
   const [open, setOpen] = useState(false)
   const [cancelledBy, setCancelledBy] = useState<CancelledBy>('COOP')
+  // Row 253: why, in the admin's words; optional. It goes on the cancel's record.
+  const [reason, setReason] = useState('')
   // The refusal kept as a key or the server's words (src/i18n/shownMessage.ts), so a language switch
   // reaches a message already on screen.
   const [failure, setFailure] = useState<ShownMessage | null>(null)
@@ -45,6 +51,7 @@ export const CancelDeliveryDialog: React.FC<{ delivery: DeliveryAdminDto }> = ({
     if (isLoading) return
     if (next) {
       setCancelledBy('COOP')
+      setReason('')
       setFailure(null)
     }
     setOpen(next)
@@ -52,11 +59,14 @@ export const CancelDeliveryDialog: React.FC<{ delivery: DeliveryAdminDto }> = ({
 
   const handleCancel = async () => {
     setFailure(null)
+    // Only spaces count as no reason; the field is left out then, as an older backend expects.
+    const trimmedReason = reason.trim()
     try {
       await submitDeliveryEvent({
         deliveryId: delivery.id,
         eventType: EnumDeliveryEventType.CANCELED,
         cancelledBy,
+        ...(trimmedReason ? { reason: trimmedReason } : {}),
       }).unwrap()
       toast({ title: t('deliveries.cancelDialog.done') })
       setOpen(false)
@@ -108,6 +118,21 @@ export const CancelDeliveryDialog: React.FC<{ delivery: DeliveryAdminDto }> = ({
             </p>
           ) : null}
         </fieldset>
+        <div className="space-y-1">
+          <Label htmlFor="cancel-reason">{t('deliveries.cancelDialog.reason')}</Label>
+          <textarea
+            id="cancel-reason"
+            className="h-20 w-full resize-none rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            maxLength={CANCEL_REASON_MAX_LENGTH}
+            value={reason}
+            disabled={isLoading}
+            aria-describedby="cancel-reason-hint"
+            onChange={(event) => setReason(event.target.value)}
+          />
+          <p id="cancel-reason-hint" className="text-xs text-muted-foreground">
+            {t('deliveries.cancelDialog.reasonHint', { max: CANCEL_REASON_MAX_LENGTH })}
+          </p>
+        </div>
         {failure ? (
           <p className="text-sm text-destructive" role="alert">
             {showMessage(failure, t)}

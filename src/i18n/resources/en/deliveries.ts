@@ -269,6 +269,21 @@ export const deliveries = {
     riderNotPaid: 'None: no rider had accepted it',
     restaurantCharge: 'Restaurant charge',
     none: 'None',
+    // Row 253: every payment and charge on the delivery, one line each.
+    riderPayments: 'Paid to riders',
+    restaurantCharges: 'Charged to the restaurant',
+    paymentLine: '{{name}}: {{amount}} ({{reason}})',
+    paymentSettled: 'counted inside the delivery’s pay',
+    chargeLine: '{{amount}} ({{reason}})',
+    paymentReason: {
+      CANCELLATION: 'cancelled job',
+      REASSIGNMENT: 'job given to another rider',
+      DISPATCH_STOP: 'dispatch stop',
+      WAITING: 'waiting at the restaurant',
+      REMOVAL: 'taken off the job',
+      RETURN_TRIP: 'trip back to the restaurant',
+      REVIEW: 'pay review',
+    },
     food: {
       label: 'Food',
       noFood: 'No food to return (cancelled before pickup)',
@@ -327,6 +342,9 @@ export const deliveries = {
     noRider: 'No rider holds this job yet: nobody is paid or charged.',
     whoAsked: 'Who asked for the cancellation?',
     restaurantCharged: 'The restaurant is charged the delivery’s price for cancelling after a rider accepted.',
+    // Row 253: the admin's written reason, kept on the cancel's record.
+    reason: 'Reason (optional)',
+    reasonHint: 'Kept on the delivery’s timeline as you write it. Up to {{max}} characters.',
     keep: 'Keep it',
     cancelling: 'Cancelling…',
     done: 'Delivery cancelled.',

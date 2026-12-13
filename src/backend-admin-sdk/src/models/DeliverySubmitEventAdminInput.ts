@@ -57,6 +57,12 @@ export interface DeliverySubmitEventAdminInput {
      * @memberof DeliverySubmitEventAdminInput
      */
     cancelledBy?: 'RESTAURANT' | 'CUSTOMER' | 'COOP';
+    /**
+     * Row 253: only with eventType CANCELED, why the admin cancelled, in their own words (up to 300 characters). It goes
+     * on the cancel's record untranslated. The backend refuses it with any other event type. Hand edited.
+     * @type {string}
+     */
+    reason?: string;
 }
 
 
@@ -108,6 +114,7 @@ export function DeliverySubmitEventAdminInputFromJSONTyped(json: any, ignoreDisc
         'courierId': !exists(json, 'courierId') ? undefined : json['courierId'],
         'confirmOverCapacity': !exists(json, 'confirmOverCapacity') ? undefined : json['confirmOverCapacity'],
         'cancelledBy': !exists(json, 'cancelledBy') ? undefined : json['cancelledBy'],
+        'reason': !exists(json, 'reason') ? undefined : json['reason'],
     };
 }
 
@@ -127,6 +134,8 @@ export function DeliverySubmitEventAdminInputToJSON(value?: DeliverySubmitEventA
         'confirmOverCapacity': value.confirmOverCapacity,
         // Without this line the admin's choice of who cancelled would never leave the browser.
         'cancelledBy': value.cancelledBy,
+        // Row 253: without this line the admin's written reason would never leave the browser.
+        'reason': value.reason,
     };
 }
 

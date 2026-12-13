@@ -1,4 +1,6 @@
 import type { TFunction } from 'i18next'
+import type { DeliveryChargeAdmin, DeliveryPaymentAdmin, PartnerChargeReason } from '@/backend-admin-sdk'
+import { reasonText } from '@/modules/charges/chargeWording'
 
 // Spec 0015: the words the admin reads about a cancelled delivery. Private copies of the backend's
 // EnumCancelledBy and EnumFoodOutcome values, like the other enums in src/shared-types.
@@ -42,4 +44,37 @@ export function foodOutcomeText(
   if (foodOutcome === 'RETURNED') return t('deliveries.cancellation.food.returned')
   if (foodOutcome === 'NOT_RETURNED') return t('deliveries.cancellation.food.notReturned')
   return t('deliveries.cancellation.food.notRecorded')
+}
+
+// The money formatter these lines need (useFormat's `money`), so a test can pass a plain one.
+type MoneyFormat = { money: (cents: number, currencyCode: string) => string }
+
+// Row 253: one line per payment to a rider on the delivery: who, how much, and why. A payout later counted inside the
+// same rider's pay for the delivery (spec 0068) says so, since it adds nothing to what they earn.
+export function paymentLines(payments: DeliveryPaymentAdmin[], t: TFunction, f: MoneyFormat): string[] {
+  return payments.map((payment) => {
+    const reason = t(`deliveries.cancellation.paymentReason.${payment.reason}`, { defaultValue: payment.reason })
+    const line = t('deliveries.cancellation.paymentLine', {
+      name: payment.courierName || payment.courierId.slice(-6),
+      amount: f.money(payment.amount, payment.currencyCode),
+      reason,
+    })
+    return payment.settledAt ? `${line}, ${t('deliveries.cancellation.paymentSettled')}` : line
+  })
+}
+
+// Row 253: one line per charge to the restaurant on the delivery, worded as the charges pages word its reason.
+export function chargeLines(charges: DeliveryChargeAdmin[], t: TFunction, f: MoneyFormat): string[] {
+  return charges.map((charge) =>
+    t('deliveries.cancellation.chargeLine', {
+      amount: f.money(charge.amount, charge.currencyCode),
+      // `as`: the answer types the reason as plain text; reasonText words the four it knows and shows any other as itself.
+      reason: reasonText(t, {
+        reason: charge.reason as PartnerChargeReason,
+        waitMinutes: null,
+        removalLabel: null,
+        splitWait: false,
+      }),
+    })
+  )
 }

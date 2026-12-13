@@ -21,6 +21,25 @@ export interface OrderLegAdmin {
     courierId: string | null;
     courierName: string | null;
 }
+// Row 253: one payment to a rider on the delivery, whatever its reason (CANCELLATION, REASSIGNMENT, DISPATCH_STOP,
+// WAITING, REMOVAL, RETURN_TRIP, REVIEW), amounts in cents. Hand edited.
+export interface DeliveryPaymentAdmin {
+    reason: string;
+    amount: number;
+    currencyCode: string;
+    courierId: string;
+    courierName: string | null;
+    // Spec 0068: a payout for a job taken away that was later counted inside the same rider's pay for this delivery.
+    settledAt: string | null;
+    createdAt: string;
+}
+// Row 253: one charge to the restaurant on the delivery (CANCELLATION, WAITING, REMOVAL, SPLIT_LEG), in cents. Hand edited.
+export interface DeliveryChargeAdmin {
+    reason: string;
+    amount: number;
+    currencyCode: string;
+    createdAt: string;
+}
 // Spec 0044 (AC-6, AC-8): one offer's reason as the admin answer sends it. Hand edited (rows 12 and 13).
 export interface OfferReasonAdmin {
     id: string;
@@ -443,6 +462,12 @@ export interface DeliveryAdminDto {
     /** Spec 0033: what the restaurant was charged for keeping riders waiting (cents). Hand edited. */
     waitCharges?: { amount: number; currencyCode: string; createdAt: string }[];
     /**
+     * Row 253: every payment to a rider and every charge to the restaurant on a cancelled delivery, oldest first. Only the
+     * get by id answer carries them; empty elsewhere, and left out (undefined) by an older backend. Hand edited.
+     */
+    payments?: DeliveryPaymentAdmin[];
+    charges?: DeliveryChargeAdmin[];
+    /**
      * Spec 0044 (AC-8): why each offer went to its rider, oldest first. Only the get by id answer
      * carries them. `candidates` holds other riders' figures (admin only). Hand edited (rows 12 and 13).
      */
@@ -667,6 +692,9 @@ export function DeliveryAdminDtoFromJSONTyped(json: any, ignoreDiscriminator: bo
         'foodOutcomeAt': !exists(json, 'foodOutcomeAt') ? null : new Date(json['foodOutcomeAt']),
         'partnerCharge': !exists(json, 'partnerCharge') ? null : json['partnerCharge'],
         'waitCharges': !exists(json, 'waitCharges') ? [] : json['waitCharges'],
+        // Left undefined when absent, so the page can tell an older backend (which never sends them) from none.
+        'payments': !exists(json, 'payments') ? undefined : json['payments'],
+        'charges': !exists(json, 'charges') ? undefined : json['charges'],
         'offerReasons': !exists(json, 'offerReasons') ? [] : json['offerReasons'],
         'offeredRiderHasJob': !exists(json, 'offeredRiderHasJob') ? null : json['offeredRiderHasJob'],
         'riderSetOffline': json['riderSetOffline'] === true,
@@ -764,6 +792,8 @@ export function DeliveryAdminDtoToJSON(value?: DeliveryAdminDto | null): any {
         'foodOutcomeAt': value.foodOutcomeAt == null ? null : value.foodOutcomeAt.toISOString(),
         'partnerCharge': value.partnerCharge,
         'waitCharges': value.waitCharges,
+        'payments': value.payments,
+        'charges': value.charges,
         'offerReasons': value.offerReasons,
         'legNumber': value.legNumber,
         'legCount': value.legCount,
