@@ -24,7 +24,8 @@ export interface SosIncidentAdminDto {
     safeAt: string | null;
     falseAlarmAt: string | null;
     closedAt: string | null;
-    closedBy: { id: string; email: string | null; username: string | null } | null;
+    // Hand edited (row 268): `displayName`, the name the admin set, is absent from an older backend.
+    closedBy: { id: string; email: string | null; username: string | null; displayName?: string | null } | null;
     outcome: SosOutcome | null;
     note: string | null;
     pointsDeletedAt: string | null;

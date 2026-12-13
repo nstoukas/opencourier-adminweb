@@ -26,6 +26,8 @@ export interface CourierAccountChangeAdminDto {
     reason: string | null;
     actorIsRider: boolean;
     actorEmail: string | null;
+    // Hand edited (row 268): the admin's display name, shown before the login; absent from an older backend.
+    actorName?: string | null;
     createdAt: string;
 }
 

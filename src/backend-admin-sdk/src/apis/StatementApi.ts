@@ -15,6 +15,8 @@ export interface StatementDownloadAdminDto {
     format: string;
     createdAt: string;
     adminEmail: string | null;
+    // Hand edited (row 268): the admin's display name, shown before the login; absent from an older backend.
+    adminName?: string | null;
 }
 
 export interface CourierStatementsAdminDto {

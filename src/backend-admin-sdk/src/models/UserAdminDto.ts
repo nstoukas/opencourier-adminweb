@@ -40,6 +40,8 @@ export interface UserAdminDto {
     // Hand edited (spec 0054, AC-2): the language this admin chose, 'el' or 'en'. Optional: a backend
     // before row 47 does not send it, and then the page keeps its cookie's language.
     language?: string;
+    // Hand edited (row 268): the name this admin goes by in audit lines; null when not set, absent from an older backend.
+    displayName?: string | null;
 }
 
 
@@ -80,6 +82,7 @@ export function UserAdminDtoFromJSONTyped(json: any, ignoreDiscriminator: boolea
         'role': json['role'],
         'email': json['email'],
         'language': json['language'] === 'el' || json['language'] === 'en' ? json['language'] : undefined,
+        'displayName': typeof json['displayName'] === 'string' ? json['displayName'] : null,
     };
 }
 
@@ -96,6 +99,7 @@ export function UserAdminDtoToJSON(value?: UserAdminDto | null): any {
         'role': value.role,
         'email': value.email,
         'language': value.language,
+        'displayName': value.displayName,
     };
 }
 

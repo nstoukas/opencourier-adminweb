@@ -53,7 +53,8 @@ export interface RemovalRequestAdminDto {
     createdAt: string;
     decidedAt: string | null;
     // Null also when the admin who decided has since been deleted, so never assume it follows decidedAt.
-    decidedBy: { id: string; email: string | null; username: string | null } | null;
+    // Hand edited (row 268): `displayName`, the name the admin set, is absent from an older backend.
+    decidedBy: { id: string; email: string | null; username: string | null; displayName?: string | null } | null;
     decisionNote: string | null;
     payAmount: number | null;
     payPolicy: string | null;

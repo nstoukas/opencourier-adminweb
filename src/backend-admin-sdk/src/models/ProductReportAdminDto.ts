@@ -8,6 +8,8 @@ export interface ProductReportAdminDto {
     kind: 'WRONG_ITEM' | 'MISSING_ITEM';
     source: 'COURIER' | 'PARTNER' | 'ADMIN';
     reporterEmail: string | null;
+    // Hand edited (row 268): the admin's display name, shown before the login; absent from an older backend.
+    reporterName?: string | null;
     itemName: string | null;
     note: string | null;
     resolvedAt: Date | null;
@@ -22,6 +24,7 @@ export function ProductReportAdminDtoFromJSON(json: any): ProductReportAdminDto 
         'kind': json['kind'],
         'source': json['source'],
         'reporterEmail': json['reporterEmail'] ?? null,
+        'reporterName': json['reporterName'] ?? null,
         'itemName': json['itemName'] ?? null,
         'note': json['note'] ?? null,
         'resolvedAt': json['resolvedAt'] ? new Date(json['resolvedAt']) : null,

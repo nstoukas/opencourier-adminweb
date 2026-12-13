@@ -16,7 +16,12 @@ function decisionWords(request: RemovalRequestAdminDto, t: TFunction, f: Formats
   const answered =
     request.status === EnumRemovalRequestStatus.APPROVED || request.status === EnumRemovalRequestStatus.DECLINED
   if (!answered || !request.decidedAt) return null
-  const who = request.decidedBy?.username || request.decidedBy?.email || t('deliveries.removal.anAdmin')
+  // Row 268: the admin's display name first, else their login.
+  const who =
+    request.decidedBy?.displayName ||
+    request.decidedBy?.username ||
+    request.decidedBy?.email ||
+    t('deliveries.removal.anAdmin')
   const key =
     request.status === EnumRemovalRequestStatus.APPROVED ? 'deliveries.removal.approvedBy' : 'deliveries.removal.declinedBy'
   // f.atTime is "at 13:05", with the right Greek word for "at" at one o'clock.

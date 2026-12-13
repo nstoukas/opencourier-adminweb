@@ -52,7 +52,8 @@ export function ProductReportRow({ report }: { report: ProductReportAdminDto }) 
         <span className="text-muted-foreground">{t('productReports.row.from')}</span>
         <span className="font-medium">
           {t(`productReports.source.${report.source}`, { defaultValue: report.source })}
-          {report.reporterEmail ? ` · ${report.reporterEmail}` : ''}
+          {/* Row 268: a reporting admin's display name first, else the login email. */}
+          {report.reporterName || report.reporterEmail ? ` · ${report.reporterName || report.reporterEmail}` : ''}
         </span>
       </div>
       {report.note ? <p className="text-xs whitespace-pre-wrap break-words">{report.note}</p> : null}

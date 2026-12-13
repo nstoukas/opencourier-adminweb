@@ -160,7 +160,8 @@ export function PartnerAvailabilityCard({ partner }: { partner: PartnerAdminDto 
                     {'('}
                     {/* The role code as words; a role this copy does not know is shown as its code. */}
                     {t(`partners.availability.actorRole.${change.actorRole}`, { defaultValue: change.actorRole })}
-                    {change.actorEmail ? ` · ${change.actorEmail}` : ''})
+                    {/* Row 268: an admin's display name first, else the login email. */}
+                    {change.actorName || change.actorEmail ? ` · ${change.actorName || change.actorEmail}` : ''})
                   </span>
                 </li>
               ))}

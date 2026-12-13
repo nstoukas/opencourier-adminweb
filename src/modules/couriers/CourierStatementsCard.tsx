@@ -117,10 +117,11 @@ export function CourierStatementsCard({ courierId }: { courierId: string }) {
                 <li key={row.id}>
                   <span className="text-muted-foreground">{f.dateTime(row.createdAt)}</span>
                   {` · ${row.month} ${row.format.toUpperCase()}`}
-                  {row.adminEmail ? (
+                  {/* Row 268: the admin's display name first, else the login email. */}
+                  {row.adminName || row.adminEmail ? (
                     <span className="text-muted-foreground">
                       {' '}
-                      {t('couriers.statements.by', { email: row.adminEmail })}
+                      {t('couriers.statements.by', { email: row.adminName || row.adminEmail })}
                     </span>
                   ) : null}
                 </li>

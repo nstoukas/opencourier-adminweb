@@ -86,7 +86,9 @@ export function accountChangeText(change: CourierAccountChangeAdminDto, t: TFunc
 
 function actorText(change: CourierAccountChangeAdminDto, t: TFunction): string {
   if (change.actorIsRider) return t('couriers.account.byRider')
-  return change.actorEmail ? t('couriers.account.byEmail', { email: change.actorEmail }) : t('couriers.account.byAdmin')
+  // Row 268: the admin's display name first, else the login email.
+  const who = change.actorName || change.actorEmail
+  return who ? t('couriers.account.byEmail', { email: who }) : t('couriers.account.byAdmin')
 }
 
 type Props = { courier: CourierAdminDto; name: string }

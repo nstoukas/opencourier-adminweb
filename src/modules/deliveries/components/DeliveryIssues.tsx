@@ -62,7 +62,12 @@ export function DeliveryIssues({ deliveryId }: DeliveryIssuesProps) {
               {issue.handledAt ? (
                 <p className="text-xs text-muted-foreground">
                   {t('deliveries.issues.handledBy', {
-                    who: issue.handledBy?.username || issue.handledBy?.email || t('deliveries.removal.anAdmin'),
+                    // Row 268: the admin's display name first, else their login.
+                    who:
+                      issue.handledBy?.displayName ||
+                      issue.handledBy?.username ||
+                      issue.handledBy?.email ||
+                      t('deliveries.removal.anAdmin'),
                     // "at 13:05", with the right Greek word for "at" at one o'clock.
                     at: f.atTime(issue.handledAt),
                   })}

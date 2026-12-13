@@ -26,6 +26,7 @@ import { disconnectChatLive } from '@/modules/chat/chatLive'
 import Link from 'next/link'
 import { useTranslation } from 'react-i18next'
 import { LanguageSwitch } from '@/i18n/LanguageSwitch'
+import { DisplayNameButton } from './DisplayNameButton'
 import { forgetChosenBeforeSignIn } from '@/i18n/languageChoice'
 import { usePathname } from 'next/navigation'
 
@@ -180,6 +181,10 @@ export function AdminSidebar() {
         {/* The language switch (spec 0054, AC-2): Greek or English, saved on this admin's account. */}
         <LanguageSwitch className="mx-2 self-start" />
         <SidebarMenu>
+          {/* Row 268: the admin's own name in records; a click sets it. */}
+          <SidebarMenuItem>
+            <DisplayNameButton />
+          </SidebarMenuItem>
           <SidebarMenuItem>
             {/* Signing out forgets the token; the sign in guard then sends you to /login. */}
             <SidebarMenuButton onClick={signOut}>

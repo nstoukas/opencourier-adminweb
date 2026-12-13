@@ -51,7 +51,24 @@ export const authApi = baseApi.injectEndpoints({
         }
       },
     }),
+    // Row 268: saves the name this admin goes by in audit and history lines. Empty clears it, so the login
+    // shows again. `invalidatesTags` refetches "me" and the admin labels, so the new name shows at once.
+    setDisplayName: build.mutation<{ displayName: string | null }, string>({
+      queryFn: async (displayName, api) => {
+        try {
+          const { accessToken } = (api.getState() as AppState).auth
+          const sdk = prepareAdminSdk(accessToken || '')
+          const data = await sdk.auth().setDisplayName(displayName)
+          return { data }
+        } catch (error) {
+          return {
+            error: handleBackendError(error, api),
+          }
+        }
+      },
+      invalidatesTags: [Tags.me],
+    }),
   }),
 })
 
-export const { useLoginMutation, useGetMeQuery, useSetLanguageMutation } = authApi
+export const { useLoginMutation, useGetMeQuery, useSetLanguageMutation, useSetDisplayNameMutation } = authApi

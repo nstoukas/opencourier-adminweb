@@ -33,6 +33,8 @@ export interface PartnerAvailabilityChangeAdminDto {
     action: 'BUSY_ON' | 'BUSY_OFF' | 'PAUSED' | 'RESUMED' | 'DISABLED' | 'ENABLED';
     actorRole: string;
     actorEmail: string | null;
+    // Hand edited (row 268): the admin's display name, shown before the login; absent from an older backend.
+    actorName?: string | null;
     extraMinutes: number | null;
     pausedUntil: Date | null;
     reason: string | null;
@@ -45,6 +47,7 @@ export function PartnerAvailabilityChangeAdminDtoFromJSON(json: any): PartnerAva
         'action': json['action'],
         'actorRole': json['actorRole'],
         'actorEmail': json['actorEmail'] ?? null,
+        'actorName': json['actorName'] ?? null,
         'extraMinutes': json['extraMinutes'] ?? null,
         'pausedUntil': json['pausedUntil'] ? new Date(json['pausedUntil']) : null,
         'reason': json['reason'] ?? null,

@@ -75,8 +75,9 @@ export function ShiftOfflineEventsCard() {
                 </div>
                 {event.followedUpAt ? (
                   <p className="text-sm text-muted-foreground">
-                    {event.followedUpByEmail
-                      ? t('shiftSlots.offline.followedUpBy', { email: event.followedUpByEmail })
+                    {/* Row 268: the admin's display name first, else the login email. */}
+                    {event.followedUpByName || event.followedUpByEmail
+                      ? t('shiftSlots.offline.followedUpBy', { email: event.followedUpByName || event.followedUpByEmail })
                       : t('shiftSlots.offline.followedUp')}
                   </p>
                 ) : (

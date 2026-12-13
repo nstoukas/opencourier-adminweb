@@ -58,5 +58,6 @@ export function riderEnd(incident: SosIncidentAdminDto, t: TFunction, f: Formats
 // Who closed it, by the login they used.
 export function closedByName(incident: SosIncidentAdminDto, t: TFunction): string | null {
   if (!incident.closedBy) return null
-  return incident.closedBy.username ?? incident.closedBy.email ?? t('sos.anAdmin')
+  // Row 268: the admin's display name first (`||`: an empty name counts as not set), else their login.
+  return incident.closedBy.displayName || (incident.closedBy.username ?? incident.closedBy.email ?? t('sos.anAdmin'))
 }

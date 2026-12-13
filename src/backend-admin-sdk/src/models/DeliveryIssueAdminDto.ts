@@ -31,7 +31,8 @@ export interface DeliveryIssueAdminDto {
     courierName: string;
     // Spec 0034, AC-7: null while the report is open.
     handledAt: Date | null;
-    handledBy: { id: string; email: string | null; username: string | null } | null;
+    // Hand edited (row 268): `displayName`, the name the admin set, is absent from an older backend.
+    handledBy: { id: string; email: string | null; username: string | null; displayName?: string | null } | null;
 }
 
 /**

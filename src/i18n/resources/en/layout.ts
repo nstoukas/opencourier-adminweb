@@ -4,6 +4,19 @@ export const layout = {
   skipToContent: 'Skip to content',
   mainNav: 'Main',
   signOut: 'Sign Out',
+  // Row 268: the admin's own name in records, set from the sidebar.
+  displayName: {
+    edit: 'Your name in records',
+    title: 'Your name in records',
+    body: 'Shown in history instead of your login ({{login}}). Leave empty to show the login.',
+    label: 'Name',
+    cancel: 'Cancel',
+    save: 'Save',
+    saving: 'Saving…',
+    saved: 'Name saved',
+    cleared: 'Name cleared, your login shows',
+    failed: 'The name could not be saved. Try again.',
+  },
   navGroup: {
     runTheDay: 'Run the day',
     people: 'People',

@@ -139,4 +139,25 @@ export class AuthApi extends runtime.BaseAPI {
         return await new runtime.JSONApiResponse<{ language: string }>(response).value();
     }
 
+    // Hand edited (row 268): saves the name this admin goes by in audit lines. Empty clears it (the login shows
+    // again); the answer is the name as stored, trimmed, or null.
+    async setDisplayName(displayName: string, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<{ displayName: string | null }> {
+        const headerParameters: runtime.HTTPHeaders = {};
+        headerParameters['Content-Type'] = 'application/json';
+        if (this.configuration && this.configuration.accessToken) {
+            const tokenString = await this.configuration.accessToken("bearer", []);
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        const response = await this.request({
+            path: `/api/admin/v1/auth/display-name`,
+            method: 'PUT',
+            headers: headerParameters,
+            query: {},
+            body: { displayName },
+        }, initOverrides);
+        return await new runtime.JSONApiResponse<{ displayName: string | null }>(response).value();
+    }
+
 }

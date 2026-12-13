@@ -28,6 +28,8 @@ export interface ShiftOfflineEventAdminDto {
     causeText: string;
     followedUpAt: string | null;
     followedUpByEmail: string | null;
+    // Hand edited (row 268): the admin's display name, shown before the login; absent from an older backend.
+    followedUpByName?: string | null;
 }
 
 const basePath = '/api/admin/v1/shifts/offline-events';
