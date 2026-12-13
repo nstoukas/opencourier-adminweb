@@ -36,6 +36,11 @@ export const dispatchStop = {
     restarted: 'Dispatch is on again.',
     cancelled: 'The scheduled stop is cancelled.',
     actionFailed: 'That did not work. Please try again.',
+    // Row 263: Restart asks first, since it offers every waiting order to riders at once.
+    restartTitle: 'Restart dispatch?',
+    restartDescription:
+      'Riders get offers again and restaurants can order delivery. Every order waiting now is offered to riders at once.',
+    keepStopped: 'Keep it stopped',
     // The history dialog.
     historyTitle: 'Dispatch stops',
     noStops: 'No stops yet.',

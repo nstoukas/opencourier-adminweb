@@ -1,5 +1,12 @@
 import React, { useRef, useState } from 'react'
 import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
   Button,
   Card,
   CardContent,
@@ -48,6 +55,9 @@ export function DispatchPanel() {
     setDialogOpen(true)
   }
   const [historyOpen, setHistoryOpen] = useState(false)
+  // Row 263: Restart now asks first. Only open or closed is kept; the stop is read when the admin confirms.
+  const [restartOpen, setRestartOpen] = useState(false)
+  const restartRef = useRef<HTMLButtonElement>(null)
   const stopNowRef = useRef<HTMLButtonElement>(null)
   const scheduleRef = useRef<HTMLButtonElement>(null)
   const historyRef = useRef<HTMLButtonElement>(null)
@@ -63,6 +73,13 @@ export function DispatchPanel() {
     } catch (err: unknown) {
       toast({ title: errorText(err, t('dispatchStop.panel.actionFailed')), variant: 'destructive' })
     }
+  }
+
+  // Row 263: the confirm in the Restart dialog. The stop on now is read here, so a stop that ended on its own while the
+  // dialog was open is not ended twice. The dialog stays open (its buttons off) until the answer is in.
+  const confirmRestart = async () => {
+    if (current) await end(current, 'restart')
+    setRestartOpen(false)
   }
 
   return (
@@ -115,8 +132,7 @@ export function DispatchPanel() {
         </div>
         <div className="flex flex-wrap gap-2">
           {current ? (
-            <Button type="button" disabled={ending} onClick={() => end(current, 'restart')}>
-              {ending ? <Spinner className="mr-2" /> : null}
+            <Button ref={restartRef} type="button" disabled={ending} onClick={() => setRestartOpen(true)}>
               {t('dispatchStop.panel.restartNow')}
             </Button>
           ) : (
@@ -140,6 +156,31 @@ export function DispatchPanel() {
         // After Stop now the button may be gone (Restart now replaces it): focus Schedule instead.
         returnFocusTo={dialogMode === 'schedule' || current ? scheduleRef : stopNowRef}
       />
+
+      {/* Row 263: Restart asks first. */}
+      <AlertDialog open={restartOpen} onOpenChange={(open) => !ending && setRestartOpen(open)}>
+        <AlertDialogContent
+          onCloseAutoFocus={(event) => {
+            // Radix does not return focus here (adminweb AGENTS.md). After a restart the button is gone: focus Schedule.
+            event.preventDefault()
+            const target = restartRef.current ?? scheduleRef.current
+            target?.focus()
+          }}
+        >
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('dispatchStop.panel.restartTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>{t('dispatchStop.panel.restartDescription')}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={ending}>{t('dispatchStop.panel.keepStopped')}</AlertDialogCancel>
+            {/* A plain Button, not AlertDialogAction, so the dialog stays open until the restart is done. */}
+            <Button type="button" onClick={confirmRestart} disabled={ending}>
+              {ending ? <Spinner className="mr-2" /> : null}
+              {t('dispatchStop.panel.restartNow')}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* The record (spec 0014, AC-8): every stop, who started it and how it ended. */}
       <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>
