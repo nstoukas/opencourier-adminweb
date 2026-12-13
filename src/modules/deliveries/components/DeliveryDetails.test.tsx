@@ -1434,6 +1434,80 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
       })
     })
 
+    // Row 235 (adminweb half): a note keeps its line breaks on the delivery page. dropoffNotes is stored as admin's
+    // "Floor: · Doorbell:" line, a line break, then the restaurant's note (request-web's composeAdminNote); before
+    // this row the page drew it as one run on line. JSDOM applies no CSS, so the value's class is what is checked.
+    describe('Notes keep their line breaks (row 235)', () => {
+      const STORED_NOTE = 'Floor: 2 · Doorbell: Papadopoulou\nRing twice, the stairs are on the left'
+      const SELLER_NOTE = 'Hot soup, keep upright\nCutlery in the side pocket'
+
+      function cardScope(title: string) {
+        const card = screen.getByText(title, { selector: 'h3' }).closest('.rounded-lg')
+        expect(card).not.toBeNull()
+        return within(card as HTMLElement)
+      }
+
+      beforeEach(() => {
+        mockUseGetDeliveryQuery.mockReturnValue({
+          data: {
+            ...sampleEurDelivery,
+            dropoffFloor: '2',
+            dropoffDoorbell: 'Papadopoulou',
+            dropoffNotes: STORED_NOTE,
+            dropoffSellerNotes: SELLER_NOTE,
+            customerNotes: ['Leave at the door', 'Call on arrival'],
+          },
+          isLoading: false,
+        })
+      })
+
+      it('shows the drop off Notes on two lines in English', () => {
+        render(<DeliveryDetails deliveryId="d100" />)
+
+        const notes = cardScope('Drop off').getByText('Notes').nextElementSibling as HTMLElement
+        expect(notes.tagName).toBe('DD')
+        expect(notes.textContent).toBe(STORED_NOTE)
+        expect(notes.classList.contains('whitespace-pre-line')).toBe(true)
+      })
+
+      it('shows the Seller notes (the restaurant typed them with Enter) on two lines in English', () => {
+        render(<DeliveryDetails deliveryId="d100" />)
+
+        const seller = cardScope('Drop off').getByText('Seller notes').nextElementSibling as HTMLElement
+        expect(seller.textContent).toBe(SELLER_NOTE)
+        expect(seller.classList.contains('whitespace-pre-line')).toBe(true)
+      })
+
+      it("shows each customer note on its own line in the Order card", () => {
+        render(<DeliveryDetails deliveryId="d100" />)
+
+        const customer = cardScope('Order').getByText('Customer notes').nextElementSibling as HTMLElement
+        expect(customer.textContent).toBe('Leave at the door\nCall on arrival')
+        expect(customer.classList.contains('whitespace-pre-line')).toBe(true)
+      })
+
+      it('shows the same notes on two lines in Greek', () => {
+        render(
+          <I18nextProvider i18n={createI18n('el')}>
+            <DeliveryDetails deliveryId="d100" />
+          </I18nextProvider>
+        )
+
+        const dropoff = cardScope('Παράδοση')
+        const notes = dropoff.getByText('Σημειώσεις').nextElementSibling as HTMLElement
+        expect(notes.textContent).toBe(STORED_NOTE)
+        expect(notes.classList.contains('whitespace-pre-line')).toBe(true)
+
+        const seller = dropoff.getByText('Σημειώσεις καταστήματος').nextElementSibling as HTMLElement
+        expect(seller.textContent).toBe(SELLER_NOTE)
+        expect(seller.classList.contains('whitespace-pre-line')).toBe(true)
+
+        const customer = cardScope('Παραγγελία').getByText('Σημειώσεις πελάτη').nextElementSibling as HTMLElement
+        expect(customer.textContent).toBe('Leave at the door\nCall on arrival')
+        expect(customer.classList.contains('whitespace-pre-line')).toBe(true)
+      })
+    })
+
     // Spec 0043 (AC-8): Box size line in the Order facts card.
     describe('Box size line (spec 0043, AC-8)', () => {
       it('renders "Medium, 50 units" when size is explicit and units are set', () => {
