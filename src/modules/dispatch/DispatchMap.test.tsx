@@ -197,6 +197,31 @@ describe('DispatchMap (spec 0034, AC-11, AC-13, AC-18)', () => {
     expect(mockFitBounds).toHaveBeenCalledTimes(1)
   })
 
+  // Spec 0077, AC-4 and value 3: the dispatch map is never held inside the area, so a rider outside town
+  // stays on screen over the plain background.
+  it('draws the co-op map not held inside the area, and no TileLayer (spec 0077, AC-4, AC-7)', () => {
+    render(<DispatchMap map={sampleMapData} region={sampleRegion} />)
+
+    const layers = screen.getAllByTestId('coop-tile-layer')
+    expect(layers).toHaveLength(1)
+    expect(layers[0]).toHaveAttribute('data-hold', 'false')
+  })
+
+  it('draws a rider far outside the area like any other (spec 0077, AC-4)', () => {
+    const outside: DispatchMapDto = {
+      couriers: [
+        { id: 'c-far', name: 'Far Rider', latitude: 40.64, longitude: 22.94, state: 'BUSY', carrying: [] },
+      ],
+      waitingDeliveries: [],
+    }
+
+    render(<DispatchMap map={outside} region={sampleRegion} />)
+
+    const marker = screen.getByTestId('circle-marker')
+    expect(marker).toHaveAttribute('data-center', JSON.stringify([40.64, 22.94]))
+    expect(screen.getByText('Far Rider')).toBeInTheDocument()
+  })
+
   it('draws no polyline, trail, earlier position, or position age (AC-13, AC-18)', () => {
     const { container } = render(<DispatchMap map={sampleMapData} region={sampleRegion} />)
 

@@ -86,6 +86,31 @@ describe('SosTrailMap (spec 0022, AC-9, AC-13)', () => {
     )
   })
 
+  // Spec 0077, AC-4 and value 3: a rider in trouble must always be visible, so the SOS map is never held
+  // inside the area.
+  it('draws the co-op map not held inside the area, and no TileLayer (spec 0077, AC-4, AC-7)', () => {
+    const points: SosPointAdminDto[] = [
+      { latitude: 39.36, longitude: 22.94, accuracyMetres: 5, recordedAt: '2026-11-03T10:00:00Z' },
+    ]
+
+    render(<SosTrailMap points={points} />)
+
+    const layers = screen.getAllByTestId('coop-tile-layer')
+    expect(layers).toHaveLength(1)
+    expect(layers[0]).toHaveAttribute('data-hold', 'false')
+  })
+
+  it('draws a rider in trouble far outside the area (spec 0077, AC-4)', () => {
+    const points: SosPointAdminDto[] = [
+      { latitude: 40.64, longitude: 22.94, accuracyMetres: 5, recordedAt: '2026-11-03T10:00:00Z' },
+    ]
+
+    render(<SosTrailMap points={points} />)
+
+    expect(JSON.parse(screen.getByTestId('circle-marker').getAttribute('data-center') || '[]')).toEqual([40.64, 22.94])
+    expect(mockSetView).toHaveBeenCalledWith([40.64, 22.94], 17)
+  })
+
   it('sets view directly when only 1 point exists and skips Polyline', () => {
     const points: SosPointAdminDto[] = [
       { latitude: 39.365, longitude: 22.945, accuracyMetres: 5, recordedAt: '2026-11-03T10:00:00Z' },
