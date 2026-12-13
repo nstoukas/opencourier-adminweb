@@ -240,4 +240,61 @@ describe('SavedCustomersApi (spec 0005, AC-6)', () => {
     // Memoized call returns the same instance
     expect(sdk.savedCustomers()).toBe(customersApi)
   })
+
+  // Row 245: the backend sends lastUsedAt null for a customer no order has used yet.
+  describe('row 245: lastUsedAt null means never used', () => {
+    const base = {
+      id: 'cust-new',
+      name: 'Eleni',
+      phone: '+306900000001',
+      notes: null,
+      addressLine1: 'Iasonos 10',
+      addressLine2: null,
+      city: 'Volos',
+      zipCode: '38221',
+      latitude: 39.362,
+      longitude: 22.942,
+      formattedAddress: null,
+      createdAt: '2026-12-13T09:00:00.000Z',
+      updatedAt: '2026-12-13T09:00:00.000Z',
+    }
+
+    it('SavedCustomerAdminDtoFromJSON keeps lastUsedAt null as null', () => {
+      expect(SavedCustomerAdminDtoFromJSON({ ...base, lastUsedAt: null }).lastUsedAt).toBeNull()
+    })
+
+    it('SavedCustomerAdminDtoFromJSON reads a missing lastUsedAt as null, not undefined', () => {
+      const dto = SavedCustomerAdminDtoFromJSON(base)
+      expect(dto.lastUsedAt).toBeNull()
+      expect('lastUsedAt' in dto).toBe(true)
+    })
+
+    it('SavedCustomerAdminDtoFromJSON keeps a used customer\'s ISO time as the same text', () => {
+      const dto = SavedCustomerAdminDtoFromJSON({ ...base, lastUsedAt: '2026-12-12T10:00:00.000Z' })
+      expect(dto.lastUsedAt).toBe('2026-12-12T10:00:00.000Z')
+    })
+
+    it('listCustomers returns a never used customer with lastUsedAt null beside a used one', async () => {
+      mockFetch.mockResolvedValueOnce(
+        createMockResponse(
+          {
+            items: [
+              { ...base, lastUsedAt: null },
+              { ...base, id: 'cust-old', lastUsedAt: '2026-12-12T10:00:00.000Z' },
+            ],
+            total: 2,
+          },
+          200,
+        ),
+      )
+      const result = await api.listCustomers({ partnerId: 'partner-1', page: 1, perPage: 20 })
+      expect(result.items.map((item) => item.lastUsedAt)).toEqual([null, '2026-12-12T10:00:00.000Z'])
+    })
+
+    it('updateCustomer keeps lastUsedAt null in the answer (an admin edit is not an order)', async () => {
+      mockFetch.mockResolvedValueOnce(createMockResponse({ customer: { ...base, lastUsedAt: null } }, 200))
+      const result = await api.updateCustomer({ partnerId: 'partner-1', id: 'cust-new', input: { name: 'Eleni P.' } })
+      expect(result.lastUsedAt).toBeNull()
+    })
+  })
 })
