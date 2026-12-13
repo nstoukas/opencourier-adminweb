@@ -23,6 +23,7 @@ import { usePageVisible } from '@/hooks/usePageVisible'
 import { useTranslation } from 'react-i18next'
 import { useFormat } from '@/i18n/useFormat'
 import { useServerText } from '@/i18n/useServerText'
+import { keyMessage, showMessage, textMessage, type ShownMessage } from '@/i18n/shownMessage'
 import { athensDateTime, athensEnd, effectiveEnd, reasonLabel, stopOutcome } from './dispatchStopDisplay'
 import { useAdminLabels } from '@/hooks/useAdminLabels'
 import { StopDispatchDialog } from './StopDispatchDialog'
@@ -57,6 +58,12 @@ export function DispatchPanel() {
   const [historyOpen, setHistoryOpen] = useState(false)
   // Row 263: Restart now asks first. Only open or closed is kept; the stop is read when the admin confirms.
   const [restartOpen, setRestartOpen] = useState(false)
+  // A failed restart's words, shown inside the dialog, which stays open (row 263 review). Kept as a key when it is our own
+  // sentence, so it is translated when drawn.
+  const [restartError, setRestartError] = useState<ShownMessage | null>(null)
+  // Whether the last confirm restarted dispatch, read when the dialog closes to pick where focus goes. A ref (useRef)
+  // keeps a value between renders without redrawing the panel when it changes.
+  const restartedRef = useRef(false)
   const restartRef = useRef<HTMLButtonElement>(null)
   const stopNowRef = useRef<HTMLButtonElement>(null)
   const scheduleRef = useRef<HTMLButtonElement>(null)
@@ -66,20 +73,44 @@ export function DispatchPanel() {
   // Every scheduled stop, soonest first: a heat circular can cover several days (row 29 review).
   const scheduled = overview.data?.scheduled ?? []
 
-  const end = async (stop: DispatchStopAdminDto, what: 'restart' | 'cancel') => {
+  // Cancels a scheduled stop (Restart has its own dialog below).
+  const cancelStop = async (stop: DispatchStopAdminDto) => {
     try {
       await endStop({ id: stop.id }).unwrap()
-      toast({ title: t(what === 'restart' ? 'dispatchStop.panel.restarted' : 'dispatchStop.panel.cancelled') })
+      toast({ title: t('dispatchStop.panel.cancelled') })
     } catch (err: unknown) {
       toast({ title: errorText(err, t('dispatchStop.panel.actionFailed')), variant: 'destructive' })
     }
   }
 
   // Row 263: the confirm in the Restart dialog. The stop on now is read here, so a stop that ended on its own while the
-  // dialog was open is not ended twice. The dialog stays open (its buttons off) until the answer is in.
+  // dialog was open is not ended twice. The dialog stays open (its buttons off) until the answer is in; it closes on
+  // success and stays open with the error on a failure, so the admin sees that dispatch is still stopped.
   const confirmRestart = async () => {
-    if (current) await end(current, 'restart')
+    setRestartError(null)
+    if (current) {
+      try {
+        await endStop({ id: current.id }).unwrap()
+      } catch (err: unknown) {
+        const fallback = 'dispatchStop.panel.actionFailed'
+        const words = errorText(err, fallback)
+        setRestartError(words === fallback ? keyMessage(fallback) : textMessage(words))
+        return
+      }
+      toast({ title: t('dispatchStop.panel.restarted') })
+    }
+    restartedRef.current = true
     setRestartOpen(false)
+  }
+
+  // Opening the dialog starts it clean: no old error, nothing restarted yet. Closing it while a restart runs is refused.
+  const changeRestartOpen = (open: boolean) => {
+    if (ending) return
+    if (open) {
+      setRestartError(null)
+      restartedRef.current = false
+    }
+    setRestartOpen(open)
   }
 
   return (
@@ -121,7 +152,7 @@ export function DispatchPanel() {
                     className="underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     disabled={ending}
                     aria-label={t('dispatchStop.panel.cancelStop', { time: athensDateTime(stop.startsAt, language) })}
-                    onClick={() => end(stop, 'cancel')}
+                    onClick={() => cancelStop(stop)}
                   >
                     {t('dispatchStop.panel.cancel')}
                   </button>
@@ -132,7 +163,7 @@ export function DispatchPanel() {
         </div>
         <div className="flex flex-wrap gap-2">
           {current ? (
-            <Button ref={restartRef} type="button" disabled={ending} onClick={() => setRestartOpen(true)}>
+            <Button ref={restartRef} type="button" disabled={ending} onClick={() => changeRestartOpen(true)}>
               {t('dispatchStop.panel.restartNow')}
             </Button>
           ) : (
@@ -158,12 +189,14 @@ export function DispatchPanel() {
       />
 
       {/* Row 263: Restart asks first. */}
-      <AlertDialog open={restartOpen} onOpenChange={(open) => !ending && setRestartOpen(open)}>
+      <AlertDialog open={restartOpen} onOpenChange={changeRestartOpen}>
         <AlertDialogContent
           onCloseAutoFocus={(event) => {
-            // Radix does not return focus here (adminweb AGENTS.md). After a restart the button is gone: focus Schedule.
+            // Radix does not return focus here (adminweb AGENTS.md). After a restart the Restart button is about to go
+            // (Stop now replaces it once the list is read again), so focus Schedule, which is always there. Kept
+            // stopped: the Restart button is still there.
             event.preventDefault()
-            const target = restartRef.current ?? scheduleRef.current
+            const target = restartedRef.current ? scheduleRef.current : restartRef.current ?? scheduleRef.current
             target?.focus()
           }}
         >
@@ -171,6 +204,11 @@ export function DispatchPanel() {
             <AlertDialogTitle>{t('dispatchStop.panel.restartTitle')}</AlertDialogTitle>
             <AlertDialogDescription>{t('dispatchStop.panel.restartDescription')}</AlertDialogDescription>
           </AlertDialogHeader>
+          {restartError ? (
+            <p role="alert" className="text-sm font-medium text-destructive">
+              {showMessage(restartError, t)}
+            </p>
+          ) : null}
           <AlertDialogFooter>
             <AlertDialogCancel disabled={ending}>{t('dispatchStop.panel.keepStopped')}</AlertDialogCancel>
             {/* A plain Button, not AlertDialogAction, so the dialog stays open until the restart is done. */}
