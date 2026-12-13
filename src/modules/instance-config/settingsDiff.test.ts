@@ -1648,7 +1648,7 @@ describe('settingsDiff unit tests (spec 0010)', () => {
       const changes = pendingChanges(baseSavedForm, edited)
       expect(changes).toHaveLength(1)
       expect(changes[0]?.key).toBe('chatQuickRepliesDispatch')
-      expect(changes[0]?.label).toBe('Dispatch quick replies')
+      expect(changes[0]?.label).toBe('Dispatch quick replies to riders')
       expect(changes[0]?.from).toBe('Line 1 · Line 2')
       expect(changes[0]?.to).toBe('Wait 5 min · Leave at door · Bring back to store')
     })
@@ -1676,7 +1676,7 @@ describe('settingsDiff unit tests (spec 0010)', () => {
       }
       const changesDispatch = pendingChanges(baseSavedForm, editedDispatch)
       const dispatchBlockers = blockers(changesDispatch, editedDispatch)
-      expect(dispatchBlockers).toContain('Dispatch quick replies: at most 8 presets')
+      expect(dispatchBlockers).toContain('Dispatch quick replies to riders: at most 8 presets')
 
       const editedCourier: SettingsForm = {
         ...baseSavedForm,
@@ -1698,7 +1698,7 @@ describe('settingsDiff unit tests (spec 0010)', () => {
         ],
       }
       const changesDispatch = pendingChanges(baseSavedForm, editedDispatch)
-      expect(blockers(changesDispatch, editedDispatch)).toContain('Dispatch quick replies: each at most 100 characters')
+      expect(blockers(changesDispatch, editedDispatch)).toContain('Dispatch quick replies to riders: each at most 100 characters')
 
       const editedCourier: SettingsForm = {
         ...baseSavedForm,
@@ -1775,7 +1775,7 @@ describe('settingsDiff unit tests (spec 0010)', () => {
       }
       const changesDispatch = pendingChanges(baseSavedForm, editedDispatch)
       expect(blockers(changesDispatch, editedDispatch, baseSavedForm)).toContain(
-        'Dispatch quick replies: fill in both the Greek and the English of each new or changed preset'
+        'Dispatch quick replies to riders: fill in both the Greek and the English of each new or changed preset'
       )
 
       const editedCourier: SettingsForm = {
