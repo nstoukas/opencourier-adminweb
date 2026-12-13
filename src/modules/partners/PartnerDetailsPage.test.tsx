@@ -89,16 +89,19 @@ jest.mock('./components/RotateCredentialsDialog', () => ({
     open,
     partnerName,
     returnFocusTo,
+    hasApiKey,
   }: {
     open: boolean
     partnerName: string
     returnFocusTo?: { current: HTMLElement | null }
+    hasApiKey: boolean
   }) =>
     open ? (
       <div
         data-testid="mock-rotate-dialog"
         data-name={partnerName}
         data-return-focus-to={returnFocusTo?.current?.textContent ?? ''}
+        data-has-api-key={String(hasApiKey)}
       />
     ) : null,
 }))
@@ -198,6 +201,8 @@ describe('Partner details page (spec 0017, AC-7: "See its orders" link)', () => 
 describe('Restaurant page (spec 0024, AC-2 to AC-6)', () => {
   let liveResult: QueryResult
   let recentResult: QueryResult
+  // RTK Query's refetch returns a promise; RestaurantDetails calls `void partnerQuery.refetch()`.
+  const mockPartnerRefetch = jest.fn()
 
   function delivery(overrides: Partial<DeliveryAdminDto>): DeliveryAdminDto {
     return {
@@ -216,12 +221,14 @@ describe('Restaurant page (spec 0024, AC-2 to AC-6)', () => {
       currentData: partner,
       isLoading: false,
       isError: false,
+      refetch: mockPartnerRefetch,
       ...state,
     })
   }
 
   beforeEach(() => {
     jest.clearAllMocks()
+    mockPartnerRefetch.mockResolvedValue({})
     mockUsePageVisible.mockReturnValue(true)
     mockRouter = {
       pathname: '/partners/[partnerId]',
@@ -652,6 +659,71 @@ describe('Restaurant page (spec 0024, AC-2 to AC-6)', () => {
         call.some((arg) => typeof arg === 'string' && arg.includes('Encountered two children with the same key'))
       )
       expect(duplicateKeyWarnings).toHaveLength(0)
+    })
+  })
+
+  // Row 257: Set New Password tells the dialog whether a key exists and refetches fresh partner data on open.
+  describe('row 257: Set New Password API key warning wiring and refetch', () => {
+    it('passes hasApiKey=true to RotateCredentialsDialog when apiKeyCreatedAt is set', () => {
+      givenPartner({
+        ...basePartner,
+        apiKeyCreatedAt: new Date('2026-04-01T09:00:00Z'),
+      } as unknown as PartnerAdminDto)
+
+      render(<PartnerDetailsPage />)
+      fireEvent.click(screen.getByRole('button', { name: 'Set New Password' }))
+
+      expect(screen.getByTestId('mock-rotate-dialog')).toHaveAttribute('data-has-api-key', 'true')
+    })
+
+    it('passes hasApiKey=false to RotateCredentialsDialog when apiKeyCreatedAt is null', () => {
+      givenPartner({ ...basePartner, apiKeyCreatedAt: null } as unknown as PartnerAdminDto)
+
+      render(<PartnerDetailsPage />)
+      fireEvent.click(screen.getByRole('button', { name: 'Set New Password' }))
+
+      expect(screen.getByTestId('mock-rotate-dialog')).toHaveAttribute('data-has-api-key', 'false')
+    })
+
+    it('passes hasApiKey=false when apiKeyCreatedAt is missing (undefined)', () => {
+      // Simulate a partner payload where the optional/nullable date field was omitted.
+      const partnerWithoutKeyDate = { ...basePartner } as Record<string, unknown>
+      delete partnerWithoutKeyDate.apiKeyCreatedAt
+      givenPartner(partnerWithoutKeyDate as unknown as PartnerAdminDto)
+
+      render(<PartnerDetailsPage />)
+      fireEvent.click(screen.getByRole('button', { name: 'Set New Password' }))
+
+      expect(screen.getByTestId('mock-rotate-dialog')).toHaveAttribute('data-has-api-key', 'false')
+    })
+
+    it('refetches the restaurant when Set New Password is clicked and updates hasApiKey when fresh data lands', () => {
+      givenPartner({ ...basePartner, apiKeyCreatedAt: null } as unknown as PartnerAdminDto)
+
+      const { rerender } = render(<PartnerDetailsPage />)
+      expect(mockPartnerRefetch).not.toHaveBeenCalled()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Set New Password' }))
+
+      expect(mockPartnerRefetch).toHaveBeenCalledTimes(1)
+      expect(screen.getByTestId('mock-rotate-dialog')).toHaveAttribute('data-has-api-key', 'false')
+
+      // Simulate the refetch returning a key created moments ago in another tab.
+      givenPartner({
+        ...basePartner,
+        apiKeyCreatedAt: new Date('2026-12-12T10:00:00Z'),
+      } as unknown as PartnerAdminDto)
+      rerender(<PartnerDetailsPage />)
+
+      expect(screen.getByTestId('mock-rotate-dialog')).toHaveAttribute('data-has-api-key', 'true')
+    })
+
+    it('does not refetch the restaurant when Edit Details is clicked', () => {
+      render(<PartnerDetailsPage />)
+
+      fireEvent.click(screen.getByRole('button', { name: 'Edit Details' }))
+
+      expect(mockPartnerRefetch).not.toHaveBeenCalled()
     })
   })
 })

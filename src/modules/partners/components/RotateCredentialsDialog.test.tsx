@@ -1,5 +1,7 @@
 import React from 'react'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { I18nextProvider } from 'react-i18next'
+import { createI18n } from '@/i18n/createI18n'
 import { RotateCredentialsDialog } from './RotateCredentialsDialog'
 import { useRotatePartnerPasswordMutation } from '../../../api/partnersApi'
 
@@ -41,6 +43,7 @@ describe('RotateCredentialsDialog component', () => {
         onOpenChange={jest.fn()}
         partnerId="p1"
         partnerName="Souvlaki tou Nikou"
+        hasApiKey={false}
       />
     )
 
@@ -80,6 +83,7 @@ describe('RotateCredentialsDialog component', () => {
         onOpenChange={onOpenChangeMock}
         partnerId="p1"
         partnerName="Souvlaki tou Nikou"
+        hasApiKey={false}
       />
     )
 
@@ -121,6 +125,7 @@ describe('RotateCredentialsDialog component', () => {
         onOpenChange={onOpenChangeMock}
         partnerId="p1"
         partnerName="Souvlaki tou Nikou"
+        hasApiKey={true}
       />
     )
 
@@ -177,6 +182,7 @@ describe('RotateCredentialsDialog component', () => {
         onOpenChange={jest.fn()}
         partnerId="p1"
         partnerName="Souvlaki tou Nikou"
+        hasApiKey={false}
       />
     )
 
@@ -204,6 +210,7 @@ describe('RotateCredentialsDialog component', () => {
         onOpenChange={jest.fn()}
         partnerId="p1"
         partnerName="Souvlaki tou Nikou"
+        hasApiKey={false}
       />
     )
 
@@ -217,6 +224,7 @@ describe('RotateCredentialsDialog component', () => {
         onOpenChange={jest.fn()}
         partnerId="p1"
         partnerName="Souvlaki tou Nikou"
+        hasApiKey={false}
       />
     )
 
@@ -239,6 +247,7 @@ describe('RotateCredentialsDialog component', () => {
             partnerId="p1"
             partnerName="Souvlaki tou Nikou"
             returnFocusTo={buttonRef}
+            hasApiKey={false}
           />
         </div>
       )
@@ -252,6 +261,145 @@ describe('RotateCredentialsDialog component', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull()
       expect(document.activeElement).toBe(openButton)
+    })
+  })
+
+  // Row 257: warn on the first step before confirming when the restaurant has an API key.
+  describe('first-step API key replacement warning (row 257)', () => {
+    it('shows the API key replacement warning on the first step before any submit when hasApiKey is true', () => {
+      render(
+        <RotateCredentialsDialog
+          open={true}
+          onOpenChange={jest.fn()}
+          partnerId="p1"
+          partnerName="Souvlaki tou Nikou"
+          hasApiKey={true}
+        />
+      )
+
+      // Warning appears immediately on step 1, without submitting anything.
+      expect(mockRotatePasswordMutation).not.toHaveBeenCalled()
+      const note = screen.getByRole('note')
+      expect(note).toHaveTextContent(
+        "The restaurant's API key is replaced too. The old key stops working immediately. The new one will be shown here once, right after you set the password."
+      )
+      expect(screen.queryByRole('alert')).toBeNull()
+    })
+
+    it('shows the Greek API key replacement warning on the first step when hasApiKey is true', () => {
+      // Create an isolated Greek i18n instance for this test (jest.setup.js keeps the default in English).
+      render(
+        <I18nextProvider i18n={createI18n('el')}>
+          <RotateCredentialsDialog
+            open={true}
+            onOpenChange={jest.fn()}
+            partnerId="p1"
+            partnerName="Σουβλάκι του Νίκου"
+            hasApiKey={true}
+          />
+        </I18nextProvider>
+      )
+
+      const note = screen.getByRole('note')
+      expect(note).toHaveTextContent(
+        'Αντικαθίσταται και το κλειδί API του καταστήματος. Το παλιό σταματά αμέσως να λειτουργεί. Το νέο θα εμφανιστεί εδώ μία μόνο φορά, μόλις ορίσετε τον κωδικό.'
+      )
+      expect(screen.queryByRole('alert')).toBeNull()
+    })
+
+    it('omits the API key replacement warning when hasApiKey is false', () => {
+      render(
+        <RotateCredentialsDialog
+          open={true}
+          onOpenChange={jest.fn()}
+          partnerId="p1"
+          partnerName="Souvlaki tou Nikou"
+          hasApiKey={false}
+        />
+      )
+
+      expect(screen.queryByRole('note')).toBeNull()
+      expect(screen.queryByText(/API key is replaced too/i)).toBeNull()
+    })
+
+    it('gives the warning box role="note" so a server error stays the dialog’s only role="alert"', async () => {
+      mockRotatePasswordMutation.mockReturnValue({
+        unwrap: () => Promise.reject({ statusCode: 400, message: 'Server error updating password' }),
+        reset: mockRequestReset,
+      })
+
+      render(
+        <RotateCredentialsDialog
+          open={true}
+          onOpenChange={jest.fn()}
+          partnerId="p1"
+          partnerName="Souvlaki tou Nikou"
+          hasApiKey={true}
+        />
+      )
+
+      // Before submitting, the warning uses role="note" and there is no alert in the dialog.
+      expect(screen.getByRole('note')).toHaveTextContent(/API key is replaced too/i)
+      expect(screen.queryByRole('alert')).toBeNull()
+
+      fireEvent.change(screen.getByLabelText('New password'), {
+        target: { value: 'newpassword123' },
+      })
+      fireEvent.change(screen.getByLabelText('Confirm new password'), {
+        target: { value: 'newpassword123' },
+      })
+      fireEvent.click(screen.getByRole('button', { name: /^set new password$/i }))
+
+      await waitFor(() => {
+        expect(mockRequestReset).toHaveBeenCalledTimes(1)
+        const alerts = screen.getAllByRole('alert')
+        expect(alerts).toHaveLength(1)
+        expect(alerts[0]).toHaveTextContent('Server error updating password')
+      })
+
+      // The warning stays a note alongside the error alert.
+      expect(screen.getByRole('note')).toHaveTextContent(/API key is replaced too/i)
+    })
+
+    it('replaces the first-step warning with the new API key panel after submit', async () => {
+      mockRotatePasswordMutation.mockReturnValue({
+        unwrap: () => Promise.resolve({ apiKey: 'ock_new_key_after_warning' }),
+        reset: mockRequestReset,
+      })
+      const onOpenChangeMock = jest.fn()
+
+      render(
+        <RotateCredentialsDialog
+          open={true}
+          onOpenChange={onOpenChangeMock}
+          partnerId="p1"
+          partnerName="Souvlaki tou Nikou"
+          hasApiKey={true}
+        />
+      )
+
+      expect(screen.getByRole('note')).toHaveTextContent(/API key is replaced too/i)
+
+      fireEvent.change(screen.getByLabelText('New password'), {
+        target: { value: 'newpassword123' },
+      })
+      fireEvent.change(screen.getByLabelText('Confirm new password'), {
+        target: { value: 'newpassword123' },
+      })
+      fireEvent.click(screen.getByRole('button', { name: /^set new password$/i }))
+
+      await waitFor(() => {
+        expect(screen.getByRole('heading', { name: 'Password set for Souvlaki tou Nikou' })).toBeInTheDocument()
+      })
+
+      // Step 1's warning note is gone; step 2 shows the new key once and keeps only Done as close.
+      expect(screen.queryByRole('note')).toBeNull()
+      expect(mockRequestReset).toHaveBeenCalledTimes(1)
+      expect(screen.getByRole('textbox', { name: 'New API key' })).toHaveValue('ock_new_key_after_warning')
+      expect(screen.queryByRole('button', { name: 'Close' })).toBeNull()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+      expect(onOpenChangeMock).toHaveBeenCalledWith(false)
     })
   })
 })
