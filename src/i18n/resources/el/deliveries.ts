@@ -150,7 +150,8 @@ export const deliveries: Translations['deliveries'] = {
     verification: 'Επαλήθευση',
     floor: 'Όροφος',
     doorbell: 'Κουδούνι',
-    etaAtOrder: 'Εκτιμώμενη άφιξη κατά την παραγγελία',
+    // Row 242: the backend keeps dropoffEta current (a delay or the pickup moves it), so it is no longer the ETA at order.
+    etaAtOrder: 'Εκτιμώμενη ώρα παράδοσης',
     sellerNotes: 'Σημειώσεις καταστήματος',
     whenDelivered: 'Όταν παραδοθεί',
     whenUndeliverable: 'Όταν δεν μπορεί να παραδοθεί',

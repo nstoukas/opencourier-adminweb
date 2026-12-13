@@ -157,7 +157,8 @@ export const deliveries = {
     verification: 'Verification',
     floor: 'Floor',
     doorbell: 'Doorbell',
-    etaAtOrder: 'ETA when ordered',
+    // Row 242: the backend keeps dropoffEta current (a delay or the pickup moves it), so it is no longer the ETA at order.
+    etaAtOrder: 'Estimated delivery',
     sellerNotes: 'Seller notes',
     whenDelivered: 'When delivered',
     whenUndeliverable: 'When undeliverable',
