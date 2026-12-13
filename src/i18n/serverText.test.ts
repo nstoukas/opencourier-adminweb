@@ -10,6 +10,7 @@ import {
   type StoredEventText,
   type ServerError,
 } from './serverText'
+import type { EventPart } from '@/shared-types/event-messages'
 
 describe('serverText helpers (spec 0054, AC-4, AC-6)', () => {
   const i18nEn = createI18n('en')
@@ -433,6 +434,78 @@ describe('serverText helpers (spec 0054, AC-4, AC-6)', () => {
     it('returns true for existing server keys and false for missing ones', () => {
       expect(hasServerText(i18nEn, 'server.event.CREATED')).toBe(true)
       expect(hasServerText(i18nEn, 'server.event.NONEXISTENT')).toBe(false)
+    })
+  })
+
+  // Row 262: while riders are skipped for an order, the no rider record says who is skipped and until when.
+  // The expected sentences are the backend's own renderer's output for the same params
+  // (opencourier-backend src/localization/translate.active.spec.ts, row 262), so this pins that the admin
+  // renders the record exactly as the server words it.
+  describe('Row 262: NO_COURIER_AVAILABLE_SKIPPING names each skipped rider and until when', () => {
+    // 12:20 UTC on 13 Dec is 14:20 in Athens (winter, +2).
+    const oneSkipped: EventPart[] = [{ part: 'SKIPPED_UNTIL', params: { courierId: 'c-1', until: '2026-12-13T12:20:00.000Z' } }]
+    const threeSkipped: EventPart[] = [
+      { part: 'SKIPPED_UNTIL', params: { courierId: 'c-1', until: '2026-12-13T12:20:00.000Z' } },
+      { part: 'SKIPPED_UNTIL', params: { courierId: 'c-2', until: '2026-12-13T12:30:00.000Z' } },
+      { part: 'SKIPPED_UNTIL', params: { courierId: 'c-3', until: '2026-12-13T12:40:00.000Z' } },
+    ]
+    const storedEnglish = 'Stored English of the record, ignored when the code is known'
+    const skippingEvent = (skipped: EventPart[]): StoredEventText => ({
+      message: storedEnglish,
+      messageCode: 'NO_COURIER_AVAILABLE_SKIPPING',
+      messageParams: { skipped },
+      eventSource: 'OPENCOURIER',
+    })
+
+    it('one skipped rider: English and Greek name the rider and the end of the skip on Athens time', () => {
+      const resultEn = eventMessageText(i18nEn, skippingEvent(oneSkipped))
+      expect(resultEn.text).toBe(
+        'No other rider free; not offered again to courier c-1 until 14:20. It is matched again when a rider is free or that time passes'
+      )
+      expect(resultEn.recordedInEnglish).toBe(false)
+
+      const resultEl = eventMessageText(i18nEl, skippingEvent(oneSkipped))
+      expect(resultEl.text).toBe(
+        'Κανένας άλλος διανομέας διαθέσιμος· δεν προτείνεται ξανά στον διανομέα c-1 έως τις 14:20. Θα προταθεί ξανά μόλις βρεθεί διανομέας ή περάσει αυτή η ώρα'
+      )
+      expect(resultEl.recordedInEnglish).toBe(false)
+    })
+
+    it('three skipped riders are joined by the list word ("and" / "και"), each with their own time', () => {
+      expect(eventMessageText(i18nEn, skippingEvent(threeSkipped)).text).toBe(
+        'No other rider free; not offered again to courier c-1 until 14:20, courier c-2 until 14:30 and courier c-3 until 14:40. It is matched again when a rider is free or that time passes'
+      )
+      expect(eventMessageText(i18nEl, skippingEvent(threeSkipped)).text).toBe(
+        'Κανένας άλλος διανομέας διαθέσιμος· δεν προτείνεται ξανά στον διανομέα c-1 έως τις 14:20, στον διανομέα c-2 έως τις 14:30 και στον διανομέα c-3 έως τις 14:40. Θα προταθεί ξανά μόλις βρεθεί διανομέας ή περάσει αυτή η ώρα'
+      )
+    })
+
+    it('the end of the skip is read on Athens time in summer too (+3), never UTC or the raw ISO', () => {
+      // 11:05 UTC on 13 Jul is 14:05 in Athens.
+      const summer: EventPart[] = [{ part: 'SKIPPED_UNTIL', params: { courierId: 'c-9', until: '2026-07-13T11:05:00.000Z' } }]
+      const textEn = eventMessageText(i18nEn, skippingEvent(summer)).text
+      const textEl = eventMessageText(i18nEl, skippingEvent(summer)).text
+      expect(textEn).toContain('courier c-9 until 14:05.')
+      expect(textEl).toContain('στον διανομέα c-9 έως τις 14:05.')
+      for (const text of [textEn, textEl]) {
+        expect(text).not.toContain('11:05')
+        expect(text).not.toContain('2026-07-13')
+      }
+    })
+
+    it('the plain NO_COURIER_AVAILABLE sentence (nobody skipped) is unchanged in both languages', () => {
+      const plain: StoredEventText = {
+        message: storedEnglish,
+        messageCode: 'NO_COURIER_AVAILABLE',
+        messageParams: {},
+        eventSource: 'OPENCOURIER',
+      }
+      expect(eventMessageText(i18nEn, plain).text).toBe(
+        'No rider free; the delivery waits and is matched again when one is'
+      )
+      expect(eventMessageText(i18nEl, plain).text).toBe(
+        'Κανένας διανομέας διαθέσιμος· η παραγγελία περιμένει και θα προταθεί ξανά μόλις βρεθεί κάποιος'
+      )
     })
   })
 })

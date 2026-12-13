@@ -5,6 +5,7 @@ import { createI18n } from '../../../i18n/createI18n'
 import { DeliveryEventTimeline } from './DeliveryEventTimeline'
 import { useGetDeliveryEventsQuery } from '../../../api/deliveriesApi'
 import type { DeliveryEventAdminDto } from '../../../backend-admin-sdk'
+import { DeliveryEventAdminDtoFromJSON } from '../../../backend-admin-sdk'
 
 // Row 255: the admin labels hook asks the backend through RTK Query; here no admin is named, so ids show as before.
 jest.mock('../../../hooks/useAdminLabels', () => ({ useAdminLabels: () => () => null }))
@@ -1236,6 +1237,124 @@ describe('DeliveryEventTimeline component', () => {
         expect(line.textContent).not.toContain('c-secret-42')
         expect(line.textContent).not.toContain('09:50')
         expect(line.textContent).not.toContain('2026')
+      })
+    })
+
+    // Row 262: after a hand back (or a decline, or a missed offer) the no rider record says who is skipped
+    // for the order and until when. The event type stays NO_COURIER_AVAILABLE; only its message code is new.
+    // Each event is built from the JSON the admin route sends, through the SDK's own parser, as the page gets it.
+    describe('Row 262: the no rider record names the skipped rider and until when', () => {
+      const ENGLISH_ONE =
+        'No other rider free; not offered again to courier c-ana until 14:20. It is matched again when a rider is free or that time passes'
+      const GREEK_ONE =
+        'Κανένας άλλος διανομέας διαθέσιμος· δεν προτείνεται ξανά στον διανομέα c-ana έως τις 14:20. Θα προταθεί ξανά μόλις βρεθεί διανομέας ή περάσει αυτή η ώρα'
+
+      // The backend writes one SKIPPED_UNTIL part per rider, `until` an ISO time (12:20 UTC = 14:20 in Athens).
+      const skippingEventFromApi = (
+        id: string,
+        skipped: { courierId: string; until: string }[],
+        extraParams: Record<string, unknown> = {}
+      ): DeliveryEventAdminDto =>
+        DeliveryEventAdminDtoFromJSON({
+          id,
+          type: 'NO_COURIER_AVAILABLE',
+          actor: 'SYSTEM',
+          eventSource: 'OPENCOURIER',
+          oldStatus: 'ASSIGNING_COURIER',
+          newStatus: 'ASSIGNING_COURIER',
+          transitionSuccessful: true,
+          // The backend stores its English beside the code; the page words the code instead.
+          message: 'Stored English of the record',
+          messageCode: 'NO_COURIER_AVAILABLE_SKIPPING',
+          messageParams: {
+            skipped: skipped.map((params) => ({ part: 'SKIPPED_UNTIL', params })),
+            ...extraParams,
+          },
+          createdAt: '2026-12-13T12:10:00.000Z',
+          courierId: null,
+        })
+
+      const renderTimeline = (language: 'en' | 'el', events: DeliveryEventAdminDto[]) => {
+        mockUseGetDeliveryEventsQuery.mockReturnValue({
+          data: events,
+          isLoading: false,
+          isError: false,
+          error: null,
+        })
+        return render(
+          <I18nextProvider i18n={createI18n(language)}>
+            <DeliveryEventTimeline deliveryId="d262" />
+          </I18nextProvider>
+        )
+      }
+
+      it('English: the row says the rider is skipped and until when, on Athens time, under the usual headline', () => {
+        renderTimeline('en', [
+          skippingEventFromApi('ev-262-en', [{ courierId: 'c-ana', until: '2026-12-13T12:20:00.000Z' }]),
+        ])
+
+        const row = screen.getByTestId('delivery-event-row')
+        const line = screen.getByText(ENGLISH_ONE)
+        expect(row).toContainElement(line)
+        // Same event type, so the same headline as any no rider record.
+        expect(row).toHaveTextContent('No courier available')
+        // Not the stored English, not the plain sentence that hid the skip, not UTC.
+        expect(row).not.toHaveTextContent('Stored English of the record')
+        expect(row).not.toHaveTextContent('No rider free; the delivery waits')
+        expect(row).not.toHaveTextContent('12:20')
+      })
+
+      it('Greek: the row says the rider is skipped and until when, in Greek, with no "recorded in English" note', () => {
+        renderTimeline('el', [
+          skippingEventFromApi('ev-262-el', [{ courierId: 'c-ana', until: '2026-12-13T12:20:00.000Z' }]),
+        ])
+
+        const row = screen.getByTestId('delivery-event-row')
+        expect(row).toContainElement(screen.getByText(GREEK_ONE))
+        expect(row).toHaveTextContent('Κανένας διαθέσιμος διανομέας')
+        expect(screen.queryByText(/καταγράφηκε στα αγγλικά/)).toBeNull()
+        expect(row).not.toHaveTextContent('Stored English of the record')
+      })
+
+      it('two skipped riders: each is named with their own time, joined by "and" / "και"', () => {
+        const twoSkipped = [
+          { courierId: 'c-ana', until: '2026-12-13T12:20:00.000Z' },
+          { courierId: 'c-bob', until: '2026-12-13T12:35:00.000Z' },
+        ]
+        const { unmount } = renderTimeline('en', [skippingEventFromApi('ev-262-two-en', twoSkipped)])
+        expect(
+          screen.getByText(
+            'No other rider free; not offered again to courier c-ana until 14:20 and courier c-bob until 14:35. It is matched again when a rider is free or that time passes'
+          )
+        ).toBeInTheDocument()
+        unmount()
+
+        renderTimeline('el', [skippingEventFromApi('ev-262-two-el', twoSkipped)])
+        expect(
+          screen.getByText(
+            'Κανένας άλλος διανομέας διαθέσιμος· δεν προτείνεται ξανά στον διανομέα c-ana έως τις 14:20 και στον διανομέα c-bob έως τις 14:35. Θα προταθεί ξανά μόλις βρεθεί διανομέας ή περάσει αυτή η ώρα'
+          )
+        ).toBeInTheDocument()
+      })
+
+      it('keeps row 209\'s left out count under the new sentence, in English and Greek', () => {
+        const event = skippingEventFromApi(
+          'ev-262-left-out',
+          [{ courierId: 'c-ana', until: '2026-12-13T12:20:00.000Z' }],
+          { leftOutNoRecentPosition: 2 }
+        )
+        const { unmount } = renderTimeline('en', [event])
+        const row = screen.getByTestId('delivery-event-row')
+        expect(row).toContainElement(screen.getByText(ENGLISH_ONE))
+        expect(row).toContainElement(screen.getByText('No recent position: 2 riders in range left out'))
+        unmount()
+
+        renderTimeline('el', [event])
+        const rowEl = screen.getByTestId('delivery-event-row')
+        expect(rowEl).toContainElement(screen.getByText(GREEK_ONE))
+        expect(rowEl).toContainElement(
+          screen.getByText('Χωρίς πρόσφατη θέση: 2 διανομείς εντός εμβέλειας παραλείφθηκαν')
+        )
       })
     })
   })

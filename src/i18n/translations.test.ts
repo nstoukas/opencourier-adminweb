@@ -672,4 +672,58 @@ describe('Translations completeness (spec 0054, AC-8)', () => {
       )
     })
   })
+
+  // Row 262: the no rider record while riders are skipped for the order. Its code and part are copied from the
+  // backend word for word; this pins the copies and compares these four entries with the backend's own files.
+  describe('Row 262: NO_COURIER_AVAILABLE_SKIPPING and SKIPPED_UNTIL copied word for word', () => {
+    it('pins the code and part params, and the English and Greek templates', () => {
+      expect(EVENT_MESSAGE_CODES.NO_COURIER_AVAILABLE_SKIPPING).toEqual(['skipped'])
+      expect(EVENT_PART_CODES.SKIPPED_UNTIL).toEqual(['courierId', 'until'])
+      // The plain code keeps no params, so an older record still renders as before.
+      expect(EVENT_MESSAGE_CODES.NO_COURIER_AVAILABLE).toEqual([])
+
+      expect(en.server.event.NO_COURIER_AVAILABLE_SKIPPING).toBe(
+        'No other rider free; not offered again to {{skipped, list}}. It is matched again when a rider is free or that time passes'
+      )
+      expect(el.server.event.NO_COURIER_AVAILABLE_SKIPPING).toBe(
+        'Κανένας άλλος διανομέας διαθέσιμος· δεν προτείνεται ξανά {{skipped, list}}. Θα προταθεί ξανά μόλις βρεθεί διανομέας ή περάσει αυτή η ώρα'
+      )
+      expect(en.server.eventPart.SKIPPED_UNTIL).toBe('courier {{courierId}} until {{until, clock}}')
+      expect(el.server.eventPart.SKIPPED_UNTIL).toBe('στον διανομέα {{courierId}} έως τις {{until, clock}}')
+    })
+
+    const backendPaths = getBackendPaths()
+    if (backendPaths.shouldSkip) {
+      warnBackendAbsentOnce(backendPaths.backendDir, 'row 262 copy check')
+    }
+    const itRow262 = backendPaths.shouldSkip ? it.skip : it
+
+    itRow262('the code, the part and both languages\' templates equal the backend\'s, word for word', () => {
+      assertBackendFilesExist(backendPaths, {
+        'localization file en.ts': backendPaths.backendEnPath,
+        'localization file el.ts': backendPaths.backendElPath,
+        'event messages file': backendPaths.backendMessagesPath,
+      })
+      type ServerFile = { server: { event: Record<string, string>; eventPart: Record<string, string> } }
+      const backendEn = loadBackendSharedFile<{ en: ServerFile }>(backendPaths.backendEnPath).en.server
+      const backendEl = loadBackendSharedFile<{ el: ServerFile }>(backendPaths.backendElPath).el.server
+      const backendCodes = loadBackendSharedFile<{
+        EVENT_MESSAGE_CODES: Record<string, readonly string[]>
+        EVENT_PART_CODES: Record<string, readonly string[]>
+      }>(backendPaths.backendMessagesPath)
+
+      // The backend must have them at all (a missing key would compare undefined with undefined elsewhere).
+      expect(backendCodes.EVENT_MESSAGE_CODES.NO_COURIER_AVAILABLE_SKIPPING).toBeDefined()
+      expect(backendCodes.EVENT_PART_CODES.SKIPPED_UNTIL).toBeDefined()
+
+      expect([...EVENT_MESSAGE_CODES.NO_COURIER_AVAILABLE_SKIPPING]).toEqual([
+        ...(backendCodes.EVENT_MESSAGE_CODES.NO_COURIER_AVAILABLE_SKIPPING ?? []),
+      ])
+      expect([...EVENT_PART_CODES.SKIPPED_UNTIL]).toEqual([...(backendCodes.EVENT_PART_CODES.SKIPPED_UNTIL ?? [])])
+      expect(en.server.event.NO_COURIER_AVAILABLE_SKIPPING).toBe(backendEn.event.NO_COURIER_AVAILABLE_SKIPPING)
+      expect(el.server.event.NO_COURIER_AVAILABLE_SKIPPING).toBe(backendEl.event.NO_COURIER_AVAILABLE_SKIPPING)
+      expect(en.server.eventPart.SKIPPED_UNTIL).toBe(backendEn.eventPart.SKIPPED_UNTIL)
+      expect(el.server.eventPart.SKIPPED_UNTIL).toBe(backendEl.eventPart.SKIPPED_UNTIL)
+    })
+  })
 })
