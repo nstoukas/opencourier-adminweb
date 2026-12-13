@@ -2,6 +2,9 @@ import React from 'react'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
 import { createI18n } from '../../../i18n/createI18n'
+import { formatDateTimeSeconds, formatTimeSeconds } from '../../../i18n/format'
+import { EnumDeliverableAction } from '../../../shared-types/delivery'
+import { DeliveryAdminDtoUndeliverableActionEnum } from '../../../backend-admin-sdk/src/models/DeliveryAdminDto'
 import { DeliveryDetails } from './DeliveryDetails'
 import { Toaster } from '../../../admin-web-components'
 import type { DeliveryAdminDto } from '../../../backend-admin-sdk'
@@ -1465,7 +1468,8 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
       expect(scope.getByText('Notes').nextElementSibling?.textContent).toBe('Ring bell #4')
       expect(scope.getByText('Seller notes').nextElementSibling?.textContent).toBe('Handle with care: hot soup')
       expect(scope.getByText('Verification').nextElementSibling?.textContent).toBe('SIGNATURE')
-      expect(scope.getByText('When delivered').nextElementSibling?.textContent).toBe('LEAVE_AT_DOOR')
+      // Row 255: the door action in words; a code the backend has no such value for (this fixture's) stays as it came.
+      expect(scope.getByText('When delivered').nextElementSibling?.textContent).toBe('Leave it at the door')
       expect(scope.getByText('When undeliverable').nextElementSibling?.textContent).toBe('RETURN_TO_STORE')
       expect(scope.getByText('Undeliverable reason').nextElementSibling?.textContent).toBe('CUSTOMER_UNAVAILABLE')
     })
@@ -2588,6 +2592,180 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
       rerender(<DeliveryDetails deliveryId="d100" />)
       expect(dropoffCard('Drop off').queryByText('Estimated delivery')).toBeNull()
       expect(dropoffCard('Drop off').getByText('Delivered').nextElementSibling?.textContent).toBe('30/07/2026, 13:39')
+    })
+  })
+
+  // Row 255 (Done when: "durations in days and hours, dates on old times, every code worded, people named").
+  describe('Row 255: words, not raw values', () => {
+    const fixedNow = new Date('2026-10-26T12:00:00.000Z') // 14:00 in Athens (UTC+2 after 25 Oct)
+
+    beforeEach(() => {
+      jest.useFakeTimers()
+      jest.setSystemTime(fixedNow)
+    })
+
+    afterEach(() => {
+      jest.useRealTimers()
+    })
+
+    const offered = (offeredAt: Date, offerExpiresAt: Date | null): DeliveryAdminDto =>
+      ({
+        ...sampleEurDelivery,
+        status: EnumDeliveryStatus.ASSIGNING_COURIER,
+        courierId: null,
+        matchedCourierId: 'c1',
+        matchedCourierName: 'Testing Courier',
+        offeredAt,
+        offerExpiresAt,
+        waitingForCourierSince: null,
+      }) as any
+
+    const valueOf = (label: string) => screen.getByText(label).nextElementSibling?.textContent
+
+    it('an offer made today shows its times alone', () => {
+      const at = new Date(fixedNow.getTime() - 20_000)
+      const ends = new Date(fixedNow.getTime() + 40_000)
+      mockUseGetDeliveryQuery.mockReturnValue({ data: offered(at, ends), isLoading: false })
+      render(<DeliveryDetails deliveryId="d100" />)
+      expect(valueOf('Offered at')).toBe(`${formatTimeSeconds(at, 'en')} (under 1 min ago)`)
+      expect(valueOf('Offer ends')).toBe(formatTimeSeconds(ends, 'en'))
+    })
+
+    it('an offer from eight days ago shows its date and time, and the wait in days and hours', () => {
+      const at = new Date(fixedNow.getTime() - (8 * 24 * 60 + 90) * 60_000)
+      const ends = new Date(at.getTime() + 60_000)
+      mockUseGetDeliveryQuery.mockReturnValue({ data: offered(at, ends), isLoading: false })
+      render(<DeliveryDetails deliveryId="d100" />)
+      expect(valueOf('Offered at')).toBe(`${formatDateTimeSeconds(at, 'en')} (8 d 1 h ago)`)
+      expect(valueOf('Overdue since')).toBe(formatDateTimeSeconds(ends, 'en'))
+    })
+
+    it('just after midnight Athens is today (still yesterday in UTC); just before is dated', () => {
+      const afterMidnight = new Date('2026-10-25T22:30:00.000Z') // 00:30 on the 26th in Athens
+      mockUseGetDeliveryQuery.mockReturnValue({ data: offered(afterMidnight, null), isLoading: false })
+      const { unmount } = render(<DeliveryDetails deliveryId="d100" />)
+      expect(valueOf('Offered at')).toBe(`${formatTimeSeconds(afterMidnight, 'en')} (13 h 30 min ago)`)
+      unmount()
+
+      const beforeMidnight = new Date('2026-10-25T21:30:00.000Z') // 23:30 on the 25th in Athens
+      mockUseGetDeliveryQuery.mockReturnValue({ data: offered(beforeMidnight, null), isLoading: false })
+      render(<DeliveryDetails deliveryId="d100" />)
+      expect(valueOf('Offered at')).toBe(`${formatDateTimeSeconds(beforeMidnight, 'en')} (14 h 30 min ago)`)
+    })
+
+    it('"No rider free since" two days ago is dated, and the wait reads in days and hours', () => {
+      const since = new Date(fixedNow.getTime() - (2 * 24 * 60 + 5) * 60_000)
+      mockUseGetDeliveryQuery.mockReturnValue({
+        data: {
+          ...sampleEurDelivery,
+          status: EnumDeliveryStatus.ASSIGNING_COURIER,
+          courierId: null,
+          matchedCourierId: null,
+          matchedCourierName: null,
+          offeredAt: null,
+          offerExpiresAt: null,
+          waitingForCourierSince: since,
+        },
+        isLoading: false,
+      })
+      render(<DeliveryDetails deliveryId="d100" />)
+      expect(valueOf('No rider free since')).toBe(formatDateTimeSeconds(since, 'en'))
+      expect(valueOf('Waiting')).toBe('2 d 0 h')
+      expect(screen.getByText(/No rider free, 2 d 0 h/)).toBeInTheDocument()
+    })
+
+    it('in Greek: an old offer dated, the wait in ημ. and ώρ.', () => {
+      const at = new Date(fixedNow.getTime() - (8 * 24 * 60 + 90) * 60_000)
+      mockUseGetDeliveryQuery.mockReturnValue({ data: offered(at, null), isLoading: false })
+      render(
+        <I18nextProvider i18n={createI18n('el')}>
+          <DeliveryDetails deliveryId="d100" />
+        </I18nextProvider>
+      )
+      expect(valueOf('Ώρα πρότασης')).toBe(`${formatDateTimeSeconds(at, 'el')} (πριν από 8 ημ. 1 ώρ.)`)
+    })
+
+    it.each([
+      ['MEET_AT_DOOR', 'RETURN', 'Hand it over at the door', 'Take it back to the restaurant'],
+      ['LEAVE_AT_DOOR', 'DISCARD', 'Leave it at the door', 'Throw it away'],
+      ['LEAVE_AT_DOOR', 'LEAVE_AT_DOOR', 'Leave it at the door', 'Leave it at the door'],
+    ])('the door actions %s / %s read in English words', (deliverable, undeliverable, deliveredText, undeliverableText) => {
+      mockUseGetDeliveryQuery.mockReturnValue({
+        data: { ...sampleEurDelivery, deliverableAction: deliverable, undeliverableAction: undeliverable },
+        isLoading: false,
+      })
+      render(<DeliveryDetails deliveryId="d100" />)
+      expect(valueOf('When delivered')).toBe(deliveredText)
+      expect(valueOf('When undeliverable')).toBe(undeliverableText)
+    })
+
+    it('the door actions read in Greek words', () => {
+      mockUseGetDeliveryQuery.mockReturnValue({
+        data: { ...sampleEurDelivery, deliverableAction: 'MEET_AT_DOOR', undeliverableAction: 'RETURN' },
+        isLoading: false,
+      })
+      render(
+        <I18nextProvider i18n={createI18n('el')}>
+          <DeliveryDetails deliveryId="d100" />
+        </I18nextProvider>
+      )
+      expect(valueOf('Όταν παραδοθεί')).toBe('Παράδοση στο χέρι, στην πόρτα')
+      expect(valueOf('Όταν δεν μπορεί να παραδοθεί')).toBe('Επιστρέφει στο κατάστημα')
+    })
+
+    it('every backend door action has words in both languages', () => {
+      for (const language of ['en', 'el'] as const) {
+        const t = createI18n(language).t
+        for (const value of Object.values(EnumDeliverableAction)) {
+          expect(t(`enums.deliverableAction.${value}`, { defaultValue: '' })).not.toBe('')
+        }
+        for (const value of Object.values(DeliveryAdminDtoUndeliverableActionEnum)) {
+          expect(t(`enums.undeliverableAction.${value}`, { defaultValue: '' })).not.toBe('')
+        }
+      }
+    })
+
+    it('the timeline names the restaurant by its name and the rider from the couriers list', () => {
+      mockUseGetAllCouriersQuery.mockReturnValue({
+        data: [{ id: 'c1', firstName: 'Nikos', lastName: 'Papadopoulos' }],
+        isLoading: false,
+      })
+      mockUseGetDeliveryEventsQuery.mockReturnValue({
+        data: [
+          {
+            id: 'e-created',
+            type: 'CREATED',
+            actor: 'PARTNER',
+            eventSource: 'PARTNER_APP',
+            oldStatus: null,
+            newStatus: 'CREATED',
+            transitionSuccessful: true,
+            message: 'stored',
+            messageCode: 'CANCELED_BY_PARTNER',
+            messageParams: { deliveryId: 'd100', partnerId: 'partner-1', cancelledBy: 'RESTAURANT' },
+            createdAt: new Date('2026-07-30T10:00:00Z'),
+          },
+          {
+            id: 'e-offered',
+            type: 'OFFERED',
+            actor: 'ADMIN',
+            eventSource: 'OPENCOURIER',
+            oldStatus: 'ASSIGNING_COURIER',
+            newStatus: 'ASSIGNING_COURIER',
+            transitionSuccessful: true,
+            message: 'stored',
+            messageCode: 'ADMIN_OFFERED',
+            messageParams: { courierId: 'c1' },
+            createdAt: new Date('2026-07-30T10:01:00Z'),
+          },
+        ],
+        isLoading: false,
+      })
+      render(<DeliveryDetails deliveryId="d100" />)
+      expect(
+        screen.getByText('Delivery d100 was canceled by partner Volos Kitchen Ltd (cancelled by: the restaurant)')
+      ).toBeInTheDocument()
+      expect(screen.getByText('Admin offered delivery to courier Nikos Papadopoulos')).toBeInTheDocument()
     })
   })
 })

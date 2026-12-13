@@ -618,4 +618,39 @@ describe('DispatchPage (spec 0034, AC-1, AC-2, AC-11, AC-15, AC-16)', () => {
       ).toBeInTheDocument()
     })
   })
+  // Row 255 (Done when: "durations in days and hours"): the board's cards word a long wait, never "57117 min".
+  describe('Row 255: card durations in hours and days', () => {
+    const longBoard = (oldestWaitingMinutes: number, medianMinutes: number) => ({
+      data: {
+        ...defaultBoardData,
+        cards: {
+          ...defaultBoardData.cards,
+          waiting: { total: 2, oldestWaitingMinutes },
+          deliveredToday: { total: 18, medianMinutes },
+        },
+      },
+      isError: false,
+      refetch: mockRefetch,
+    })
+
+    it('in English: "Oldest waiting 39 d 15 h" and "Median 1 h 05 min door to door"', () => {
+      mockUseGetDispatchBoardQuery.mockReturnValue(longBoard(57117, 65))
+      render(<DispatchPage />)
+      const waitingCard = screen.getByTestId('stat-Waiting for a courier')
+      expect(waitingCard).toHaveTextContent('Oldest waiting 39 d 15 h')
+      expect(waitingCard).not.toHaveTextContent('57117')
+      expect(screen.getByTestId('stat-Delivered today')).toHaveTextContent('Median 1 h 05 min door to door')
+    })
+
+    it('in Greek: «Η παλαιότερη περιμένει 5 ώρ. 07 λεπ.» and «Διάμεσος 45 λεπτά από πόρτα σε πόρτα»', () => {
+      mockUseGetDispatchBoardQuery.mockReturnValue(longBoard(307, 45))
+      render(
+        <I18nextProvider i18n={createI18n('el')}>
+          <DispatchPage />
+        </I18nextProvider>
+      )
+      expect(screen.getByText('Η παλαιότερη περιμένει 5 ώρ. 07 λεπ.')).toBeInTheDocument()
+      expect(screen.getByText('Διάμεσος 45 λεπτά από πόρτα σε πόρτα')).toBeInTheDocument()
+    })
+  })
 })

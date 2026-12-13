@@ -1178,7 +1178,8 @@ describe('InstanceConfigurationPage (Co-op settings redesign, spec 0010, row 87)
 
     // Setting 2: cancellationPayoutPolicy (spec 0015, row 32)
     describe('cancellationPayoutPolicy (Rider pay card, spec 0015)', () => {
-      it('loads fetched policy and formats options as KEY (N%) from reassignmentPayoutPolicies', () => {
+      // Row 255: the options read the policies in words; their values stay the stored names.
+      it('loads fetched policy and words options as Name (N%) from reassignmentPayoutPolicies', () => {
         render(<InstanceConfigurationPage />)
 
         const select = document.getElementById('cancellationPayoutPolicy') as HTMLSelectElement
@@ -1187,11 +1188,11 @@ describe('InstanceConfigurationPage (Co-op settings redesign, spec 0010, row 87)
 
         const options = Array.from(select.options).map((opt) => opt.text)
         expect(options).toEqual(
-          expect.arrayContaining(['DEFAULT (50%)', 'FULL_COMPENSATION (100%)', 'HALF_COMPENSATION (50%)'])
+          expect.arrayContaining(['Default (50%)', 'Full compensation (100%)', 'Half compensation (50%)'])
         )
       })
 
-      it('shows a saved policy no longer on the menu as disabled option "KEY (no longer on the menu)" and the box holds it', () => {
+      it('shows a saved policy no longer on the menu as disabled option "Name (no longer on the menu)" and the box holds it', () => {
         mockUseGetInstanceConfigQuery.mockReturnValue({
           data: {
             ...configWithPortedSettings,
@@ -1207,7 +1208,7 @@ describe('InstanceConfigurationPage (Co-op settings redesign, spec 0010, row 87)
 
         const oldOption = Array.from(select.options).find((opt) => opt.value === 'OLD_RULE')
         expect(oldOption).toBeDefined()
-        expect(oldOption?.text).toBe('OLD_RULE (no longer on the menu)')
+        expect(oldOption?.text).toBe('Old rule (no longer on the menu)')
         expect(oldOption?.disabled).toBe(true)
       })
 
@@ -1223,8 +1224,10 @@ describe('InstanceConfigurationPage (Co-op settings redesign, spec 0010, row 87)
 
         const saveBar = screen.getByTestId('save-bar')
         expect(within(saveBar).getByText('Pay when a job is cancelled')).toBeInTheDocument()
-        expect(within(saveBar).getByText(/FULL_COMPENSATION/)).toBeInTheDocument()
-        expect(within(saveBar).getByText(/HALF_COMPENSATION/)).toBeInTheDocument()
+        // Row 255: the save bar words the policies too, never their codes.
+        expect(within(saveBar).getByText(/Full compensation/)).toBeInTheDocument()
+        expect(within(saveBar).getByText(/Half compensation/)).toBeInTheDocument()
+        expect(within(saveBar).queryByText(/FULL_COMPENSATION|HALF_COMPENSATION/)).toBeNull()
 
         const saveButton = screen.getByRole('button', { name: /save changes/i })
         fireEvent.click(saveButton)

@@ -192,7 +192,64 @@ describe('ReassignCourierDialog component', () => {
     fireEvent.click(trigger)
 
     expect(await screen.findByText(/reassign delivery/i)).toBeInTheDocument()
-    expect(screen.getByText(/CUSTOM_POLICY_B — 40% of piece-rate \(default\)/i)).toBeInTheDocument()
+    // Row 255: a co-op policy written as a code reads as words.
+    expect(screen.getByText(/^Custom policy b — 40% of piece-rate \(default\)/)).toBeInTheDocument()
+    expect(screen.queryByText(/CUSTOM_POLICY_B/)).toBeNull()
+  })
+
+  // Row 255 (Done when: "every code worded"): the built in pay policies read in words in both languages, and the
+  // one chosen is still sent by its stored name.
+  describe('pay policy names in words (row 255)', () => {
+    beforeEach(() => {
+      mockUseGetInstanceConfigQuery.mockReturnValue({
+        data: {
+          reassignmentPayoutPolicies: { FULL_COMPENSATION: 100, HALF_COMPENSATION: 50, NO_COMPENSATION: 0 },
+          reassignmentPayoutDefaultPolicy: 'FULL_COMPENSATION',
+        },
+        isLoading: false,
+      })
+    })
+
+    it('in English: "Full compensation — 100% of piece-rate (default)", never the code', async () => {
+      render(<ReassignCourierDialog delivery={sampleDelivery} />)
+      fireEvent.click(screen.getByRole('button', { name: /reassign rider/i }))
+      const dialog = await screen.findByRole('dialog')
+      expect(within(dialog).getByText(/^Full compensation — 100% of piece-rate \(default\)/)).toBeInTheDocument()
+      expect(within(dialog).getByText(/^Half compensation — 50% of piece-rate/)).toBeInTheDocument()
+      expect(within(dialog).getByText(/^No compensation — 0% of piece-rate/)).toBeInTheDocument()
+      expect(dialog.textContent).not.toMatch(/FULL_COMPENSATION|HALF_COMPENSATION|NO_COMPENSATION/)
+    })
+
+    it('in Greek: «Πλήρης αποζημίωση — 100% της αμοιβής ανά παράδοση (προεπιλογή)»', async () => {
+      render(
+        <I18nextProvider i18n={createI18n('el')}>
+          <ReassignCourierDialog delivery={sampleDelivery} />
+        </I18nextProvider>
+      )
+      fireEvent.click(screen.getByRole('button', { name: 'Αλλαγή διανομέα' }))
+      const dialog = await screen.findByRole('dialog')
+      expect(
+        within(dialog).getByText(/^Πλήρης αποζημίωση — 100% της αμοιβής ανά παράδοση \(προεπιλογή\)/)
+      ).toBeInTheDocument()
+      expect(within(dialog).getByText(/^Μισή αποζημίωση — 50% της αμοιβής ανά παράδοση/)).toBeInTheDocument()
+      expect(within(dialog).getByText(/^Καμία αποζημίωση — 0% της αμοιβής ανά παράδοση/)).toBeInTheDocument()
+      expect(dialog.textContent).not.toMatch(/FULL_COMPENSATION|HALF_COMPENSATION|NO_COMPENSATION/)
+    })
+
+    it('choosing a worded policy still sends its stored name', async () => {
+      mockReassignDeliveryMutation.mockReturnValue({ unwrap: () => Promise.resolve(sampleDelivery) })
+      render(<ReassignCourierDialog delivery={sampleDelivery} />)
+      fireEvent.click(screen.getByRole('button', { name: /reassign rider/i }))
+      const dialog = await screen.findByRole('dialog')
+      fireEvent.click(within(dialog).getByText(/Eleni Georgiou/))
+      fireEvent.click(within(dialog).getByText(/^Half compensation — 50% of piece-rate/))
+      fireEvent.click(within(dialog).getByRole('button', { name: /reassign rider/i }))
+      await waitFor(() =>
+        expect(mockReassignDeliveryMutation).toHaveBeenCalledWith(
+          expect.objectContaining({ courierId: 'c2', payoutPolicy: 'HALF_COMPENSATION' })
+        )
+      )
+    })
   })
 
   it('contains no free-text amount input field', async () => {

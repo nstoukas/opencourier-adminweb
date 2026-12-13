@@ -1266,7 +1266,8 @@ describe('SettingsCards components (row 87 review fixes)', () => {
       HALF_COMPENSATION: 50,
     }
 
-    it('renders cancellationPayoutPolicy select with keys of reassignmentPayoutPolicies menu formatted as KEY (N%)', () => {
+    // Row 255: each option reads the policy in words, "Full compensation (100%)"; its value stays the stored name.
+    it('renders cancellationPayoutPolicy select with keys of reassignmentPayoutPolicies menu worded as Name (N%)', () => {
       const mockSet = jest.fn()
       render(
         <RiderPayCard
@@ -1285,9 +1286,12 @@ describe('SettingsCards components (row 87 review fixes)', () => {
       expect(select).not.toBeDisabled()
 
       const options = Array.from(select.options).map((opt) => opt.text)
-      expect(options).toContain('DEFAULT (50%)')
-      expect(options).toContain('FULL_COMPENSATION (100%)')
-      expect(options).toContain('HALF_COMPENSATION (50%)')
+      expect(options).toContain('Default (50%)')
+      expect(options).toContain('Full compensation (100%)')
+      expect(options).toContain('Half compensation (50%)')
+      expect(Array.from(select.options).map((opt) => opt.value)).toEqual(
+        expect.arrayContaining(['DEFAULT', 'FULL_COMPENSATION', 'HALF_COMPENSATION'])
+      )
 
       fireEvent.change(select, { target: { value: 'DEFAULT' } })
       expect(mockSet).toHaveBeenCalledWith('cancellationPayoutPolicy', 'DEFAULT')
@@ -1310,7 +1314,8 @@ describe('SettingsCards components (row 87 review fixes)', () => {
 
       const retiredOption = Array.from(select.options).find((opt) => opt.value === 'RETIRED_POLICY')
       expect(retiredOption).toBeDefined()
-      expect(retiredOption?.text).toBe('RETIRED_POLICY (no longer on the menu)')
+      // Row 255: the retired policy's name in words too.
+      expect(retiredOption?.text).toBe('Retired policy (no longer on the menu)')
       expect(retiredOption?.disabled).toBe(true)
     })
 

@@ -1,0 +1,139 @@
+import React from 'react'
+import { render, screen, within } from '@testing-library/react'
+import { I18nextProvider } from 'react-i18next'
+import { ChangeHistoryCard, describeSettingValue } from './ChangeHistoryCard'
+import type { SettingChangeAdminDto } from '@/backend-admin-sdk'
+import { createI18n } from '@/i18n/createI18n'
+
+// Row 255 (Done when: "every code worded"; review ruling on ChangeHistoryCard.tsx:30): the settings Change history
+// words a choice the way the save bar does, the pay policy menu's names and the default policy's name included.
+// A value of a setting the page does not know stays as stored.
+const en = createI18n('en').t
+const el = createI18n('el').t
+
+const mockUseGetSettingChangesQuery = jest.fn()
+jest.mock('../../../api/reviewRequestApi', () => ({
+  useGetSettingChangesQuery: (arg: unknown) => mockUseGetSettingChangesQuery(arg),
+}))
+
+describe('describeSettingValue with the setting key (row 255)', () => {
+  it('words a choice by its setting, in English and Greek', () => {
+    expect(describeSettingValue(en, 'WHENEVER_FITS', 'twoOrderPolicy')).toBe('Whenever the two orders fit')
+    expect(describeSettingValue(el, 'WHENEVER_FITS', 'twoOrderPolicy')).toBe('Όποτε ταιριάζουν οι δύο παραγγελίες')
+    expect(describeSettingValue(en, 'SHORTAGE_ONLY', 'twoOrderPolicy')).toBe('Only when no free rider is a good fit')
+    expect(describeSettingValue(en, 'BEFORE_DROPOFF', 'addOnMoment')).toBe('Any time before the first drop off')
+    expect(describeSettingValue(el, 'BEFORE_DROPOFF', 'addOnMoment')).toBe('Οποτεδήποτε πριν από την πρώτη παράδοση')
+    expect(describeSettingValue(en, 'FAIRNESS', 'courierMatcherType')).toBe('Fairness')
+    expect(describeSettingValue(el, 'FAIRNESS', 'courierMatcherType')).toBe('Δικαιοσύνη')
+  })
+
+  it('words the cancellation pay policy', () => {
+    expect(describeSettingValue(en, 'FULL_COMPENSATION', 'cancellationPayoutPolicy')).toBe('Full compensation')
+    expect(describeSettingValue(el, 'HALF_COMPENSATION', 'cancellationPayoutPolicy')).toBe('Μισή αποζημίωση')
+  })
+
+  it('words the names inside the pay policy menu (ruling), keeping the percents', () => {
+    const menu = { FULL_COMPENSATION: 100, HALF_COMPENSATION: 50, STORM_RULE: 80 }
+    expect(describeSettingValue(en, menu, 'reassignmentPayoutPolicies')).toBe(
+      'Full compensation: 100, Half compensation: 50, Storm rule: 80',
+    )
+    expect(describeSettingValue(el, menu, 'reassignmentPayoutPolicies')).toBe(
+      'Πλήρης αποζημίωση: 100, Μισή αποζημίωση: 50, Storm rule: 80',
+    )
+  })
+
+  it('words the menu\'s default policy, a bare name (ruling)', () => {
+    expect(describeSettingValue(en, 'NO_COMPENSATION', 'reassignmentPayoutDefaultPolicy')).toBe('No compensation')
+    expect(describeSettingValue(el, 'NO_COMPENSATION', 'reassignmentPayoutDefaultPolicy')).toBe('Καμία αποζημίωση')
+  })
+
+  it('words each choice in a list by its setting', () => {
+    expect(describeSettingValue(en, ['SHORTAGE_ONLY', 'WHENEVER_FITS'], 'twoOrderPolicy')).toBe(
+      'Only when no free rider is a good fit, Whenever the two orders fit',
+    )
+  })
+
+  it('keeps a value as stored for a setting the page does not know, or with no key', () => {
+    expect(describeSettingValue(en, 'WHENEVER_FITS', 'someFutureSetting')).toBe('WHENEVER_FITS')
+    expect(describeSettingValue(en, 'WHENEVER_FITS')).toBe('WHENEVER_FITS')
+    // Object names outside the policy menu stay as stored too.
+    expect(describeSettingValue(en, { FULL_COMPENSATION: 100 }, 'removalReason')).toBe('FULL_COMPENSATION: 100')
+  })
+
+  it('keeps a choice the page has no words for yet as stored', () => {
+    expect(describeSettingValue(en, 'A_NEW_POLICY_CODE', 'twoOrderPolicy')).toBe('A_NEW_POLICY_CODE')
+  })
+})
+
+describe('ChangeHistoryCard shows choices in words (row 255)', () => {
+  const changes: SettingChangeAdminDto[] = [
+    {
+      id: 'ch-1',
+      key: 'twoOrderPolicy',
+      label: 'When two orders may go together',
+      subject: null,
+      oldValue: 'SHORTAGE_ONLY',
+      newValue: 'WHENEVER_FITS',
+      at: '2026-12-10T10:00:00Z',
+      changedBy: 'maria@coop.gr',
+    },
+    {
+      id: 'ch-2',
+      key: 'reassignmentPayoutPolicies',
+      label: 'Reassignment payout policies',
+      subject: null,
+      oldValue: { FULL_COMPENSATION: 100 },
+      newValue: { FULL_COMPENSATION: 100, HALF_COMPENSATION: 50 },
+      at: '2026-12-10T09:00:00Z',
+      changedBy: 'maria@coop.gr',
+    },
+    {
+      id: 'ch-3',
+      key: 'cancellationPayoutPolicy',
+      label: 'Pay when a job is cancelled',
+      subject: null,
+      oldValue: 'FULL_COMPENSATION',
+      newValue: 'HALF_COMPENSATION',
+      at: '2026-12-10T08:00:00Z',
+      changedBy: 'maria@coop.gr',
+    },
+  ] as SettingChangeAdminDto[]
+
+  beforeEach(() => {
+    mockUseGetSettingChangesQuery.mockReturnValue({
+      data: { data: changes, pagination: { currentPage: 1, totalPages: 1, totalItems: 3 } },
+      isLoading: false,
+      isFetching: false,
+      isError: false,
+    })
+  })
+
+  function rowsIn(language: 'en' | 'el') {
+    render(
+      <I18nextProvider i18n={createI18n(language)}>
+        <ChangeHistoryCard />
+      </I18nextProvider>,
+    )
+    const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1)
+    return rows.map((row) => within(row).getAllByRole('cell').map((cell) => cell.textContent))
+  }
+
+  it('in English: Before and After in words, never a code', () => {
+    const rows = rowsIn('en')
+    expect(rows[0]?.slice(2, 4)).toEqual(['Only when no free rider is a good fit', 'Whenever the two orders fit'])
+    expect(rows[1]?.slice(2, 4)).toEqual(['Full compensation: 100', 'Full compensation: 100, Half compensation: 50'])
+    expect(rows[2]?.slice(2, 4)).toEqual(['Full compensation', 'Half compensation'])
+    const text = screen.getByRole('table').textContent ?? ''
+    expect(text).not.toMatch(/WHENEVER_FITS|SHORTAGE_ONLY|FULL_COMPENSATION|HALF_COMPENSATION/)
+  })
+
+  it('in Greek: Before and After in words', () => {
+    const rows = rowsIn('el')
+    expect(rows[0]?.slice(2, 4)).toEqual([
+      'Μόνο όταν κανένας ελεύθερος διανομέας δεν ταιριάζει',
+      'Όποτε ταιριάζουν οι δύο παραγγελίες',
+    ])
+    expect(rows[1]?.slice(2, 4)).toEqual(['Πλήρης αποζημίωση: 100', 'Πλήρης αποζημίωση: 100, Μισή αποζημίωση: 50'])
+    expect(rows[2]?.slice(2, 4)).toEqual(['Πλήρης αποζημίωση', 'Μισή αποζημίωση'])
+  })
+})

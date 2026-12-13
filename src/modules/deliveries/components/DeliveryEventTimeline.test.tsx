@@ -1051,8 +1051,9 @@ describe('DeliveryEventTimeline component', () => {
         expect(screen.getByText('c-unmapped-77')).toBeInTheDocument()
         expect(screen.getAllByText('Stayed Assigning Courier')).toHaveLength(2)
         expect(screen.getAllByText('Admin · OpenCourier')).toHaveLength(2)
+        // Row 255: the line names the rider it knows; an unknown rider stays by id.
         expect(
-          screen.getByText('Admin dispatch@coop.gr withdrew the offer to courier c-ana')
+          screen.getByText('Admin dispatch@coop.gr withdrew the offer to courier Ana Papadopoulou')
         ).toBeInTheDocument()
         expect(
           screen.getByText('Admin dispatch@coop.gr withdrew the offer to courier c-unmapped-77: Phone died')
@@ -1078,7 +1079,7 @@ describe('DeliveryEventTimeline component', () => {
         expect(screen.getAllByText('Απόσυρση πρότασης')).toHaveLength(2)
         expect(screen.getByText('Ana Papadopoulou')).toBeInTheDocument()
         expect(
-          screen.getByText('Ο διαχειριστής dispatch@coop.gr απέσυρε την πρόταση προς τον διανομέα c-ana')
+          screen.getByText('Ο διαχειριστής dispatch@coop.gr απέσυρε την πρόταση προς τον διανομέα Ana Papadopoulou')
         ).toBeInTheDocument()
         expect(
           screen.getByText(

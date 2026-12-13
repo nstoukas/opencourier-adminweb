@@ -1254,14 +1254,18 @@ describe('AttentionList (spec 0034, AC-3 to AC-9)', () => {
       )
       const renderedRows = screen.getAllByTestId('attention-row')
 
-      expect(renderedRows[0]).toHaveTextContent('· 1439 min')
+      // Row 255: a wait over an hour reads in hours and minutes, not "1439 min".
+      expect(renderedRows[0]).toHaveTextContent('· 23 h 59 min')
+      expect(renderedRows[0]).not.toHaveTextContent('1439')
       expect(renderedRows[0]).not.toHaveTextContent('since')
 
       const expectedEnDate = formatDateTime(eightDaysSince, 'en')
       expect(renderedRows[1]).toHaveTextContent(`· since ${expectedEnDate}`)
       expect(renderedRows[1]).not.toHaveTextContent('11520 min')
 
-      expect(renderedRows[2]).toHaveTextContent('· 11520 min')
+      // Row 255: past a day, in days and hours.
+      expect(renderedRows[2]).toHaveTextContent('· 8 d 0 h')
+      expect(renderedRows[2]).not.toHaveTextContent('11520')
       expect(renderedRows[2]).not.toHaveTextContent('since')
       unmount()
 
@@ -1314,6 +1318,45 @@ describe('AttentionList (spec 0034, AC-3 to AC-9)', () => {
 
       expect(actionsBlock).toHaveClass('ml-auto')
       expect(within(actionsBlock).getByRole('button', { name: 'Assign courier' })).toBeInTheDocument()
+    })
+  })
+
+  // Row 255 (Done when: "durations in days and hours"): a row's wait reads in hours past an hour, in both languages.
+  describe('Row 255: a row wait in hours and days', () => {
+    const waitingRow = (minutesAgo: number): DispatchAttentionRowDto => ({
+      id: `r-wait-${minutesAgo}`,
+      kind: 'WAITING_FOR_RIDER',
+      since: new Date(nowMs - minutesAgo * 60_000).toISOString(),
+      deliveryId: 'del-1',
+      sosId: null,
+      issueId: null,
+      threadId: null,
+      status: DeliveryAdminDtoStatusEnum.AssigningCourier,
+      courierId: null,
+      orderReference: 'REF1',
+      restaurantName: 'Souvlaki Bar',
+      riderName: null,
+      customerLabel: 'Nikos P.',
+      detail: 'Looking for a courier',
+      held: false,
+    })
+
+    it('in English: "· 45 min", "· 5 h 07 min", "· 2 d 3 h"', () => {
+      render(<AttentionList rows={[waitingRow(45), waitingRow(307), waitingRow(2 * 1440 + 180)]} more={0} nowMs={nowMs} />)
+      const rows = screen.getAllByTestId('attention-row')
+      expect(rows[0]).toHaveTextContent('· 45 min')
+      expect(rows[1]).toHaveTextContent('· 5 h 07 min')
+      expect(rows[1]).not.toHaveTextContent('307')
+      expect(rows[2]).toHaveTextContent('· 2 d 3 h')
+    })
+
+    it('in Greek: "· 5 ώρ. 07 λεπ."', () => {
+      render(
+        <I18nextProvider i18n={createI18n('el')}>
+          <AttentionList rows={[waitingRow(307)]} more={0} nowMs={nowMs} />
+        </I18nextProvider>
+      )
+      expect(screen.getByTestId('attention-row')).toHaveTextContent('· 5 ώρ. 07 λεπ.')
     })
   })
 })
