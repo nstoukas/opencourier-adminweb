@@ -783,3 +783,51 @@ describe('Row 267: the complaint finding sentences are copied word for word', ()
     expect(thrown).toBe((en.server.error as Record<string, string>)[code])
   })
 })
+
+// Row 269: an admin's change of a rider's emergency phone to a number without + and the country code is refused with
+// the server's EMERGENCY_PHONE_NOT_INTERNATIONAL sentence. Adminweb shows it from its own copy, so the copy must be the
+// backend's word for word, in both languages. The generic Row 163 checks above go red for any other row's missing code,
+// so this one names only this code and stays meaningful while other rows are unmerged.
+describe('Row 269: EMERGENCY_PHONE_NOT_INTERNATIONAL is copied word for word', () => {
+  const ENGLISH = 'Write the number with + and the country code, for example +30 691 234 5678.'
+  const GREEK = 'Γράψτε τον αριθμό με + και τον κωδικό χώρας, για παράδειγμα +30 691 234 5678.'
+
+  it('adminweb has the sentence in English and in Greek', () => {
+    expect(en.server.error.EMERGENCY_PHONE_NOT_INTERNATIONAL).toBe(ENGLISH)
+    expect(el.server.error.EMERGENCY_PHONE_NOT_INTERNATIONAL).toBe(GREEK)
+  })
+
+  const backendPaths = getBackendPaths()
+  if (backendPaths.shouldSkip) {
+    warnBackendAbsentOnce(backendPaths.backendDir, 'row 269 emergency phone sentence check')
+  }
+  const itBackend = backendPaths.shouldSkip ? it.skip : it
+
+  itBackend("the English and the Greek are the backend's own, word for word", () => {
+    const backendEn = loadBackendSharedFile<{ en: { server: { error: Record<string, unknown> } } }>(
+      backendPaths.backendEnPath,
+    )
+    const backendEl = loadBackendSharedFile<{ el: { server: { error: Record<string, unknown> } } }>(
+      backendPaths.backendElPath,
+    )
+
+    expect(backendEn.en.server.error.EMERGENCY_PHONE_NOT_INTERNATIONAL).toBe(ENGLISH)
+    expect(backendEl.el.server.error.EMERGENCY_PHONE_NOT_INTERNATIONAL).toBe(GREEK)
+    expect(en.server.error.EMERGENCY_PHONE_NOT_INTERNATIONAL).toBe(
+      backendEn.en.server.error.EMERGENCY_PHONE_NOT_INTERNATIONAL,
+    )
+    expect(el.server.error.EMERGENCY_PHONE_NOT_INTERNATIONAL).toBe(
+      backendEl.el.server.error.EMERGENCY_PHONE_NOT_INTERNATIONAL,
+    )
+  })
+
+  itBackend('the English is the very sentence the backend throws (its English fallback)', () => {
+    // The refusal's message is the constant in emergency-contact-phone.ts; read as text, since that file is not data only.
+    const source = fs.readFileSync(
+      `${backendPaths.backendDir}/src/domains/courier/emergency-contact-phone.ts`,
+      'utf8',
+    )
+    const thrown = /EMERGENCY_PHONE_NOT_INTERNATIONAL_MESSAGE\s*=\s*'([^']*)'/.exec(source)?.[1]
+    expect(thrown).toBe(en.server.error.EMERGENCY_PHONE_NOT_INTERNATIONAL)
+  })
+})

@@ -2,7 +2,9 @@ import { configureStore } from '@reduxjs/toolkit'
 import { courierAccountApi } from './courierAccountApi'
 import { prepareAdminSdk } from '.'
 import { authSlice } from '@/modules/auth/slices/authSlice'
-import { ApiError } from '../backend-admin-sdk'
+import { ApiError, BackendAdminSdk } from '../backend-admin-sdk'
+import { createI18n } from '@/i18n/createI18n'
+import { serverErrorText } from '@/i18n/serverText'
 
 jest.mock('.', () => {
   const actual = jest.requireActual('.')
@@ -174,5 +176,58 @@ describe('courierAccountApi (spec 0051)', () => {
 
     expect(result.error.message).toBe('That email is already used by another account.')
     expect(result.data).toBeUndefined()
+  })
+})
+
+// Row 269: the backend's refusal of an admin's new emergency phone, through the path the app uses: the real hand edited
+// SDK reads the backend's 400 body (ResponseFormatMiddleware's { error, result: [ { code, message, statusCode } ] }),
+// the editCourierDetails mutation passes the error on, and the dialog's errorText (serverErrorText) words it in the
+// reader's language. Only fetch is replaced.
+describe('editCourierDetails: the emergency phone refusal through the real SDK (row 269)', () => {
+  const ENGLISH = 'Write the number with + and the country code, for example +30 691 234 5678.'
+  const GREEK = 'Γράψτε τον αριθμό με + και τον κωδικό χώρας, για παράδειγμα +30 691 234 5678.'
+  const mockFetch = jest.fn()
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    mockPrepareAdminSdk.mockImplementation(
+      (token: string) =>
+        new BackendAdminSdk({ basePath: 'http://localhost:3000', fetchApi: mockFetch, accessToken: () => token })
+    )
+    mockFetch.mockResolvedValue({
+      status: 400,
+      ok: false,
+      headers: { get: (header: string) => (header.toLowerCase() === 'content-type' ? 'application/json' : null) },
+      json: () =>
+        Promise.resolve({
+          error: true,
+          result: [{ code: 'EMERGENCY_PHONE_NOT_INTERNATIONAL', message: ENGLISH, statusCode: 400 }],
+        }),
+      clone() {
+        return this
+      },
+    })
+  })
+
+  it('the PATCH carries the typed number, and the refusal reaches the dialog worded in English and in Greek', async () => {
+    const store = setupTestStore('admin-token')
+
+    const result: any = await store.dispatch(
+      courierAccountApi.endpoints.editCourierDetails.initiate({
+        id: 'rider-1',
+        input: { firstName: 'Nikos', lastName: 'Pappas', email: 'nikos@coop.gr', emergencyContactPhone: '123' },
+      })
+    )
+
+    const [url, init] = mockFetch.mock.calls[0]
+    expect(url).toBe('http://localhost:3000/api/admin/v1/courier/rider-1')
+    expect(init.method).toBe('PATCH')
+    expect(JSON.parse(init.body).emergencyContactPhone).toBe('123')
+    expect(result.data).toBeUndefined()
+    expect(result.error).toBeInstanceOf(ApiError)
+    expect(result.error.code).toBe('EMERGENCY_PHONE_NOT_INTERNATIONAL')
+    expect(result.error.statusCode).toBe(400)
+    expect(serverErrorText(createI18n('en'), result.error)).toBe(ENGLISH)
+    expect(serverErrorText(createI18n('el'), result.error)).toBe(GREEK)
   })
 })

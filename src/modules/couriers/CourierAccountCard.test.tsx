@@ -3,6 +3,8 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import { CourierAccountCard, accountChangeText, REASON_MAX } from './CourierAccountCard'
 import type { CourierAccountChangeAdminDto, CourierAdminDto } from '@/backend-admin-sdk'
 import { createI18n } from '@/i18n/createI18n'
+import { I18nextProvider } from 'react-i18next'
+import { ApiError } from '@/backend-admin-sdk'
 
 const t = createI18n('en').t
 
@@ -772,6 +774,93 @@ describe('CourierAccountCard (spec 0051, AC-6)', () => {
       expect(accountChangeText(change({ kind: 'PASSWORD_CHANGED', oldValue: 'leaked-old', newValue: 'leaked-new' }), t)).toBe(
         'Password changed'
       )
+    })
+  })
+
+  // Row 269: the backend refuses an admin's change of the emergency phone to a number without + and the country code,
+  // with the code EMERGENCY_PHONE_NOT_INTERNATIONAL. The Edit details dialog must say it in the admin's language and
+  // stay open; and a save that leaves the phone as it was must send it back as stored, so the server never refuses it.
+  describe('Row 269: the emergency phone refusal, and an unchanged phone', () => {
+    const ENGLISH = 'Write the number with + and the country code, for example +30 691 234 5678.'
+    const GREEK = 'Γράψτε τον αριθμό με + και τον κωδικό χώρας, για παράδειγμα +30 691 234 5678.'
+    // The error the hand edited SDK builds from the backend's 400 (its message is the English sentence).
+    const refusal = () => new ApiError('EMERGENCY_PHONE_NOT_INTERNATIONAL' as never, ENGLISH, 400)
+
+    const openIn = (language: 'en' | 'el') => {
+      const i18n = createI18n(language)
+      render(
+        <I18nextProvider i18n={i18n}>
+          <CourierAccountCard courier={courier()} name="Nikos Pappas" />
+        </I18nextProvider>
+      )
+      fireEvent.click(screen.getByRole('button', { name: i18n.t('couriers.account.editDetails') }))
+      const dialog = screen.getByRole('dialog')
+      return {
+        dialog,
+        phone: within(dialog).getByLabelText(i18n.t('couriers.field.emergencyContactPhone')) as HTMLInputElement,
+        save: within(dialog).getByRole('button', { name: i18n.t('common.save') }),
+      }
+    }
+
+    it('in English: the server\'s sentence, the dialog stays open with "123" still typed, no toast', async () => {
+      mockEdit.mockReturnValue({ unwrap: () => Promise.reject(refusal()) })
+      const { phone, save } = openIn('en')
+      type(phone, '123')
+
+      fireEvent.click(save)
+
+      const alert = await screen.findByRole('alert')
+      expect(alert).toHaveTextContent(ENGLISH)
+      expect(mockEdit.mock.calls[0][0].input.emergencyContactPhone).toBe('123')
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+      expect(phone).toHaveValue('123')
+      expect(mockToast).not.toHaveBeenCalled()
+    })
+
+    it('in Greek: the Greek sentence, never the English one, and the dialog stays open', async () => {
+      mockEdit.mockReturnValue({ unwrap: () => Promise.reject(refusal()) })
+      const { phone, save } = openIn('el')
+      type(phone, '123')
+
+      fireEvent.click(save)
+
+      const alert = await screen.findByRole('alert')
+      expect(alert).toHaveTextContent(GREEK)
+      expect(alert).not.toHaveTextContent('Write the number')
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+      expect(phone).toHaveValue('123')
+      expect(mockToast).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['an old number that is not international', '123'],
+      ['an old number with spaces and brackets', '(691) 234 5678'],
+      ['a good international number', '+306922222222'],
+    ])('a save that changes only the name sends %s back exactly as stored', async (_what, stored) => {
+      withAccount(account({ emergencyContactPhone: stored }))
+      renderCard()
+      fireEvent.click(screen.getByRole('button', { name: 'Edit details' }))
+      const dialog = screen.getByRole('dialog')
+      type(screen.getByLabelText('First name'), 'Nikolaos')
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+
+      await waitFor(() => expect(mockEdit).toHaveBeenCalledTimes(1))
+      expect(mockEdit.mock.calls[0][0].input.firstName).toBe('Nikolaos')
+      expect(mockEdit.mock.calls[0][0].input.emergencyContactPhone).toBe(stored)
+    })
+
+    it('a rider with no emergency phone: a save of the name sends no number (blank), never a made up one', async () => {
+      withAccount(account({ emergencyContactPhone: null }))
+      renderCard()
+      fireEvent.click(screen.getByRole('button', { name: 'Edit details' }))
+      const dialog = screen.getByRole('dialog')
+      type(screen.getByLabelText('First name'), 'Nikolaos')
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+
+      await waitFor(() => expect(mockEdit).toHaveBeenCalledTimes(1))
+      expect(['', null, undefined]).toContain(mockEdit.mock.calls[0][0].input.emergencyContactPhone)
     })
   })
 })
