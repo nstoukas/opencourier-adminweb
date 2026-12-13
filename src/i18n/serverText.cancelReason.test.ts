@@ -31,7 +31,7 @@ function cancelEvent(note: string, cancelledBy = 'RESTAURANT'): StoredEventText 
 describe('the cancel reason on the timeline (row 253)', () => {
   it('renders CANCELED_BY_ADMIN_WITH_NOTE in English with who asked and the note', () => {
     expect(eventMessageText(i18nEn, cancelEvent('Restaurant closed early'))).toEqual({
-      text: 'order canceled by admin (cancelled by: RESTAURANT): Restaurant closed early',
+      text: 'order canceled by admin (cancelled by: the restaurant): Restaurant closed early',
       recordedInEnglish: false,
     })
   })
@@ -49,7 +49,7 @@ describe('the cancel reason on the timeline (row 253)', () => {
   it('prints a note holding template syntax exactly as typed, never read as a placeholder or a key', () => {
     const note = 'see {{cancelledBy}} and $t(server.enum.cancelledBy.COOP) {{note}}'
     expect(eventMessageText(i18nEn, cancelEvent(note, 'COOP')).text).toBe(
-      `order canceled by admin (cancelled by: COOP): ${note}`
+      `order canceled by admin (cancelled by: the co-op): ${note}`
     )
     expect(eventMessageText(i18nEl, cancelEvent(note, 'COOP')).text).toBe(
       `Ο διαχειριστής ακύρωσε την παραγγελία (ακύρωση από: τον συνεταιρισμό): ${note}`
@@ -58,12 +58,12 @@ describe('the cancel reason on the timeline (row 253)', () => {
 
   it('the old code without a reason still renders without a note (a cancel with no reason)', () => {
     const event: StoredEventText = {
-      message: 'order canceled by admin (cancelled by: COOP)',
+      message: 'order canceled by admin (cancelled by: the co-op)',
       messageCode: 'CANCELED_BY_ADMIN',
       messageParams: { cancelledBy: 'COOP' },
       eventSource: 'OPENCOURIER',
     }
-    expect(eventMessageText(i18nEn, event).text).toBe('order canceled by admin (cancelled by: COOP)')
+    expect(eventMessageText(i18nEn, event).text).toBe('order canceled by admin (cancelled by: the co-op)')
   })
 
   it('declares the new code with exactly the params cancelledBy and note', () => {

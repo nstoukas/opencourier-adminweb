@@ -342,7 +342,7 @@ describe('ChangeHistoryCard, row 259 (spec 0074)', () => {
       renderRows([appRow])
       const texts = lastRowTexts()
       expect(texts[2]).toBe('SURGE')
-      expect(texts[3]).toBe('BY_DISTANCE')
+      expect(texts[3]).toBe('By distance')
     })
   })
 })

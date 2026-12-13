@@ -14,6 +14,9 @@ import { deliveries as elDeliveries } from "../../../i18n/resources/el/deliverie
 import { settings as enSettings } from "../../../i18n/resources/en/settings";
 import { settings as elSettings } from "../../../i18n/resources/el/settings";
 
+// Row 255: the admin labels hook asks the backend through RTK Query; here no admin is named, so ids show as before.
+jest.mock('../../../hooks/useAdminLabels', () => ({ useAdminLabels: () => () => null }))
+
 // Binding value 5 (row 258): no rating or score words shown to readers in English or Greek.
 const BANNED_RATING_WORDS = /score|rating|βαθμολογ|σκορ/i;
 
