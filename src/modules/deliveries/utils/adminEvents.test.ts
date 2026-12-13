@@ -190,7 +190,7 @@ describe('adminEvents utility functions', () => {
       }
     })
 
-    it('offers DISPATCHED, ACCEPTED (when a rider is present), and CANCELED for ASSIGNING_COURIER, never REJECTED (spec 0056, AC-1)', () => {
+    it('offers ACCEPTED (when a rider is present), CANCELED, and DISPATCHED only while a rider holds it, for ASSIGNING_COURIER, never REJECTED (spec 0056, AC-1; row 254)', () => {
       // Without riders argument: ACCEPTED stays included, REJECTED and FAILED are excluded.
       expect(adminEventsForStatus(EnumDeliveryStatus.ASSIGNING_COURIER)).toEqual([
         EnumDeliveryEventType.DISPATCHED,
@@ -198,25 +198,22 @@ describe('adminEvents utility functions', () => {
         EnumDeliveryEventType.CANCELED,
       ])
 
-      // With no rider on the delivery: ACCEPTED is omitted too, and REJECTED is never offered.
+      // With no rider on the delivery: ACCEPTED is omitted too, DISPATCHED (row 254) as well, and REJECTED is never offered.
       expect(
         adminEventsForStatus(EnumDeliveryStatus.ASSIGNING_COURIER, {
           matchedCourierId: null,
           courierId: null,
         })
-      ).toEqual([EnumDeliveryEventType.DISPATCHED, EnumDeliveryEventType.CANCELED])
+      ).toEqual([EnumDeliveryEventType.CANCELED])
 
-      // With an open offer (matchedCourierId) or an assigned rider (courierId): ACCEPTED is offered, REJECTED is not.
+      // With an open offer (matchedCourierId only): ACCEPTED is offered, but nobody holds it yet, so no DISPATCHED (row 254).
       expect(
         adminEventsForStatus(EnumDeliveryStatus.ASSIGNING_COURIER, {
           matchedCourierId: 'courier-matched-42',
           courierId: null,
         })
-      ).toEqual([
-        EnumDeliveryEventType.DISPATCHED,
-        EnumDeliveryEventType.ACCEPTED,
-        EnumDeliveryEventType.CANCELED,
-      ])
+      ).toEqual([EnumDeliveryEventType.ACCEPTED, EnumDeliveryEventType.CANCELED])
+      // With an assigned rider (courierId): DISPATCHED and ACCEPTED are offered, REJECTED is not.
       expect(
         adminEventsForStatus(EnumDeliveryStatus.ASSIGNING_COURIER, {
           matchedCourierId: null,
@@ -259,6 +256,82 @@ describe('adminEvents utility functions', () => {
       expect(
         adminEventsForStatus(EnumDeliveryStatus.COURIER_ARRIVED_AT_DROPOFF_LOCATION, { courierId: 'c1' })
       ).toEqual([EnumDeliveryEventType.CANCELED])
+    })
+  })
+
+  // Row 254: a step only a rider takes (DISPATCHED, PICKED_UP) is never offered while no rider holds the delivery.
+  describe('rider steps need a rider (row 254)', () => {
+    const RIDER_STEPS = [EnumDeliveryEventType.DISPATCHED, EnumDeliveryEventType.PICKED_UP]
+    const statuses = Object.keys(STATE_MACHINE) as EnumDeliveryStatus[]
+
+    it('leaves DISPATCHED out of a waiting delivery with an open offer but nobody holding it (the row\'s case)', () => {
+      const events = adminEventsForStatus(EnumDeliveryStatus.ASSIGNING_COURIER, {
+        matchedCourierId: 'courier-offered-1',
+        courierId: null,
+      })
+      expect(events).not.toContain(EnumDeliveryEventType.DISPATCHED)
+      expect(events).toEqual([EnumDeliveryEventType.ACCEPTED, EnumDeliveryEventType.CANCELED])
+    })
+
+    it('treats courierId null, undefined, empty text and a missing key alike: no rider step in any status', () => {
+      const noRider = [
+        { matchedCourierId: null, courierId: null },
+        { matchedCourierId: undefined, courierId: undefined },
+        { matchedCourierId: '', courierId: '' },
+        { matchedCourierId: 'courier-offered-1', courierId: '' },
+        { matchedCourierId: 'courier-offered-1' },
+        {},
+      ]
+      for (const status of statuses) {
+        for (const riders of noRider) {
+          const events = adminEventsForStatus(status, riders)
+          for (const step of RIDER_STEPS) {
+            expect({ status, riders, offered: events.includes(step), step }).toEqual({
+              status,
+              riders,
+              offered: false,
+              step,
+            })
+          }
+        }
+      }
+    })
+
+    it('still offers DISPATCHED and PICKED_UP while a rider holds the delivery', () => {
+      const withRider = { matchedCourierId: null, courierId: 'c1' }
+      expect(adminEventsForStatus(EnumDeliveryStatus.ACCEPTED, withRider)).toEqual([
+        EnumDeliveryEventType.DISPATCHED,
+        EnumDeliveryEventType.PICKED_UP,
+        EnumDeliveryEventType.CANCELED,
+      ])
+      expect(adminEventsForStatus(EnumDeliveryStatus.DISPATCHED, withRider)).toEqual([
+        EnumDeliveryEventType.PICKED_UP,
+        EnumDeliveryEventType.CANCELED,
+      ])
+      expect(adminEventsForStatus(EnumDeliveryStatus.ASSIGNING_COURIER, withRider)).toContain(
+        EnumDeliveryEventType.DISPATCHED
+      )
+    })
+
+    it('keeps the old list when no riders object is passed (the rider check needs the delivery)', () => {
+      expect(adminEventsForStatus(EnumDeliveryStatus.ACCEPTED)).toEqual([
+        EnumDeliveryEventType.DISPATCHED,
+        EnumDeliveryEventType.PICKED_UP,
+        EnumDeliveryEventType.CANCELED,
+      ])
+      expect(adminEventsForStatus(EnumDeliveryStatus.DISPATCHED)).toEqual([
+        EnumDeliveryEventType.PICKED_UP,
+        EnumDeliveryEventType.CANCELED,
+      ])
+    })
+
+    it('still offers CANCELED on a delivery nobody holds, so a waiting order can be cancelled', () => {
+      expect(
+        adminEventsForStatus(EnumDeliveryStatus.ASSIGNING_COURIER, { matchedCourierId: null, courierId: null })
+      ).toEqual([EnumDeliveryEventType.CANCELED])
+      expect(adminEventsForStatus(EnumDeliveryStatus.ACCEPTED, { courierId: null })).toEqual([
+        EnumDeliveryEventType.CANCELED,
+      ])
     })
   })
 

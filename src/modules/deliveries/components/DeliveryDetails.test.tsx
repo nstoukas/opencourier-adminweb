@@ -781,9 +781,10 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
 
       render(<DeliveryDetails deliveryId="d100" />)
 
-      fireEvent.click(screen.getByText('Change status'))
-
+      // Row 254: with no rider, Dispatched is gone too and Cancel has its own button, so no menu is left at all.
+      expect(screen.queryByText('Change status')).toBeNull()
       expect(screen.queryByText(/^Accepted$/i)).toBeNull()
+      expect(screen.getByRole('button', { name: 'Cancel delivery' })).toBeInTheDocument()
     })
 
     it('never offers Rejected in Change status menu for an ASSIGNING_COURIER delivery, with or without a rider (spec 0056, AC-1)', () => {
@@ -799,7 +800,8 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
       const { rerender } = render(<DeliveryDetails deliveryId="d100" />)
 
       fireEvent.click(screen.getByText('Change status'))
-      expect(screen.getByText(/^Dispatched$/i)).toBeInTheDocument()
+      // Row 254: an open offer is not a rider holding it, so no Dispatched.
+      expect(screen.queryByText(/^Dispatched$/i)).toBeNull()
       expect(screen.getByText(/^Accepted$/i)).toBeInTheDocument()
       expect(screen.queryByText(/^Rejected$/i)).toBeNull()
       expect(screen.queryByText(EnumDeliveryEventType.REJECTED)).toBeNull()
@@ -815,8 +817,9 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
 
       rerender(<DeliveryDetails deliveryId="d100" />)
 
-      fireEvent.click(screen.getByText('Change status'))
-      expect(screen.getByText(/^Dispatched$/i)).toBeInTheDocument()
+      // Row 254: nothing left for the menu, so it is not shown.
+      expect(screen.queryByText('Change status')).toBeNull()
+      expect(screen.queryByText(/^Dispatched$/i)).toBeNull()
       expect(screen.queryByText(/^Accepted$/i)).toBeNull()
       expect(screen.queryByText(/^Rejected$/i)).toBeNull()
       expect(screen.queryByText(EnumDeliveryEventType.REJECTED)).toBeNull()
@@ -898,6 +901,106 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
       ).toBeNull()
 
       confirmSpy.mockRestore()
+    })
+
+    describe('Rider steps need a rider (row 254)', () => {
+      it('leaves Dispatched and Picked up out of the menu on a waiting delivery with an open offer and no rider holding it, in English and Greek', () => {
+        mockUseGetDeliveryQuery.mockReturnValue({
+          data: {
+            ...sampleEurDelivery,
+            status: EnumDeliveryStatus.ASSIGNING_COURIER,
+            matchedCourierId: 'courier-matched-77',
+            courierId: null,
+          },
+          isLoading: false,
+        })
+
+        const { unmount } = render(<DeliveryDetails deliveryId="d100" />)
+        fireEvent.click(screen.getByText('Change status'))
+        expect(screen.queryByText(/^Dispatched$/)).toBeNull()
+        expect(screen.queryByText(/^Picked up$/)).toBeNull()
+        expect(screen.getByText(/^Accepted$/)).toBeInTheDocument()
+        unmount()
+
+        render(
+          <I18nextProvider i18n={createI18n('el')}>
+            <DeliveryDetails deliveryId="d100" />
+          </I18nextProvider>
+        )
+        fireEvent.click(screen.getByText('Αλλαγή κατάστασης'))
+        expect(screen.queryByText('Ο διανομέας ξεκίνησε')).toBeNull()
+        expect(screen.queryByText('Παραλήφθηκε')).toBeNull()
+        expect(screen.getByText('Έγινε αποδοχή')).toBeInTheDocument()
+      })
+
+      it('shows no Change status menu on an accepted delivery whose courierId is empty, but keeps Cancel delivery', () => {
+        mockUseGetDeliveryQuery.mockReturnValue({
+          data: { ...sampleEurDelivery, status: EnumDeliveryStatus.ACCEPTED, matchedCourierId: null, courierId: '' },
+          isLoading: false,
+        })
+
+        render(<DeliveryDetails deliveryId="d100" />)
+
+        expect(screen.queryByText('Change status')).toBeNull()
+        expect(screen.queryByText(/^Dispatched$/)).toBeNull()
+        expect(screen.queryByText(/^Picked up$/)).toBeNull()
+        expect(screen.getByRole('button', { name: 'Cancel delivery' })).toBeInTheDocument()
+      })
+
+      it('offers Dispatched and Picked up once a rider holds the delivery', () => {
+        mockUseGetDeliveryQuery.mockReturnValue({
+          data: { ...sampleEurDelivery, status: EnumDeliveryStatus.ACCEPTED, courierId: 'c1' },
+          isLoading: false,
+        })
+
+        render(<DeliveryDetails deliveryId="d100" />)
+
+        fireEvent.click(screen.getByText('Change status'))
+        expect(screen.getByText(/^Dispatched$/)).toBeInTheDocument()
+        expect(screen.getByText(/^Picked up$/)).toBeInTheDocument()
+      })
+
+      it("words the server's ADMIN_STEP_NEEDS_RIDER refusal in English and Greek, not the raw message", async () => {
+        const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true)
+        mockSubmitDeliveryEvent.mockReturnValue({
+          unwrap: () =>
+            Promise.reject({
+              statusCode: 400,
+              code: 'ADMIN_STEP_NEEDS_RIDER',
+              message: 'Raw server sentence that must not override the translation',
+            }),
+        })
+
+        const { unmount } = render(
+          <>
+            <Toaster />
+            <DeliveryDetails deliveryId="d100" />
+          </>
+        )
+        fireEvent.click(screen.getByText('Change status'))
+        fireEvent.click(screen.getByText(/Picked up/i))
+        expect(
+          await screen.findByText('This step needs a rider on the delivery. Give it to a rider first.')
+        ).toBeInTheDocument()
+        expect(screen.queryByText('Raw server sentence that must not override the translation')).toBeNull()
+        unmount()
+
+        render(
+          <I18nextProvider i18n={createI18n('el')}>
+            <Toaster />
+            <DeliveryDetails deliveryId="d100" />
+          </I18nextProvider>
+        )
+        fireEvent.click(screen.getByText('Αλλαγή κατάστασης'))
+        fireEvent.click(screen.getByText('Παραλήφθηκε'))
+        expect(
+          await screen.findByText(
+            'Αυτό το βήμα χρειάζεται διανομέα στην παραγγελία. Δώστε την πρώτα σε έναν διανομέα.'
+          )
+        ).toBeInTheDocument()
+
+        confirmSpy.mockRestore()
+      })
     })
 
     it('never lists CANCELED in the Change status menu, even when CANCELED is allowed by state machine (spec 0015, AC-5)', () => {

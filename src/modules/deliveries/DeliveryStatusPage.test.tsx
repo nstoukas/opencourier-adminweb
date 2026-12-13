@@ -186,14 +186,15 @@ describe('DeliveryStatusPage (src/pages/deliveries/[deliveryId]/status.tsx)', ()
   })
 
   describe('Offered events and empty state handling (Clause 2)', () => {
-    it('offers state machine transitions for current status and filters out FAILED', () => {
+    it('offers state machine transitions for current status and filters out FAILED (cancel through its dialog, row 254)', () => {
       // In STATE_MACHINE: CREATED transitions are ACCEPTED, CANCELED, and FAILED.
-      // adminEventsForStatus must filter out FAILED.
+      // adminEventsForStatus must filter out FAILED; CANCELED is the Cancel delivery dialog's, not a menu option.
       render(<DeliveryStatusPage />)
 
       expect(screen.getByText('Change Status')).toBeInTheDocument()
-      expect(screen.getByText('Accepted')).toBeInTheDocument()
-      expect(screen.getByText('Canceled')).toBeInTheDocument()
+      expect(screen.getByRole('option', { name: 'Accepted' })).toBeInTheDocument()
+      expect(screen.queryByRole('option', { name: 'Canceled' })).toBeNull()
+      expect(screen.getByRole('button', { name: 'Cancel delivery' })).toBeInTheDocument()
       expect(screen.queryByText('Failed')).toBeNull()
       expect(screen.queryByText(EnumDeliveryEventType.ACCEPTED)).toBeNull()
       expect(screen.queryByText(EnumDeliveryEventType.CANCELED)).toBeNull()
@@ -213,7 +214,9 @@ describe('DeliveryStatusPage (src/pages/deliveries/[deliveryId]/status.tsx)', ()
       render(<DeliveryStatusPage />)
 
       expect(screen.getByText('Change Status')).toBeInTheDocument()
-      expect(screen.getByText('Canceled')).toBeInTheDocument()
+      // Row 254: cancel is the only step left, and it goes through its dialog.
+      expect(screen.queryByRole('option', { name: 'Canceled' })).toBeNull()
+      expect(screen.getByRole('button', { name: 'Cancel delivery' })).toBeInTheDocument()
       expect(screen.queryByText('Accepted')).toBeNull()
       expect(screen.queryByText('Failed')).toBeNull()
     })
@@ -294,9 +297,11 @@ describe('DeliveryStatusPage (src/pages/deliveries/[deliveryId]/status.tsx)', ()
 
       const { rerender } = render(<DeliveryStatusPage />)
 
-      expect(screen.getByText('Dispatched')).toBeInTheDocument()
-      expect(screen.getByText('Accepted')).toBeInTheDocument()
-      expect(screen.getByText('Canceled')).toBeInTheDocument()
+      // Row 254: an open offer is not a rider holding it, so no Dispatched; cancel is the dialog's.
+      expect(screen.queryByText('Dispatched')).toBeNull()
+      expect(screen.getByRole('option', { name: 'Accepted' })).toBeInTheDocument()
+      expect(screen.queryByRole('option', { name: 'Canceled' })).toBeNull()
+      expect(screen.getByRole('button', { name: 'Cancel delivery' })).toBeInTheDocument()
       expect(screen.queryByText('Rejected')).toBeNull()
       expect(screen.queryByText(EnumDeliveryEventType.REJECTED)).toBeNull()
 
@@ -313,8 +318,9 @@ describe('DeliveryStatusPage (src/pages/deliveries/[deliveryId]/status.tsx)', ()
 
       rerender(<DeliveryStatusPage />)
 
-      expect(screen.getByText('Dispatched')).toBeInTheDocument()
-      expect(screen.getByText('Canceled')).toBeInTheDocument()
+      expect(screen.queryByText('Dispatched')).toBeNull()
+      expect(screen.queryByRole('option', { name: 'Canceled' })).toBeNull()
+      expect(screen.getByRole('button', { name: 'Cancel delivery' })).toBeInTheDocument()
       expect(screen.queryByText('Accepted')).toBeNull()
       expect(screen.queryByText('Rejected')).toBeNull()
       expect(screen.queryByText(EnumDeliveryEventType.REJECTED)).toBeNull()
@@ -327,8 +333,8 @@ describe('DeliveryStatusPage (src/pages/deliveries/[deliveryId]/status.tsx)', ()
 
       render(<DeliveryStatusPage />)
 
-      // Select an event
-      fireEvent.click(screen.getByText('Canceled'))
+      // Select an event (row 254: Canceled is no longer in this menu, so Accepted)
+      fireEvent.click(screen.getByText('Accepted'))
 
       // Click submit
       const submitBtn = screen.getByRole('button', { name: 'Submit event' })
@@ -336,7 +342,7 @@ describe('DeliveryStatusPage (src/pages/deliveries/[deliveryId]/status.tsx)', ()
 
       await waitFor(() => {
         expect(confirmSpy).toHaveBeenCalledWith(
-          'Submit "Canceled" for this delivery? Its status is now Created.'
+          'Submit "Accepted" for this delivery? Its status is now Created.'
         )
       })
 
@@ -350,13 +356,18 @@ describe('DeliveryStatusPage (src/pages/deliveries/[deliveryId]/status.tsx)', ()
     it('submits non-ACCEPTED event with deliveryId from router param and courierId undefined', async () => {
       const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true)
       mockSubmitDeliveryEvent.mockReturnValue({
-        unwrap: () => Promise.resolve({ id: 'del-123', status: EnumDeliveryStatus.CANCELED }),
+        unwrap: () => Promise.resolve({ id: 'del-123', status: EnumDeliveryStatus.DISPATCHED }),
+      })
+      // Row 254: Canceled left this menu, so the non-ACCEPTED event is Dispatched, on a delivery a rider holds.
+      mockUseGetDeliveryQuery.mockReturnValue({
+        data: { ...sampleDelivery, status: EnumDeliveryStatus.ACCEPTED },
+        isLoading: false,
       })
 
       render(<DeliveryStatusPage />)
 
-      // Select CANCELED event
-      fireEvent.click(screen.getByText('Canceled'))
+      // Select DISPATCHED event
+      fireEvent.click(screen.getByText('Dispatched'))
 
       // Submit
       fireEvent.click(screen.getByRole('button', { name: 'Submit event' }))
@@ -364,7 +375,7 @@ describe('DeliveryStatusPage (src/pages/deliveries/[deliveryId]/status.tsx)', ()
       await waitFor(() => {
         expect(mockSubmitDeliveryEvent).toHaveBeenCalledWith({
           deliveryId: 'del-123',
-          eventType: EnumDeliveryEventType.CANCELED,
+          eventType: EnumDeliveryEventType.DISPATCHED,
           courierId: undefined,
         })
       })
@@ -372,7 +383,7 @@ describe('DeliveryStatusPage (src/pages/deliveries/[deliveryId]/status.tsx)', ()
       // Shows success toast with server returned status
       expect(mockToast).toHaveBeenCalledWith({
         title: 'Event submitted',
-        description: 'Status is now Canceled.',
+        description: 'Status is now Dispatched.',
       })
 
       confirmSpy.mockRestore()
@@ -449,21 +460,21 @@ describe('DeliveryStatusPage (src/pages/deliveries/[deliveryId]/status.tsx)', ()
 
       render(<DeliveryStatusPage />)
 
-      // Select CANCELED event
-      fireEvent.click(screen.getByText('Canceled'))
+      // Select ACCEPTED event (row 254: Canceled is no longer in this menu)
+      fireEvent.click(screen.getByText('Accepted'))
       fireEvent.click(screen.getByRole('button', { name: 'Submit event' }))
 
       await waitFor(() => {
         expect(mockSubmitDeliveryEvent).toHaveBeenCalledWith({
           deliveryId: 'del-123',
-          eventType: EnumDeliveryEventType.CANCELED,
-          courierId: undefined,
+          eventType: EnumDeliveryEventType.ACCEPTED,
+          courierId: 'courier-matched-42',
         })
       })
 
       expect(mockToast).toHaveBeenCalledWith({
         title: 'Nothing changed',
-        description: 'The server did not apply "Canceled". Status is still Created.',
+        description: 'The server did not apply "Accepted". Status is still Created.',
       })
 
       confirmSpy.mockRestore()
@@ -480,9 +491,9 @@ describe('DeliveryStatusPage (src/pages/deliveries/[deliveryId]/status.tsx)', ()
       const combobox = screen.getByRole('combobox')
       expect(combobox).toHaveTextContent('Select delivery event')
 
-      // Select an event
-      fireEvent.click(screen.getByText('Canceled'))
-      expect(combobox).toHaveTextContent('Canceled')
+      // Select an event (row 254: Accepted, as Canceled left this menu)
+      fireEvent.click(screen.getByText('Accepted'))
+      expect(combobox).toHaveTextContent('Accepted')
 
       // Submit
       fireEvent.click(screen.getByRole('button', { name: 'Submit event' }))
@@ -505,7 +516,7 @@ describe('DeliveryStatusPage (src/pages/deliveries/[deliveryId]/status.tsx)', ()
 
       render(<DeliveryStatusPage />)
 
-      fireEvent.click(screen.getByText('Canceled'))
+      fireEvent.click(screen.getByText('Accepted'))
       fireEvent.click(screen.getByRole('button', { name: 'Submit event' }))
 
       await waitFor(() => {
@@ -528,7 +539,7 @@ describe('DeliveryStatusPage (src/pages/deliveries/[deliveryId]/status.tsx)', ()
 
       render(<DeliveryStatusPage />)
 
-      fireEvent.click(screen.getByText('Canceled'))
+      fireEvent.click(screen.getByText('Accepted'))
       fireEvent.click(screen.getByRole('button', { name: 'Submit event' }))
 
       await waitFor(() => {
@@ -556,7 +567,7 @@ describe('DeliveryStatusPage (src/pages/deliveries/[deliveryId]/status.tsx)', ()
       // 1. English reader
       const { unmount } = render(<DeliveryStatusPage />)
 
-      fireEvent.click(screen.getByText('Canceled'))
+      fireEvent.click(screen.getByText('Accepted'))
       fireEvent.click(screen.getByRole('button', { name: 'Submit event' }))
 
       await waitFor(() => {
@@ -577,7 +588,7 @@ describe('DeliveryStatusPage (src/pages/deliveries/[deliveryId]/status.tsx)', ()
         </I18nextProvider>
       )
 
-      fireEvent.click(screen.getByText('Ακυρώθηκε'))
+      fireEvent.click(screen.getByText('Έγινε αποδοχή'))
       fireEvent.click(screen.getByRole('button', { name: 'Καταχώριση συμβάντος' }))
 
       await waitFor(() => {
@@ -585,6 +596,207 @@ describe('DeliveryStatusPage (src/pages/deliveries/[deliveryId]/status.tsx)', ()
           title: 'Η καταχώριση απέτυχε',
           description:
             'Η απόρριψη είναι απάντηση του διανομέα. Για να μετακινήσετε την πρόταση, δώστε τη σε άλλον διανομέα.',
+          variant: 'destructive',
+        })
+      })
+
+      confirmSpy.mockRestore()
+    })
+  })
+
+  // Row 254: no step that needs a rider is offered without one, and a cancel goes only through its dialog.
+  describe('Only steps that can happen (row 254)', () => {
+    const renderGreek = () =>
+      render(
+        <I18nextProvider i18n={createI18n('el')}>
+          <DeliveryStatusPage />
+        </I18nextProvider>
+      )
+
+    it('offers neither Dispatched nor Picked up on a waiting delivery with an open offer and no rider holding it', () => {
+      mockUseGetDeliveryQuery.mockReturnValue({
+        data: {
+          ...sampleDelivery,
+          status: EnumDeliveryStatus.ASSIGNING_COURIER,
+          matchedCourierId: 'courier-offered-1',
+          courierId: null,
+        },
+        isLoading: false,
+      })
+
+      render(<DeliveryStatusPage />)
+
+      expect(screen.queryByRole('option', { name: 'Dispatched' })).toBeNull()
+      expect(screen.queryByRole('option', { name: 'Picked up' })).toBeNull()
+      expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Accepted'])
+    })
+
+    it('offers neither Dispatched nor Picked up in Greek on an accepted delivery whose courierId is empty', () => {
+      mockUseGetDeliveryQuery.mockReturnValue({
+        data: { ...sampleDelivery, status: EnumDeliveryStatus.ACCEPTED, matchedCourierId: null, courierId: '' },
+        isLoading: false,
+      })
+
+      renderGreek()
+
+      expect(screen.queryByText('Ο διανομέας ξεκίνησε')).toBeNull()
+      expect(screen.queryByText('Παραλήφθηκε')).toBeNull()
+      expect(screen.queryByRole('option')).toBeNull()
+    })
+
+    it('still offers Dispatched and Picked up once a rider holds the delivery', () => {
+      mockUseGetDeliveryQuery.mockReturnValue({
+        data: { ...sampleDelivery, status: EnumDeliveryStatus.ACCEPTED, courierId: 'courier-assigned-99' },
+        isLoading: false,
+      })
+
+      render(<DeliveryStatusPage />)
+
+      expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Dispatched', 'Picked up'])
+    })
+
+    it('never lists Canceled in the menu for any status, and shows the Cancel delivery button exactly where a cancel is possible', () => {
+      // Every status the state machine can cancel from: all before drop off.
+      const cancellable = [
+        EnumDeliveryStatus.CREATED,
+        EnumDeliveryStatus.ASSIGNING_COURIER,
+        EnumDeliveryStatus.ACCEPTED,
+        EnumDeliveryStatus.DISPATCHED,
+        EnumDeliveryStatus.COURIER_ARRIVED_AT_PICKUP_LOCATION,
+        EnumDeliveryStatus.PICKED_UP,
+        EnumDeliveryStatus.ON_THE_WAY,
+        EnumDeliveryStatus.COURIER_ARRIVED_AT_DROPOFF_LOCATION,
+      ]
+      for (const status of Object.values(EnumDeliveryStatus)) {
+        mockUseGetDeliveryQuery.mockReturnValue({
+          data: { ...sampleDelivery, status },
+          isLoading: false,
+        })
+        const { unmount } = render(<DeliveryStatusPage />)
+        expect(screen.queryByRole('option', { name: 'Canceled' })).toBeNull()
+        const button = screen.queryByRole('button', { name: 'Cancel delivery' })
+        expect({ status, cancelButton: button !== null }).toEqual({ status, cancelButton: cancellable.includes(status) })
+        unmount()
+      }
+    })
+
+    it('says "To cancel, say who asked for it:" beside the Cancel delivery button, in English and Greek', () => {
+      mockUseGetDeliveryQuery.mockReturnValue({
+        data: { ...sampleDelivery, status: EnumDeliveryStatus.ASSIGNING_COURIER, matchedCourierId: null, courierId: null },
+        isLoading: false,
+      })
+
+      const { unmount } = render(<DeliveryStatusPage />)
+      expect(screen.getByText('To cancel, say who asked for it:')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Cancel delivery' })).toBeInTheDocument()
+      unmount()
+
+      renderGreek()
+      expect(screen.getByText('Για ακύρωση, πείτε ποιος τη ζήτησε:')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Ακύρωση παραγγελίας' })).toBeInTheDocument()
+      expect(screen.queryByRole('option', { name: 'Ακυρώθηκε' })).toBeNull()
+    })
+
+    it('on a waiting delivery where cancel is the only step, shows no menu, no submit and no "no change possible" line', () => {
+      mockUseGetDeliveryQuery.mockReturnValue({
+        data: { ...sampleDelivery, status: EnumDeliveryStatus.ASSIGNING_COURIER, matchedCourierId: null, courierId: null },
+        isLoading: false,
+      })
+
+      const { unmount } = render(<DeliveryStatusPage />)
+      expect(screen.queryByRole('combobox')).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Submit event' })).toBeNull()
+      expect(screen.queryByText(/No status change is possible/)).toBeNull()
+      expect(screen.getByRole('button', { name: 'Cancel delivery' })).toBeInTheDocument()
+      unmount()
+
+      renderGreek()
+      expect(screen.queryByText(/Καμία αλλαγή κατάστασης/)).toBeNull()
+      expect(screen.getByRole('button', { name: 'Ακύρωση παραγγελίας' })).toBeInTheDocument()
+    })
+
+    it('on a delivered order shows the "no change possible" line and no cancel, in English and Greek', () => {
+      mockUseGetDeliveryQuery.mockReturnValue({
+        data: { ...sampleDelivery, status: EnumDeliveryStatus.DROPPED_OFF },
+        isLoading: false,
+      })
+
+      const { unmount } = render(<DeliveryStatusPage />)
+      expect(screen.getByText('No status change is possible from Dropped Off.')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Cancel delivery' })).toBeNull()
+      expect(screen.queryByText('To cancel, say who asked for it:')).toBeNull()
+      unmount()
+
+      renderGreek()
+      expect(screen.getByText(/^Καμία αλλαγή κατάστασης δεν είναι δυνατή από/)).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Ακύρωση παραγγελίας' })).toBeNull()
+      expect(screen.queryByText('Για ακύρωση, πείτε ποιος τη ζήτησε:')).toBeNull()
+    })
+
+    it('a cancel from this page goes through the dialog and always says who asked', async () => {
+      mockSubmitDeliveryEvent.mockReturnValue({
+        unwrap: () => Promise.resolve({ id: 'del-123', status: EnumDeliveryStatus.CANCELED }),
+      })
+      mockUseGetDeliveryQuery.mockReturnValue({
+        data: { ...sampleDelivery, status: EnumDeliveryStatus.ASSIGNING_COURIER, matchedCourierId: null, courierId: null },
+        isLoading: false,
+      })
+
+      render(<DeliveryStatusPage />)
+
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel delivery' }))
+      expect(screen.getByText('Who asked for the cancellation?')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('radio', { name: 'The restaurant' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel delivery' }))
+
+      await waitFor(() => {
+        expect(mockSubmitDeliveryEvent).toHaveBeenCalledWith({
+          deliveryId: 'del-123',
+          eventType: EnumDeliveryEventType.CANCELED,
+          cancelledBy: 'RESTAURANT',
+        })
+      })
+      expect(mockSubmitDeliveryEvent).toHaveBeenCalledTimes(1)
+    })
+
+    it('words the server\'s ADMIN_STEP_NEEDS_RIDER refusal in English and Greek, not the raw message', async () => {
+      const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true)
+      mockSubmitDeliveryEvent.mockReturnValue({
+        unwrap: () =>
+          Promise.reject({
+            statusCode: 400,
+            code: 'ADMIN_STEP_NEEDS_RIDER',
+            message: 'Raw server sentence that must not override the translation',
+          }),
+      })
+      // The page loaded with a rider; the rider handed it back before the admin's step reached the server.
+      mockUseGetDeliveryQuery.mockReturnValue({
+        data: { ...sampleDelivery, status: EnumDeliveryStatus.ACCEPTED, courierId: 'courier-assigned-99' },
+        isLoading: false,
+      })
+
+      const { unmount } = render(<DeliveryStatusPage />)
+      fireEvent.click(screen.getByText('Dispatched'))
+      fireEvent.click(screen.getByRole('button', { name: 'Submit event' }))
+
+      await waitFor(() => {
+        expect(mockToast).toHaveBeenCalledWith({
+          title: 'Submit failed',
+          description: 'This step needs a rider on the delivery. Give it to a rider first.',
+          variant: 'destructive',
+        })
+      })
+      unmount()
+      mockToast.mockClear()
+
+      renderGreek()
+      fireEvent.click(screen.getByText('Ο διανομέας ξεκίνησε'))
+      fireEvent.click(screen.getByRole('button', { name: 'Καταχώριση συμβάντος' }))
+
+      await waitFor(() => {
+        expect(mockToast).toHaveBeenCalledWith({
+          title: 'Η καταχώριση απέτυχε',
+          description: 'Αυτό το βήμα χρειάζεται διανομέα στην παραγγελία. Δώστε την πρώτα σε έναν διανομέα.',
           variant: 'destructive',
         })
       })
