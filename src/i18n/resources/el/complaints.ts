@@ -48,12 +48,7 @@ export const complaints: Translations['complaints'] = {
     CUSTOMER: 'Πελάτη',
   },
   aboutOption: 'Αφορά: {{label}}',
-  findingFilter: {
-    ALL: 'Οποιοδήποτε',
-    NO_FAULT: 'Χωρίς υπαιτιότητα',
-    UPHELD: 'Βάσιμη',
-    UNCLEAR: 'Αδιευκρίνιστη',
-  },
+  findingAny: 'Οποιοδήποτε',
   findingOption: 'Εύρημα: {{label}}',
   findingOnlyDecided: 'Εύρημα έχουν μόνο τα αποφασισμένα παράπονα.',
   aboutRider: 'Ένας διανομέας',

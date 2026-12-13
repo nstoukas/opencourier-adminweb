@@ -56,12 +56,11 @@ export const COMPLAINT_ABOUT_FILTERS: { value: ComplaintAbout | 'ALL'; labelKey:
 ]
 
 // Spec 0075, AC-6: the list's finding filter. "Any" sends no filter; any other choice also sets the status
-// filter to Decided and holds it there. Never beside a rider filter (value 5).
+// filter to Decided and holds it there. Never beside a rider filter (value 5). Built from
+// COMPLAINT_FINDINGS (which the backend list check compares with the backend), with the same words.
 export const COMPLAINT_FINDING_FILTERS: { value: ComplaintFinding | 'ALL'; labelKey: string }[] = [
-  { value: 'ALL', labelKey: 'complaints.findingFilter.ALL' },
-  { value: 'NO_FAULT', labelKey: 'complaints.findingFilter.NO_FAULT' },
-  { value: 'UPHELD', labelKey: 'complaints.findingFilter.UPHELD' },
-  { value: 'UNCLEAR', labelKey: 'complaints.findingFilter.UNCLEAR' },
+  { value: 'ALL', labelKey: 'complaints.findingAny' },
+  ...COMPLAINT_FINDINGS.map((value) => ({ value, labelKey: `complaints.finding.${value}` })),
 ]
 
 // Who the complaint is about, as one line: the rider's name, else the party.

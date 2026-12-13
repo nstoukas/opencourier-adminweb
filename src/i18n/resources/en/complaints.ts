@@ -50,13 +50,8 @@ export const complaints = {
     CUSTOMER: 'A customer',
   },
   aboutOption: 'About: {{label}}',
-  // The list's finding filter ("Any finding" sends no filter; any other choice holds the status at Decided).
-  findingFilter: {
-    ALL: 'Any',
-    NO_FAULT: 'No fault',
-    UPHELD: 'Upheld',
-    UNCLEAR: 'Unclear',
-  },
+  // The list's finding filter: "Any" sends no filter; a finding (worded as above) holds the status at Decided.
+  findingAny: 'Any',
   findingOption: 'Finding: {{label}}',
   findingOnlyDecided: 'Only decided complaints have a finding.',
   // Who the complaint is about, as one line.
