@@ -102,21 +102,25 @@ function usableCurrency(code: string | null | undefined): string | null {
  * Money stored as cents: 338 with 'EUR' reads "3,38 €" (Greek) or "€3.38". Without a usable currency
  * code the number is shown with no symbol ("3,38"), never a guessed one. Missing reads "—".
  */
+// `maxFractionDigits` (row 252): more digits than the usual 2, for an amount that holds a fraction of a cent (the per
+// km rate, 87.5 cents reads "0,875 €"). Left out, an amount reads with 2 as before.
 export function formatMoney(
   cents: number | null | undefined,
   currency: string | null | undefined,
   language: Language = DEFAULT_LANGUAGE,
+  maxFractionDigits = 2,
 ): string {
   if (cents == null || !Number.isFinite(cents)) return '—'
   const code = usableCurrency(currency)
+  const digits = Math.max(2, maxFractionDigits)
   const options: Intl.NumberFormatOptions = code
-    ? { style: 'currency', currency: code }
-    : { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+    ? { style: 'currency', currency: code, maximumFractionDigits: digits }
+    : { minimumFractionDigits: 2, maximumFractionDigits: digits }
   try {
     return new Intl.NumberFormat(LOCALES[language], options).format(cents / 100)
   } catch {
     // An unknown three letter code makes Intl throw a RangeError: show the plain number instead.
-    return new Intl.NumberFormat(LOCALES[language], { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(
+    return new Intl.NumberFormat(LOCALES[language], { minimumFractionDigits: 2, maximumFractionDigits: digits }).format(
       cents / 100,
     )
   }

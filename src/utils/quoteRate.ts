@@ -32,8 +32,18 @@ export function describeQuoteRate(
   if (rate === 0) {
     return t('settings.quoteRate.zero')
   }
-  const money = formatMoney(rate, currencyCode, language)
+  // Row 252 (decision run9.19): the rate in full, never rounded, since the line is how the representative checks what is
+  // stored: 87.5 cents reads "0,875 €". Two euro digits, plus one for each decimal the cents carry (at most 20, Intl's limit).
+  const money = formatMoney(rate, currencyCode, language, Math.min(20, 2 + centsDecimals(rate)))
   return t(distanceUnit === 'MILES' ? 'settings.quoteRate.amountPerMile' : 'settings.quoteRate.amountPerKilometre', {
     money,
   })
+}
+
+// How many decimals a number of cents carries: 87.5 has 1, 150 has 0. Read from the number's shortest text, so 87.5 is
+// never taken for 87.4999… A very small or very large value written with an exponent ("1e-7") counts as none.
+function centsDecimals(cents: number): number {
+  const text = String(cents)
+  if (text.includes('e')) return 0
+  return text.split('.')[1]?.length ?? 0
 }
