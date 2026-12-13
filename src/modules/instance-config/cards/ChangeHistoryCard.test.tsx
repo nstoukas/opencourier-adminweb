@@ -257,11 +257,16 @@ describe('ChangeHistoryCard, row 259 (spec 0074)', () => {
     )
   }
 
-  // The texts of the last row's cells: When, Setting, Before, After, Saved by.
-  function lastRowTexts(): Array<string | null> {
+  // The last row's cells: When, Setting, Before, After, Saved by.
+  function lastRowCells(): HTMLElement[] {
     const last = screen.getAllByRole('row').pop()
     if (!last) throw new Error('the table has no row')
-    return within(last).getAllByRole('cell').map((cell) => cell.textContent)
+    return within(last).getAllByRole('cell')
+  }
+
+  // The texts of the last row's cells: When, Setting, Before, After, Saved by.
+  function lastRowTexts(): Array<string | null> {
+    return lastRowCells().map((cell) => cell.textContent)
   }
 
   // The "Saved by" cell of the only row, read by its column (the fifth).
@@ -276,6 +281,12 @@ describe('ChangeHistoryCard, row 259 (spec 0074)', () => {
   describe('point 5: savedByText', () => {
     it("an admin's save shows the admin's login, in both languages", () => {
       const change = { changedBy: 'admin@opencourier.gr', reason: null }
+      expect(savedByText(en.t, change)).toBe('admin@opencourier.gr')
+      expect(savedByText(el.t, change)).toBe('admin@opencourier.gr')
+    })
+
+    it("when a row has both changedBy and a reason, the admin's login wins in both languages", () => {
+      const change = { changedBy: 'admin@opencourier.gr', reason: REASON }
       expect(savedByText(en.t, change)).toBe('admin@opencourier.gr')
       expect(savedByText(el.t, change)).toBe('admin@opencourier.gr')
     })
@@ -330,12 +341,22 @@ describe('ChangeHistoryCard, row 259 (spec 0074)', () => {
       renderRows([adminRow], el)
       expect(savedByCell()).toBe('rep@opencourier.gr')
     })
+
+    it('wraps a 200-character reason in the Saved by cell with max-w-xs and break-words', () => {
+      // SettingChange.reason is up to VarChar(200); an unbroken 200-char token must wrap like Before and After.
+      const longReason = 'R'.repeat(200)
+      renderRows([{ ...appRow, reason: longReason }])
+      const cell = lastRowCells()[4]
+      expect(cell).toHaveTextContent(`The app: ${longReason}`)
+      expect(cell).toHaveClass('max-w-xs', 'break-words')
+    })
   })
 
   describe('point 6: an old row that stored SURGE prints it raw', () => {
     it('describeSettingValue keeps "SURGE" as stored, in both languages', () => {
-      expect(rawDescribeSettingValue(en.t, 'SURGE')).toBe('SURGE')
-      expect(rawDescribeSettingValue(el.t, 'SURGE')).toBe('SURGE')
+      // Pass the setting key so optionLabel actually checks the enum translations instead of returning raw text unconditionally.
+      expect(rawDescribeSettingValue(en.t, 'SURGE', 'quoteCalculationType')).toBe('SURGE')
+      expect(rawDescribeSettingValue(el.t, 'SURGE', 'quoteCalculationType')).toBe('SURGE')
     })
 
     it('the card shows Before "SURGE" and After "BY_DISTANCE" as stored', () => {

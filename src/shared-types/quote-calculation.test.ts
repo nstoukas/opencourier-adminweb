@@ -91,6 +91,12 @@ function withoutComments(text: string): string {
   return text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1')
 }
 
+// Returns every dynamic-pricing pattern matched in source code after stripping comments.
+function findSurgeHits(source: string): RegExp[] {
+  const code = withoutComments(source)
+  return SURGE_WORDS.filter((word) => word.test(code))
+}
+
 // Every key and string value in a resource tree, with its dotted path.
 function entries(tree: unknown, prefix = ''): Array<[string, string]> {
   if (typeof tree === 'string') return [[prefix, tree]]
@@ -113,11 +119,29 @@ describe('Row 259, binding value 5: no surge setting, label or control remains o
     expect(entries(el).length).toBeGreaterThan(500)
   })
 
+  it('catches planted SURGE / dynamic pricing tokens in code and ignores them in comments', () => {
+    // Planted code snippets: each forbidden token must produce at least one hit.
+    expect(findSurgeHits("export const mode = 'SURGE'").length).toBeGreaterThan(0)
+    expect(findSurgeHits("export const label = 'Surge pricing'").length).toBeGreaterThan(0)
+    expect(findSurgeHits("export const note = 'dynamic pricing'").length).toBeGreaterThan(0)
+    expect(findSurgeHits("export const elLabel = 'Δυναμική τιμολόγηση'").length).toBeGreaterThan(0)
+
+    // The same tokens inside line, block, or JSX comments must be ignored.
+    expect(
+      findSurgeHits("// SURGE, 'Surge pricing', 'dynamic pricing', 'Δυναμική τιμολόγηση'\nexport const mode = 'BY_DISTANCE'")
+    ).toEqual([])
+    expect(
+      findSurgeHits("/* SURGE, 'Surge pricing', 'dynamic pricing', 'Δυναμική τιμολόγηση' */\nexport const mode = 'BY_DISTANCE'")
+    ).toEqual([])
+    expect(
+      findSurgeHits("export const view = () => <div>{/* SURGE, Surge pricing, dynamic pricing, Δυναμική τιμολόγηση */}By distance</div>")
+    ).toEqual([])
+  })
+
   it('no adminweb source file names surge or dynamic pricing outside a comment', () => {
-    const hits = sourceFiles(SRC).flatMap((file) => {
-      const code = withoutComments(fs.readFileSync(file, 'utf8'))
-      return SURGE_WORDS.filter((word) => word.test(code)).map((word) => `${path.relative(SRC, file)} ${word}`)
-    })
+    const hits = sourceFiles(SRC).flatMap((file) =>
+      findSurgeHits(fs.readFileSync(file, 'utf8')).map((word) => `${path.relative(SRC, file)} ${word}`)
+    )
     expect(hits).toEqual([])
   })
 
