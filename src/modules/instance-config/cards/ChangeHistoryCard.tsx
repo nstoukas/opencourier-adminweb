@@ -113,7 +113,7 @@ export function ChangeHistoryCard() {
                   <TableCell>{settingLabel(t, i18n.language, change)}</TableCell>
                   <TableCell className="max-w-xs break-words">{describeSettingValue(t, change.oldValue, change.key)}</TableCell>
                   <TableCell className="max-w-xs break-words">{describeSettingValue(t, change.newValue, change.key)}</TableCell>
-                  <TableCell>{savedByText(t, change)}</TableCell>
+                  <TableCell className="max-w-xs break-words">{savedByText(t, change)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
