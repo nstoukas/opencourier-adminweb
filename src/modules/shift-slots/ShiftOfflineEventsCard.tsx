@@ -6,6 +6,7 @@ import { useFollowUpShiftOfflineEventMutation, useGetShiftOfflineEventsQuery } f
 import { usePageVisible } from '@/hooks/usePageVisible'
 import { useFormat } from '@/i18n/useFormat'
 import { describeOfflineShift } from './shiftSlotDisplay'
+import { adminLabel } from '@/utils/adminLabel'
 
 // Spec 0049 (AC-6, cross check 3): who went Offline during a booked shift, so a representative can check in
 // with them in person. Newest first by the Offline time, open and followed up together; a followed up one
@@ -75,9 +76,11 @@ export function ShiftOfflineEventsCard() {
                 </div>
                 {event.followedUpAt ? (
                   <p className="text-sm text-muted-foreground">
-                    {/* Row 268: the admin's display name first, else the login email. */}
+                    {/* Row 268: "Name (login email)" when the admin set a name, else the login email alone. */}
                     {event.followedUpByName || event.followedUpByEmail
-                      ? t('shiftSlots.offline.followedUpBy', { email: event.followedUpByName || event.followedUpByEmail })
+                      ? t('shiftSlots.offline.followedUpBy', {
+                          who: adminLabel(event.followedUpByName, event.followedUpByEmail),
+                        })
                       : t('shiftSlots.offline.followedUp')}
                   </p>
                 ) : (

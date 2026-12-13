@@ -117,7 +117,7 @@ export const couriers = {
       empty: 'empty',
     },
     byRider: 'by the rider',
-    byEmail: 'by {{email}}',
+    byWho: 'by {{who}}',
     byAdmin: 'by an admin',
     toastDeactivated: "{{name}}'s account is deactivated.",
     toastReactivated: "{{name}}'s account is active again.",
@@ -151,6 +151,6 @@ export const couriers = {
     downloading: 'Downloading…',
     downloadedBy: 'Downloaded by admins',
     noneYet: 'None yet.',
-    by: 'by {{email}}',
+    by: 'by {{who}}',
   },
 }

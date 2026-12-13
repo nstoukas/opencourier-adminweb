@@ -30,6 +30,7 @@ import {
 import { useFormat } from '@/i18n/useFormat'
 import { useServerText } from '@/i18n/useServerText'
 import { compactEmergencyPhone, isValidEmail, isValidRiderPhone, phoneWithoutSpaces } from './courierAccountRules'
+import { adminLabel } from '@/utils/adminLabel'
 
 // Spec 0051 (row 108, AC-6): a rider's account. The login email and the emergency contact, Deactivate or
 // Reactivate, an edit of every detail, and the record of every account action, newest first. A person
@@ -86,9 +87,9 @@ export function accountChangeText(change: CourierAccountChangeAdminDto, t: TFunc
 
 function actorText(change: CourierAccountChangeAdminDto, t: TFunction): string {
   if (change.actorIsRider) return t('couriers.account.byRider')
-  // Row 268: the admin's display name first, else the login email.
-  const who = change.actorName || change.actorEmail
-  return who ? t('couriers.account.byEmail', { email: who }) : t('couriers.account.byAdmin')
+  // Row 268: "Name (login email)" when the admin set a name, else the login email alone.
+  const who = adminLabel(change.actorName, change.actorEmail)
+  return who ? t('couriers.account.byWho', { who }) : t('couriers.account.byAdmin')
 }
 
 type Props = { courier: CourierAdminDto; name: string }

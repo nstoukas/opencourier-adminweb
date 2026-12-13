@@ -6,6 +6,7 @@ import useAppSelector from '@/hooks/useAppSelector'
 import { useDispatch } from 'react-redux'
 import { useTranslation } from 'react-i18next'
 import { useFormat } from '@/i18n/useFormat'
+import { adminLabel } from '@/utils/adminLabel'
 
 // Spec 0050 (AC-9, cross check 14): a rider's monthly statements, the same file the rider downloads. Every
 // download is recorded on the server and shown to the rider in "Changes by the co-op"; the list below is the
@@ -117,11 +118,11 @@ export function CourierStatementsCard({ courierId }: { courierId: string }) {
                 <li key={row.id}>
                   <span className="text-muted-foreground">{f.dateTime(row.createdAt)}</span>
                   {` · ${row.month} ${row.format.toUpperCase()}`}
-                  {/* Row 268: the admin's display name first, else the login email. */}
+                  {/* Row 268: "Name (login email)" when the admin set a name, else the login email alone. */}
                   {row.adminName || row.adminEmail ? (
                     <span className="text-muted-foreground">
                       {' '}
-                      {t('couriers.statements.by', { email: row.adminName || row.adminEmail })}
+                      {t('couriers.statements.by', { who: adminLabel(row.adminName, row.adminEmail) })}
                     </span>
                   ) : null}
                 </li>

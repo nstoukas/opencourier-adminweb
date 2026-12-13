@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { useServerText } from '@/i18n/useServerText'
 import { useFormat } from '@/i18n/useFormat'
 import { shortId } from '@/utils/shortId'
+import { adminLabel } from '@/utils/adminLabel'
 
 // The two kinds of report, in the order the Add form offers them. Their words are
 // `productReports.kind.<KIND>` and the senders' `productReports.source.<SOURCE>` (src/i18n/resources).
@@ -52,8 +53,8 @@ export function ProductReportRow({ report }: { report: ProductReportAdminDto }) 
         <span className="text-muted-foreground">{t('productReports.row.from')}</span>
         <span className="font-medium">
           {t(`productReports.source.${report.source}`, { defaultValue: report.source })}
-          {/* Row 268: a reporting admin's display name first, else the login email. */}
-          {report.reporterName || report.reporterEmail ? ` · ${report.reporterName || report.reporterEmail}` : ''}
+          {/* Row 268: "Name (login email)" when a reporting admin set a name, else the login email alone. */}
+          {report.reporterName || report.reporterEmail ? ` · ${adminLabel(report.reporterName, report.reporterEmail)}` : ''}
         </span>
       </div>
       {report.note ? <p className="text-xs whitespace-pre-wrap break-words">{report.note}</p> : null}

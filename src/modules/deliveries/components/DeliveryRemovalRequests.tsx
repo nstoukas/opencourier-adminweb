@@ -9,6 +9,7 @@ import { enumLabel } from '@/i18n/enumLabel'
 import { useFormat, type Formats } from '@/i18n/useFormat'
 import type { RemovalRequestAdminDto } from '@/backend-admin-sdk'
 import { removalLabelText } from '../utils/removalLabel'
+import { adminLabel } from '@/utils/adminLabel'
 
 // Who answered, and when. Only an admin's answer has one: a withdrawn or closed request was decided by nobody.
 // Takes `t` and the formats so the sentence and its time are in the reader's language.
@@ -16,11 +17,9 @@ function decisionWords(request: RemovalRequestAdminDto, t: TFunction, f: Formats
   const answered =
     request.status === EnumRemovalRequestStatus.APPROVED || request.status === EnumRemovalRequestStatus.DECLINED
   if (!answered || !request.decidedAt) return null
-  // Row 268: the admin's display name first, else their login.
+  // Row 268: "Name (login)" when the admin set a name, else their login alone.
   const who =
-    request.decidedBy?.displayName ||
-    request.decidedBy?.username ||
-    request.decidedBy?.email ||
+    adminLabel(request.decidedBy?.displayName, request.decidedBy?.username || request.decidedBy?.email) ||
     t('deliveries.removal.anAdmin')
   const key =
     request.status === EnumRemovalRequestStatus.APPROVED ? 'deliveries.removal.approvedBy' : 'deliveries.removal.declinedBy'

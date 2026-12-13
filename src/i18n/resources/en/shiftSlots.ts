@@ -68,7 +68,7 @@ export const shiftSlots = {
     shift: '{{day}}, {{start}} to {{end}}',
     unknownTime: 'an unknown time',
     followedUp: 'Followed up',
-    followedUpBy: 'Followed up by {{email}}',
+    followedUpBy: 'Followed up by {{who}}',
     markLabel: 'Mark followed up: {{name}}, Offline at {{time}}',
     // Why the rider went Offline (the backend's EnumCourierStatusChangeCause; NONE when not recorded).
     cause: {

@@ -117,7 +117,7 @@ export const couriers: Translations['couriers'] = {
       empty: 'κενό',
     },
     byRider: 'από τον διανομέα',
-    byEmail: 'από {{email}}',
+    byWho: 'από {{who}}',
     byAdmin: 'από διαχειριστή',
     toastDeactivated: '{{name}}: ο λογαριασμός απενεργοποιήθηκε.',
     toastReactivated: '{{name}}: ο λογαριασμός είναι ξανά ενεργός.',
@@ -152,6 +152,6 @@ export const couriers: Translations['couriers'] = {
     downloading: 'Λήψη…',
     downloadedBy: 'Λήψεις από διαχειριστές',
     noneYet: 'Καμία ακόμη.',
-    by: 'από {{email}}',
+    by: 'από {{who}}',
   },
 }

@@ -27,6 +27,7 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { useServerText } from '@/i18n/useServerText'
 import { useFormat, type Formats } from '@/i18n/useFormat'
+import { adminLabel } from '@/utils/adminLabel'
 
 const REASON_MAX = 200
 // The history is read again as the card's own state is, while the tab is visible.
@@ -160,8 +161,8 @@ export function PartnerAvailabilityCard({ partner }: { partner: PartnerAdminDto 
                     {'('}
                     {/* The role code as words; a role this copy does not know is shown as its code. */}
                     {t(`partners.availability.actorRole.${change.actorRole}`, { defaultValue: change.actorRole })}
-                    {/* Row 268: an admin's display name first, else the login email. */}
-                    {change.actorName || change.actorEmail ? ` · ${change.actorName || change.actorEmail}` : ''})
+                    {/* Row 268: "Name (login email)" when an admin set a name, else the login email alone. */}
+                    {change.actorName || change.actorEmail ? ` · ${adminLabel(change.actorName, change.actorEmail)}` : ''})
                   </span>
                 </li>
               ))}

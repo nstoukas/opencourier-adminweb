@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next'
 import type { SosIncidentAdminDto, SosOutcome } from '@/backend-admin-sdk'
 import type { Formats } from '@/i18n/useFormat'
 import { riderName } from './sosAlerts'
+import { adminLabel } from '@/utils/adminLabel'
 
 // Spec 0022: the words admins read about an SOS, in the reader's language (spec 0054). Times are Athens
 // time, like every instance time. The helpers take `t` (from the component's useTranslation) and, for
@@ -58,6 +59,8 @@ export function riderEnd(incident: SosIncidentAdminDto, t: TFunction, f: Formats
 // Who closed it, by the login they used.
 export function closedByName(incident: SosIncidentAdminDto, t: TFunction): string | null {
   if (!incident.closedBy) return null
-  // Row 268: the admin's display name first (`||`: an empty name counts as not set), else their login.
-  return incident.closedBy.displayName || (incident.closedBy.username ?? incident.closedBy.email ?? t('sos.anAdmin'))
+  // Row 268: "Name (login)" when the admin set a name, else their login alone.
+  return (
+    adminLabel(incident.closedBy.displayName, incident.closedBy.username ?? incident.closedBy.email) ?? t('sos.anAdmin')
+  )
 }

@@ -5,6 +5,7 @@ import { useGetDeliveryIssuesQuery } from '@/api/deliveriesApi'
 import { usePageVisible } from '@/hooks/usePageVisible'
 import { enumLabel } from '@/i18n/enumLabel'
 import { useFormat } from '@/i18n/useFormat'
+import { adminLabel } from '@/utils/adminLabel'
 
 interface DeliveryIssuesProps {
   deliveryId: string
@@ -62,11 +63,9 @@ export function DeliveryIssues({ deliveryId }: DeliveryIssuesProps) {
               {issue.handledAt ? (
                 <p className="text-xs text-muted-foreground">
                   {t('deliveries.issues.handledBy', {
-                    // Row 268: the admin's display name first, else their login.
+                    // Row 268: "Name (login)" when the admin set a name, else their login alone.
                     who:
-                      issue.handledBy?.displayName ||
-                      issue.handledBy?.username ||
-                      issue.handledBy?.email ||
+                      adminLabel(issue.handledBy?.displayName, issue.handledBy?.username || issue.handledBy?.email) ||
                       t('deliveries.removal.anAdmin'),
                     // "at 13:05", with the right Greek word for "at" at one o'clock.
                     at: f.atTime(issue.handledAt),

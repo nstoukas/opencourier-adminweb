@@ -70,7 +70,7 @@ export const shiftSlots: Translations['shiftSlots'] = {
     shift: '{{day}}, {{start}} έως {{end}}',
     unknownTime: 'άγνωστη ώρα',
     followedUp: 'Έγινε επικοινωνία',
-    followedUpBy: 'Έγινε επικοινωνία από {{email}}',
+    followedUpBy: 'Έγινε επικοινωνία από {{who}}',
     markLabel: 'Σήμανση επικοινωνίας: {{name}}, Εκτός σύνδεσης: {{time}}',
     cause: {
       RIDER: 'Ο διανομέας πέρασε σε Εκτός σύνδεσης',
