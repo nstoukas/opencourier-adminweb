@@ -119,6 +119,7 @@ describe('settingsDiff unit tests (spec 0010)', () => {
     shiftDropNoticeHours: '12',
     shiftBreakMinutes: '30',
     chatQuickRepliesDispatch: presetsOf(['Line 1', 'Line 2']),
+    chatQuickRepliesDispatchPartner: [],
     chatQuickRepliesCourier: presetsOf(['Courier line 1', 'Courier line 2']),
     chatRetentionDays: '90',
     // Address notes (spec 0053): days a courier note is kept when no rider upvotes it.

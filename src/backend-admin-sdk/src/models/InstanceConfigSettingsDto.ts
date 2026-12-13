@@ -322,6 +322,8 @@ export interface InstanceConfigSettingsDto {
   // Chat (spec 0034): the two preset lists and the days messages are kept. Since spec 0054 (AC-7) each
   // preset is a pair, its Greek and its English (hand edited).
   chatQuickRepliesDispatch?: Array<ChatPreset> | null;
+  // Row 260: dispatch's presets in a restaurant's thread (the list above is for riders' threads). Hand edited.
+  chatQuickRepliesDispatchPartner?: Array<ChatPreset> | null;
   chatQuickRepliesCourier?: Array<ChatPreset> | null;
   chatRetentionDays?: number | null;
   // Address notes (spec 0053): days a courier note is kept when no rider upvotes it.
@@ -570,6 +572,9 @@ export function InstanceConfigSettingsDtoFromJSONTyped(
     chatQuickRepliesDispatch: !exists(json, "chatQuickRepliesDispatch")
       ? null
       : json["chatQuickRepliesDispatch"],
+    chatQuickRepliesDispatchPartner: !exists(json, "chatQuickRepliesDispatchPartner")
+      ? null
+      : json["chatQuickRepliesDispatchPartner"],
     chatQuickRepliesCourier: !exists(json, "chatQuickRepliesCourier")
       ? null
       : json["chatQuickRepliesCourier"],
@@ -663,6 +668,7 @@ export function InstanceConfigSettingsDtoToJSON(
     dispatchPhoneNumber: value.dispatchPhoneNumber,
     townName: value.townName,
     chatQuickRepliesDispatch: value.chatQuickRepliesDispatch,
+    chatQuickRepliesDispatchPartner: value.chatQuickRepliesDispatchPartner,
     chatQuickRepliesCourier: value.chatQuickRepliesCourier,
     chatRetentionDays: value.chatRetentionDays,
     addressNoteRetentionDays: value.addressNoteRetentionDays,

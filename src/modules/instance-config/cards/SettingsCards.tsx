@@ -1259,6 +1259,16 @@ export function InstanceCard({
             description={t('settings.instance.presetsDispatchHelp')}
             onChange={(value) => set('chatQuickRepliesDispatch', value)}
           />
+          {/* Row 260: a restaurant's thread offers its own presets, not the riders' ones. */}
+          <PresetsField
+            id="chatQuickRepliesDispatchPartner"
+            label={labelOf(t, 'chatQuickRepliesDispatchPartner')}
+            value={form.chatQuickRepliesDispatchPartner}
+            saved={saved?.chatQuickRepliesDispatchPartner}
+            disabled={!loaded}
+            description={t('settings.instance.presetsDispatchPartnerHelp')}
+            onChange={(value) => set('chatQuickRepliesDispatchPartner', value)}
+          />
           <NumberField
             id="chatRetentionDays"
             label={labelOf(t, 'chatRetentionDays')}

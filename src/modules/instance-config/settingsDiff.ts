@@ -77,6 +77,8 @@ export type SettingsForm = {
   // Chat (spec 0034, AC-13 and AC-18): each preset list as typed, and the days messages are kept. Since
   // spec 0054 (AC-7) a preset is a pair, its Greek and its English, each box holding the text typed.
   chatQuickRepliesDispatch: ChatPreset[]
+  // Row 260: dispatch's presets in a restaurant's thread; the list above is used in riders' threads.
+  chatQuickRepliesDispatchPartner: ChatPreset[]
   chatQuickRepliesCourier: ChatPreset[]
   chatRetentionDays: string
   // Address notes (spec 0053): days a courier note is kept when no rider upvotes it.
@@ -183,6 +185,11 @@ export const SETTINGS: SettingDefinition[] = [
   { key: 'townName', labelKey: 'settings.labels.townName', kind: 'text' },
   // Chat (spec 0034).
   { key: 'chatQuickRepliesDispatch', labelKey: 'settings.labels.chatQuickRepliesDispatch', kind: 'presets' },
+  {
+    key: 'chatQuickRepliesDispatchPartner',
+    labelKey: 'settings.labels.chatQuickRepliesDispatchPartner',
+    kind: 'presets',
+  },
   { key: 'chatQuickRepliesCourier', labelKey: 'settings.labels.chatQuickRepliesCourier', kind: 'presets' },
   { key: 'chatRetentionDays', labelKey: 'settings.labels.chatRetentionDays', kind: 'number' },
   // Address notes (spec 0053, AC-6).
@@ -628,6 +635,7 @@ export function formFromSettings(data: Record<string, any>): SettingsForm {
     shiftDropNoticeHours: text(data.shiftDropNoticeHours),
     shiftBreakMinutes: text(data.shiftBreakMinutes),
     chatQuickRepliesDispatch: presetsOf(data.chatQuickRepliesDispatch),
+    chatQuickRepliesDispatchPartner: presetsOf(data.chatQuickRepliesDispatchPartner),
     chatQuickRepliesCourier: presetsOf(data.chatQuickRepliesCourier),
     chatRetentionDays: text(data.chatRetentionDays),
     addressNoteRetentionDays: text(data.addressNoteRetentionDays),
@@ -712,7 +720,11 @@ export function successMessage(t: TFunction, changes: PendingChange[]): string {
   if (keys.has('sosLocationRetentionDays')) {
     parts.push(t('settings.success.sos'))
   }
-  if (keys.has('chatQuickRepliesDispatch') || keys.has('chatQuickRepliesCourier')) {
+  if (
+    keys.has('chatQuickRepliesDispatch') ||
+    keys.has('chatQuickRepliesDispatchPartner') ||
+    keys.has('chatQuickRepliesCourier')
+  ) {
     parts.push(t('settings.success.presets'))
   }
   if (keys.has('chatRetentionDays')) {

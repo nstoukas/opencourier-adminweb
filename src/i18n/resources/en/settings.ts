@@ -87,7 +87,8 @@ export const settings = {
     sosLocationRetentionDays: 'SOS location kept for (days)',
     dispatchPhoneNumber: 'Dispatch phone number',
     townName: 'Town name',
-    chatQuickRepliesDispatch: 'Dispatch quick replies',
+    chatQuickRepliesDispatch: 'Dispatch quick replies to riders',
+    chatQuickRepliesDispatchPartner: 'Dispatch quick replies to restaurants',
     chatQuickRepliesCourier: 'Courier quick replies',
     chatRetentionDays: 'Chat messages kept for (days)',
     addressNoteRetentionDays: 'Address notes kept without an upvote (days)',
@@ -376,7 +377,9 @@ export const settings = {
     presetsCourierHelp:
       'The presets riders tap above their message box, to write to dispatch without typing. At most 8, each in Greek and in English, up to 100 characters each. Each rider sees the language of their app.',
     presetsDispatchHelp:
-      'The presets dispatch sees on Messages. A click puts the words in the box. At most 8, each in Greek and in English, up to 100 characters each.',
+      'The presets dispatch sees on Messages in a rider’s thread. A click puts the words in the box. At most 8, each in Greek and in English, up to 100 characters each.',
+    presetsDispatchPartnerHelp:
+      'The presets dispatch sees on Messages in a restaurant’s thread. A click puts the words in the box. At most 8, each in Greek and in English, up to 100 characters each.',
     chatRetentionHelp:
       'Chat messages are personal data. Each is deleted this many days after it was written, at 04:20. Whole days, 7 to 365.',
   },

@@ -121,6 +121,7 @@ export enum ConfigKey {
   TOWN_NAME = 'townName',
   CANCELLATION_PAYOUT_POLICY = 'cancellationPayoutPolicy',
   CHAT_QUICK_REPLIES_DISPATCH = 'chatQuickRepliesDispatch',
+  CHAT_QUICK_REPLIES_DISPATCH_PARTNER = 'chatQuickRepliesDispatchPartner',
   CHAT_QUICK_REPLIES_COURIER = 'chatQuickRepliesCourier',
   CHAT_RETENTION_DAYS = 'chatRetentionDays',
   ADDRESS_NOTE_RETENTION_DAYS = 'addressNoteRetentionDays',

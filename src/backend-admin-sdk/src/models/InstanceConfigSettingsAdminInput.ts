@@ -317,6 +317,8 @@ export interface InstanceConfigSettingsAdminInput {
   // Chat (spec 0034). Without the ToJSON lines below a save would drop them silently.
   // Pairs since spec 0054 (AC-7): { el, en } per preset.
   chatQuickRepliesDispatch?: Array<ChatPreset>;
+  // Row 260: dispatch's presets in a restaurant's thread. Without its ToJSON line a save would drop it silently.
+  chatQuickRepliesDispatchPartner?: Array<ChatPreset>;
   chatQuickRepliesCourier?: Array<ChatPreset>;
   chatRetentionDays?: number;
   // Address notes (spec 0053). Without the ToJSON line below a save would drop it silently.
@@ -590,6 +592,9 @@ export function InstanceConfigSettingsAdminInputFromJSONTyped(
     chatQuickRepliesDispatch: !exists(json, "chatQuickRepliesDispatch")
       ? undefined
       : json["chatQuickRepliesDispatch"],
+    chatQuickRepliesDispatchPartner: !exists(json, "chatQuickRepliesDispatchPartner")
+      ? undefined
+      : json["chatQuickRepliesDispatchPartner"],
     chatQuickRepliesCourier: !exists(json, "chatQuickRepliesCourier")
       ? undefined
       : json["chatQuickRepliesCourier"],
@@ -695,6 +700,7 @@ export function InstanceConfigSettingsAdminInputToJSON(
     // Without this line a save would drop the town name before it left the browser (spec 0072).
     townName: value.townName,
     chatQuickRepliesDispatch: value.chatQuickRepliesDispatch,
+    chatQuickRepliesDispatchPartner: value.chatQuickRepliesDispatchPartner,
     chatQuickRepliesCourier: value.chatQuickRepliesCourier,
     chatRetentionDays: value.chatRetentionDays,
     addressNoteRetentionDays: value.addressNoteRetentionDays,
