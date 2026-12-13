@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { I18nextProvider } from 'react-i18next'
+import { createI18n } from '@/i18n/createI18n'
 import { PartnerFormDialog } from './PartnerFormDialog'
 import type { PartnerAdminDto } from '../../../backend-admin-sdk'
 import { useCreatePartnerMutation, useUpdatePartnerMutation } from '../../../api/partnersApi'
@@ -766,6 +768,34 @@ describe('PartnerFormDialog (spec 0024, AC-7 to AC-9)', () => {
       })
       await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
       expect(mockToast).toHaveBeenCalledWith({ title: 'Restaurant updated successfully' })
+    })
+  })
+
+  describe('Row 264: PickupAddressFields country select', () => {
+    it('renders Greece first and plain country names in the reader language, never "GR (Gr)"', () => {
+      const { unmount } = render(<PartnerFormDialog open={true} onOpenChange={jest.fn()} mode="create" />)
+
+      const enOptions = screen.getAllByRole('option').map((el) => el.textContent)
+      expect(enOptions).toEqual(['Greece', 'Australia', 'Canada', 'Mexico', 'United Kingdom', 'United States'])
+      expect(enOptions.join(' ')).not.toContain('GR (Gr)')
+      unmount()
+
+      render(
+        <I18nextProvider i18n={createI18n('el')}>
+          <PartnerFormDialog open={true} onOpenChange={jest.fn()} mode="create" />
+        </I18nextProvider>
+      )
+
+      const elOptions = screen.getAllByRole('option').map((el) => el.textContent)
+      expect(elOptions[0]).toBe('Ελλάδα')
+      expect(elOptions).toEqual([
+        'Ελλάδα',
+        'Αυστραλία',
+        'Ηνωμένες Πολιτείες',
+        'Ηνωμένο Βασίλειο',
+        'Καναδάς',
+        'Μεξικό',
+      ])
     })
   })
 })

@@ -485,4 +485,17 @@ describe('DeliveriesListFilters (row 96: filter and search controls)', () => {
       expect(onPartnerChange).toHaveBeenCalledWith('')
     })
   })
+
+  it('uses flex-wrap on the filter row so controls wrap as whole controls at 820 px (row 264)', () => {
+    const { container } = render(
+      <DeliveriesListFilters
+        state="all"
+        onStateChange={jest.fn()}
+        onSearchChange={jest.fn()}
+      />
+    )
+
+    const row = container.firstElementChild as HTMLElement
+    expect(row).toHaveClass('flex', 'flex-wrap')
+  })
 })

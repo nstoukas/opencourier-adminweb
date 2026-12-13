@@ -2,6 +2,8 @@ import React from 'react'
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
+import { I18nextProvider } from 'react-i18next'
+import { createI18n } from '@/i18n/createI18n'
 import { SosAlerts } from './SosAlerts'
 import { sosApi, useGetCurrentSosQuery } from '../../api/sosApi'
 import { authSlice } from '@/modules/auth/slices/authSlice'
@@ -140,7 +142,7 @@ describe('SosAlerts component (spec 0022, AC-8)', () => {
     mockEnableSosAlerts.mockResolvedValue(undefined)
   })
 
-  it('with the store signed in and current incidents returned, renders one link per incident to /sos/<id>', () => {
+  it('with the store signed in and one active plus two awaiting-close incidents, keeps the active banner and folds the awaiting-close ones into a single link to /sos', () => {
     const store = createTestStore('valid-token')
     mockUseGetCurrentSosQuery.mockReturnValue({
       data: [activeIncident, safeIncident, falseAlarmIncident],
@@ -154,16 +156,18 @@ describe('SosAlerts component (spec 0022, AC-8)', () => {
     )
 
     const links = screen.getAllByRole('link')
-    expect(links).toHaveLength(3)
+    expect(links).toHaveLength(2)
 
-    expect(links[0]!).toHaveAttribute('href', '/sos/sos-1')
-    expect(links[0]!.textContent).toContain('SOS: Nikos Kazantzakis, 4 min ago')
+    expect((links[0] as HTMLElement)).toHaveAttribute('href', '/sos/sos-1')
+    expect((links[0] as HTMLElement).textContent).toContain('SOS: Nikos Kazantzakis, 4 min ago')
 
-    expect(links[1]!).toHaveAttribute('href', '/sos/sos-2')
-    expect(links[1]!.textContent).toContain('Maria P marked safe, awaiting close')
+    expect((links[1] as HTMLElement)).toHaveAttribute('href', '/sos')
+    expect((links[1] as HTMLElement).textContent).toContain('2 SOS awaiting close')
+    expect((links[1] as HTMLElement).textContent).toContain('Open the list')
 
-    expect(links[2]!).toHaveAttribute('href', '/sos/sos-3')
-    expect(links[2]!.textContent).toContain('Giorgos D marked false alarm, awaiting close')
+    // No per-incident banners for the folded awaiting-close incidents.
+    expect(screen.queryByText(/Maria P marked safe/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Giorgos D marked false alarm/)).not.toBeInTheDocument()
   })
 
   it('with no access token the query is skipped (skip: true)', () => {
@@ -697,5 +701,140 @@ describe('SosAlerts component (spec 0022, AC-8)', () => {
     } finally {
       jest.useRealTimers()
     }
+  })
+
+  describe('Row 264: folding awaiting-close SOS banners', () => {
+    const secondActive: SosIncidentAdminDto = {
+      ...activeIncident,
+      id: 'sos-4',
+      courier: { id: 'c-4', firstName: 'Eleni', lastName: 'K' },
+    }
+
+    const thirdAwaiting: SosIncidentAdminDto = {
+      ...safeIncident,
+      id: 'sos-5',
+      courier: { id: 'c-5', firstName: 'Kostas', lastName: 'M' },
+    }
+
+    it('keeps every ACTIVE incident as its own banner, never folding them even beside folded awaiting-close ones', () => {
+      mockUseGetCurrentSosQuery.mockReturnValue({
+        data: [activeIncident, secondActive, safeIncident, falseAlarmIncident],
+        refetch: jest.fn(),
+      })
+
+      renderAlerts()
+
+      const links = screen.getAllByRole('link')
+      expect(links).toHaveLength(3)
+      expect((links[0] as HTMLElement)).toHaveAttribute('href', '/sos/sos-1')
+      expect((links[0] as HTMLElement).textContent).toContain('SOS: Nikos Kazantzakis')
+      expect((links[1] as HTMLElement)).toHaveAttribute('href', '/sos/sos-4')
+      expect((links[1] as HTMLElement).textContent).toContain('SOS: Eleni K')
+      expect((links[2] as HTMLElement)).toHaveAttribute('href', '/sos')
+      expect((links[2] as HTMLElement).textContent).toContain('2 SOS awaiting close')
+    })
+
+    it('shows one AWAITING_CLOSE incident as its own banner with no summary line', () => {
+      mockUseGetCurrentSosQuery.mockReturnValue({
+        data: [safeIncident],
+        refetch: jest.fn(),
+      })
+
+      renderAlerts()
+
+      const links = screen.getAllByRole('link')
+      expect(links).toHaveLength(1)
+      expect((links[0] as HTMLElement)).toHaveAttribute('href', '/sos/sos-2')
+      expect((links[0] as HTMLElement).textContent).toContain('Maria P marked safe, awaiting close')
+      expect(screen.queryByTestId('sos-awaiting-summary')).not.toBeInTheDocument()
+    })
+
+    it('folds two or more AWAITING_CLOSE incidents into one line linking to /sos (EN and EL) with no per-incident banners', () => {
+      mockUseGetCurrentSosQuery.mockReturnValue({
+        data: [safeIncident, falseAlarmIncident, thirdAwaiting],
+        refetch: jest.fn(),
+      })
+
+      const { unmount } = renderAlerts()
+
+      const links = screen.getAllByRole('link')
+      expect(links).toHaveLength(1)
+      expect((links[0] as HTMLElement)).toHaveAttribute('href', '/sos')
+      expect((links[0] as HTMLElement).textContent).toContain('3 SOS awaiting close')
+      expect((links[0] as HTMLElement).textContent).toContain('Open the list')
+      expect(screen.getByTestId('sos-awaiting-summary')).toBeInTheDocument()
+      expect(screen.queryByText(/Maria P/)).not.toBeInTheDocument()
+      expect(screen.queryByText(/Giorgos D/)).not.toBeInTheDocument()
+      expect(screen.queryByText(/Kostas M/)).not.toBeInTheDocument()
+      unmount()
+
+      // Greek wording for the folded summary line.
+      const store = createTestStore('valid-token')
+      render(
+        <Provider store={store}>
+          <I18nextProvider i18n={createI18n('el')}>
+            <SosAlerts />
+          </I18nextProvider>
+        </Provider>,
+      )
+      const greekLink = screen.getByRole('link')
+      expect(greekLink).toHaveAttribute('href', '/sos')
+      expect(greekLink.textContent).toContain('3 SOS αναμένουν κλείσιμο')
+      expect(greekLink.textContent).toContain('Άνοιγμα λίστας')
+    })
+
+    it('keeps an incident with an unknown or missing state as its own banner and never folds it into awaiting close', () => {
+      // Ruling: fold only state === 'AWAITING_CLOSE'; anything unfamiliar fails toward being seen.
+      const unknownStateIncident = {
+        ...activeIncident,
+        id: 'sos-unknown',
+        state: 'ESCALATED' as SosIncidentAdminDto['state'],
+        courier: { id: 'c-6', firstName: 'Petros', lastName: 'S' },
+      }
+      const missingStateIncident = {
+        ...activeIncident,
+        id: 'sos-missing',
+        state: undefined as unknown as SosIncidentAdminDto['state'],
+        courier: { id: 'c-7', firstName: 'Anna', lastName: 'V' },
+      }
+
+      mockUseGetCurrentSosQuery.mockReturnValue({
+        data: [unknownStateIncident, missingStateIncident, safeIncident, falseAlarmIncident],
+        refetch: jest.fn(),
+      })
+
+      renderAlerts()
+
+      const links = screen.getAllByRole('link')
+      // Two own banners (unknown + missing) plus one summary for the two AWAITING_CLOSE incidents.
+      expect(links).toHaveLength(3)
+      expect((links[0] as HTMLElement)).toHaveAttribute('href', '/sos/sos-unknown')
+      expect((links[1] as HTMLElement)).toHaveAttribute('href', '/sos/sos-missing')
+      expect((links[2] as HTMLElement)).toHaveAttribute('href', '/sos')
+      // The count includes only the 2 AWAITING_CLOSE incidents, not the unknown/missing ones.
+      expect((links[2] as HTMLElement).textContent).toContain('2 SOS awaiting close')
+    })
+
+    it('does not fold when there is one AWAITING_CLOSE incident beside an unknown-state incident', () => {
+      const unknownStateIncident = {
+        ...activeIncident,
+        id: 'sos-unknown-only',
+        state: 'ESCALATED' as SosIncidentAdminDto['state'],
+        courier: { id: 'c-6', firstName: 'Petros', lastName: 'S' },
+      }
+
+      mockUseGetCurrentSosQuery.mockReturnValue({
+        data: [unknownStateIncident, safeIncident],
+        refetch: jest.fn(),
+      })
+
+      renderAlerts()
+
+      const links = screen.getAllByRole('link')
+      expect(links).toHaveLength(2)
+      expect((links[0] as HTMLElement)).toHaveAttribute('href', '/sos/sos-unknown-only')
+      expect((links[1] as HTMLElement)).toHaveAttribute('href', '/sos/sos-2')
+      expect(screen.queryByTestId('sos-awaiting-summary')).not.toBeInTheDocument()
+    })
   })
 })

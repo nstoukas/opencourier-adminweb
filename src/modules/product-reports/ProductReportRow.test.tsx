@@ -1,5 +1,7 @@
 import React from 'react'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { I18nextProvider } from 'react-i18next'
+import { createI18n } from '@/i18n/createI18n'
 import { ProductReportRow } from './ProductReportRow'
 import { useResolveProductReportMutation } from '../../api/deliveriesApi'
 import { formatDate } from '../../ui-shared-utils'
@@ -48,17 +50,43 @@ describe('ProductReportRow component (spec 0032, AC-6, AC-7)', () => {
   })
 
   describe('Report rendering', () => {
-    it('renders report details: kind, item name, delivery link, created date, source, reporter email, and note', () => {
+    it('renders report details: kind, item name, order code link with full id title, created date, source, reporter email, and note', () => {
       render(<ProductReportRow report={openReport} />)
 
       expect(screen.getByText('Wrong item: Burger Deluxe')).toBeInTheDocument()
-      const deliveryLink = screen.getByRole('link', { name: 'Delivery' })
+      // Row 264: link reads "Order #<last 6 chars of deliveryId>" with full id in title.
+      const deliveryLink = screen.getByRole('link', { name: 'Order #el-555' })
       expect(deliveryLink).toHaveAttribute('href', '/deliveries/del-555')
+      expect(deliveryLink).toHaveAttribute('title', 'del-555')
       expect(screen.getByText(formatDate(openReport.createdAt))).toBeInTheDocument()
       expect(screen.getByText('Rider · rider@example.com')).toBeInTheDocument()
       expect(
         screen.getByText('Customer ordered cheeseburger, got vegan burger')
       ).toBeInTheDocument()
+    })
+
+    it('shows the last six characters of a long deliveryId in the link text (EN and EL) with the full id in title (row 264)', () => {
+      const longIdReport: ProductReportAdminDto = {
+        ...openReport,
+        deliveryId: 'cm3abc123tz8n38',
+      }
+
+      const { unmount } = render(<ProductReportRow report={longIdReport} />)
+
+      const enLink = screen.getByRole('link', { name: 'Order #tz8n38' })
+      expect(enLink).toHaveAttribute('href', '/deliveries/cm3abc123tz8n38')
+      expect(enLink).toHaveAttribute('title', 'cm3abc123tz8n38')
+      unmount()
+
+      render(
+        <I18nextProvider i18n={createI18n('el')}>
+          <ProductReportRow report={longIdReport} />
+        </I18nextProvider>
+      )
+
+      const elLink = screen.getByRole('link', { name: 'Παραγγελία #tz8n38' })
+      expect(elLink).toHaveAttribute('href', '/deliveries/cm3abc123tz8n38')
+      expect(elLink).toHaveAttribute('title', 'cm3abc123tz8n38')
     })
 
     it('renders MISSING_ITEM kind and PARTNER source without reporter email or note when they are null', () => {

@@ -1275,4 +1275,45 @@ describe('AttentionList (spec 0034, AC-3 to AC-9)', () => {
       expect(screen.getByTestId('attention-row')).toHaveTextContent(`· από ${expectedElDate}`)
     })
   })
+
+  describe('Row 264: attention row keeps words readable before wrapping actions', () => {
+    it('gives the words block a 16rem basis (flex-[1_1_16rem]) and pushes the action buttons after it with ml-auto', () => {
+      const row: DispatchAttentionRowDto = {
+        id: 'r-wrap',
+        kind: 'WAITING_FOR_RIDER',
+        since: '2026-11-09T14:20:00.000Z',
+        deliveryId: 'del-wrap-1',
+        sosId: null,
+        issueId: null,
+        threadId: null,
+        status: DeliveryAdminDtoStatusEnum.AssigningCourier,
+        courierId: null,
+        orderReference: 'ORD-9',
+        restaurantName: 'Souvlaki Bar',
+        riderName: null,
+        customerLabel: 'Nikos P.',
+        detail: 'Offer stuck without answer for a long time',
+        held: false,
+      }
+
+      render(<AttentionList rows={[row]} more={0} nowMs={nowMs} />)
+
+      const listItem = screen.getByTestId('attention-row')
+      expect(listItem).toHaveClass('flex', 'flex-wrap')
+
+      // Direct children of the row: [0] is the words block, [1] is the actions block sitting after it.
+      const children = Array.from(listItem.children)
+      expect(children).toHaveLength(2)
+
+      const wordsBlock = children[0] as HTMLElement
+      const actionsBlock = children[1] as HTMLElement
+
+      expect(wordsBlock).toHaveClass('flex-[1_1_16rem]', 'min-w-0')
+      expect(wordsBlock).not.toHaveClass('flex-1')
+      expect(within(wordsBlock).getByText(/Offer stuck without answer/i)).toBeInTheDocument()
+
+      expect(actionsBlock).toHaveClass('ml-auto')
+      expect(within(actionsBlock).getByRole('button', { name: 'Assign courier' })).toBeInTheDocument()
+    })
+  })
 })

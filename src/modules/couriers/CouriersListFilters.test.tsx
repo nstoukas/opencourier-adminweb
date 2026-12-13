@@ -338,4 +338,17 @@ describe('CouriersListFilters (row 97: filter and search controls)', () => {
       'offline',
     ])
   })
+
+  it('uses flex-wrap on the filter row so controls wrap as whole controls at 820 px (row 264)', () => {
+    const { container } = render(
+      <CouriersListFilters
+        status="all"
+        onStatusChange={jest.fn()}
+        onSearchChange={jest.fn()}
+      />
+    )
+
+    const row = container.firstElementChild as HTMLElement
+    expect(row).toHaveClass('flex', 'flex-wrap')
+  })
 })

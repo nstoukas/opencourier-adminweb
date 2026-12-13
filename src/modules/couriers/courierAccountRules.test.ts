@@ -2,6 +2,7 @@ import {
   PASSWORD_MAX,
   PASSWORD_MIN,
   backendMessage,
+  compactEmergencyPhone,
   isValidEmail,
   isValidPasswordPair,
   isValidRiderPhone,
@@ -53,6 +54,31 @@ describe('courierAccountRules (spec 0013, AC-3)', () => {
       expect(isValidRiderPhone('')).toBe(false)
       expect(isValidRiderPhone('   ')).toBe(false)
       expect(isValidRiderPhone('+30690abc0000')).toBe(false)
+    })
+  })
+
+  describe('compactEmergencyPhone (row 264: international callable number)', () => {
+    it('strips spaces, brackets, dashes, and dots and keeps a valid international number', () => {
+      expect(compactEmergencyPhone('+30 690 000 0000')).toBe('+306900000000')
+      expect(compactEmergencyPhone('+30 (690) 000-00.00')).toBe('+306900000000')
+      // Boundary lengths: 7 digits (minimum) and 15 digits (maximum), starting with 1-9
+      expect(compactEmergencyPhone('+1234567')).toBe('+1234567')
+      expect(compactEmergencyPhone('+123456789012345')).toBe('+123456789012345')
+    })
+
+    it('returns empty string when blank or formatting-only, so an admin can clear the emergency phone', () => {
+      expect(compactEmergencyPhone('')).toBe('')
+      expect(compactEmergencyPhone('   ')).toBe('')
+      expect(compactEmergencyPhone('() - .')).toBe('')
+    })
+
+    it('returns null for local numbers, leading 0 after +, wrong lengths, or letters', () => {
+      expect(compactEmergencyPhone('6900000000')).toBeNull()
+      expect(compactEmergencyPhone('210 1234567')).toBeNull()
+      expect(compactEmergencyPhone('+0306900000000')).toBeNull()
+      expect(compactEmergencyPhone('+123456')).toBeNull()
+      expect(compactEmergencyPhone('+1234567890123456')).toBeNull()
+      expect(compactEmergencyPhone('+30 690abc0000')).toBeNull()
     })
   })
 

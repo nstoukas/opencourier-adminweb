@@ -391,7 +391,7 @@ describe('CourierAccountCard (spec 0051, AC-6)', () => {
       expect(dialog).toHaveTextContent(/Every change is recorded, and the rider sees it/i)
     })
 
-    it('sends only the listed fields: the two names, phone, login email and emergency contact', async () => {
+    it('sends only both names plus the fields the admin actually changed (leaving untouched fields out)', async () => {
       const dialog = open()
       type(box('First name'), 'Nikolaos')
       type(box('Phone'), '+306911111111')
@@ -408,14 +408,12 @@ describe('CourierAccountCard (spec 0051, AC-6)', () => {
           firstName: 'Nikolaos',
           lastName: 'Pappas',
           phoneNumber: '+306911111111',
-          email: 'nikos@coop.gr',
           emergencyContactName: 'Eleni Pappa',
-          emergencyContactPhone: '+306922222222',
         },
       })
-      // Nothing else rides along: no status, no offers setting, no deactivation, no Stripe or node fields.
+      // Untouched email and emergencyContactPhone are omitted so the backend keeps them as stored.
       expect(Object.keys(sent.input).sort()).toEqual(
-        ['email', 'emergencyContactName', 'emergencyContactPhone', 'firstName', 'lastName', 'phoneNumber'].sort()
+        ['emergencyContactName', 'firstName', 'lastName', 'phoneNumber'].sort()
       )
       expect(mockToast).toHaveBeenCalledWith({ title: 'Details saved.' })
     })
@@ -471,7 +469,8 @@ describe('CourierAccountCard (spec 0051, AC-6)', () => {
     it("the backend's validation list (a 400) is shown in words too", async () => {
       mockEdit.mockReturnValue(refusesWith({ status: 400, message: ['email must be an email'] }))
       const dialog = open()
-      type(box('Login email'), 'not-an-email')
+      // Use a valid-shaped email so client validation lets Save submit and reach the backend 400.
+      type(box('Login email'), 'bad@example.com')
 
       fireEvent.click(save(dialog))
 
@@ -517,6 +516,120 @@ describe('CourierAccountCard (spec 0051, AC-6)', () => {
       expect(box('Emergency contact name')).toHaveValue('')
       expect(box('Emergency contact phone')).toHaveValue('')
     })
+
+    // ---- Row 264: client validation and changed-only submission ----
+
+    it('shows its message and disables Save when a changed phone, email, or emergency phone is invalid', () => {
+      const dialog = open()
+
+      // Bad changed phone (no leading +)
+      type(box('Phone'), '6900000000')
+      expect(within(dialog).getByText(t('couriers.add.phoneProblem'))).toBeInTheDocument()
+      expect(box('Phone')).toHaveAttribute('aria-invalid', 'true')
+      expect(save(dialog)).toBeDisabled()
+      fireEvent.submit(box('Phone').closest('form') as HTMLFormElement)
+      expect(mockEdit).not.toHaveBeenCalled()
+
+      // Restore phone -> problem clears and Save comes back
+      type(box('Phone'), '+306912345678')
+      expect(within(dialog).queryByText(t('couriers.add.phoneProblem'))).not.toBeInTheDocument()
+      expect(save(dialog)).toBeEnabled()
+
+      // Bad changed email
+      type(box('Login email'), 'not-an-email')
+      expect(within(dialog).getByText(t('couriers.add.emailProblem'))).toBeInTheDocument()
+      expect(box('Login email')).toHaveAttribute('aria-invalid', 'true')
+      expect(save(dialog)).toBeDisabled()
+      type(box('Login email'), 'nikos@coop.gr')
+      expect(save(dialog)).toBeEnabled()
+
+      // Local (non-international) changed emergency phone
+      type(box('Emergency contact phone'), '6900000000')
+      expect(within(dialog).getByText(t('couriers.account.emergencyPhoneProblem'))).toBeInTheDocument()
+      expect(box('Emergency contact phone')).toHaveAttribute('aria-invalid', 'true')
+      expect(save(dialog)).toBeDisabled()
+      fireEvent.submit(box('Emergency contact phone').closest('form') as HTMLFormElement)
+      expect(mockEdit).not.toHaveBeenCalled()
+    })
+
+    it('allows emptying Phone and Emergency contact phone and sends empty strings for them', async () => {
+      const dialog = open()
+
+      type(box('Phone'), '')
+      type(box('Emergency contact phone'), '')
+
+      expect(within(dialog).queryByText(t('couriers.add.phoneProblem'))).not.toBeInTheDocument()
+      expect(within(dialog).queryByText(t('couriers.account.emergencyPhoneProblem'))).not.toBeInTheDocument()
+      expect(save(dialog)).toBeEnabled()
+
+      fireEvent.click(save(dialog))
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(mockEdit).toHaveBeenCalledWith({
+        id: 'rider-1',
+        input: {
+          firstName: 'Nikos',
+          lastName: 'Pappas',
+          phoneNumber: '',
+          emergencyContactPhone: '',
+        },
+      })
+    })
+
+    it('compacts a changed phone and a changed emergency phone before sending', async () => {
+      const dialog = open()
+
+      type(box('Phone'), '+30 691 111 1111')
+      type(box('Emergency contact phone'), '+30 690 000 0000')
+
+      expect(save(dialog)).toBeEnabled()
+      fireEvent.click(save(dialog))
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(mockEdit).toHaveBeenCalledWith({
+        id: 'rider-1',
+        input: {
+          firstName: 'Nikos',
+          lastName: 'Pappas',
+          phoneNumber: '+306911111111',
+          emergencyContactPhone: '+306900000000',
+        },
+      })
+    })
+
+    it.each([
+      ['a local emergency phone saved before the stricter rule', '6900000000'],
+      ['a spaced valid emergency phone', '+30 690 000 0000'],
+    ])(
+      'leaves an untouched saved emergency phone (%s) unchecked and out of the request when only a name changes',
+      async (_label, savedEmergencyPhone) => {
+        withAccount(account({ emergencyContactPhone: savedEmergencyPhone }))
+        renderCard(courier({ phoneNumber: '+30 691 234 5678' }))
+        fireEvent.click(screen.getByRole('button', { name: 'Edit details' }))
+        const dialog = screen.getByRole('dialog')
+
+        type(box('First name'), 'Nikolaos')
+
+        expect(within(dialog).queryByText(t('couriers.account.emergencyPhoneProblem'))).not.toBeInTheDocument()
+        expect(within(dialog).queryByText(t('couriers.add.phoneProblem'))).not.toBeInTheDocument()
+        expect(save(dialog)).toBeEnabled()
+
+        fireEvent.click(save(dialog))
+
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+        expect(mockEdit).toHaveBeenCalledTimes(1)
+        const sent = mockEdit.mock.calls[0][0]
+        // Only the two required names go; phone, email and emergency contact are omitted.
+        expect(sent).toEqual({
+          id: 'rider-1',
+          input: {
+            firstName: 'Nikolaos',
+            lastName: 'Pappas',
+          },
+        })
+        expect(Object.keys(sent.input).sort()).toEqual(['firstName', 'lastName'])
+      }
+    )
   })
 
   describe('Account history (AC-5, AC-6)', () => {

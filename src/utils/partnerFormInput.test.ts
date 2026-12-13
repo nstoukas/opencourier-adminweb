@@ -13,9 +13,10 @@ import {
   PartnerUpdateAdminInputToJSON,
 } from '@/backend-admin-sdk'
 import { createI18n } from '@/i18n/createI18n'
-import { showMessage } from '@/i18n/shownMessage'
+import { keyMessage, showMessage } from '@/i18n/shownMessage'
 
 const t = createI18n('en').t
+const tEl = createI18n('el').t
 const errorStrings = (result: BuildResult<unknown>) =>
   result.ok ? [] : result.errors.map((err) => showMessage(err, t))
 
@@ -202,6 +203,35 @@ describe('partnerFormInput utilities', () => {
       })
       expect(emptyName.ok).toBe(false)
     })
+
+    // Row 264: phone normalization and validation on create
+    it('saves a valid spaced or punctuated phone in compact form', () => {
+      const spaced = buildPartnerCreateInput({ ...validCreate, phoneNumber: '+30 24210 21421' })
+      expect(spaced.ok).toBe(true)
+      if (spaced.ok) expect(spaced.value.phoneNumber).toBe('+302421021421')
+
+      const punctuated = buildPartnerCreateInput({ ...validCreate, phoneNumber: '(2421) 0-21421' })
+      expect(punctuated.ok).toBe(true)
+      if (punctuated.ok) expect(punctuated.value.phoneNumber).toBe('2421021421')
+    })
+
+    it('sends nothing (undefined) when phoneNumber is empty or whitespace on create', () => {
+      for (const phoneNumber of ['', '   ', undefined]) {
+        const res = buildPartnerCreateInput({ ...validCreate, phoneNumber })
+        expect(res.ok).toBe(true)
+        if (res.ok) expect(res.value.phoneNumber).toBeUndefined()
+      }
+    })
+
+    it.each(['+30 242x', '12', '+1234567890123456'])('refuses invalid phone %j with partners.validation.phoneInvalid', (phoneNumber) => {
+      const res = buildPartnerCreateInput({ ...validCreate, phoneNumber })
+      expect(res.ok).toBe(false)
+      if (!res.ok) {
+        expect(res.errors).toEqual([keyMessage('partners.validation.phoneInvalid')])
+        expect(showMessage((res.errors[0] as (typeof res.errors)[number]), t)).toBe(t('partners.validation.phoneInvalid'))
+        expect(showMessage((res.errors[0] as (typeof res.errors)[number]), tEl)).toBe(tEl('partners.validation.phoneInvalid'))
+      }
+    })
   })
 
   describe('buildPartnerUpdateInput', () => {
@@ -214,11 +244,34 @@ describe('partnerFormInput utilities', () => {
     })
 
     it('sends null rather than empty string when clearing phone number', () => {
-      const res = buildPartnerUpdateInput({ phoneNumber: '' })
-      expect(res).toEqual({
+      for (const phoneNumber of ['', '   ', null]) {
+        const res = buildPartnerUpdateInput({ phoneNumber })
+        expect(res).toEqual({
+          ok: true,
+          value: { phoneNumber: null },
+        })
+      }
+    })
+
+    // Row 264: phone normalization and validation on update
+    it('saves a valid spaced or punctuated phone in compact form on edit', () => {
+      expect(buildPartnerUpdateInput({ phoneNumber: '+30 24210 21421' })).toEqual({
         ok: true,
-        value: { phoneNumber: null },
+        value: { phoneNumber: '+302421021421' },
       })
+      expect(buildPartnerUpdateInput({ phoneNumber: '(2421) 0-21421' })).toEqual({
+        ok: true,
+        value: { phoneNumber: '2421021421' },
+      })
+    })
+
+    it.each(['+30 242x', '12', '+1234567890123456'])('refuses invalid phone %j on edit with partners.validation.phoneInvalid', (phoneNumber) => {
+      const res = buildPartnerUpdateInput({ phoneNumber })
+      expect(res.ok).toBe(false)
+      if (!res.ok) {
+        expect(res.errors).toEqual([keyMessage('partners.validation.phoneInvalid')])
+        expect(showMessage((res.errors[0] as (typeof res.errors)[number]), t)).toBe(t('partners.validation.phoneInvalid'))
+      }
     })
   })
 
