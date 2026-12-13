@@ -250,21 +250,24 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
     mockUseAssignDeliveryToCourierMutation.mockReturnValue([jest.fn(), { isLoading: false }])
     mockUseFinishForRiderMutation.mockReturnValue([jest.fn(), { isLoading: false }])
     mockUseWithdrawOfferMutation.mockReturnValue([jest.fn(), { isLoading: false }])
+    const defaultEvents = [
+      {
+        id: 'e1',
+        type: 'CREATED',
+        actor: 'PARTNER',
+        eventSource: 'PARTNER_APP',
+        oldStatus: null,
+        newStatus: 'CREATED',
+        transitionSuccessful: true,
+        message: 'Delivery created',
+        createdAt: new Date('2026-07-30T10:00:00Z'),
+      },
+    ]
     mockUseGetDeliveryEventsQuery.mockReturnValue({
-      data: [
-        {
-          id: 'e1',
-          type: 'CREATED',
-          actor: 'PARTNER',
-          eventSource: 'PARTNER_APP',
-          oldStatus: null,
-          newStatus: 'CREATED',
-          transitionSuccessful: true,
-          message: 'Delivery created',
-          createdAt: new Date('2026-07-30T10:00:00Z'),
-        },
-      ],
+      data: defaultEvents,
+      currentData: defaultEvents,
       isLoading: false,
+      isError: false,
     })
     mockUseGetDeliveryIssuesQuery.mockReturnValue({
       data: [],
@@ -1331,7 +1334,8 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
       expect(scope.getByText('Business').nextElementSibling?.textContent).toBe('Volos Kitchen Ltd')
       expect(scope.getByText('Name').nextElementSibling?.textContent).toBe('Volos Kitchen')
       expect(scope.getByText('Phone').nextElementSibling?.textContent).toBe('+302421000000')
-      expect(scope.getByText('Ready').nextElementSibling?.textContent).toBe('30/07/2026, 13:00')
+      expect(scope.getByText('Ready time asked').nextElementSibling?.textContent).toBe('30/07/2026, 13:00')
+      expect(scope.queryByText('Ready')).toBeNull()
       expect(scope.getByText('Deadline').nextElementSibling?.textContent).toBe('30/07/2026, 13:30')
       expect(scope.getByText('Notes').nextElementSibling?.textContent).toBe('Use back entrance for pickup')
       expect(scope.getByText('Verification').nextElementSibling?.textContent).toBe('{"type":"PIN","code":"1234"}')
@@ -1347,8 +1351,10 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
       expect(scope.getByText('Name').nextElementSibling?.textContent).toBe('Giannis S.')
       expect(scope.getByText('Business').nextElementSibling?.textContent).toBe('Acme Corp Office')
       expect(scope.getByText('Phone').nextElementSibling?.textContent).toBe('+306911111111')
-      expect(scope.getByText('ETA').nextElementSibling?.textContent).toBe('30/07/2026, 13:20')
-      expect(scope.getByText('Ready').nextElementSibling?.textContent).toBe('30/07/2026, 13:15')
+      expect(scope.getByText('ETA when ordered').nextElementSibling?.textContent).toBe('30/07/2026, 13:20')
+      expect(scope.getByText('Drop off time asked').nextElementSibling?.textContent).toBe('30/07/2026, 13:15')
+      expect(scope.queryByText('ETA')).toBeNull()
+      expect(scope.queryByText('Ready')).toBeNull()
       expect(scope.getByText('Deadline').nextElementSibling?.textContent).toBe('30/07/2026, 13:45')
       expect(scope.getByText('Notes').nextElementSibling?.textContent).toBe('Ring bell #4')
       expect(scope.getByText('Seller notes').nextElementSibling?.textContent).toBe('Handle with care: hot soup')
@@ -1885,6 +1891,363 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
 
       render(<DeliveryDetails deliveryId="d100" />)
       expect(screen.queryByRole('button', { name: 'Withdraw offer' })).toBeNull()
+    })
+  })
+
+  describe('Order time labels and progression (row 242)', () => {
+    const pickupScope = () =>
+      within(screen.getByText('Pickup', { selector: 'h3' }).closest('.rounded-lg') as HTMLElement)
+    const dropoffScope = () =>
+      within(screen.getByText('Drop off', { selector: 'h3' }).closest('.rounded-lg') as HTMLElement)
+    const greekPickupScope = () =>
+      within(screen.getByText('Παραλαβή', { selector: 'h3' }).closest('.rounded-lg') as HTMLElement)
+    const greekDropoffScope = () =>
+      within(screen.getByText('Παράδοση', { selector: 'h3' }).closest('.rounded-lg') as HTMLElement)
+
+    const makeTimelineEvent = (
+      id: string,
+      newStatus: string | null,
+      transitionSuccessful = true
+    ) => ({
+      id,
+      type: newStatus ?? 'PICKED_UP',
+      actor: 'COURIER',
+      eventSource: 'COURIER_APP',
+      oldStatus: null,
+      newStatus,
+      transitionSuccessful,
+      message: null,
+      createdAt: new Date('2026-07-30T10:05:00Z'),
+    })
+
+    const setDeliveryAndEvents = (
+      deliveryOverrides: Partial<Omit<DeliveryAdminDto, 'status'>> & {
+        status?: DeliveryAdminDto['status'] | EnumDeliveryStatus
+      },
+      eventsResponse: {
+        currentData?: any[] | undefined
+        data?: any[] | undefined
+        isLoading?: boolean
+        isError?: boolean
+      }
+    ) => {
+      const delivery = { ...sampleEurDelivery, ...deliveryOverrides } as DeliveryAdminDto
+      mockUseGetDeliveryQuery.mockReturnValue({
+        data: delivery,
+        currentData: delivery,
+        isLoading: false,
+        isError: false,
+      })
+      mockUseGetDeliveryEventsQuery.mockReturnValue({
+        data: 'data' in eventsResponse ? eventsResponse.data : eventsResponse.currentData,
+        currentData: eventsResponse.currentData,
+        isLoading: eventsResponse.isLoading ?? false,
+        isError: eventsResponse.isError ?? false,
+      })
+    }
+
+    it('labels a delivered (DROPPED_OFF) order as "Picked up" and "Delivered" with no "Ready" line, even without events', () => {
+      // Events are empty so this proves DROPPED_OFF settles both labels from status alone.
+      setDeliveryAndEvents(
+        { status: EnumDeliveryStatus.DROPPED_OFF },
+        { currentData: [], isLoading: false, isError: false }
+      )
+
+      render(<DeliveryDetails deliveryId="d100" />)
+
+      const pickup = pickupScope()
+      const dropoff = dropoffScope()
+      expect(pickup.getByText('Picked up').nextElementSibling?.textContent).toBe('30/07/2026, 13:00')
+      expect(pickup.queryByText('Ready')).toBeNull()
+      expect(pickup.queryByText('Ready time asked')).toBeNull()
+      expect(pickup.queryByText('Delivered')).toBeNull()
+
+      expect(dropoff.getByText('Delivered').nextElementSibling?.textContent).toBe('30/07/2026, 13:15')
+      expect(dropoff.getByText('ETA when ordered').nextElementSibling?.textContent).toBe('30/07/2026, 13:20')
+      expect(dropoff.queryByText('Ready')).toBeNull()
+      expect(dropoff.queryByText('Drop off time asked')).toBeNull()
+      expect(dropoff.queryByText('ETA')).toBeNull()
+    })
+
+    it.each([
+      EnumDeliveryStatus.PICKED_UP,
+      EnumDeliveryStatus.ON_THE_WAY,
+      EnumDeliveryStatus.COURIER_ARRIVED_AT_DROPOFF_LOCATION,
+    ])('labels %s as "Picked up" and "Drop off time asked" even while events are loading', (status) => {
+      setDeliveryAndEvents({ status }, { currentData: undefined, isLoading: true, isError: false })
+
+      render(<DeliveryDetails deliveryId="d100" />)
+
+      const pickup = pickupScope()
+      const dropoff = dropoffScope()
+      expect(pickup.getByText('Picked up').nextElementSibling?.textContent).toBe('30/07/2026, 13:00')
+      expect(pickup.queryByText('Ready time asked')).toBeNull()
+
+      expect(dropoff.getByText('Drop off time asked').nextElementSibling?.textContent).toBe('30/07/2026, 13:15')
+      expect(dropoff.getByText('ETA when ordered').nextElementSibling?.textContent).toBe('30/07/2026, 13:20')
+      expect(dropoff.queryByText('Delivered')).toBeNull()
+    })
+
+    it.each([
+      EnumDeliveryStatus.ASSIGNING_COURIER,
+      EnumDeliveryStatus.ACCEPTED,
+      EnumDeliveryStatus.DISPATCHED,
+      EnumDeliveryStatus.COURIER_ARRIVED_AT_PICKUP_LOCATION,
+    ])('labels %s as "Ready time asked" when no applied PICKED_UP event exists', (status) => {
+      setDeliveryAndEvents(
+        { status },
+        { currentData: [makeTimelineEvent('e1', EnumDeliveryStatus.CREATED, true)], isError: false }
+      )
+
+      render(<DeliveryDetails deliveryId="d100" />)
+
+      expect(pickupScope().getByText('Ready time asked').nextElementSibling?.textContent).toBe('30/07/2026, 13:00')
+      expect(pickupScope().queryByText('Picked up')).toBeNull()
+      expect(dropoffScope().getByText('Drop off time asked').nextElementSibling?.textContent).toBe('30/07/2026, 13:15')
+      expect(dropoffScope().queryByText('Delivered')).toBeNull()
+    })
+
+    it.each([EnumDeliveryStatus.ASSIGNING_COURIER, EnumDeliveryStatus.ACCEPTED])(
+      'labels %s as "Picked up" after a post-pickup reassign (applied PICKED_UP event present)',
+      (status) => {
+        setDeliveryAndEvents(
+          { status },
+          {
+            currentData: [
+              makeTimelineEvent('e1', EnumDeliveryStatus.ACCEPTED, true),
+              makeTimelineEvent('e2', EnumDeliveryStatus.PICKED_UP, true),
+              makeTimelineEvent('e3', EnumDeliveryStatus.ASSIGNING_COURIER, true),
+            ],
+            isError: false,
+          }
+        )
+
+        render(<DeliveryDetails deliveryId="d100" />)
+
+        expect(pickupScope().getByText('Picked up').nextElementSibling?.textContent).toBe('30/07/2026, 13:00')
+        expect(pickupScope().queryByText('Ready time asked')).toBeNull()
+        expect(dropoffScope().getByText('Drop off time asked').nextElementSibling?.textContent).toBe('30/07/2026, 13:15')
+      }
+    )
+
+    it.each([EnumDeliveryStatus.CANCELED, EnumDeliveryStatus.FAILED])(
+      'labels %s after pickup as "Picked up" and never "Delivered"',
+      (status) => {
+        setDeliveryAndEvents(
+          { status },
+          {
+            currentData: [
+              makeTimelineEvent('e1', EnumDeliveryStatus.PICKED_UP, true),
+              makeTimelineEvent('e2', status, true),
+            ],
+            isError: false,
+          }
+        )
+
+        render(<DeliveryDetails deliveryId="d100" />)
+
+        expect(pickupScope().getByText('Picked up').nextElementSibling?.textContent).toBe('30/07/2026, 13:00')
+        expect(dropoffScope().getByText('Drop off time asked').nextElementSibling?.textContent).toBe('30/07/2026, 13:15')
+        expect(dropoffScope().queryByText('Delivered')).toBeNull()
+      }
+    )
+
+    it.each([EnumDeliveryStatus.CANCELED, EnumDeliveryStatus.FAILED])(
+      'labels %s before pickup as "Ready time asked" and ignores refused PICKED_UP events',
+      (status) => {
+        setDeliveryAndEvents(
+          { status },
+          {
+            currentData: [
+              makeTimelineEvent('e1', EnumDeliveryStatus.PICKED_UP, false),
+              makeTimelineEvent('e2', status, true),
+            ],
+            isError: false,
+          }
+        )
+
+        render(<DeliveryDetails deliveryId="d100" />)
+
+        expect(pickupScope().getByText('Ready time asked').nextElementSibling?.textContent).toBe('30/07/2026, 13:00')
+        expect(pickupScope().queryByText('Picked up')).toBeNull()
+        expect(dropoffScope().getByText('Drop off time asked').nextElementSibling?.textContent).toBe('30/07/2026, 13:15')
+        expect(dropoffScope().queryByText('Delivered')).toBeNull()
+      }
+    )
+
+    it('leaves out the pickup time line while events are loading (and ignores stale data from another delivery)', () => {
+      // Stale `data` holds a PICKED_UP event from a previous delivery, while `currentData` is undefined
+      // because this delivery's events are still loading. The page must read `currentData` and omit the line.
+      setDeliveryAndEvents(
+        { status: EnumDeliveryStatus.ACCEPTED },
+        {
+          data: [makeTimelineEvent('stale-pickup', EnumDeliveryStatus.PICKED_UP, true)],
+          currentData: undefined,
+          isLoading: true,
+          isError: false,
+        }
+      )
+
+      render(<DeliveryDetails deliveryId="d100" />)
+
+      const pickup = pickupScope()
+      expect(pickup.queryByText('Ready time asked')).toBeNull()
+      expect(pickup.queryByText('Picked up')).toBeNull()
+      expect(pickup.queryByText('Pickup time')).toBeNull()
+      // Drop off is settled by the status alone, so it still renders while events load.
+      expect(dropoffScope().getByText('Drop off time asked').nextElementSibling?.textContent).toBe('30/07/2026, 13:15')
+    })
+
+    it('shows neutral "Pickup time" when the events read fails on a non-proving status, while Drop off still says "Drop off time asked"', () => {
+      setDeliveryAndEvents(
+        { status: EnumDeliveryStatus.CANCELED },
+        { currentData: undefined, isLoading: false, isError: true }
+      )
+
+      render(<DeliveryDetails deliveryId="d100" />)
+
+      const pickup = pickupScope()
+      const dropoff = dropoffScope()
+      expect(pickup.getByText('Pickup time').nextElementSibling?.textContent).toBe('30/07/2026, 13:00')
+      expect(pickup.queryByText('Ready time asked')).toBeNull()
+      expect(pickup.queryByText('Picked up')).toBeNull()
+
+      expect(dropoff.getByText('Drop off time asked').nextElementSibling?.textContent).toBe('30/07/2026, 13:15')
+      expect(dropoff.queryByText('Drop off time')).toBeNull()
+    })
+
+    it('moves time labels with the order as status and events progress across rerenders', () => {
+      // 1. Accepted before pickup -> Ready time asked / Drop off time asked
+      setDeliveryAndEvents(
+        {
+          status: EnumDeliveryStatus.ACCEPTED,
+          pickupReadyAt: new Date('2026-07-30T10:00:00Z'),
+          dropoffReadyAt: new Date('2026-07-30T10:15:00Z'),
+        },
+        { currentData: [makeTimelineEvent('e1', EnumDeliveryStatus.ACCEPTED, true)], isError: false }
+      )
+
+      const { rerender } = render(<DeliveryDetails deliveryId="d100" />)
+      expect(pickupScope().getByText('Ready time asked').nextElementSibling?.textContent).toBe('30/07/2026, 13:00')
+      expect(dropoffScope().getByText('Drop off time asked').nextElementSibling?.textContent).toBe('30/07/2026, 13:15')
+
+      // 2. Rider picks up -> pickupReadyAt becomes the pickup moment, label flips to Picked up
+      setDeliveryAndEvents(
+        {
+          status: EnumDeliveryStatus.PICKED_UP,
+          pickupReadyAt: new Date('2026-07-30T10:08:00Z'),
+          dropoffReadyAt: new Date('2026-07-30T10:15:00Z'),
+        },
+        {
+          currentData: [
+            makeTimelineEvent('e1', EnumDeliveryStatus.ACCEPTED, true),
+            makeTimelineEvent('e2', EnumDeliveryStatus.PICKED_UP, true),
+          ],
+          isError: false,
+        }
+      )
+
+      rerender(<DeliveryDetails deliveryId="d100" />)
+      expect(pickupScope().getByText('Picked up').nextElementSibling?.textContent).toBe('30/07/2026, 13:08')
+      expect(pickupScope().queryByText('Ready time asked')).toBeNull()
+      expect(dropoffScope().getByText('Drop off time asked').nextElementSibling?.textContent).toBe('30/07/2026, 13:15')
+
+      // 3. Rider delivers -> dropoffReadyAt becomes the delivered moment, label flips to Delivered
+      setDeliveryAndEvents(
+        {
+          status: EnumDeliveryStatus.DROPPED_OFF,
+          pickupReadyAt: new Date('2026-07-30T10:08:00Z'),
+          dropoffReadyAt: new Date('2026-07-30T10:25:00Z'),
+        },
+        {
+          currentData: [
+            makeTimelineEvent('e1', EnumDeliveryStatus.ACCEPTED, true),
+            makeTimelineEvent('e2', EnumDeliveryStatus.PICKED_UP, true),
+            makeTimelineEvent('e3', EnumDeliveryStatus.DROPPED_OFF, true),
+          ],
+          isError: false,
+        }
+      )
+
+      rerender(<DeliveryDetails deliveryId="d100" />)
+      expect(pickupScope().getByText('Picked up').nextElementSibling?.textContent).toBe('30/07/2026, 13:08')
+      expect(dropoffScope().getByText('Delivered').nextElementSibling?.textContent).toBe('30/07/2026, 13:25')
+      expect(dropoffScope().queryByText('Drop off time asked')).toBeNull()
+      expect(dropoffScope().getByText('ETA when ordered').nextElementSibling?.textContent).toBe('30/07/2026, 13:20')
+    })
+
+    it('renders the Greek labels for before pickup, delivered, ETA when ordered, and failed events read', () => {
+      // 1. Delivered order in Greek
+      setDeliveryAndEvents(
+        { status: EnumDeliveryStatus.DROPPED_OFF },
+        { currentData: [], isError: false }
+      )
+
+      const { rerender } = render(
+        <I18nextProvider i18n={createI18n('el')}>
+          <DeliveryDetails deliveryId="d100" />
+        </I18nextProvider>
+      )
+
+      expect(greekPickupScope().getByText('Παραλήφθηκε').nextElementSibling?.textContent).toBe('30/07/2026, 13:00')
+      expect(greekDropoffScope().getByText('Παραδόθηκε').nextElementSibling?.textContent).toBe('30/07/2026, 13:15')
+      expect(
+        greekDropoffScope().getByText('Εκτιμώμενη άφιξη κατά την παραγγελία').nextElementSibling?.textContent
+      ).toBe('30/07/2026, 13:20')
+
+      // 2. Before pickup in Greek
+      setDeliveryAndEvents(
+        { status: EnumDeliveryStatus.ACCEPTED },
+        { currentData: [makeTimelineEvent('e1', EnumDeliveryStatus.ACCEPTED, true)], isError: false }
+      )
+
+      rerender(
+        <I18nextProvider i18n={createI18n('el')}>
+          <DeliveryDetails deliveryId="d100" />
+        </I18nextProvider>
+      )
+
+      expect(greekPickupScope().getByText('Ζητούμενη ώρα ετοιμότητας').nextElementSibling?.textContent).toBe(
+        '30/07/2026, 13:00'
+      )
+      expect(greekDropoffScope().getByText('Ζητούμενη ώρα παράδοσης').nextElementSibling?.textContent).toBe(
+        '30/07/2026, 13:15'
+      )
+
+      // 3. Events read failed in Greek -> neutral "Ώρα παραλαβής" on Pickup, "Ζητούμενη ώρα παράδοσης" on Drop off
+      setDeliveryAndEvents(
+        { status: EnumDeliveryStatus.CANCELED },
+        { currentData: undefined, isLoading: false, isError: true }
+      )
+
+      rerender(
+        <I18nextProvider i18n={createI18n('el')}>
+          <DeliveryDetails deliveryId="d100" />
+        </I18nextProvider>
+      )
+
+      expect(greekPickupScope().getByText('Ώρα παραλαβής').nextElementSibling?.textContent).toBe('30/07/2026, 13:00')
+      expect(greekDropoffScope().getByText('Ζητούμενη ώρα παράδοσης').nextElementSibling?.textContent).toBe(
+        '30/07/2026, 13:15'
+      )
+    })
+
+    it('renders em dash for null time values under the right labels', () => {
+      setDeliveryAndEvents(
+        {
+          status: EnumDeliveryStatus.ACCEPTED,
+          pickupReadyAt: null as unknown as Date,
+          dropoffReadyAt: null as unknown as Date,
+          dropoffEta: null as unknown as Date,
+        },
+        { currentData: [makeTimelineEvent('e1', EnumDeliveryStatus.ACCEPTED, true)], isError: false }
+      )
+
+      render(<DeliveryDetails deliveryId="d100" />)
+
+      expect(pickupScope().getByText('Ready time asked').nextElementSibling?.textContent).toBe('—')
+      expect(dropoffScope().getByText('Drop off time asked').nextElementSibling?.textContent).toBe('—')
+      expect(dropoffScope().getByText('ETA when ordered').nextElementSibling?.textContent).toBe('—')
     })
   })
 })
