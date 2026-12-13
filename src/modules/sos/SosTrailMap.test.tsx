@@ -22,7 +22,6 @@ jest.mock('react-leaflet', () => ({
       {children}
     </div>
   ),
-  TileLayer: () => <div data-testid="tile-layer" />,
   Polyline: ({ positions, pathOptions }: any) => (
     <div
       data-testid="polyline"
@@ -37,6 +36,15 @@ jest.mock('react-leaflet', () => ({
   ),
   Tooltip: ({ children }: any) => <div data-testid="tooltip">{children}</div>,
   useMap: () => mockMap,
+}))
+// The co-op's map layer has its own tests; here it is a stub (the plugin's dependencies are ES modules that
+// next/jest does not transform). `data-hold` says whether the map is held inside the area.
+jest.mock('protomaps-leaflet', () => ({ leafletLayer: jest.fn() }))
+jest.mock('../../components/map/CoopTileLayer', () => ({
+  ...jest.requireActual('../../components/map/CoopTileLayer'),
+  CoopTileLayer: ({ holdInsideArea }: { holdInsideArea: boolean }) => (
+    <div data-testid="coop-tile-layer" data-hold={String(holdInsideArea)} />
+  ),
 }))
 
 describe('SosTrailMap (spec 0022, AC-9, AC-13)', () => {

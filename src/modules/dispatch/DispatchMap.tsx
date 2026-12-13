@@ -3,7 +3,8 @@ import Link from 'next/link'
 // useTranslation gives t, which looks a key up in the reader's language.
 import { useTranslation } from 'react-i18next'
 import L from 'leaflet'
-import { CircleMarker, MapContainer, Marker, Popup, TileLayer, useMap } from 'react-leaflet'
+import { CircleMarker, MapContainer, Marker, Popup, useMap } from 'react-leaflet'
+import { CoopTileLayer } from '@/components/map/CoopTileLayer'
 import 'leaflet/dist/leaflet.css'
 import type { DispatchMapCourierDto, DispatchMapDto } from '@/backend-admin-sdk'
 import { BUSY_COLOR, FREE_COLOR, regionBounds, WAITING_COLOR } from './dispatchDisplay'
@@ -65,10 +66,8 @@ function DispatchMap({ map, region }: Props) {
   return (
     <div className="relative z-0 h-[420px] w-full overflow-hidden rounded-lg border" data-testid="dispatch-map">
       <MapContainer center={[39.3622, 22.9425]} zoom={13} style={{ height: '100%', width: '100%' }}>
-        <TileLayer
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-        />
+        {/* The co-op's own map (spec 0077). Not held inside the area: a rider outside town stays on screen. */}
+        <CoopTileLayer holdInsideArea={false} />
         {map.couriers.map((courier) => (
           <CircleMarker
             key={courier.id}

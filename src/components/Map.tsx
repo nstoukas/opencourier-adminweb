@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { MapContainer, TileLayer, FeatureGroup, useMap } from "react-leaflet";
+import { MapContainer, FeatureGroup, useMap } from "react-leaflet";
+import { useTranslation } from "react-i18next";
+import { CoopTileLayer } from "@/components/map/CoopTileLayer";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import "@geoman-io/leaflet-geoman-free";
@@ -193,20 +195,21 @@ export default function Map({
   }, []);
 
   const featureGroupRef = useRef<L.FeatureGroup>(null);
+  const { t } = useTranslation();
 
   return (
+    <div className={`${width} space-y-1`}>
     <div
-      className={`${height} ${width} rounded-lg overflow-hidden border border-gray-300 relative z-0`}
+      className={`${height} w-full rounded-lg overflow-hidden border border-gray-300 relative z-0`}
     >
       <MapContainer
-        center={[40.344, -74.6514]} // Default: Princeton, NJ
+        // Volos until the co-op's map knows its area; then the area's centre when no region is drawn (spec 0077, AC-4).
+        center={[39.3622, 22.9425]}
         zoom={14}
         style={{ height: "100%", width: "100%" }}
       >
-        <TileLayer
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-        />
+        {/* The co-op's own map, held inside the area this instance serves (spec 0077). */}
+        <CoopTileLayer holdInsideArea startAtAreaCentre={!initialGeoJSON} />
 
         <FeatureGroup ref={featureGroupRef} />
         <GeomanControls
@@ -217,6 +220,9 @@ export default function Map({
           fitPadding={fitPadding}
         />
       </MapContainer>
+    </div>
+    {/* Why the map stops at the edge (spec 0077, AC-4): a wider area means widening the box on the server. */}
+    <p className="text-sm text-muted-foreground">{t("components.map.regionHelp")}</p>
     </div>
   );
 }

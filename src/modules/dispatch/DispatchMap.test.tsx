@@ -15,7 +15,6 @@ jest.mock('react-leaflet', () => ({
       {children}
     </div>
   ),
-  TileLayer: ({ url }: any) => <div data-testid="tile-layer" data-url={url} />,
   CircleMarker: ({ center, pathOptions, children }: any) => (
     <div
       data-testid="circle-marker"
@@ -40,6 +39,15 @@ jest.mock('react-leaflet', () => ({
 }))
 
 jest.mock('leaflet/dist/leaflet.css', () => ({}))
+// The co-op's map layer has its own tests; here it is a stub (the plugin's dependencies are ES modules that
+// next/jest does not transform). `data-hold` says whether the map is held inside the area.
+jest.mock('protomaps-leaflet', () => ({ leafletLayer: jest.fn() }))
+jest.mock('../../components/map/CoopTileLayer', () => ({
+  ...jest.requireActual('../../components/map/CoopTileLayer'),
+  CoopTileLayer: ({ holdInsideArea }: { holdInsideArea: boolean }) => (
+    <div data-testid="coop-tile-layer" data-hold={String(holdInsideArea)} />
+  ),
+}))
 
 describe('DispatchMap (spec 0034, AC-11, AC-13, AC-18)', () => {
   beforeEach(() => {

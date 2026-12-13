@@ -45,3 +45,6 @@ plan.md
 # eslint --cache writes this; the lint script uses --cache, so leaving it
 # untracked would dirty the tree.
 .eslintcache
+
+# The co-op's map tiles (spec 0077): ./devup.sh tiles-data copies them here.
+/public/tiles/

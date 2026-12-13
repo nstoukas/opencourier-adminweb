@@ -72,6 +72,7 @@
     "next": "^13.5.3",
     "next-redux-wrapper": "^8.1.0",
     "postcss": "^8.4.20",
+    "protomaps-leaflet": "5.1.0",
     "react": "^18.2.0",
     "react-big-calendar": "^1.8.5",
     "react-day-picker": "^8.9.1",

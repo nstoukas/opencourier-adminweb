@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { CircleMarker, MapContainer, Polyline, TileLayer, Tooltip, useMap } from 'react-leaflet'
+import { CircleMarker, MapContainer, Polyline, Tooltip, useMap } from 'react-leaflet'
+import { CoopTileLayer } from '@/components/map/CoopTileLayer'
 import 'leaflet/dist/leaflet.css'
 import type { SosPointAdminDto } from '@/backend-admin-sdk'
 import { useFormat } from '@/i18n/useFormat'
@@ -56,10 +57,9 @@ export default function SosTrailMap({ points }: Props) {
         zoom={16}
         style={{ height: '100%', width: '100%' }}
       >
-        <TileLayer
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-        />
+        {/* The co-op's own map (spec 0077). Never held inside the area: a rider in trouble outside town must
+            stay visible (value 3). */}
+        <CoopTileLayer holdInsideArea={false} />
         {trail.length > 1 ? <Polyline positions={trail} pathOptions={{ color: '#c8453e', weight: 4 }} /> : null}
         {newest ? (
           <CircleMarker

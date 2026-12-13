@@ -16,15 +16,23 @@ jest.mock('react-leaflet', () => ({
       {children}
     </div>
   ),
-  TileLayer: ({ url }: any) => <div data-testid="tile-layer" data-url={url} />,
   CircleMarker: ({ center }: any) => <div data-testid="circle-marker" data-center={JSON.stringify(center)} />,
   Marker: () => <div data-testid="marker" />,
 }))
 
 jest.mock('leaflet/dist/leaflet.css', () => ({}))
+// The co-op's map layer has its own tests; here it is a stub (the plugin's dependencies are ES modules that
+// next/jest does not transform). `data-hold` says whether the map is held inside the area.
+jest.mock('protomaps-leaflet', () => ({ leafletLayer: jest.fn() }))
+jest.mock('../../../components/map/CoopTileLayer', () => ({
+  ...jest.requireActual('../../../components/map/CoopTileLayer'),
+  CoopTileLayer: ({ holdInsideArea }: { holdInsideArea: boolean }) => (
+    <div data-testid="coop-tile-layer" data-hold={String(holdInsideArea)} />
+  ),
+}))
 
 describe('PickupPinMap (spec 0024, AC-4)', () => {
-  it('draws one CircleMarker at the pickup point, on OpenStreetMap tiles, centred there at zoom 16', () => {
+  it('draws one CircleMarker at the pickup point, centred there at zoom 16', () => {
     render(<PickupPinMap latitude={39.3628} longitude={22.9435} />)
 
     expect(screen.getAllByTestId('circle-marker')).toHaveLength(1)
@@ -35,7 +43,6 @@ describe('PickupPinMap (spec 0024, AC-4)', () => {
     const map = screen.getByTestId('map-container')
     expect(JSON.parse(map.getAttribute('data-center') || '[]')).toEqual([39.3628, 22.9435])
     expect(map).toHaveAttribute('data-zoom', '16')
-    expect(screen.getByTestId('tile-layer').getAttribute('data-url')).toContain('tile.openstreetmap.org')
   })
 
   it('is read only: no scroll wheel zoom and no dragging, at a fixed height', () => {

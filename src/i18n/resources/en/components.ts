@@ -31,4 +31,10 @@ export const components = {
     placeholder: 'Search an address',
     empty: 'No address found.',
   },
+  // The co-op's own map (spec 0077): the note on a map whose area file did not load (AC-5), and the line
+  // under the Instance configuration region map (AC-4).
+  map: {
+    backgroundUnavailable: 'Map background unavailable',
+    regionHelp: 'The map covers the area this instance serves, plus about 10 km. A wider area is a server step.',
+  },
 }

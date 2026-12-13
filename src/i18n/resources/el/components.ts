@@ -33,4 +33,10 @@ export const components: Translations['components'] = {
     placeholder: 'Αναζήτηση διεύθυνσης',
     empty: 'Δεν βρέθηκε διεύθυνση.',
   },
+  // The co-op's own map (spec 0077): the note on a map whose area file did not load (AC-5), and the line
+  // under the Instance configuration region map (AC-4).
+  map: {
+    backgroundUnavailable: 'Ο χάρτης δεν είναι διαθέσιμος',
+    regionHelp: 'Ο χάρτης καλύπτει την περιοχή που εξυπηρετεί αυτή η εγκατάσταση, και περίπου 10 χλμ. γύρω της. Μεγαλύτερη περιοχή είναι ρύθμιση στον διακομιστή.',
+  },
 }
