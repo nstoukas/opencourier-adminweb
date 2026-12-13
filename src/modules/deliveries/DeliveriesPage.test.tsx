@@ -110,14 +110,17 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
     // Heading "Deliveries" (h1)
     expect(screen.getByRole('heading', { level: 1, name: 'Deliveries' })).toBeInTheDocument()
 
-    // Table column headers per AC-1
+    // Key table column headers shown by default (spec 0011 AC-1 + row 256)
     expect(screen.getByRole('columnheader', { name: 'Order' })).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: 'Status' })).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: 'Restaurant' })).toBeInTheDocument()
-    expect(screen.getByRole('columnheader', { name: 'Size' })).toBeInTheDocument()
-    expect(screen.getByRole('columnheader', { name: 'Deliver to' })).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: 'Courier' })).toBeInTheDocument()
-    expect(screen.getByRole('columnheader', { name: 'Price' })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Requested' })).toBeInTheDocument()
+
+    // Extra columns are hidden until "More columns" is pressed (row 256)
+    expect(screen.queryByRole('columnheader', { name: 'Size' })).toBeNull()
+    expect(screen.queryByRole('columnheader', { name: 'Deliver to' })).toBeNull()
+    expect(screen.queryByRole('columnheader', { name: 'Price' })).toBeNull()
 
     // Old Offer column header is NOT present
     expect(screen.queryByRole('columnheader', { name: 'Offer' })).toBeNull()
@@ -210,6 +213,9 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
     })
 
     render(<OrdersPage />)
+
+    // Reveal the extra columns (Size, Deliver to, Price) so this row test can check all fields (row 256)
+    fireEvent.click(screen.getByRole('button', { name: 'More columns' }))
 
     const rows = screen.getAllByRole('row')
     // Row 0 is header; Rows 1..4 are data rows
@@ -345,6 +351,9 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
 
     render(<OrdersPage />)
 
+    // Reveal the extra columns (Size, Deliver to, Price) so this row test can check all fields (row 256)
+    fireEvent.click(screen.getByRole('button', { name: 'More columns' }))
+
     const rows = screen.getAllByRole('row')
     const rowA = rows[1] as HTMLElement
     const rowB = rows[2] as HTMLElement
@@ -452,6 +461,9 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
     })
 
     render(<OrdersPage />)
+
+    // Reveal the extra columns (Size, Deliver to, Price) so this row test can check all fields (row 256)
+    fireEvent.click(screen.getByRole('button', { name: 'More columns' }))
 
     const rows = screen.getAllByRole('row')
     const dataRow = rows[1] as HTMLElement
@@ -720,7 +732,7 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
       })
     })
 
-    it('populates Restaurant select with "All restaurants" first, then partners sorted by name (falling back to id)', () => {
+    it('populates Restaurant select with "All restaurants" first, then partners sorted by name (unnamed as "No name · #<shortId>")', () => {
       render(<OrdersPage />)
 
       const select = screen.getByRole('combobox', { name: 'Restaurant' }) as HTMLSelectElement
@@ -734,7 +746,7 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
       expect(options).toEqual([
         { value: '', text: 'All restaurants' },
         { value: 'p-alpha', text: 'Alpha Bistro' },
-        { value: 'p-noname', text: 'p-noname' },
+        { value: 'p-noname', text: 'No name · #noname' },
         { value: 'p-zorba', text: 'Zorba Tavern' },
       ])
     })
@@ -957,6 +969,10 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
 
       render(<OrdersPage />)
 
+      // Size is behind the "More columns" toggle by default (row 256)
+      expect(screen.queryByRole('columnheader', { name: 'Size' })).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'More columns' }))
+
       expect(screen.getByRole('columnheader', { name: 'Size' })).toBeInTheDocument()
       expect(screen.getByText('Medium, 50 units, assumed')).toBeInTheDocument()
       expect(screen.getByText('Large, 100 units')).toBeInTheDocument()
@@ -1002,6 +1018,248 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
       expect(rowOf('del-single-ccc3')).not.toHaveTextContent(/Leg \d/)
       expect(rowOf('del-older-dddd4')).not.toHaveTextContent(/Leg \d/)
       expect(screen.getAllByText(/^Leg \d of \d$/)).toHaveLength(2)
+    })
+  })
+
+  describe('Deliveries list fits its pane and filters by what it shows (row 256)', () => {
+    it('shows only key columns by default and toggles Size, Deliver to, and Price with aria-pressed', () => {
+      const sampleDelivery: DeliveryAdminDto = {
+        id: 'del-cols-123456',
+        orderReference: 'ORD-COLS-1',
+        status: EnumDeliveryStatus.ASSIGNING_COURIER,
+        partnerId: 'p1',
+        pickupBusinessName: 'Souvlaki Bar',
+        dropoffName: 'Giannis S.',
+        courierId: null,
+        totalCost: 1250,
+        currencyCode: 'EUR',
+        boxSize: 'MEDIUM',
+        boxUnits: 50,
+        boxSizeAssumed: false,
+        createdAt: new Date('2026-10-26T10:00:00Z'),
+      } as any
+
+      mockUseGetDeliveriesQuery.mockReturnValue({
+        data: {
+          data: [sampleDelivery],
+          pagination: { totalItems: 1, page: 1, perPage: 10, totalPages: 1 },
+        },
+        isLoading: false,
+      })
+
+      render(<OrdersPage />)
+
+      const moreColumnsBtn = screen.getByRole('button', { name: 'More columns' })
+      expect(moreColumnsBtn).toHaveAttribute('aria-pressed', 'false')
+
+      // Key columns shown by default: Order, Status, Restaurant, Courier, Requested, Action (sr-only)
+      const defaultHeaders = screen
+        .getAllByRole('columnheader')
+        .map((th) => th.textContent?.trim())
+      expect(defaultHeaders).toEqual(['Order', 'Status', 'Restaurant', 'Courier', 'Requested', 'Action'])
+
+      // Extra columns and their values are hidden initially
+      expect(screen.queryByRole('columnheader', { name: 'Size' })).toBeNull()
+      expect(screen.queryByRole('columnheader', { name: 'Deliver to' })).toBeNull()
+      expect(screen.queryByRole('columnheader', { name: 'Price' })).toBeNull()
+      expect(screen.queryByText('Medium, 50 units')).toBeNull()
+      expect(screen.queryByText('Giannis S.')).toBeNull()
+      expect(screen.queryByText('€12.50')).toBeNull()
+
+      // Key row action buttons remain visible by default
+      expect(screen.getByRole('button', { name: /Assign courier/i })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Open' })).toBeInTheDocument()
+
+      // Pressing "More columns" flips aria-pressed to true and shows exactly Size, Deliver to, and Price
+      fireEvent.click(moreColumnsBtn)
+      expect(moreColumnsBtn).toHaveAttribute('aria-pressed', 'true')
+
+      const expandedHeaders = screen
+        .getAllByRole('columnheader')
+        .map((th) => th.textContent?.trim())
+      expect(expandedHeaders).toEqual([
+        'Order',
+        'Status',
+        'Restaurant',
+        'Size',
+        'Deliver to',
+        'Courier',
+        'Requested',
+        'Price',
+        'Action',
+      ])
+      expect(screen.getByText('Medium, 50 units')).toBeInTheDocument()
+      expect(screen.getByText('Giannis S.')).toBeInTheDocument()
+      expect(screen.getByText('€12.50')).toBeInTheDocument()
+
+      // Pressing "More columns" again hides exactly those three columns and resets aria-pressed
+      fireEvent.click(moreColumnsBtn)
+      expect(moreColumnsBtn).toHaveAttribute('aria-pressed', 'false')
+
+      const collapsedHeaders = screen
+        .getAllByRole('columnheader')
+        .map((th) => th.textContent?.trim())
+      expect(collapsedHeaders).toEqual(['Order', 'Status', 'Restaurant', 'Courier', 'Requested', 'Action'])
+      expect(screen.queryByText('Medium, 50 units')).toBeNull()
+      expect(screen.queryByText('Giannis S.')).toBeNull()
+      expect(screen.queryByText('€12.50')).toBeNull()
+    })
+
+    it('renders short pagination outside the <table> and jumps to the last page on Last click', () => {
+      mockUseGetDeliveriesQuery.mockReturnValue({
+        data: {
+          data: [],
+          pagination: { totalItems: 480, page: 1, perPage: 10, totalPages: 48 },
+        },
+        isLoading: false,
+      })
+
+      render(<OrdersPage />)
+
+      const table = screen.getByRole('table')
+      const pagerNav = screen.getByRole('navigation', { name: 'pagination' })
+
+      // Pager sits outside the table so it cannot set the table's width
+      expect(table.contains(pagerNav)).toBe(false)
+      expect(screen.getByText('Page 1 of 48')).toBeInTheDocument()
+
+      // Clicking Last requests page 48 (index 47 -> 1-based page 48)
+      fireEvent.click(screen.getByRole('button', { name: 'Go to the last page, page 48' }))
+      expect(mockUseGetDeliveriesQuery).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 48 }),
+        expect.anything(),
+      )
+    })
+
+    it('matches Restaurant select options and Restaurant column cells from the same account list', () => {
+      mockUseGetPartnersQuery.mockReturnValue({
+        data: {
+          data: [
+            { id: 'cm0000000000000000111111', name: 'R91 Test Kitchen' },
+            { id: 'cm0000000000000000222222', name: 'R91 Test Kitchen' },
+            { id: 'cm0000000000000000333333', name: 'Souvlaki Bar' },
+            { id: 'cm0000000000000000444444', name: '' },
+          ],
+        },
+        isLoading: false,
+      })
+
+      const deliveries: DeliveryAdminDto[] = [
+        {
+          // Shared-name account whose typed pickup equals its plain name -> no repeated pickup line
+          id: 'del-r-111111',
+          orderReference: 'ORD-R1',
+          status: EnumDeliveryStatus.ACCEPTED,
+          partnerId: 'cm0000000000000000111111',
+          pickupBusinessName: 'R91 Test Kitchen',
+          courierId: 'c1',
+          createdAt: new Date('2026-10-26T10:00:00Z'),
+        } as any,
+        {
+          // Shared-name account whose typed pickup differs -> account label + pickup underneath
+          id: 'del-r-222222',
+          orderReference: 'ORD-R2',
+          status: EnumDeliveryStatus.ACCEPTED,
+          partnerId: 'cm0000000000000000222222',
+          pickupBusinessName: 'Volos Branch',
+          courierId: 'c1',
+          createdAt: new Date('2026-10-26T10:00:00Z'),
+        } as any,
+        {
+          // Unnamed account -> "No name · #<shortId>" (never full id) + typed pickup underneath
+          id: 'del-r-444444',
+          orderReference: 'ORD-R4',
+          status: EnumDeliveryStatus.ACCEPTED,
+          partnerId: 'cm0000000000000000444444',
+          pickupBusinessName: 'Corner Grill',
+          courierId: 'c1',
+          createdAt: new Date('2026-10-26T10:00:00Z'),
+        } as any,
+      ]
+
+      mockUseGetDeliveriesQuery.mockReturnValue({
+        data: {
+          data: deliveries,
+          pagination: { totalItems: 3, page: 1, perPage: 10, totalPages: 1 },
+        },
+        isLoading: false,
+      })
+
+      render(<OrdersPage />)
+
+      const select = screen.getByRole('combobox', { name: 'Restaurant' }) as HTMLSelectElement
+      const optionLabelById = new Map(
+        Array.from(select.querySelectorAll('option'))
+          .filter((opt) => opt.value !== '')
+          .map((opt) => [opt.value, opt.textContent]),
+      )
+
+      const rowOf = (id: string) => screen.getByTitle(id).closest('tr') as HTMLElement
+
+      // Row 1: Restaurant cell primary label matches the select option, and has no duplicate pickup line
+      const row1 = rowOf('del-r-111111')
+      const cell1 = row1.querySelectorAll('td')[2] as HTMLElement
+      const spans1 = Array.from(cell1.querySelectorAll('span')).map((s) => s.textContent)
+      expect(optionLabelById.get('cm0000000000000000111111')).toBe('R91 Test Kitchen · 111111')
+      expect(spans1).toEqual([optionLabelById.get('cm0000000000000000111111')])
+
+      // Row 2: Restaurant cell primary label matches the select option, with differing pickup underneath
+      const row2 = rowOf('del-r-222222')
+      const cell2 = row2.querySelectorAll('td')[2] as HTMLElement
+      const spans2 = Array.from(cell2.querySelectorAll('span')).map((s) => s.textContent)
+      expect(optionLabelById.get('cm0000000000000000222222')).toBe('R91 Test Kitchen · 222222')
+      expect(spans2).toEqual([optionLabelById.get('cm0000000000000000222222'), 'Volos Branch'])
+
+      // Row 3: Unnamed account uses short "No name · #444444" (never full id) in both select and cell
+      const row3 = rowOf('del-r-444444')
+      const cell3 = row3.querySelectorAll('td')[2] as HTMLElement
+      const spans3 = Array.from(cell3.querySelectorAll('span')).map((s) => s.textContent)
+      expect(optionLabelById.get('cm0000000000000000444444')).toBe('No name · #444444')
+      expect(spans3).toEqual(['No name · #444444', 'Corner Grill'])
+      expect(cell3).not.toHaveTextContent('cm0000000000000000444444')
+    })
+
+    it('falls back to pickup name (or dash) in the Restaurant column before accounts finish loading', () => {
+      mockUseGetPartnersQuery.mockReturnValue({
+        data: undefined,
+        isLoading: true,
+      })
+
+      mockUseGetDeliveriesQuery.mockReturnValue({
+        data: {
+          data: [
+            {
+              id: 'del-loading-111111',
+              orderReference: 'ORD-LOAD-1',
+              status: EnumDeliveryStatus.ACCEPTED,
+              partnerId: 'partner-unloaded',
+              pickupBusinessName: 'Fallback Kitchen',
+              courierId: 'c1',
+              createdAt: new Date('2026-10-26T10:00:00Z'),
+            } as any,
+            {
+              id: 'del-loading-222222',
+              orderReference: 'ORD-LOAD-2',
+              status: EnumDeliveryStatus.ACCEPTED,
+              partnerId: null,
+              pickupBusinessName: null,
+              courierId: 'c1',
+              createdAt: new Date('2026-10-26T10:00:00Z'),
+            } as any,
+          ],
+          pagination: { totalItems: 2, page: 1, perPage: 10, totalPages: 1 },
+        },
+        isLoading: false,
+      })
+
+      render(<OrdersPage />)
+
+      const rowOf = (id: string) => screen.getByTitle(id).closest('tr') as HTMLElement
+      const cell1 = rowOf('del-loading-111111').querySelectorAll('td')[2] as HTMLElement
+      const cell2 = rowOf('del-loading-222222').querySelectorAll('td')[2] as HTMLElement
+
+      expect(cell1).toHaveTextContent('Fallback Kitchen')
+      expect(cell2).toHaveTextContent('—')
     })
   })
 })

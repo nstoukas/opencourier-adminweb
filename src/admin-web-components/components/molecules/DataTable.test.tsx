@@ -79,4 +79,60 @@ describe('DataTable molecule component', () => {
 
     expect(screen.getByText('No results.')).toBeInTheDocument()
   })
+
+  it('renders pagination outside the <table> element so the pager cannot widen table columns (row 256)', () => {
+    // 480 total rows at 10 per page = 48 pages (the real-world case that previously widened the table to 2271 px).
+    const onPaginationChange = jest.fn()
+
+    render(
+      <DataTable
+        columns={testColumns}
+        data={testData}
+        serverPagination={true}
+        pagination={{ pageIndex: 0, pageSize: 10 }}
+        onPaginationChange={onPaginationChange}
+        totalCount={480}
+        pageSize={10}
+      />
+    )
+
+    const table = screen.getByRole('table')
+    const pagerNav = screen.getByRole('navigation', { name: 'pagination' })
+
+    // The pager must NOT be a descendant of <table> and there must be no <tfoot> holding it.
+    expect(table.contains(pagerNav)).toBe(false)
+    expect(table.querySelector('tfoot')).toBeNull()
+
+    // Short paging: 5 page numbers, First/Previous/Next/Last, and visible "Page 1 of 48" text.
+    expect(screen.getByText('Page 1 of 48')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Go to the first page' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Go to the last page, page 48' })).not.toBeDisabled()
+    expect(screen.queryByRole('button', { name: '6' })).toBeNull()
+  })
+
+  it('renders client-side pagination outside the <table> and omits it when all rows fit on one page (row 256)', () => {
+    // Two items with pageSize=1 creates 2 pages on the client.
+    const { rerender } = render(
+      <DataTable
+        columns={testColumns}
+        data={testData}
+        pageSize={1}
+      />
+    )
+
+    const table = screen.getByRole('table')
+    const pagerNav = screen.getByRole('navigation', { name: 'pagination' })
+    expect(table.contains(pagerNav)).toBe(false)
+    expect(screen.getByText('Page 1 of 2')).toBeInTheDocument()
+
+    // When all rows fit on a single page, no pager nav is shown at all.
+    rerender(
+      <DataTable
+        columns={testColumns}
+        data={testData}
+        pageSize={10}
+      />
+    )
+    expect(screen.queryByRole('navigation', { name: 'pagination' })).toBeNull()
+  })
 })
