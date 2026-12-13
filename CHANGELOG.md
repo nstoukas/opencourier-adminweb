@@ -690,6 +690,8 @@ Scope row 221 (the Dispatch board counts as free only riders matching can reach,
 
 Scope row 220 (a stuck offer is visible and can be cleared; spec 0069): the Withdraw dialog loads the delivery itself from the board or a rider's page, never withdraws an offer other than the one the page showed, and can also set the rider Offline (disabled while they hold a job); every unanswered offer row on the board has Withdraw, a stuck one is red and shows since when once older than a day; a rider's page lists their open offers; the setting `offerStuckMinutes` on the matching card. Tests by agy. Merged 12 December.
 
+Scope row 240 (address lookup does not depend on the public map service; spec 0073) copied the backend's new code `ADDRESS_SEARCH_UNAVAILABLE` word for word (`5679c1f`), which the parity test checks. Merged 13 December.
+
 Scope row 218 (a dispatch stop pays the rider once, on the record; spec 0068) copied the three new pay event codes word for word with their timeline labels and the private enum copy (`e8d0c53`). The time worked card already sums the counted `amountCents`, so a settled payout counts 0 there with no change. Merged 12 December.
 
 Scope row 251 (every server sentence a person reads has Greek words, from the test round) copied the backend's new codes word for word (`ddc91a6`): the quote refusals `QUOTE_*`, the settings refusals `SETTING_*` and the chat group's `REPORT_LINE`. The settings page's save toast already words a refusal by its code, so a refused value now reads in Greek with the setting and its limit filled in. Tests by agy (`1c7083c`); plainer Greek after review (`9986af8`). Merged 11 December.
