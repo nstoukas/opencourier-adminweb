@@ -19,8 +19,9 @@ const MAP_MAX_ZOOM = 19
 
 // Leaflet events fired around applying the limits. A map that reports the user's own moves (the pin maps)
 // listens to them, so a move the limits caused is never taken for the restaurant's drag (AC-4).
-export const LIMITS_START_EVENT = 'cooplimitsstart'
-export const LIMITS_END_EVENT = 'cooplimitsend'
+// Not exported here: no adminweb map listens to them (request-web's PinMapCanvas does, in its copy).
+const LIMITS_START_EVENT = 'cooplimitsstart'
+const LIMITS_END_EVENT = 'cooplimitsend'
 
 // The app's own font stack (docs/DESIGN.md, the system sans serif fonts): the labels use the same faces as the
 // page around the map, already on the device, so nothing is fetched for them (AC-3).
