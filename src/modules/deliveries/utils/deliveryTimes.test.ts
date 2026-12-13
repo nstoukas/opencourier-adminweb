@@ -214,7 +214,7 @@ describe('time label translations in English and Greek (row 242)', () => {
     dropoffAsked: { en: 'Drop off time asked', el: 'Ζητούμενη ώρα παράδοσης' },
     delivered: { en: 'Delivered', el: 'Παραδόθηκε' },
     dropoffTime: { en: 'Drop off time', el: 'Ώρα παράδοσης' },
-    etaAtOrder: { en: 'ETA when ordered', el: 'Εκτιμώμενη άφιξη κατά την παραγγελία' },
+    etaAtOrder: { en: 'Estimated delivery', el: 'Εκτιμώμενη ώρα παράδοσης' },
   }
 
   it('defines every time label key in both English and Greek', () => {

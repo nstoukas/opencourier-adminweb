@@ -1351,7 +1351,7 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
       expect(scope.getByText('Name').nextElementSibling?.textContent).toBe('Giannis S.')
       expect(scope.getByText('Business').nextElementSibling?.textContent).toBe('Acme Corp Office')
       expect(scope.getByText('Phone').nextElementSibling?.textContent).toBe('+306911111111')
-      expect(scope.getByText('ETA when ordered').nextElementSibling?.textContent).toBe('30/07/2026, 13:20')
+      expect(scope.getByText('Estimated delivery').nextElementSibling?.textContent).toBe('30/07/2026, 13:20')
       expect(scope.getByText('Drop off time asked').nextElementSibling?.textContent).toBe('30/07/2026, 13:15')
       expect(scope.queryByText('ETA')).toBeNull()
       expect(scope.queryByText('Ready')).toBeNull()
@@ -2037,7 +2037,7 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
       expect(pickup.queryByText('Delivered')).toBeNull()
 
       expect(dropoff.getByText('Delivered').nextElementSibling?.textContent).toBe('30/07/2026, 13:15')
-      expect(dropoff.getByText('ETA when ordered').nextElementSibling?.textContent).toBe('30/07/2026, 13:20')
+      expect(dropoff.getByText('Estimated delivery').nextElementSibling?.textContent).toBe('30/07/2026, 13:20')
       expect(dropoff.queryByText('Ready')).toBeNull()
       expect(dropoff.queryByText('Drop off time asked')).toBeNull()
       expect(dropoff.queryByText('ETA')).toBeNull()
@@ -2058,7 +2058,7 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
       expect(pickup.queryByText('Ready time asked')).toBeNull()
 
       expect(dropoff.getByText('Drop off time asked').nextElementSibling?.textContent).toBe('30/07/2026, 13:15')
-      expect(dropoff.getByText('ETA when ordered').nextElementSibling?.textContent).toBe('30/07/2026, 13:20')
+      expect(dropoff.getByText('Estimated delivery').nextElementSibling?.textContent).toBe('30/07/2026, 13:20')
       expect(dropoff.queryByText('Delivered')).toBeNull()
     })
 
@@ -2247,7 +2247,7 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
       expect(pickupScope().getByText('Picked up').nextElementSibling?.textContent).toBe('30/07/2026, 13:08')
       expect(dropoffScope().getByText('Delivered').nextElementSibling?.textContent).toBe('30/07/2026, 13:25')
       expect(dropoffScope().queryByText('Drop off time asked')).toBeNull()
-      expect(dropoffScope().getByText('ETA when ordered').nextElementSibling?.textContent).toBe('30/07/2026, 13:20')
+      expect(dropoffScope().getByText('Estimated delivery').nextElementSibling?.textContent).toBe('30/07/2026, 13:20')
     })
 
     it('renders the Greek labels for before pickup, delivered, ETA when ordered, and failed events read', () => {
@@ -2266,7 +2266,7 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
       expect(greekPickupScope().getByText('Παραλήφθηκε').nextElementSibling?.textContent).toBe('30/07/2026, 13:00')
       expect(greekDropoffScope().getByText('Παραδόθηκε').nextElementSibling?.textContent).toBe('30/07/2026, 13:15')
       expect(
-        greekDropoffScope().getByText('Εκτιμώμενη άφιξη κατά την παραγγελία').nextElementSibling?.textContent
+        greekDropoffScope().getByText('Εκτιμώμενη ώρα παράδοσης').nextElementSibling?.textContent
       ).toBe('30/07/2026, 13:20')
 
       // 2. Before pickup in Greek
@@ -2321,7 +2321,7 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
 
       expect(pickupScope().getByText('Ready time asked').nextElementSibling?.textContent).toBe('—')
       expect(dropoffScope().getByText('Drop off time asked').nextElementSibling?.textContent).toBe('—')
-      expect(dropoffScope().getByText('ETA when ordered').nextElementSibling?.textContent).toBe('—')
+      expect(dropoffScope().getByText('Estimated delivery').nextElementSibling?.textContent).toBe('—')
     })
   })
 })
