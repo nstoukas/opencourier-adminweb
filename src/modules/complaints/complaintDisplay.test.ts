@@ -1,5 +1,9 @@
 import {
   COMPLAINT_ABOUT_FILTERS,
+  COMPLAINT_FINDINGS,
+  COMPLAINT_FINDING_FILTERS,
+  findingText,
+  statusCellText,
   COMPLAINT_STATUS_FILTERS,
   COMPLAINT_TEXT_MAX,
   RIDER_CATEGORIES,
@@ -12,6 +16,7 @@ import {
 import { createI18n } from '@/i18n/createI18n'
 
 const t = createI18n('en').t
+const tEl = createI18n('el').t
 
 // Spec 0052 (row 83, AC-1, AC-6; cross check 2): tests for human-readable labels and display helper functions
 describe('complaintDisplay (spec 0052)', () => {
@@ -193,5 +198,54 @@ describe('complaintDisplay (spec 0052)', () => {
         })
       ).toBe('UNKNOWN_ROLE: Some Name')
     })
+  })
+})
+
+// Spec 0075 (row 267, AC-5, AC-6): a decision's finding in each language, the list's status cell, and the
+// finding filter's choices.
+describe('complaintDisplay: the coded finding (spec 0075)', () => {
+  it.each([
+    ['NO_FAULT', 'No fault', 'Χωρίς υπαιτιότητα'],
+    ['UPHELD', 'Upheld', 'Βάσιμη'],
+    ['UNCLEAR', 'Unclear', 'Αδιευκρίνιστη'],
+  ])('words %s as "%s" and "%s"', (code, english, greek) => {
+    expect(findingText(t, code)).toBe(english)
+    expect(findingText(tEl, code)).toBe(greek)
+  })
+
+  it('reads a finding this tab does not know as its code, never a blank', () => {
+    expect(findingText(t, 'LATER_FINDING')).toBe('LATER_FINDING')
+  })
+
+  it('offers the findings in the order No fault, Upheld, Unclear', () => {
+    expect(COMPLAINT_FINDINGS).toEqual(['NO_FAULT', 'UPHELD', 'UNCLEAR'])
+  })
+
+  it('builds the filter as Any, then each finding with its own word', () => {
+    expect(COMPLAINT_FINDING_FILTERS.map((option) => option.value)).toEqual(['ALL', 'NO_FAULT', 'UPHELD', 'UNCLEAR'])
+    expect(COMPLAINT_FINDING_FILTERS.map((option) => t(option.labelKey))).toEqual([
+      'Any',
+      'No fault',
+      'Upheld',
+      'Unclear',
+    ])
+    expect(COMPLAINT_FINDING_FILTERS.map((option) => tEl(option.labelKey))).toEqual([
+      'Οποιοδήποτε',
+      'Χωρίς υπαιτιότητα',
+      'Βάσιμη',
+      'Αδιευκρίνιστη',
+    ])
+  })
+
+  it('puts the finding after the status in the list cell ("Αποφασίστηκε · Βάσιμη")', () => {
+    expect(statusCellText(t, { status: 'DECIDED', finding: 'UPHELD' })).toBe('Decided · Upheld')
+    expect(statusCellText(tEl, { status: 'DECIDED', finding: 'UPHELD' })).toBe('Αποφασίστηκε · Βάσιμη')
+    expect(statusCellText(tEl, { status: 'DECIDED', finding: 'NO_FAULT' })).toBe('Αποφασίστηκε · Χωρίς υπαιτιότητα')
+  })
+
+  it('shows the status alone when there is no finding (an old decision, or not decided)', () => {
+    expect(statusCellText(t, { status: 'DECIDED', finding: null })).toBe('Decided')
+    expect(statusCellText(tEl, { status: 'DECIDED', finding: null })).toBe('Αποφασίστηκε')
+    expect(statusCellText(t, { status: 'OPEN', finding: null })).toBe('Open, to decide')
   })
 })

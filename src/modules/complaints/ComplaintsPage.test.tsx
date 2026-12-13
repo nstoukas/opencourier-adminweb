@@ -1,5 +1,8 @@
 import React from 'react'
 import { render, screen, fireEvent, within } from '@testing-library/react'
+import i18next from 'i18next'
+import { I18nextProvider } from 'react-i18next'
+import { createI18n, RESOURCES } from '@/i18n/createI18n'
 import { ComplaintsPage, COMPLAINTS_PAGE_SIZE, COMPLAINTS_POLL_MS } from './ComplaintsPage'
 import type { ComplaintAdminDto } from '@/backend-admin-sdk'
 
@@ -401,5 +404,182 @@ describe('ComplaintsPage (spec 0052, AC-6, cross check 13)', () => {
     // Ruling: "No complaint here." shown only when a list arrived; after a failed first load the alert stands alone
     expect(screen.queryByText('No complaint here.')).toBeNull()
     expect(screen.queryByText('Loading…')).toBeNull()
+  })
+
+  // Spec 0075 (row 267, AC-5, AC-6) and the review's rulings: the finding in the status cell, never the
+  // note; a finding filter (Any, No fault, Upheld, Unclear) that holds the status at Decided; the list's
+  // arguments are exactly page, perPage, status, about and finding (no rider filter, value 5).
+  describe('The finding on the list and its filter (spec 0075, row 267)', () => {
+    const decidedUpheld: ComplaintAdminDto = {
+      ...sampleComplaint2,
+      id: 'cmp-103',
+      status: 'DECIDED',
+      finding: 'UPHELD',
+      outcome: 'Private note: seen on the camera twice.',
+      decidedAt: '2026-11-20T15:00:00Z',
+      decidedBy: 'Admin Maria',
+    }
+    const decidedOld: ComplaintAdminDto = {
+      ...sampleComplaint1,
+      id: 'cmp-104',
+      status: 'DECIDED',
+      finding: null,
+      outcome: 'Old free text decision.',
+      decidedAt: '2026-11-20T15:00:00Z',
+      decidedBy: 'Admin Maria',
+    }
+
+    const renderIn = (language: 'en' | 'el') =>
+      render(
+        <I18nextProvider i18n={createI18n(language)}>
+          <ComplaintsPage />
+        </I18nextProvider>
+      )
+
+    const lastArgs = () => {
+      const calls = mockUseGetComplaintsQuery.mock.calls
+      return calls[calls.length - 1]?.[0]
+    }
+
+    beforeEach(() => {
+      mockUseGetComplaintsQuery.mockReturnValue({
+        data: {
+          data: [decidedUpheld, decidedOld],
+          pagination: {
+            currentPage: 1,
+            perPage: COMPLAINTS_PAGE_SIZE,
+            totalItems: 2,
+            totalPages: 1,
+            currentItems: 2,
+            prevPage: null,
+            nextPage: null,
+          },
+        },
+        isError: false,
+        isFetching: false,
+      })
+    })
+
+    it.each([
+      ['en', 'Decided · Upheld', 'Decided'],
+      ['el', 'Αποφασίστηκε · Βάσιμη', 'Αποφασίστηκε'],
+    ] as const)('(%s) the status cell adds the finding, an old decision shows its status alone, and no row shows the note', (language, withFinding, alone) => {
+      renderIn(language)
+
+      const [upheldRow, oldRow] = screen.getAllByTestId('complaint-row')
+      if (!upheldRow || !oldRow) throw new Error('Expected 2 rows')
+      expect(within(upheldRow).getByText(withFinding)).toBeInTheDocument()
+      expect(within(oldRow).getByText(alone)).toBeInTheDocument()
+      expect(within(oldRow).queryByText(/·/)).toBeNull()
+      // The list never shows a decision's note, new or old.
+      expect(screen.queryByText(/Private note/)).toBeNull()
+      expect(screen.queryByText(/Old free text decision/)).toBeNull()
+    })
+
+    it.each([
+      ['en', 'Finding', ['Finding: Any', 'Finding: No fault', 'Finding: Upheld', 'Finding: Unclear']],
+      [
+        'el',
+        'Εύρημα',
+        ['Εύρημα: Οποιοδήποτε', 'Εύρημα: Χωρίς υπαιτιότητα', 'Εύρημα: Βάσιμη', 'Εύρημα: Αδιευκρίνιστη'],
+      ],
+    ] as const)('(%s) offers a finding filter: Any, then the three findings', (language, label, options) => {
+      renderIn(language)
+
+      expect(screen.getByRole('combobox', { name: label })).toBeInTheDocument()
+      const findingOptions = screen
+        .getAllByRole('option')
+        .map((option) => option.textContent)
+        .filter((text) => text?.startsWith(`${label}:`))
+      expect(findingOptions).toEqual(options)
+    })
+
+    it("names the filter with its own key, so renaming the details card's word does not rename it (ruling)", () => {
+      // A copy of the texts (never the shared object) where only the card's word changes.
+      const resources = JSON.parse(JSON.stringify(RESOURCES))
+      resources.en.translation.complaints.details.finding = 'Card finding word'
+      const i18n = i18next.createInstance()
+      void i18n.init({
+        resources,
+        lng: 'en',
+        initAsync: false,
+        interpolation: { escapeValue: false },
+        react: { useSuspense: false },
+      })
+      render(
+        <I18nextProvider i18n={i18n}>
+          <ComplaintsPage />
+        </I18nextProvider>
+      )
+
+      expect(screen.getByRole('combobox', { name: 'Finding' })).toBeInTheDocument()
+      expect(screen.queryByRole('combobox', { name: 'Card finding word' })).toBeNull()
+    })
+
+    it('sends no finding at first, and choosing one sends it with status Decided on page 1 (AC-6)', () => {
+      renderIn('en')
+      expect(lastArgs()).toEqual(expect.objectContaining({ status: undefined, finding: undefined, page: 1 }))
+
+      // Start on another tab: choosing a finding moves the status to Decided.
+      fireEvent.mouseDown(screen.getByRole('tab', { name: 'To decide' }), { button: 0 })
+      expect(lastArgs()).toEqual(expect.objectContaining({ status: 'OPEN' }))
+
+      fireEvent.click(screen.getByRole('option', { name: 'Finding: Upheld' }))
+      expect(lastArgs()).toEqual(expect.objectContaining({ status: 'DECIDED', finding: 'UPHELD', page: 1 }))
+
+      fireEvent.click(screen.getByRole('option', { name: 'Finding: No fault' }))
+      expect(lastArgs()).toEqual(expect.objectContaining({ status: 'DECIDED', finding: 'NO_FAULT', page: 1 }))
+
+      fireEvent.click(screen.getByRole('option', { name: 'Finding: Unclear' }))
+      expect(lastArgs()).toEqual(expect.objectContaining({ status: 'DECIDED', finding: 'UNCLEAR', page: 1 }))
+    })
+
+    it.each([
+      ['en', 'Finding: Upheld', 'Finding: Any', 'Decided', ['All', 'To decide', 'Waiting for a reply', 'Withdrawn'], 'Only decided complaints have a finding.'],
+      [
+        'el',
+        'Εύρημα: Βάσιμη',
+        'Εύρημα: Οποιοδήποτε',
+        'Αποφασισμένα',
+        ['Όλα', 'Προς απόφαση'],
+        'Εύρημα έχουν μόνο τα αποφασισμένα παράπονα.',
+      ],
+    ] as const)(
+      '(%s) holds the status at Decided while a finding is chosen, saying why, and frees it at Any (AC-6)',
+      (language, upheld, any, decidedTab, otherTabs, why) => {
+        renderIn(language)
+        expect(screen.queryByText(why)).toBeNull()
+
+        fireEvent.click(screen.getByRole('option', { name: upheld }))
+
+        expect(screen.getByRole('tab', { name: decidedTab })).toHaveAttribute('aria-selected', 'true')
+        expect(screen.getByRole('tab', { name: decidedTab })).toBeEnabled()
+        for (const tab of otherTabs) expect(screen.getByRole('tab', { name: tab })).toBeDisabled()
+        expect(screen.getByText(why)).toBeInTheDocument()
+
+        // A locked tab cannot move the status away from Decided.
+        fireEvent.mouseDown(screen.getByRole('tab', { name: otherTabs[0] }), { button: 0 })
+        expect(lastArgs()).toEqual(expect.objectContaining({ status: 'DECIDED', finding: 'UPHELD' }))
+
+        // Back to Any: no finding is sent and every tab can be chosen again.
+        fireEvent.click(screen.getByRole('option', { name: any }))
+        expect(lastArgs()).toEqual(expect.objectContaining({ finding: undefined, page: 1 }))
+        for (const tab of otherTabs) expect(screen.getByRole('tab', { name: tab })).toBeEnabled()
+        expect(screen.queryByText(why)).toBeNull()
+        fireEvent.mouseDown(screen.getByRole('tab', { name: otherTabs[1] }), { button: 0 })
+        expect(lastArgs()).toEqual(expect.objectContaining({ status: 'OPEN', finding: undefined }))
+      }
+    )
+
+    it('asks the list with exactly page, perPage, status, about and finding, and never a rider (AC-6, value 5)', () => {
+      renderIn('en')
+      fireEvent.click(screen.getByRole('option', { name: 'About: A rider' }))
+      fireEvent.click(screen.getByRole('option', { name: 'Finding: Upheld' }))
+
+      for (const [args] of mockUseGetComplaintsQuery.mock.calls) {
+        expect(Object.keys(args).sort()).toEqual(['about', 'finding', 'page', 'perPage', 'status'])
+      }
+      expect(lastArgs()).toEqual({ about: 'RIDER', finding: 'UPHELD', status: 'DECIDED', page: 1, perPage: COMPLAINTS_PAGE_SIZE })
+    })
   })
 })

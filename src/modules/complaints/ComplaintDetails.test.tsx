@@ -156,11 +156,13 @@ describe('ComplaintDetails (spec 0052, AC-1, AC-5, AC-6, AC-7, AC-10; cross chec
       render(<ComplaintDetails complaintId="cmp-201" />)
 
       const decideCard = screen.getByTestId('complaint-decision')
-      const outcomeTextarea = within(decideCard).getByLabelText('Outcome')
+      // Spec 0075 (AC-5): the note box is labelled "Note", and the three findings are offered but locked too.
+      const noteTextarea = within(decideCard).getByLabelText('Note')
       const decideButton = within(decideCard).getByRole('button', { name: 'Record the decision' })
 
-      expect(outcomeTextarea).toBeDisabled()
+      expect(noteTextarea).toBeDisabled()
       expect(decideButton).toBeDisabled()
+      for (const radio of within(decideCard).getAllByRole('radio')) expect(radio).toBeDisabled()
       expect(
         within(decideCard).getByText(/Waiting for the rider's reply: a decision can be recorded once they have replied\./)
       ).toBeInTheDocument()
@@ -300,21 +302,23 @@ describe('ComplaintDetails (spec 0052, AC-1, AC-5, AC-6, AC-7, AC-10; cross chec
       expect(within(replyCard).getByText(/From the rider, in the app/)).toBeInTheDocument()
     })
 
-    it('enables decision recording once status is OPEN, and saves outcome (AC-5, AC-6)', async () => {
+    it('enables decision recording once status is OPEN, and saves the finding with its note (AC-5, AC-6; spec 0075 AC-5)', async () => {
       mockDecide.mockReturnValue({
-        unwrap: () => Promise.resolve({ id: 'cmp-201', status: 'DECIDED', outcome: 'No fault found.' }),
+        unwrap: () => Promise.resolve({ id: 'cmp-201', status: 'DECIDED', finding: 'UPHELD', outcome: 'Lid not closed.' }),
       })
 
       render(<ComplaintDetails complaintId="cmp-201" />)
 
       const decideCard = screen.getByTestId('complaint-decision')
-      const outcomeTextarea = within(decideCard).getByLabelText('Outcome')
+      const noteTextarea = within(decideCard).getByLabelText('Note')
       const decideButton = within(decideCard).getByRole('button', { name: 'Record the decision' })
 
-      expect(outcomeTextarea).toBeEnabled()
-      expect(decideButton).toBeDisabled() // disabled while empty
+      expect(noteTextarea).toBeEnabled()
+      expect(decideButton).toBeDisabled() // no finding chosen yet
 
-      fireEvent.change(outcomeTextarea, { target: { value: 'Packaging issue noted; no deduction from rider.' } })
+      fireEvent.click(within(decideCard).getByRole('radio', { name: 'Upheld' }))
+      expect(decideButton).toBeDisabled() // Upheld needs a note
+      fireEvent.change(noteTextarea, { target: { value: '  Packaging issue noted; no deduction from rider.  ' } })
       expect(decideButton).toBeEnabled()
 
       // Clicking "Record the decision" opens confirmation dialog (row 83 review: value 4)
@@ -323,9 +327,9 @@ describe('ComplaintDetails (spec 0052, AC-1, AC-5, AC-6, AC-7, AC-10; cross chec
       const dialog = screen.getByRole('alertdialog')
       expect(dialog).toBeInTheDocument()
       expect(within(dialog).getByText('Record this decision?')).toBeInTheDocument()
-      // Base complaint filedBy is 'RESTAURANT', so description names both rider and filer
+      // Base complaint filedBy is 'RESTAURANT', so description names both rider and filer, after the finding
       expect(
-        within(dialog).getByText('The rider and whoever filed it will see it, and it cannot be changed.')
+        within(dialog).getByText('Upheld. The rider and whoever filed it will see it, and it cannot be changed.')
       ).toBeInTheDocument()
 
       // Cancelling the dialog leaves complaint undecided
@@ -333,7 +337,7 @@ describe('ComplaintDetails (spec 0052, AC-1, AC-5, AC-6, AC-7, AC-10; cross chec
       expect(mockDecide).not.toHaveBeenCalled()
       expect(screen.queryByRole('alertdialog')).toBeNull()
 
-      // Clicking record again and confirming calls the API
+      // Clicking record again and confirming calls the API, with the note trimmed
       fireEvent.click(decideButton)
       const confirmDialog = screen.getByRole('alertdialog')
       fireEvent.click(within(confirmDialog).getByRole('button', { name: 'Record the decision' }))
@@ -341,6 +345,7 @@ describe('ComplaintDetails (spec 0052, AC-1, AC-5, AC-6, AC-7, AC-10; cross chec
       await waitFor(() => {
         expect(mockDecide).toHaveBeenCalledWith({
           id: 'cmp-201',
+          finding: 'UPHELD',
           outcome: 'Packaging issue noted; no deduction from rider.',
         })
         expect(mockToast).toHaveBeenCalledWith({ title: 'Decision recorded.' })
@@ -366,15 +371,16 @@ describe('ComplaintDetails (spec 0052, AC-1, AC-5, AC-6, AC-7, AC-10; cross chec
       render(<ComplaintDetails complaintId="cmp-201" />)
 
       const decideCard = screen.getByTestId('complaint-decision')
-      const outcomeTextarea = within(decideCard).getByLabelText('Outcome')
+      const noteTextarea = within(decideCard).getByLabelText('Note')
       const decideButton = within(decideCard).getByRole('button', { name: 'Record the decision' })
 
-      fireEvent.change(outcomeTextarea, { target: { value: 'Restaurant contacted regarding wait times.' } })
+      fireEvent.click(within(decideCard).getByRole('radio', { name: 'Unclear' }))
+      fireEvent.change(noteTextarea, { target: { value: 'Restaurant contacted regarding wait times.' } })
       fireEvent.click(decideButton)
 
       const dialog = screen.getByRole('alertdialog')
       expect(
-        within(dialog).getByText('The rider who filed it will see it, and it cannot be changed.')
+        within(dialog).getByText('Unclear. The rider who filed it will see it, and it cannot be changed.')
       ).toBeInTheDocument()
 
       fireEvent.click(within(dialog).getByRole('button', { name: 'Record the decision' }))
@@ -382,6 +388,7 @@ describe('ComplaintDetails (spec 0052, AC-1, AC-5, AC-6, AC-7, AC-10; cross chec
       await waitFor(() => {
         expect(mockDecide).toHaveBeenCalledWith({
           id: 'cmp-201',
+          finding: 'UNCLEAR',
           outcome: 'Restaurant contacted regarding wait times.',
         })
       })
@@ -618,6 +625,237 @@ describe('ComplaintDetails (spec 0052, AC-1, AC-5, AC-6, AC-7, AC-10; cross chec
       ).toBeInTheDocument()
       expect(within(replyCard).queryByText(/διαχειριστή που έχει αφαιρεθεί/)).toBeNull()
       expect(within(replyCard).queryByText(/Από τον διανομέα, στην εφαρμογή/)).toBeNull()
+    })
+  })
+
+  // Spec 0075 (row 267, AC-5) and the review's rulings: the Decide form takes a coded finding (No fault,
+  // Upheld, Unclear; Χωρίς υπαιτιότητα, Βάσιμη, Αδιευκρίνιστη) with nothing chosen at first, and a note
+  // required only for Upheld. A decided complaint shows the finding word, then the note.
+  describe('A coded finding on the decision (spec 0075, row 267)', () => {
+    const openComplaint: ComplaintAdminDto = {
+      ...baseComplaintAboutRider,
+      status: 'OPEN',
+      riderReply: 'The lid was already loose.',
+      repliedAt: '2026-11-20T13:00:00Z',
+    }
+
+    const renderIn = (language: 'en' | 'el') =>
+      render(
+        <I18nextProvider i18n={createI18n(language)}>
+          <ComplaintDetails complaintId="cmp-201" />
+        </I18nextProvider>
+      )
+
+    const showComplaint = (complaint: ComplaintAdminDto) =>
+      mockUseGetComplaintQuery.mockReturnValue({ currentData: complaint, isError: false })
+
+    const decideCard = () => screen.getByTestId('complaint-decision')
+
+    beforeEach(() => {
+      showComplaint(openComplaint)
+      mockDecide.mockReturnValue({ unwrap: () => Promise.resolve({ id: 'cmp-201', status: 'DECIDED' }) })
+    })
+
+    it.each([
+      ['en', 'Finding', ['No fault', 'Upheld', 'Unclear'], 'Note', 'Outcome'],
+      ['el', 'Εύρημα', ['Χωρίς υπαιτιότητα', 'Βάσιμη', 'Αδιευκρίνιστη'], 'Σημείωμα', 'Απόφαση'],
+    ] as const)(
+      '(%s) offers the three findings in order with nothing chosen, and a note box labelled Note, not Outcome',
+      (language, findingWord, words, noteWord, oldWord) => {
+        renderIn(language)
+
+        const group = within(decideCard()).getByRole('group', { name: findingWord })
+        const radios = within(group).getAllByRole('radio')
+        expect(radios.map((radio) => radio.getAttribute('value'))).toEqual(['NO_FAULT', 'UPHELD', 'UNCLEAR'])
+        words.forEach((word, index) => {
+          expect(within(group).getByRole('radio', { name: word })).toBe(radios[index])
+        })
+        // Nothing is chosen at first: a default would invent a finding nobody chose.
+        for (const radio of radios) expect(radio).not.toBeChecked()
+
+        expect(within(decideCard()).getByLabelText(noteWord).tagName).toBe('TEXTAREA')
+        expect(within(decideCard()).queryByLabelText(oldWord)).toBeNull()
+      }
+    )
+
+    it('names the finding choice once: by its legend, with no aria-label on the radio group (ruling)', () => {
+      renderIn('en')
+
+      const radioGroup = within(decideCard()).getByRole('radiogroup')
+      expect(radioGroup).not.toHaveAttribute('aria-label')
+      expect(radioGroup).not.toHaveAttribute('aria-labelledby')
+      // The fieldset's legend is the one name the choice has.
+      const group = within(decideCard()).getByRole('group', { name: 'Finding' })
+      expect(group.tagName).toBe('FIELDSET')
+      expect(group).toContainElement(radioGroup)
+    })
+
+    it.each([
+      ['en', 'Record the decision', 'Choose a finding to record the decision.'],
+      ['el', 'Καταγραφή απόφασης', 'Επιλέξτε εύρημα για να καταγραφεί η απόφαση.'],
+    ] as const)('(%s) keeps Decide unavailable until a finding is chosen, saying why', (language, button, reason) => {
+      renderIn(language)
+
+      const decideButton = within(decideCard()).getByRole('button', { name: button })
+      expect(decideButton).toBeDisabled()
+      const why = within(decideCard()).getByText(reason)
+      // The reason is tied to the button, so a screen reader hears it with the button.
+      expect(decideButton).toHaveAttribute('aria-describedby', why.id)
+      expect(why.id).not.toBe('')
+    })
+
+    it.each([
+      ['en', 'Upheld', 'Note', 'Record the decision', 'An upheld complaint needs a note saying why.'],
+      ['el', 'Βάσιμη', 'Σημείωμα', 'Καταγραφή απόφασης', 'Μια βάσιμη καταγγελία χρειάζεται σημείωμα με την αιτία.'],
+    ] as const)(
+      '(%s) keeps Decide unavailable while Upheld has an empty or blank note, saying why; a note makes it available',
+      (language, upheld, noteWord, button, reason) => {
+        renderIn(language)
+
+        fireEvent.click(within(decideCard()).getByRole('radio', { name: upheld }))
+        const decideButton = within(decideCard()).getByRole('button', { name: button })
+        expect(decideButton).toBeDisabled()
+        expect(within(decideCard()).getByText(reason)).toBeInTheDocument()
+
+        // Spaces alone are no note.
+        const note = within(decideCard()).getByLabelText(noteWord)
+        fireEvent.change(note, { target: { value: '   \n  ' } })
+        expect(decideButton).toBeDisabled()
+        expect(within(decideCard()).getByText(reason)).toBeInTheDocument()
+
+        fireEvent.change(note, { target: { value: 'Seen on the restaurant camera.' } })
+        expect(decideButton).toBeEnabled()
+        expect(within(decideCard()).queryByText(reason)).toBeNull()
+        expect(decideButton).not.toHaveAttribute('aria-describedby')
+      }
+    )
+
+    it.each([
+      ['No fault', 'NO_FAULT', ''],
+      ['Unclear', 'UNCLEAR', '   '],
+    ] as const)(
+      'records %s with an empty note at once, and leaves the note out of the request (AC-5)',
+      async (word, code, typed) => {
+        renderIn('en')
+
+        fireEvent.click(within(decideCard()).getByRole('radio', { name: word }))
+        if (typed) fireEvent.change(within(decideCard()).getByLabelText('Note'), { target: { value: typed } })
+        const decideButton = within(decideCard()).getByRole('button', { name: 'Record the decision' })
+        expect(decideButton).toBeEnabled()
+        expect(within(decideCard()).queryByText('Choose a finding to record the decision.')).toBeNull()
+        expect(within(decideCard()).queryByText('An upheld complaint needs a note saying why.')).toBeNull()
+
+        fireEvent.click(decideButton)
+        fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Record the decision' }))
+
+        await waitFor(() => expect(mockDecide).toHaveBeenCalledTimes(1))
+        const sent = mockDecide.mock.calls[0][0]
+        expect(sent.id).toBe('cmp-201')
+        expect(sent.finding).toBe(code)
+        // No note: nothing (not an empty string) goes in its place, so the SDK leaves it out of the body.
+        expect(sent.outcome).toBeUndefined()
+      }
+    )
+
+    it.each([
+      [
+        'en' as const,
+        'RIDER' as const,
+        'The finding and the note are shown to the rider who filed the complaint. Once saved they cannot be changed.',
+      ],
+      [
+        'en' as const,
+        'RESTAURANT' as const,
+        'The finding and the note are shown to the rider and to whoever filed the complaint. Once saved they cannot be changed.',
+      ],
+      [
+        'el' as const,
+        'RIDER' as const,
+        'Το εύρημα και το σημείωμα τα βλέπει ο διανομέας που υπέβαλε το παράπονο. Μετά την αποθήκευση δεν αλλάζουν.',
+      ],
+      [
+        'el' as const,
+        'RESTAURANT' as const,
+        'Το εύρημα και το σημείωμα τα βλέπουν ο διανομέας και όποιος υπέβαλε το παράπονο. Μετά την αποθήκευση δεν αλλάζουν.',
+      ],
+    ])('(%s, filed by %s) the hint under Finding names the finding and the note (ruling)', (language, filedBy, hint) => {
+      showComplaint({
+        ...openComplaint,
+        filedBy,
+        filerCourierId: filedBy === 'RIDER' ? 'c-10' : null,
+        about: filedBy === 'RIDER' ? 'RESTAURANT' : 'RIDER',
+      })
+      renderIn(language)
+
+      const group = within(decideCard()).getByRole('group', { name: language === 'en' ? 'Finding' : 'Εύρημα' })
+      expect(within(group).getByText(hint)).toBeInTheDocument()
+    })
+
+    it('(el) the confirm dialog names the chosen finding in Greek before its sentence', () => {
+      renderIn('el')
+
+      fireEvent.click(within(decideCard()).getByRole('radio', { name: 'Χωρίς υπαιτιότητα' }))
+      fireEvent.click(within(decideCard()).getByRole('button', { name: 'Καταγραφή απόφασης' }))
+
+      const dialog = screen.getByRole('alertdialog')
+      expect(
+        within(dialog).getByText(
+          'Χωρίς υπαιτιότητα. Θα τη δουν ο διανομέας και όποιος το υπέβαλε, και δεν μπορεί να αλλάξει.'
+        )
+      ).toBeInTheDocument()
+    })
+
+    describe('a decided complaint', () => {
+      const decided: ComplaintAdminDto = {
+        ...openComplaint,
+        status: 'DECIDED',
+        decidedAt: '2026-11-20T15:00:00Z',
+        decidedBy: 'Admin Maria',
+      }
+
+      it.each([
+        ['en', 'Upheld'],
+        ['el', 'Βάσιμη'],
+      ] as const)('(%s) shows the finding word, then the note under it', (language, word) => {
+        showComplaint({ ...decided, finding: 'UPHELD', outcome: 'Seen on the restaurant camera.' })
+        renderIn(language)
+
+        const findingLine = within(decideCard()).getByTestId('complaint-finding')
+        expect(findingLine).toHaveTextContent(new RegExp(`^${word}$`))
+        const noteLine = within(decideCard()).getByText('Seen on the restaurant camera.')
+        // The note comes after the finding.
+        expect(findingLine.compareDocumentPosition(noteLine) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        // A finding is final: no Decide form on a decided complaint.
+        expect(within(decideCard()).queryAllByRole('radio')).toHaveLength(0)
+        expect(within(decideCard()).queryByRole('textbox')).toBeNull()
+      })
+
+      it.each([
+        ['en' as const, 'NO_FAULT' as const, 'No fault'],
+        ['el' as const, 'NO_FAULT' as const, 'Χωρίς υπαιτιότητα'],
+        ['en' as const, 'UNCLEAR' as const, 'Unclear'],
+        ['el' as const, 'UNCLEAR' as const, 'Αδιευκρίνιστη'],
+      ])('(%s) a %s finding with no note shows the word and no empty paragraph', (language, finding, word) => {
+        showComplaint({ ...decided, finding, outcome: null })
+        renderIn(language)
+
+        expect(within(decideCard()).getByTestId('complaint-finding')).toHaveTextContent(new RegExp(`^${word}$`))
+        const paragraphs = Array.from(decideCard().querySelectorAll('p'))
+        for (const paragraph of paragraphs) expect(paragraph.textContent?.trim()).not.toBe('')
+        // The finding line and the "Decided ... by" line, nothing else.
+        expect(paragraphs).toHaveLength(2)
+      })
+
+      it.each(['en', 'el'] as const)('(%s) an old decision with no finding shows its text alone', (language) => {
+        showComplaint({ ...decided, finding: null, outcome: 'No fault found after a call with both.' })
+        renderIn(language)
+
+        expect(within(decideCard()).queryByTestId('complaint-finding')).toBeNull()
+        expect(within(decideCard()).getByText('No fault found after a call with both.')).toBeInTheDocument()
+        for (const word of ['Upheld', 'Unclear', 'Βάσιμη', 'Αδιευκρίνιστη', 'Χωρίς υπαιτιότητα']) {
+          expect(within(decideCard()).queryByText(word)).toBeNull()
+        }
+      })
     })
   })
 })

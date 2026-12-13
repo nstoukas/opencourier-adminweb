@@ -353,4 +353,59 @@ describe('ComplaintApi (spec 0052)', () => {
       expect(photoCsv).toBe(csvBlob)
     })
   })
+
+  // Spec 0075 (row 267, AC-5, AC-6): the finding on the wire. Decide sends the finding, and the note only
+  // when one was written; the list sends `finding` only when a finding is chosen.
+  describe('a coded finding (spec 0075)', () => {
+    it.each([
+      ['no note given', undefined],
+      ['an empty note', ''],
+    ])('decide with %s sends exactly { finding }, no outcome key', async (_label, note) => {
+      mockFetch.mockResolvedValueOnce(jsonResponse({ id: 'cmp-1', status: 'DECIDED', finding: 'NO_FAULT', outcome: null }))
+
+      await api.decide('cmp-1', 'NO_FAULT', note)
+
+      const { url, init } = lastCall()
+      expect(url).toBe('http://localhost:3000/api/admin/v1/complaints/cmp-1/decide')
+      expect(init.method).toBe('POST')
+      expect(init.body).toBe('{"finding":"NO_FAULT"}')
+    })
+
+    it('decide with a note sends the finding and the note', async () => {
+      mockFetch.mockResolvedValueOnce(jsonResponse({ id: 'cmp-1', status: 'DECIDED', finding: 'UPHELD', outcome: 'Why.' }))
+
+      await api.decide('cmp-1', 'UPHELD', 'Seen on the camera.')
+
+      expect(JSON.parse(lastCall().init.body as string)).toEqual({ finding: 'UPHELD', outcome: 'Seen on the camera.' })
+    })
+
+    it.each(['NO_FAULT', 'UPHELD', 'UNCLEAR'] as const)('list sends finding=%s beside status DECIDED', async (finding) => {
+      mockFetch.mockResolvedValueOnce(jsonResponse({ data: [], pagination: undefined }))
+
+      await api.list({ page: 1, perPage: 20, status: 'DECIDED', finding })
+
+      const parsed = new URL(lastCall().url)
+      expect(parsed.pathname).toBe('/api/admin/v1/complaints')
+      expect(parsed.searchParams.get('finding')).toBe(finding)
+      expect(parsed.searchParams.get('status')).toBe('DECIDED')
+      expect(Array.from(parsed.searchParams.keys()).sort()).toEqual(['finding', 'page', 'perPage', 'status'])
+    })
+
+    it('list leaves finding out when none is chosen', async () => {
+      mockFetch.mockResolvedValueOnce(jsonResponse({ data: [], pagination: undefined }))
+
+      await api.list({ page: 1, perPage: 20, finding: undefined })
+
+      expect(new URL(lastCall().url).searchParams.has('finding')).toBe(false)
+    })
+
+    it('reads the finding off the decided complaint the server answers', async () => {
+      mockFetch.mockResolvedValueOnce(jsonResponse({ id: 'cmp-1', status: 'DECIDED', finding: 'UNCLEAR', outcome: null }))
+
+      const result = await api.get('cmp-1')
+
+      expect(result.finding).toBe('UNCLEAR')
+      expect(result.outcome).toBeNull()
+    })
+  })
 })

@@ -727,3 +727,59 @@ describe('Translations completeness (spec 0054, AC-8)', () => {
     })
   })
 })
+
+// Row 267 (spec 0075, AC-2): deciding a complaint is refused with one of three coded sentences, shown from
+// adminweb's own copy, so each copy must be the backend's word for word in both languages, and the old
+// COMPLAINT_OUTCOME_LENGTH ("the outcome") must be gone. The generic Row 163 checks above go red for any
+// other row's missing code, so this block names only this row's codes.
+describe('Row 267: the complaint finding sentences are copied word for word', () => {
+  const SENTENCES = [
+    ['COMPLAINT_FINDING', 'COMPLAINT_FINDING_MESSAGE', 'Choose a finding.', 'Επιλέξτε εύρημα.'],
+    [
+      'COMPLAINT_UPHELD_NOTE',
+      'COMPLAINT_UPHELD_NOTE_MESSAGE',
+      'An upheld complaint needs a note saying why.',
+      'Μια βάσιμη καταγγελία χρειάζεται σημείωμα με την αιτία.',
+    ],
+    [
+      'COMPLAINT_NOTE_LENGTH',
+      'COMPLAINT_NOTE_MESSAGE',
+      'Write the note in 1 to 1000 characters.',
+      'Γράψτε το σημείωμα σε 1 έως 1000 χαρακτήρες.',
+    ],
+  ] as const
+
+  it.each(SENTENCES)('adminweb words %s as the spec gives it, in English and in Greek', (code, _constant, english, greek) => {
+    expect((en.server.error as Record<string, string>)[code]).toBe(english)
+    expect((el.server.error as Record<string, string>)[code]).toBe(greek)
+  })
+
+  it('the old COMPLAINT_OUTCOME_LENGTH is gone from both languages', () => {
+    expect(Object.keys(en.server.error)).not.toContain('COMPLAINT_OUTCOME_LENGTH')
+    expect(Object.keys(el.server.error)).not.toContain('COMPLAINT_OUTCOME_LENGTH')
+  })
+
+  const backendPaths = getBackendPaths()
+  if (backendPaths.shouldSkip) {
+    warnBackendAbsentOnce(backendPaths.backendDir, 'row 267 complaint finding sentence check')
+  }
+  const itBackend = backendPaths.shouldSkip ? it.skip : it
+
+  itBackend.each(SENTENCES)("%s is the backend's own, word for word, in both languages", (code) => {
+    const backendEn = loadBackendSharedFile<{ en: { server: { error: Record<string, unknown> } } }>(
+      backendPaths.backendEnPath,
+    )
+    const backendEl = loadBackendSharedFile<{ el: { server: { error: Record<string, unknown> } } }>(
+      backendPaths.backendElPath,
+    )
+    expect(backendEn.en.server.error[code]).toBeDefined()
+    expect((en.server.error as Record<string, string>)[code]).toBe(backendEn.en.server.error[code])
+    expect((el.server.error as Record<string, string>)[code]).toBe(backendEl.el.server.error[code])
+  })
+
+  itBackend.each(SENTENCES)('%s: the English is the very sentence the backend throws (%s)', (code, constant) => {
+    const source = fs.readFileSync(`${backendPaths.backendDir}/src/domains/complaint/complaint-rules.ts`, 'utf8')
+    const thrown = new RegExp(`${constant}\\s*=\\s*'([^']*)'`).exec(source)?.[1]
+    expect(thrown).toBe((en.server.error as Record<string, string>)[code])
+  })
+})

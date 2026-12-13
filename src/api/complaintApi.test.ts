@@ -224,6 +224,44 @@ describe('complaintApi (spec 0052, AC-1 to AC-6, AC-9, AC-10)', () => {
     })
   })
 
+  // Spec 0075 (row 267): the mutation hands the finding and the note to the SDK unchanged, and passes the
+  // list's finding filter on (row 253 lost a field at this step).
+  describe('a coded finding (spec 0075)', () => {
+    it('decideComplaint with no note passes the finding and no note to the SDK', async () => {
+      const store = setupTestStore()
+
+      await store.dispatch(complaintApi.endpoints.decideComplaint.initiate({ id: 'cmp-1', finding: 'NO_FAULT' }))
+
+      expect(mockComplaintsSdk.decide).toHaveBeenCalledTimes(1)
+      const [id, finding, note] = mockComplaintsSdk.decide.mock.calls[0]
+      expect(id).toBe('cmp-1')
+      expect(finding).toBe('NO_FAULT')
+      expect(note).toBeUndefined()
+    })
+
+    it('getComplaints passes finding on with status and about', async () => {
+      const store = setupTestStore()
+
+      await store.dispatch(
+        complaintApi.endpoints.getComplaints.initiate({
+          status: 'DECIDED',
+          about: 'RIDER',
+          finding: 'UNCLEAR',
+          page: 1,
+          perPage: 20,
+        })
+      )
+
+      expect(mockComplaintsSdk.list).toHaveBeenCalledWith({
+        status: 'DECIDED',
+        about: 'RIDER',
+        finding: 'UNCLEAR',
+        page: 1,
+        perPage: 20,
+      })
+    })
+  })
+
   describe('withdrawComplaint mutation (AC-5, cross check 6)', () => {
     it('passes id and reason to SDK withdraw method and invalidates complaints tag', async () => {
       mockComplaintsSdk.withdraw.mockResolvedValueOnce({ id: 'cmp-1', withdrawnReason: 'Customer retracted.' })
