@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/admin-web-components'
 import { useGetSettingChangesQuery } from '@/api/reviewRequestApi'
 import { athensDayTime } from '@/utils/athensMonth'
+import { payoutPolicyName } from '@/utils/payoutPolicyName'
 import { SETTINGS } from '../settingsDiff'
 import { SettingsSection, optionLabel } from './SettingsCards'
 
@@ -15,10 +16,17 @@ export const CHANGE_HISTORY_PAGE_SIZE = 20
 // the page's own words, so it takes `t` (from useTranslation).
 // Row 255: with the setting's `key`, a choice reads in the page's own words ("Whenever the two orders fit"), as
 // the save bar shows it, never its code ("WHENEVER_FITS"); a value of a setting the page does not know stays as stored.
+// Row 255 rulings: the pay policy menu is stored as { policy name: percent }, so in its value the names are the
+// object's keys; they read in words too ("Full compensation: 100"), as the policy select shows them. The menu's default
+// policy is a bare name with no select on this page, so it is worded the same way.
+const POLICY_MENU_KEY = 'reassignmentPayoutPolicies'
+const POLICY_NAME_KEY = 'reassignmentPayoutDefaultPolicy'
+
 export function describeSettingValue(t: TFunction, value: unknown, key?: string): string {
   if (value === null || value === undefined || value === '') return t('settings.changeHistory.none')
   if (typeof value === 'boolean') return t(value ? 'settings.changeHistory.on' : 'settings.changeHistory.off')
   if (typeof value === 'string') {
+    if (key === POLICY_NAME_KEY) return payoutPolicyName(t, value)
     const known = key ? SETTINGS.find((setting) => setting.key === key) : undefined
     return known ? optionLabel(t, known.key, value) : value
   }
@@ -27,7 +35,12 @@ export function describeSettingValue(t: TFunction, value: unknown, key?: string)
   if (typeof value === 'object') {
     const entries = Object.entries(value as Record<string, unknown>)
     if (entries.length === 0) return t('settings.changeHistory.none')
-    return entries.map(([name, part]) => `${name}: ${describeSettingValue(t, part)}`).join(', ')
+    return entries
+      .map(([name, part]) => {
+        const shownName = key === POLICY_MENU_KEY ? payoutPolicyName(t, name) : name
+        return `${shownName}: ${describeSettingValue(t, part)}`
+      })
+      .join(', ')
   }
   return String(value)
 }
