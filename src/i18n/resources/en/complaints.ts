@@ -51,6 +51,7 @@ export const complaints = {
   },
   aboutOption: 'About: {{label}}',
   // The list's finding filter: "Any" sends no filter; a finding (worded as above) holds the status at Decided.
+  findingFilterLabel: 'Finding',
   findingAny: 'Any',
   findingOption: 'Finding: {{label}}',
   findingOnlyDecided: 'Only decided complaints have a finding.',
@@ -134,8 +135,9 @@ export const complaints = {
     needsFinding: 'Choose a finding to record the decision.',
     needsNote: 'An upheld complaint needs a note saying why.',
     outcomeHintWaiting: "Waiting for the rider's reply: a decision can be recorded once they have replied.",
-    outcomeHintRider: 'Shown to the rider who filed it. Once saved it cannot be changed.',
-    outcomeHintOthers: 'Shown to the rider and to whoever filed it. Once saved it cannot be changed.',
+    outcomeHintRider: 'The finding and the note are shown to the rider who filed the complaint. Once saved they cannot be changed.',
+    outcomeHintOthers:
+      'The finding and the note are shown to the rider and to whoever filed the complaint. Once saved they cannot be changed.',
     recordDecision: 'Record the decision',
     confirmDecisionTitle: 'Record this decision?',
     confirmDecisionRider: 'The rider who filed it will see it, and it cannot be changed.',

@@ -129,7 +129,7 @@ export function ComplaintsPage() {
             setPage(1)
           }}
         >
-          <SelectTrigger className="w-56" aria-label={t('complaints.details.finding')}>
+          <SelectTrigger className="w-56" aria-label={t('complaints.findingFilterLabel')}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

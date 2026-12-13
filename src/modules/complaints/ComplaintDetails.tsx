@@ -170,11 +170,11 @@ function DecideForm({
       <fieldset className="space-y-2" disabled={disabled || busy}>
         <legend className="text-sm font-medium">{t('complaints.details.finding')}</legend>
         <p className="text-xs text-muted-foreground">{hint}</p>
+        {/* No aria-label: the legend above already names the choice, and a second name is read out twice. */}
         <RadioGroup
           value={finding}
           onValueChange={(value) => setFinding(value as ComplaintFinding)}
           disabled={disabled || busy}
-          aria-label={t('complaints.details.finding')}
           className="flex flex-wrap gap-4"
         >
           {COMPLAINT_FINDINGS.map((option) => (
