@@ -692,6 +692,8 @@ Scope row 220 (a stuck offer is visible and can be cleared; spec 0069): the With
 
 Scope row 240 (address lookup does not depend on the public map service; spec 0073) copied the backend's new code `ADDRESS_SEARCH_UNAVAILABLE` word for word (`5679c1f`), which the parity test checks. Merged 13 December.
 
+Scope row 225 (the rider is told when a job is taken away; spec 0070) left the notification type `JOB_TAKEN_AWAY` out of this repo's copy of the backend's `NotificationEventType`, so the parity test failed against the backend default. It is now copied word for word, with its comment (13 December, run 9); nothing here sends or reads it.
+
 Scope row 218 (a dispatch stop pays the rider once, on the record; spec 0068) copied the three new pay event codes word for word with their timeline labels and the private enum copy (`e8d0c53`). The time worked card already sums the counted `amountCents`, so a settled payout counts 0 there with no change. Merged 12 December.
 
 Scope row 251 (every server sentence a person reads has Greek words, from the test round) copied the backend's new codes word for word (`ddc91a6`): the quote refusals `QUOTE_*`, the settings refusals `SETTING_*` and the chat group's `REPORT_LINE`. The settings page's save toast already words a refusal by its code, so a refused value now reads in Greek with the setting and its limit filled in. Tests by agy (`1c7083c`); plainer Greek after review (`9986af8`). Merged 11 December.
