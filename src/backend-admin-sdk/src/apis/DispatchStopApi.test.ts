@@ -107,6 +107,17 @@ describe('DispatchStopApi (spec 0014, AC-1, AC-2, AC-3, AC-8, AC-9)', () => {
     expect(result).toEqual(sampleStop)
   })
 
+  // Row 263: the hand edited SDK carries the written reason both ways.
+  it('create: posts the written reason (reasonText) in the JSON body', async () => {
+    mockFetch.mockResolvedValueOnce(createMockResponse({ ...sampleStop, reason: 'OTHER', reasonText: 'road closed' }, 201))
+
+    const input: DispatchStopCreateAdminInput = { reason: 'OTHER', reasonText: 'road closed' }
+    await api.create(input)
+
+    const [, requestInit] = mockFetch.mock.calls[0]
+    expect(JSON.parse(requestInit.body)).toStrictEqual({ reason: 'OTHER', reasonText: 'road closed' })
+  })
+
   it('end: sends POST to /api/admin/v1/dispatch-stops/:id/end with id URL-encoded', async () => {
     const endedStop: DispatchStopAdminDto = {
       ...sampleStop,

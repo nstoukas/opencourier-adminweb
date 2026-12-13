@@ -4,6 +4,7 @@ import { I18nextProvider } from 'react-i18next'
 import { createI18n } from '../../i18n/createI18n'
 import { DispatchPanel } from './DispatchPanel'
 import type { DispatchStopAdminDto } from '../../backend-admin-sdk'
+import { athensDateTime } from './dispatchStopDisplay'
 
 // Row 255: the admin labels hook asks the backend through RTK Query; here no admin is named, so ids show as before.
 jest.mock('../../hooks/useAdminLabels', () => ({ useAdminLabels: () => () => null }))
@@ -753,6 +754,153 @@ describe('DispatchPanel (spec 0014, AC-3, AC-8, AC-9)', () => {
 
       // Focus must return to "Schedule a stop" button because "Stop now" is gone
       expect(document.activeElement).toBe(scheduleBtn)
+    })
+  })
+
+  // Row 263: the stop on now, each scheduled stop and each history row show the admin's written reason
+  // after the reason's word ("Other: road closed for the festival"), in both languages; the words are shown
+  // as written. A stop without words reads as before (the tests above).
+  describe('written reason (row 263)', () => {
+    const withText = (stop: DispatchStopAdminDto, reasonText: string): DispatchStopAdminDto => ({
+      ...stop,
+      reason: 'OTHER',
+      reasonText,
+    })
+    const overview = (data: { current?: DispatchStopAdminDto | null; scheduled?: DispatchStopAdminDto[]; history?: DispatchStopAdminDto[] }) => ({
+      data: { current: null, scheduled: [], history: [], ...data },
+      isLoading: false,
+      isError: false,
+    })
+    const inGreek = () =>
+      render(
+        <I18nextProvider i18n={createI18n('el')}>
+          <DispatchPanel />
+        </I18nextProvider>
+      )
+
+    // Point 6a: the stop on now, with an end.
+    it('the stop on now with an end reads "Dispatch is stopped until 18:00 (Other: road closed for the festival)."', () => {
+      jest.useFakeTimers()
+      jest.setSystemTime(new Date('2026-07-15T10:00:00Z'))
+      try {
+        mockUseGetDispatchStopsQuery.mockReturnValue(
+          overview({ current: withText(sampleActiveStop, 'road closed for the festival') })
+        )
+        render(<DispatchPanel />)
+        expect(
+          screen.getByText('Dispatch is stopped until 18:00 (Other: road closed for the festival).')
+        ).toBeInTheDocument()
+      } finally {
+        jest.useRealTimers()
+      }
+    })
+
+    it('the stop on now with an end, in Greek', () => {
+      jest.useFakeTimers()
+      jest.setSystemTime(new Date('2026-07-15T10:00:00Z'))
+      try {
+        mockUseGetDispatchStopsQuery.mockReturnValue(
+          overview({ current: withText(sampleActiveStop, 'κλειστός δρόμος για τη γιορτή') })
+        )
+        inGreek()
+        expect(
+          screen.getByText('Οι διανομές είναι σε παύση έως 18:00 (Άλλο: κλειστός δρόμος για τη γιορτή).')
+        ).toBeInTheDocument()
+      } finally {
+        jest.useRealTimers()
+      }
+    })
+
+    // Point 6b: the stop on now, until restarted.
+    it('the stop on until restarted reads "... until you restart it (Other: road closed for the festival)." in English and Greek', () => {
+      const current = { ...withText(sampleActiveStop, 'road closed for the festival'), endsAt: null }
+      mockUseGetDispatchStopsQuery.mockReturnValue(overview({ current }))
+
+      const { unmount } = render(<DispatchPanel />)
+      expect(
+        screen.getByText('Dispatch is stopped until you restart it (Other: road closed for the festival).')
+      ).toBeInTheDocument()
+      unmount()
+
+      inGreek()
+      expect(
+        screen.getByText(
+          'Οι διανομές είναι σε παύση μέχρι να τις ξεκινήσετε ξανά (Άλλο: road closed for the festival).'
+        )
+      ).toBeInTheDocument()
+    })
+
+    // Point 6c: a scheduled stop with an end.
+    it('a scheduled stop with an end shows its written reason, in English and Greek', () => {
+      const scheduled = withText(sampleScheduledStop1, 'storm warning for the coast')
+      mockUseGetDispatchStopsQuery.mockReturnValue(overview({ scheduled: [scheduled] }))
+
+      const { unmount } = render(<DispatchPanel />)
+      expect(
+        screen.getByText(/Scheduled: Thu 16 Jul, 13:00 to 17:00 \(Other: storm warning for the coast\)\./)
+      ).toBeInTheDocument()
+      unmount()
+
+      inGreek()
+      expect(
+        screen.getByText(
+          `Προγραμματισμένη: ${athensDateTime(scheduled.startsAt, 'el')} έως 17:00 (Άλλο: storm warning for the coast).`,
+          { exact: false }
+        )
+      ).toBeInTheDocument()
+    })
+
+    // Point 6d: a scheduled stop with no end.
+    it('a scheduled stop with no end shows its written reason, in English and Greek', () => {
+      const scheduled = { ...withText(sampleScheduledStop2, 'market day'), endsAt: null }
+      mockUseGetDispatchStopsQuery.mockReturnValue(overview({ scheduled: [scheduled] }))
+
+      const { unmount } = render(<DispatchPanel />)
+      expect(screen.getByText(/Scheduled: Fri 17 Jul, 12:00 \(Other: market day\)\./)).toBeInTheDocument()
+      unmount()
+
+      inGreek()
+      expect(
+        screen.getByText(`Προγραμματισμένη: ${athensDateTime(scheduled.startsAt, 'el')} (Άλλο: market day).`, {
+          exact: false,
+        })
+      ).toBeInTheDocument()
+    })
+
+    // Point 6e: a history row.
+    it("a history row's reason cell shows the written reason, and a stop without words its word alone, in English", () => {
+      const historic = {
+        ...withText(sampleActiveStop, 'road closed for the festival'),
+        id: 'hist-text',
+        startedAt: '2026-07-15T09:00:00Z',
+        endedAt: '2026-07-15T12:00:00Z',
+      }
+      const plain = { ...sampleActiveStop, id: 'hist-plain', reason: 'STORM' as const, reasonText: null }
+      mockUseGetDispatchStopsQuery.mockReturnValue(overview({ history: [historic, plain] }))
+      render(<DispatchPanel />)
+
+      fireEvent.click(screen.getByRole('button', { name: 'History' }))
+      const rows = within(screen.getByRole('dialog')).getAllByRole('row')
+      // rows[0] is the header row.
+      expect(within(rows[1] as HTMLElement).getAllByRole('cell')[0]).toHaveTextContent(
+        /^Other: road closed for the festival$/
+      )
+      expect(within(rows[2] as HTMLElement).getAllByRole('cell')[0]).toHaveTextContent(/^Storm$/)
+    })
+
+    it("a history row's reason cell shows the written reason in Greek", () => {
+      const historic = {
+        ...withText(sampleActiveStop, 'κλειστός δρόμος'),
+        id: 'hist-text-el',
+        startedAt: '2026-07-15T09:00:00Z',
+        endedAt: '2026-07-15T12:00:00Z',
+      }
+      mockUseGetDispatchStopsQuery.mockReturnValue(overview({ history: [historic] }))
+      inGreek()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Ιστορικό' }))
+      const rows = within(screen.getByRole('dialog')).getAllByRole('row')
+      expect(within(rows[1] as HTMLElement).getAllByRole('cell')[0]).toHaveTextContent(/^Άλλο: κλειστός δρόμος$/)
     })
   })
 })

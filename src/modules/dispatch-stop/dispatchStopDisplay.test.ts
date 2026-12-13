@@ -2,6 +2,7 @@ import type { DispatchStopAdminDto } from '@/backend-admin-sdk'
 import {
   INSTANCE_TIMEZONE,
   reasonLabel,
+  reasonWithText,
   athensDateTime as rawAthensDateTime,
   athensEnd as rawAthensEnd,
   athensTime as rawAthensTime,
@@ -238,6 +239,48 @@ describe('dispatchStopDisplay (spec 0014, AC-1, AC-2, AC-8)', () => {
       expect(reasonLabel(t, 'HEAT')).toBe('Heat')
       expect(reasonLabel(t, 'STORM')).toBe('Storm')
       expect(reasonLabel(t, 'OTHER')).toBe('Other')
+    })
+  })
+
+  // Row 263: a stop may carry the admin's own written reason. It is shown after the reason's word
+  // ("Other: road closed for the festival"), as the admin wrote it, never translated; with no words the
+  // stop reads with the reason's word alone, as before.
+  describe('reasonWithText (row 263)', () => {
+    const el = createI18n('el').t
+
+    it('puts the written words after the reason word in English: "Other: road closed for the festival"', () => {
+      expect(reasonWithText(t, { reason: 'OTHER', reasonText: 'road closed for the festival' })).toBe(
+        'Other: road closed for the festival'
+      )
+      expect(reasonWithText(t, { reason: 'HEAT', reasonText: '41 degrees in the shade' })).toBe(
+        'Heat: 41 degrees in the shade'
+      )
+    })
+
+    it('puts the written words after the Greek reason word, and leaves the words as written (not translated)', () => {
+      expect(reasonWithText(el, { reason: 'OTHER', reasonText: 'road closed for the festival' })).toBe(
+        'Άλλο: road closed for the festival'
+      )
+      expect(reasonWithText(el, { reason: 'STORM', reasonText: 'Κλειστός ο παραλιακός' })).toBe(
+        'Καταιγίδα: Κλειστός ο παραλιακός'
+      )
+      // Greek words written by the admin stay Greek on an English page.
+      expect(reasonWithText(t, { reason: 'STORM', reasonText: 'Κλειστός ο παραλιακός' })).toBe(
+        'Storm: Κλειστός ο παραλιακός'
+      )
+    })
+
+    it('trims the written words before showing them', () => {
+      expect(reasonWithText(t, { reason: 'OTHER', reasonText: '   road closed   ' })).toBe('Other: road closed')
+    })
+
+    it('reads as the reason word alone when there are no written words (null, absent, empty or spaces)', () => {
+      expect(reasonWithText(t, { reason: 'OTHER', reasonText: null })).toBe('Other')
+      expect(reasonWithText(t, { reason: 'HEAT' })).toBe('Heat')
+      expect(reasonWithText(t, { reason: 'STORM', reasonText: '' })).toBe('Storm')
+      expect(reasonWithText(t, { reason: 'OTHER', reasonText: '    ' })).toBe('Other')
+      expect(reasonWithText(el, { reason: 'OTHER', reasonText: null })).toBe('Άλλο')
+      expect(reasonWithText(el, { reason: 'HEAT', reasonText: '   ' })).toBe('Καύσωνας')
     })
   })
 })
