@@ -1651,8 +1651,9 @@ describe('SettingsCards components (row 87 review fixes)', () => {
       expect(description).toBeInTheDocument()
       expect(description.textContent).toMatch(/delivery/i)
       expect(description.textContent).toMatch(/pickup or drop off/i)
+      // Row 252: the help now ends with the setting's range.
       expect(description.textContent).toBe(
-        "How far a delivery's pickup or drop off may be from where it was quoted."
+        "How far a delivery's pickup or drop off may be from where it was quoted. Allowed: 0 or more."
       )
     })
 

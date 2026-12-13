@@ -16,9 +16,16 @@ describe('quoteRate utility', () => {
       expect(isValidQuoteRate(0)).toBe(true)
     })
 
-    it('returns false for non-integers, negative numbers, NaN, or Infinity', () => {
-      expect(isValidQuoteRate(1.5)).toBe(false)
+    // Row 252 review ruling: the per km rate takes fractions, as the backend's rule for it does (no whole cents).
+    it('returns true for a fractional rate (87.5 cents per km), as the backend accepts it (row 252)', () => {
+      expect(isValidQuoteRate(87.5)).toBe(true)
+      expect(isValidQuoteRate(1.5)).toBe(true)
+      expect(isValidQuoteRate(0.25)).toBe(true)
+    })
+
+    it('returns false for negative numbers, NaN, or Infinity', () => {
       expect(isValidQuoteRate(-1)).toBe(false)
+      expect(isValidQuoteRate(-0.5)).toBe(false)
       expect(isValidQuoteRate(NaN)).toBe(false)
       expect(isValidQuoteRate(Infinity)).toBe(false)
     })
@@ -53,9 +60,29 @@ describe('quoteRate utility', () => {
       expect(description).toContain('base fee')
     })
 
-    it('returns validation prompt for negative rate or non-integer rate', () => {
+    it('returns validation prompt for a negative rate, without "whole" (row 252)', () => {
       const description = describeQuoteRate(-5, 'EUR', 'KILOMETERS')
-      expect(description).toBe('Enter a whole number of cents, zero or more.')
+      expect(description).toBe('Enter a number of cents, zero or more.')
+      expect(rawDescribeQuoteRate(createI18n('el').t, 'el', -5, 'EUR', 'KILOMETERS')).toBe(
+        'Γράψτε έναν αριθμό λεπτών (€), μηδέν ή περισσότερα.'
+      )
+    })
+
+    // Row 252 (decision run9.19): the line under the box is how a representative checks what is stored, so a
+    // fractional rate is shown in full, never rounded to the cent.
+    it('shows a fractional rate in full: 87.5 cents reads €0.875 and 0,875 € (row 252)', () => {
+      expect(describeQuoteRate(87.5, 'EUR', 'KILOMETERS')).toBe('€0.875 per kilometre of travel.')
+      expect(rawDescribeQuoteRate(createI18n('el').t, 'el', 87.5, 'EUR', 'KILOMETERS')).toBe(
+        '0,875\u00a0€ ανά χιλιόμετρο διαδρομής.'
+      )
+      expect(describeQuoteRate(12.345, 'EUR', 'KILOMETERS')).toBe('€0.12345 per kilometre of travel.')
+    })
+
+    it('keeps a whole rate at two digits: 150 reads €1.50 and 1,50 € (row 252)', () => {
+      expect(describeQuoteRate(150, 'EUR', 'KILOMETERS')).toBe('€1.50 per kilometre of travel.')
+      expect(rawDescribeQuoteRate(createI18n('el').t, 'el', 150, 'EUR', 'KILOMETERS')).toBe(
+        '1,50\u00a0€ ανά χιλιόμετρο διαδρομής.'
+      )
     })
   })
 
@@ -71,9 +98,14 @@ describe('quoteRate utility', () => {
       expect(parseQuoteRateInput('   ')).toBeNull()
     })
 
-    it('returns null for floats, negative or non-numeric inputs', () => {
-      expect(parseQuoteRateInput('1.5')).toBeNull()
+    it('parses a fractional rate as typed (row 252)', () => {
+      expect(parseQuoteRateInput('87.5')).toBe(87.5)
+      expect(parseQuoteRateInput(' 1.5 ')).toBe(1.5)
+    })
+
+    it('returns null for negative or non-numeric inputs', () => {
       expect(parseQuoteRateInput('-1')).toBeNull()
+      expect(parseQuoteRateInput('-0.5')).toBeNull()
       expect(parseQuoteRateInput('abc')).toBeNull()
     })
   })

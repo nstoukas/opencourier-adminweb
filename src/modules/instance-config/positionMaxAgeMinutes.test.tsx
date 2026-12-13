@@ -421,34 +421,22 @@ describe('positionMaxAgeMinutes on Instance configuration (spec 0066, AC-2)', ()
       expect(mockSetInstanceConfig).not.toHaveBeenCalled()
     })
 
-    it('shows the server refusal in a destructive toast and keeps the pending change when the server rejects 1 to 4', async () => {
-      const serverRefusal =
-        'positionMaxAgeMinutes must be 5 or more, or 0 to switch the position age check off'
-      mockSetInstanceConfig.mockReturnValue({
-        unwrap: () => Promise.reject({ statusCode: 400, message: serverRefusal }),
-      })
-
+    it('refuses 1 to 4 before saving, naming the off switch (row 252)', () => {
       render(<InstanceConfigurationPage />)
 
       const input = document.getElementById('positionMaxAgeMinutes') as HTMLInputElement
       fireEvent.change(input, { target: { value: '3' } })
-      fireEvent.click(screen.getByRole('button', { name: /save changes/i }))
 
-      await waitFor(() => {
-        expect(mockSetInstanceConfig).toHaveBeenCalledWith({ positionMaxAgeMinutes: 3 })
-        expect(mockToast).toHaveBeenCalledWith(
-          expect.objectContaining({
-            title: 'Not saved',
-            description: serverRefusal,
-            variant: 'destructive',
-          })
-        )
-      })
-
-      // The rejected change stays visible in the save bar so the admin can fix it.
-      const saveBar = screen.getByTestId('save-bar')
-      expect(within(saveBar).getByText(LABEL_EN)).toBeInTheDocument()
-      expect(within(saveBar).getByText(/3/)).toBeInTheDocument()
+      // Row 252: the page refuses it before saving, under the box and in the bar.
+      const sentence = `${LABEL_EN} must be 5 or more, or 0 to switch the position age check off`
+      const blockersContainer = document.getElementById('save-all-blockers')
+      expect(blockersContainer?.textContent).toContain(sentence)
+      const field = input.closest('[data-slot="field"]') as HTMLElement
+      expect(field.querySelector('[data-slot="field-error"]')?.textContent).toBe(sentence)
+      const saveButton = screen.getByRole('button', { name: /save changes/i })
+      expect(saveButton).toBeDisabled()
+      fireEvent.click(saveButton)
+      expect(mockSetInstanceConfig).not.toHaveBeenCalled()
     })
   })
 })

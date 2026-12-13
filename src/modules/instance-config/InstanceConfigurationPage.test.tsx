@@ -184,6 +184,18 @@ const NUMERIC_SETTINGS = [
   { key: 'returnTripPayPercent', id: 'returnTripPayPercent', label: 'Return trip pay (%)' },
 ] as const
 
+// Row 252: the settings among NUMERIC_SETTINGS whose 0 the backend refuses (NUMERIC_SETTING_RULES' whyZeroIsRefused).
+const ZERO_REFUSED = [
+  'maxAssignmentDistance',
+  'quoteExpirationMinutes',
+  'defaultMaxWorkingHours',
+  'offerExpirySeconds',
+  'noCourierRetrySeconds',
+  'offerTimingCandidates',
+  'waitLimitMinutes',
+  'savedCustomerRetentionMonths',
+] as const
+
 describe('InstanceConfigurationPage (Co-op settings redesign, spec 0010, row 87)', () => {
   const mockSetInstanceConfig = jest.fn()
 
@@ -298,7 +310,14 @@ describe('InstanceConfigurationPage (Co-op settings redesign, spec 0010, row 87)
         expect(input.value).toBe('0')
       })
 
-      it(`setting box to 0 is a change and Save sends 0 (row 49)`, async () => {
+      // Row 252: a setting the backend refuses 0 for (whyZeroIsRefused) is refused on the page, before saving.
+      const zeroRefused = (ZERO_REFUSED as readonly string[]).includes(key)
+
+      // The other settings take 0 as a real value.
+      const itZeroValid = zeroRefused ? it.skip : it
+      const itZeroRefused = zeroRefused ? it : it.skip
+
+      itZeroValid(`setting box to 0 is a change and Save sends 0 (row 49)`, async () => {
         mockSetInstanceConfig.mockReturnValue({
           unwrap: () => Promise.resolve({}),
         })
@@ -324,6 +343,19 @@ describe('InstanceConfigurationPage (Co-op settings redesign, spec 0010, row 87)
         })
       })
 
+      itZeroRefused(`setting box to 0 is refused before saving, saying why (row 252)`, () => {
+        render(<InstanceConfigurationPage />)
+        const input = document.getElementById(id) as HTMLInputElement
+        fireEvent.change(input, { target: { value: '0' } })
+
+        const blockersContainer = document.getElementById('save-all-blockers')
+        expect(blockersContainer?.textContent).toContain(`${label} cannot be 0: `)
+        const saveButton = screen.getByRole('button', { name: /save changes/i })
+        expect(saveButton).toBeDisabled()
+        fireEvent.click(saveButton)
+        expect(mockSetInstanceConfig).not.toHaveBeenCalled()
+      })
+
       it(`clearing box is a blocker and is never sent (row 56)`, () => {
         mockSetInstanceConfig.mockReturnValue({
           unwrap: () => Promise.resolve({}),
@@ -340,8 +372,9 @@ describe('InstanceConfigurationPage (Co-op settings redesign, spec 0010, row 87)
         const blockersContainer = document.getElementById('save-all-blockers')
         expect(blockersContainer).not.toBeNull()
 
-        // Either "<Label> is empty" or cents validation message
-        const isCents = key === 'quoteBaseFee' || key === 'quoteRatePerDistanceUnit'
+        // Either "<Label> is empty" or cents validation message. Row 252: the per km rate is a number box
+        // that takes fractions, so an empty one says "is empty"; only the base fee keeps the cents message.
+        const isCents = key === 'quoteBaseFee'
         if (isCents) {
           expect(blockersContainer?.textContent).toContain(`${label}: enter a whole number of cents, zero or more`)
         } else {
@@ -393,43 +426,21 @@ describe('InstanceConfigurationPage (Co-op settings redesign, spec 0010, row 87)
       expect(within(saveBar).getByText(/60/)).toBeInTheDocument()
     })
 
-    it('shows backend refusal sentence in destructive toast when backend rejects offerSkipMinutes with 0 (row 144)', async () => {
-      const serverErrorMessage =
-        'offerSkipMinutes cannot be 0: a rider who declined an offer could be offered the same delivery again at once'
-      mockSetInstanceConfig.mockReturnValue({
-        unwrap: () => Promise.reject({ statusCode: 400, message: serverErrorMessage }),
-      })
-
+    it('refuses offerSkipMinutes 0 before saving, saying why (row 144, row 252)', () => {
       render(<InstanceConfigurationPage />)
       const input = document.getElementById('offerSkipMinutes') as HTMLInputElement
-
       fireEvent.change(input, { target: { value: '0' } })
 
+      // Row 252: the page refuses it before saving, under the box and in the bar, in the backend's words.
+      const blockersContainer = document.getElementById('save-all-blockers')
+      expect(blockersContainer?.textContent).toContain('Skip time after a rider leaves an order, in minutes cannot be 0: a rider who declined an offer could be offered the same delivery again at once')
+      const field = input.closest('[data-slot="field"]') as HTMLElement
+      expect(field.querySelector('[data-slot="field-error"]')?.textContent).toBe('Skip time after a rider leaves an order, in minutes cannot be 0: a rider who declined an offer could be offered the same delivery again at once')
       const saveButton = screen.getByRole('button', { name: /save changes/i })
+      expect(saveButton).toBeDisabled()
       fireEvent.click(saveButton)
-
-      await waitFor(() => {
-        expect(mockSetInstanceConfig).toHaveBeenCalledWith({ offerSkipMinutes: 0 })
-        expect(mockToast).toHaveBeenCalledWith(
-          expect.objectContaining({
-            title: 'Not saved',
-            description: serverErrorMessage,
-            variant: 'destructive',
-          })
-        )
-      })
-
-      // Change remains in the save bar and is not reported as saved
-      const saveBar = screen.getByTestId('save-bar')
-      expect(
-        within(saveBar).getByText('Skip time after a rider leaves an order, in minutes')
-      ).toBeInTheDocument()
-      expect(within(saveBar).getByText(/0/)).toBeInTheDocument()
-      expect(mockToast).not.toHaveBeenCalledWith(
-        expect.objectContaining({
-          title: 'Saved',
-        })
-      )
+      expect(mockSetInstanceConfig).not.toHaveBeenCalled()
+      expect(mockToast).not.toHaveBeenCalled()
     })
   })
 
@@ -931,7 +942,8 @@ describe('InstanceConfigurationPage (Co-op settings redesign, spec 0010, row 87)
         expect(description.textContent).toMatch(/delivery/i)
         expect(description.textContent).toMatch(/pickup or drop off/i)
         expect(description.textContent).toBe(
-          "How far a delivery's pickup or drop off may be from where it was quoted."
+          // Row 252: the help now ends with the setting's range.
+          "How far a delivery's pickup or drop off may be from where it was quoted. Allowed: 0 or more."
         )
       })
     })
@@ -1509,33 +1521,21 @@ describe('InstanceConfigurationPage (Co-op settings redesign, spec 0010, row 87)
         expect(mockSetInstanceConfig).not.toHaveBeenCalled()
       })
 
-      it('shows backend refusal sentence in destructive toast when backend rejects value and keeps change in bar', async () => {
-        const serverErrorMessage = 'arrivalRadiusMetres must be 20 or more, or 0 to switch detection off'
-        mockSetInstanceConfig.mockReturnValue({
-          unwrap: () => Promise.reject({ statusCode: 400, message: serverErrorMessage }),
-        })
-
+      it('refuses an arrival radius under 20 before saving, naming the off switch (row 252)', () => {
         render(<InstanceConfigurationPage />)
-
         const input = document.getElementById('arrivalRadiusMetres') as HTMLInputElement
         fireEvent.change(input, { target: { value: '15' } })
 
+        // Row 252: the page refuses it before saving, under the box and in the bar, in the backend's words.
+        const blockersContainer = document.getElementById('save-all-blockers')
+        expect(blockersContainer?.textContent).toContain('Arrival radius (metres) must be 20 or more, or 0 to switch arrival detection off')
+        const field = input.closest('[data-slot="field"]') as HTMLElement
+        expect(field.querySelector('[data-slot="field-error"]')?.textContent).toBe('Arrival radius (metres) must be 20 or more, or 0 to switch arrival detection off')
         const saveButton = screen.getByRole('button', { name: /save changes/i })
+        expect(saveButton).toBeDisabled()
         fireEvent.click(saveButton)
-
-        await waitFor(() => {
-          expect(mockToast).toHaveBeenCalledWith(
-            expect.objectContaining({
-              title: 'Not saved',
-              description: serverErrorMessage,
-              variant: 'destructive',
-            })
-          )
-        })
-
-        const saveBar = screen.getByTestId('save-bar')
-        expect(within(saveBar).getByText('Arrival radius (metres)')).toBeInTheDocument()
-        expect(within(saveBar).getByText(/15/)).toBeInTheDocument()
+        expect(mockSetInstanceConfig).not.toHaveBeenCalled()
+        expect(mockToast).not.toHaveBeenCalled()
       })
     })
 
@@ -2406,67 +2406,40 @@ describe('InstanceConfigurationPage (Co-op settings redesign, spec 0010, row 87)
       expect(mockSetInstanceConfig).not.toHaveBeenCalled()
     })
 
-    it('shows backend refusal sentence in destructive toast when backend rejects out-of-range delay limit (> 30)', async () => {
+    it('refuses a delay limit above 30 before saving (row 252)', () => {
       withTwoOrders(false, 'SHORTAGE_ONLY', 10)
-      const serverErrorMessage = 'twoOrderDelayLimitMinutes must be between 0 and 30'
-      mockSetInstanceConfig.mockReturnValue({
-        unwrap: () => Promise.reject({ statusCode: 400, message: serverErrorMessage }),
-      })
-
       render(<InstanceConfigurationPage />)
+      const input = document.getElementById('twoOrderDelayLimitMinutes') as HTMLInputElement
+      fireEvent.change(input, { target: { value: '35' } })
 
-      const delayInput = document.getElementById('twoOrderDelayLimitMinutes') as HTMLInputElement
-      fireEvent.change(delayInput, { target: { value: '35' } })
-
+      // Row 252: the page refuses it before saving, under the box and in the bar, in the backend's words.
+      const blockersContainer = document.getElementById('save-all-blockers')
+      expect(blockersContainer?.textContent).toContain('Most minutes a pair may delay a customer must be 30 or less')
+      const field = input.closest('[data-slot="field"]') as HTMLElement
+      expect(field.querySelector('[data-slot="field-error"]')?.textContent).toBe('Most minutes a pair may delay a customer must be 30 or less')
       const saveButton = screen.getByRole('button', { name: /save changes/i })
+      expect(saveButton).toBeDisabled()
       fireEvent.click(saveButton)
-
-      await waitFor(() => {
-        expect(mockSetInstanceConfig).toHaveBeenCalledWith({ twoOrderDelayLimitMinutes: 35 })
-        expect(mockToast).toHaveBeenCalledWith(
-          expect.objectContaining({
-            title: 'Not saved',
-            description: serverErrorMessage,
-            variant: 'destructive',
-          })
-        )
-      })
-
-      // Change remains in the save bar
-      const saveBar = screen.getByTestId('save-bar')
-      expect(within(saveBar).getByText('Most minutes a pair may delay a customer')).toBeInTheDocument()
-      expect(within(saveBar).getByText(/35/)).toBeInTheDocument()
+      expect(mockSetInstanceConfig).not.toHaveBeenCalled()
+      expect(mockToast).not.toHaveBeenCalled()
     })
 
-    it('shows backend refusal in destructive toast when negative delay limit (< 0) is rejected by backend', async () => {
+    it('refuses a negative delay limit before saving (row 252)', () => {
       withTwoOrders(false, 'SHORTAGE_ONLY', 10)
-      const serverErrorMessage = 'twoOrderDelayLimitMinutes must be 0 or more'
-      mockSetInstanceConfig.mockReturnValue({
-        unwrap: () => Promise.reject({ statusCode: 400, message: serverErrorMessage }),
-      })
-
       render(<InstanceConfigurationPage />)
+      const input = document.getElementById('twoOrderDelayLimitMinutes') as HTMLInputElement
+      fireEvent.change(input, { target: { value: '-5' } })
 
-      const delayInput = document.getElementById('twoOrderDelayLimitMinutes') as HTMLInputElement
-      fireEvent.change(delayInput, { target: { value: '-5' } })
-
+      // Row 252: the page refuses it before saving, under the box and in the bar, in the backend's words.
+      const blockersContainer = document.getElementById('save-all-blockers')
+      expect(blockersContainer?.textContent).toContain('Most minutes a pair may delay a customer cannot be negative')
+      const field = input.closest('[data-slot="field"]') as HTMLElement
+      expect(field.querySelector('[data-slot="field-error"]')?.textContent).toBe('Most minutes a pair may delay a customer cannot be negative')
       const saveButton = screen.getByRole('button', { name: /save changes/i })
+      expect(saveButton).toBeDisabled()
       fireEvent.click(saveButton)
-
-      await waitFor(() => {
-        expect(mockSetInstanceConfig).toHaveBeenCalledWith({ twoOrderDelayLimitMinutes: -5 })
-        expect(mockToast).toHaveBeenCalledWith(
-          expect.objectContaining({
-            title: 'Not saved',
-            description: serverErrorMessage,
-            variant: 'destructive',
-          })
-        )
-      })
-
-      const saveBar = screen.getByTestId('save-bar')
-      expect(within(saveBar).getByText('Most minutes a pair may delay a customer')).toBeInTheDocument()
-      expect(within(saveBar).getByText(/-5/)).toBeInTheDocument()
+      expect(mockSetInstanceConfig).not.toHaveBeenCalled()
+      expect(mockToast).not.toHaveBeenCalled()
     })
 
     it('editing stackPairBlockMinutes sends the number, 0 included (row 147)', async () => {
@@ -2504,37 +2477,22 @@ describe('InstanceConfigurationPage (Co-op settings redesign, spec 0010, row 87)
       expect(mockSetInstanceConfig).not.toHaveBeenCalled()
     })
 
-    it('shows backend refusal sentence in destructive toast when backend rejects out-of-range stackPairBlockMinutes (> 60) (row 147)', async () => {
+    it('refuses stackPairBlockMinutes above 60 before saving (row 147, row 252)', () => {
       withTwoOrders(false, 'SHORTAGE_ONLY', 10, false, 'BEFORE_PICKUP', 20)
-      const serverErrorMessage = 'stackPairBlockMinutes must be between 0 and 60'
-      mockSetInstanceConfig.mockReturnValue({
-        unwrap: () => Promise.reject({ statusCode: 400, message: serverErrorMessage }),
-      })
-
       render(<InstanceConfigurationPage />)
-
       const input = document.getElementById('stackPairBlockMinutes') as HTMLInputElement
       fireEvent.change(input, { target: { value: '61' } })
 
+      // Row 252: the page refuses it before saving, under the box and in the bar, in the backend's words.
+      const blockersContainer = document.getElementById('save-all-blockers')
+      expect(blockersContainer?.textContent).toContain('Minutes before a turned down pair can be offered together again must be 60 or less')
+      const field = input.closest('[data-slot="field"]') as HTMLElement
+      expect(field.querySelector('[data-slot="field-error"]')?.textContent).toBe('Minutes before a turned down pair can be offered together again must be 60 or less')
       const saveButton = screen.getByRole('button', { name: /save changes/i })
+      expect(saveButton).toBeDisabled()
       fireEvent.click(saveButton)
-
-      await waitFor(() => {
-        expect(mockSetInstanceConfig).toHaveBeenCalledWith({ stackPairBlockMinutes: 61 })
-        expect(mockToast).toHaveBeenCalledWith(
-          expect.objectContaining({
-            title: 'Not saved',
-            description: serverErrorMessage,
-            variant: 'destructive',
-          })
-        )
-      })
-
-      const saveBar = screen.getByTestId('save-bar')
-      expect(
-        within(saveBar).getByText('Minutes before a turned down pair can be offered together again')
-      ).toBeInTheDocument()
-      expect(within(saveBar).getByText(/61/)).toBeInTheDocument()
+      expect(mockSetInstanceConfig).not.toHaveBeenCalled()
+      expect(mockToast).not.toHaveBeenCalled()
     })
 
     it('switching addOnOffersEnabled on puts it on the save bar and Save sends addOnOffersEnabled: true with success message', async () => {

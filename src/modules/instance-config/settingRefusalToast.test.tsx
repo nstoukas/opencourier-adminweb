@@ -104,6 +104,9 @@ const baseConfigFromServer = {
 // Row 251: Every server sentence a person reads has Greek words.
 // When saving co-op settings fails with a coded SETTING_* refusal, the page must word the toast
 // from the reader's language file with params filled in, never leaking the raw English message in Greek.
+// Row 252: the page now refuses a value outside its own copy of the limits before sending it, so these tests
+// type a value inside them (13 review days, 6 minutes) and let the mocked server refuse it, as a server whose
+// limits moved since this tab loaded would. What they check is unchanged: how the server's refusal is worded.
 describe('InstanceConfigurationPage coded setting refusals (row 251)', () => {
   const mockSetInstanceConfig = jest.fn()
   let consoleErrorSpy: jest.SpyInstance
@@ -152,11 +155,11 @@ describe('InstanceConfigurationPage coded setting refusals (row 251)', () => {
     renderInLanguage('el')
 
     const input = document.getElementById('reviewAnswerDays') as HTMLInputElement
-    fireEvent.change(input, { target: { value: '15' } })
+    fireEvent.change(input, { target: { value: '13' } })
     fireEvent.click(screen.getByRole('button', { name: 'Αποθήκευση αλλαγών' }))
 
     await waitFor(() => {
-      expect(mockSetInstanceConfig).toHaveBeenCalledWith({ reviewAnswerDays: 15 })
+      expect(mockSetInstanceConfig).toHaveBeenCalledWith({ reviewAnswerDays: 13 })
       expect(mockToast).toHaveBeenCalledWith({
         title: 'Δεν αποθηκεύτηκε',
         description: 'Η ρύθμιση reviewAnswerDays πρέπει να είναι το πολύ 14.',
@@ -171,7 +174,7 @@ describe('InstanceConfigurationPage coded setting refusals (row 251)', () => {
 
     // The rejected edit stays in the save bar so the representative can adjust it.
     const saveBar = screen.getByTestId('save-bar')
-    expect(within(saveBar).getByText(/15/)).toBeInTheDocument()
+    expect(within(saveBar).getByText(/13/)).toBeInTheDocument()
   })
 
   it('shows the English SETTING_MAX sentence with filled params in English', async () => {
@@ -188,11 +191,11 @@ describe('InstanceConfigurationPage coded setting refusals (row 251)', () => {
     renderInLanguage('en')
 
     const input = document.getElementById('reviewAnswerDays') as HTMLInputElement
-    fireEvent.change(input, { target: { value: '15' } })
+    fireEvent.change(input, { target: { value: '13' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
     await waitFor(() => {
-      expect(mockSetInstanceConfig).toHaveBeenCalledWith({ reviewAnswerDays: 15 })
+      expect(mockSetInstanceConfig).toHaveBeenCalledWith({ reviewAnswerDays: 13 })
       expect(mockToast).toHaveBeenCalledWith({
         title: 'Not saved',
         description: 'reviewAnswerDays must be 14 or less',
@@ -218,7 +221,7 @@ describe('InstanceConfigurationPage coded setting refusals (row 251)', () => {
     renderInLanguage('en')
 
     const input = document.getElementById('positionMaxAgeMinutes') as HTMLInputElement
-    fireEvent.change(input, { target: { value: '3' } })
+    fireEvent.change(input, { target: { value: '6' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
     await waitFor(() => {
@@ -266,7 +269,7 @@ describe('InstanceConfigurationPage coded setting refusals (row 251)', () => {
     renderInLanguage('el')
 
     const input = document.getElementById('reviewAnswerDays') as HTMLInputElement
-    fireEvent.change(input, { target: { value: '15' } })
+    fireEvent.change(input, { target: { value: '13' } })
     fireEvent.click(screen.getByRole('button', { name: 'Αποθήκευση αλλαγών' }))
 
     await waitFor(() => {
@@ -286,7 +289,7 @@ describe('InstanceConfigurationPage coded setting refusals (row 251)', () => {
     renderInLanguage('el')
 
     const input = document.getElementById('reviewAnswerDays') as HTMLInputElement
-    fireEvent.change(input, { target: { value: '15' } })
+    fireEvent.change(input, { target: { value: '13' } })
     fireEvent.click(screen.getByRole('button', { name: 'Αποθήκευση αλλαγών' }))
 
     await waitFor(() => {
