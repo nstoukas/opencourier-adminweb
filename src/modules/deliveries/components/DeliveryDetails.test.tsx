@@ -2037,7 +2037,8 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
       expect(pickup.queryByText('Delivered')).toBeNull()
 
       expect(dropoff.getByText('Delivered').nextElementSibling?.textContent).toBe('30/07/2026, 13:15')
-      expect(dropoff.getByText('Estimated delivery').nextElementSibling?.textContent).toBe('30/07/2026, 13:20')
+      // Row 242 rulings (run9.51): the estimate is hidden once the delivery has ended.
+      expect(dropoff.queryByText('Estimated delivery')).toBeNull()
       expect(dropoff.queryByText('Ready')).toBeNull()
       expect(dropoff.queryByText('Drop off time asked')).toBeNull()
       expect(dropoff.queryByText('ETA')).toBeNull()
@@ -2247,10 +2248,11 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
       expect(pickupScope().getByText('Picked up').nextElementSibling?.textContent).toBe('30/07/2026, 13:08')
       expect(dropoffScope().getByText('Delivered').nextElementSibling?.textContent).toBe('30/07/2026, 13:25')
       expect(dropoffScope().queryByText('Drop off time asked')).toBeNull()
-      expect(dropoffScope().getByText('Estimated delivery').nextElementSibling?.textContent).toBe('30/07/2026, 13:20')
+      // Row 242 rulings (run9.51): delivered, so the estimate is no longer shown.
+      expect(dropoffScope().queryByText('Estimated delivery')).toBeNull()
     })
 
-    it('renders the Greek labels for before pickup, delivered, ETA when ordered, and failed events read', () => {
+    it('renders the Greek labels for before pickup, delivered, the estimated delivery, and failed events read', () => {
       // 1. Delivered order in Greek
       setDeliveryAndEvents(
         { status: EnumDeliveryStatus.DROPPED_OFF },
@@ -2265,9 +2267,8 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
 
       expect(greekPickupScope().getByText('Παραλήφθηκε').nextElementSibling?.textContent).toBe('30/07/2026, 13:00')
       expect(greekDropoffScope().getByText('Παραδόθηκε').nextElementSibling?.textContent).toBe('30/07/2026, 13:15')
-      expect(
-        greekDropoffScope().getByText('Εκτιμώμενη ώρα παράδοσης').nextElementSibling?.textContent
-      ).toBe('30/07/2026, 13:20')
+      // Row 242 rulings (run9.51): no estimate on a delivered order.
+      expect(greekDropoffScope().queryByText('Εκτιμώμενη ώρα παράδοσης')).toBeNull()
 
       // 2. Before pickup in Greek
       setDeliveryAndEvents(
@@ -2286,6 +2287,9 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
       )
       expect(greekDropoffScope().getByText('Ζητούμενη ώρα παράδοσης').nextElementSibling?.textContent).toBe(
         '30/07/2026, 13:15'
+      )
+      expect(greekDropoffScope().getByText('Εκτιμώμενη ώρα παράδοσης').nextElementSibling?.textContent).toBe(
+        '30/07/2026, 13:20'
       )
 
       // 3. Events read failed in Greek -> neutral "Ώρα παραλαβής" on Pickup, "Ζητούμενη ώρα παράδοσης" on Drop off
@@ -2322,6 +2326,162 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
       expect(pickupScope().getByText('Ready time asked').nextElementSibling?.textContent).toBe('—')
       expect(dropoffScope().getByText('Drop off time asked').nextElementSibling?.textContent).toBe('—')
       expect(dropoffScope().getByText('Estimated delivery').nextElementSibling?.textContent).toBe('—')
+    })
+  })
+
+  // Row 242, adminweb half after the review (decisions run9.50, run9.51): the backend keeps `dropoffEta` current, so
+  // the drop off card names it "Estimated delivery" / «Εκτιμώμενη ώρα παράδοσης», shows the value the latest answer
+  // holds, and leaves the line out once the delivery has ended (DROPPED_OFF, CANCELED, FAILED), as request-web does.
+  describe('Estimated delivery line (row 242 rulings)', () => {
+    const dropoffCard = (heading: string) =>
+      within(screen.getByText(heading, { selector: 'h3' }).closest('.rounded-lg') as HTMLElement)
+
+    const showDelivery = (overrides: Partial<Omit<DeliveryAdminDto, 'status'>> & { status: string }, events: any[] = []) => {
+      const delivery = { ...sampleEurDelivery, ...overrides } as unknown as DeliveryAdminDto
+      mockUseGetDeliveryQuery.mockReturnValue({
+        data: delivery,
+        currentData: delivery,
+        isLoading: false,
+        isError: false,
+      })
+      mockUseGetDeliveryEventsQuery.mockReturnValue({
+        data: events,
+        currentData: events,
+        isLoading: false,
+        isError: false,
+      })
+    }
+
+    const appliedEvent = (id: string, newStatus: string) => ({
+      id,
+      type: newStatus,
+      actor: 'COURIER',
+      eventSource: 'COURIER_APP',
+      oldStatus: null,
+      newStatus,
+      transitionSuccessful: true,
+      message: null,
+      createdAt: new Date('2026-07-30T10:05:00Z'),
+    })
+
+    const renderGreek = () =>
+      render(
+        <I18nextProvider i18n={createI18n('el')}>
+          <DeliveryDetails deliveryId="d100" />
+        </I18nextProvider>
+      )
+
+    const LIVE_STATUSES = [
+      EnumDeliveryStatus.CREATED,
+      EnumDeliveryStatus.ASSIGNING_COURIER,
+      EnumDeliveryStatus.ACCEPTED,
+      EnumDeliveryStatus.DISPATCHED,
+      EnumDeliveryStatus.COURIER_ARRIVED_AT_PICKUP_LOCATION,
+      EnumDeliveryStatus.PICKED_UP,
+      EnumDeliveryStatus.ON_THE_WAY,
+      EnumDeliveryStatus.COURIER_ARRIVED_AT_DROPOFF_LOCATION,
+    ]
+    const ENDED = [EnumDeliveryStatus.DROPPED_OFF, EnumDeliveryStatus.CANCELED, EnumDeliveryStatus.FAILED]
+
+    it.each(LIVE_STATUSES)('shows "Estimated delivery" with dropoffEta on the Drop off card while %s', (status) => {
+      showDelivery({ status })
+
+      render(<DeliveryDetails deliveryId="d100" />)
+
+      expect(dropoffCard('Drop off').getByText('Estimated delivery').nextElementSibling?.textContent).toBe(
+        '30/07/2026, 13:20'
+      )
+      // Shown once, on the Drop off card only, and never under the old words.
+      expect(screen.getAllByText('Estimated delivery')).toHaveLength(1)
+      expect(dropoffCard('Pickup').queryByText('Estimated delivery')).toBeNull()
+      expect(screen.queryByText('ETA when ordered')).toBeNull()
+      expect(screen.queryByText('ETA')).toBeNull()
+    })
+
+    it.each(LIVE_STATUSES)('shows «Εκτιμώμενη ώρα παράδοσης» with dropoffEta in Greek while %s', (status) => {
+      showDelivery({ status })
+
+      renderGreek()
+
+      expect(dropoffCard('Παράδοση').getByText('Εκτιμώμενη ώρα παράδοσης').nextElementSibling?.textContent).toBe(
+        '30/07/2026, 13:20'
+      )
+      expect(screen.queryByText('Εκτιμώμενη άφιξη κατά την παραγγελία')).toBeNull()
+    })
+
+    it.each(ENDED)('leaves the estimate out on an ended delivery (%s), in English', (status) => {
+      // A cancelled or failed one after pickup too: picked up or not, nothing is on its way any more.
+      showDelivery({ status }, [appliedEvent('e1', EnumDeliveryStatus.PICKED_UP), appliedEvent('e2', status)])
+
+      render(<DeliveryDetails deliveryId="d100" />)
+
+      const dropoff = dropoffCard('Drop off')
+      expect(screen.queryByText('Estimated delivery')).toBeNull()
+      expect(screen.queryByText('ETA when ordered')).toBeNull()
+      // The estimate's value is nowhere on the card, while the card's other times still show.
+      expect(dropoff.queryByText('30/07/2026, 13:20')).toBeNull()
+      expect(dropoff.getByText('Deadline').nextElementSibling?.textContent).toBe('30/07/2026, 13:45')
+    })
+
+    it.each(ENDED)('leaves the estimate out on an ended delivery (%s), in Greek', (status) => {
+      showDelivery({ status }, [appliedEvent('e1', status)])
+
+      renderGreek()
+
+      expect(screen.queryByText('Εκτιμώμενη ώρα παράδοσης')).toBeNull()
+      expect(screen.queryByText('Εκτιμώμενη άφιξη κατά την παραγγελία')).toBeNull()
+      expect(dropoffCard('Παράδοση').queryByText('30/07/2026, 13:20')).toBeNull()
+    })
+
+    it('moves with the order: each newer answer\'s dropoffEta is what the line shows, until delivery hides it', () => {
+      // 1. Ordered, no estimate yet (an older delivery, or a quote with none): the line is there, empty.
+      showDelivery({ status: EnumDeliveryStatus.ACCEPTED, dropoffEta: null as unknown as Date }, [
+        appliedEvent('e1', EnumDeliveryStatus.ACCEPTED),
+      ])
+      const { rerender } = render(<DeliveryDetails deliveryId="d100" />)
+      const line = () => dropoffCard('Drop off').getByText('Estimated delivery').nextElementSibling?.textContent
+      expect(line()).toBe('—')
+
+      // 2. The backend fills it from the ready time plus the route minutes.
+      showDelivery({ status: EnumDeliveryStatus.ACCEPTED, dropoffEta: new Date('2026-07-30T10:20:00Z') }, [
+        appliedEvent('e1', EnumDeliveryStatus.ACCEPTED),
+      ])
+      rerender(<DeliveryDetails deliveryId="d100" />)
+      expect(line()).toBe('30/07/2026, 13:20')
+
+      // 3. The restaurant taps +5: the next poll brings the moved estimate.
+      showDelivery({ status: EnumDeliveryStatus.ACCEPTED, dropoffEta: new Date('2026-07-30T10:25:00Z') }, [
+        appliedEvent('e1', EnumDeliveryStatus.ACCEPTED),
+      ])
+      rerender(<DeliveryDetails deliveryId="d100" />)
+      expect(line()).toBe('30/07/2026, 13:25')
+      expect(screen.queryByText('30/07/2026, 13:20')).toBeNull()
+
+      // 4. The rider picks up late: the estimate is the pickup moment plus the route minutes.
+      showDelivery(
+        {
+          status: EnumDeliveryStatus.ON_THE_WAY,
+          pickupReadyAt: new Date('2026-07-30T10:31:00Z'),
+          dropoffEta: new Date('2026-07-30T10:41:00Z'),
+        },
+        [appliedEvent('e1', EnumDeliveryStatus.ACCEPTED), appliedEvent('e2', EnumDeliveryStatus.PICKED_UP)]
+      )
+      rerender(<DeliveryDetails deliveryId="d100" />)
+      expect(line()).toBe('30/07/2026, 13:41')
+
+      // 5. Delivered: nothing is on its way, so the line goes.
+      showDelivery(
+        {
+          status: EnumDeliveryStatus.DROPPED_OFF,
+          pickupReadyAt: new Date('2026-07-30T10:31:00Z'),
+          dropoffReadyAt: new Date('2026-07-30T10:39:00Z'),
+          dropoffEta: new Date('2026-07-30T10:41:00Z'),
+        },
+        [appliedEvent('e1', EnumDeliveryStatus.ACCEPTED), appliedEvent('e2', EnumDeliveryStatus.PICKED_UP)]
+      )
+      rerender(<DeliveryDetails deliveryId="d100" />)
+      expect(dropoffCard('Drop off').queryByText('Estimated delivery')).toBeNull()
+      expect(dropoffCard('Drop off').getByText('Delivered').nextElementSibling?.textContent).toBe('30/07/2026, 13:39')
     })
   })
 })

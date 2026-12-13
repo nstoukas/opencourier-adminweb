@@ -1,6 +1,6 @@
 import { EnumDeliveryStatus } from '../../../shared-types'
 import { createI18n } from '../../../i18n/createI18n'
-import { dropoffTimeLine, pickupTimeLine, stepReached, type TimeLabelKey } from './deliveryTimes'
+import { dropoffTimeLine, estimateShown, pickupTimeLine, stepReached, type TimeLabelKey } from './deliveryTimes'
 
 // Minimal event helper so each test only mentions the fields stepReached inspects.
 const makeEvent = (newStatus: string | null, transitionSuccessful = true) => ({
@@ -206,6 +206,40 @@ describe('dropoffTimeLine (row 242)', () => {
   })
 })
 
+// Row 242 rulings (run9.51): the estimated delivery time is shown only while the delivery is under way, and hidden
+// on the three statuses where it has ended, the same three as request-web's order page.
+describe('estimateShown (row 242 rulings)', () => {
+  const ENDED = [EnumDeliveryStatus.DROPPED_OFF, EnumDeliveryStatus.CANCELED, EnumDeliveryStatus.FAILED]
+  const LIVE = [
+    EnumDeliveryStatus.CREATED,
+    EnumDeliveryStatus.ASSIGNING_COURIER,
+    EnumDeliveryStatus.ACCEPTED,
+    EnumDeliveryStatus.DISPATCHED,
+    EnumDeliveryStatus.COURIER_ARRIVED_AT_PICKUP_LOCATION,
+    EnumDeliveryStatus.PICKED_UP,
+    EnumDeliveryStatus.ON_THE_WAY,
+    EnumDeliveryStatus.COURIER_ARRIVED_AT_DROPOFF_LOCATION,
+  ]
+
+  it.each(ENDED)('hides the estimate on an ended delivery (%s)', (status) => {
+    expect(estimateShown(status)).toBe(false)
+  })
+
+  it.each(LIVE)('shows the estimate while the delivery is under way (%s)', (status) => {
+    expect(estimateShown(status)).toBe(true)
+  })
+
+  it('covers every delivery status: only the three ended ones hide it', () => {
+    const hidden = Object.values(EnumDeliveryStatus).filter((status) => !estimateShown(status))
+    expect(hidden.sort()).toEqual([...ENDED].sort())
+  })
+
+  it('reads the plain string the API sends', () => {
+    expect(estimateShown('DROPPED_OFF')).toBe(false)
+    expect(estimateShown('ON_THE_WAY')).toBe(true)
+  })
+})
+
 describe('time label translations in English and Greek (row 242)', () => {
   const expectedLabels: Record<TimeLabelKey | 'etaAtOrder', { en: string; el: string }> = {
     readyAsked: { en: 'Ready time asked', el: 'Ζητούμενη ώρα ετοιμότητας' },
@@ -225,5 +259,10 @@ describe('time label translations in English and Greek (row 242)', () => {
       expect(en.t(`deliveries.details.${key}`)).toBe(expected.en)
       expect(el.t(`deliveries.details.${key}`)).toBe(expected.el)
     }
+  })
+
+  it('no longer calls the estimate the ETA when ordered, in either language (run9.50)', () => {
+    expect(createI18n('en').t('deliveries.details.etaAtOrder')).not.toBe('ETA when ordered')
+    expect(createI18n('el').t('deliveries.details.etaAtOrder')).not.toBe('Εκτιμώμενη άφιξη κατά την παραγγελία')
   })
 })
