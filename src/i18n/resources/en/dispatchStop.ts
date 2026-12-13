@@ -8,6 +8,8 @@ export const dispatchStop = {
     STORM: 'Storm',
     OTHER: 'Other',
   },
+  // Row 263: a reason with the admin's written words after it ("Other: road closed for the festival").
+  reasonWithText: '{{reason}}: {{text}}',
   // What happened to a stop, in the history (dispatchStopDisplay.ts stopOutcome).
   outcome: {
     cancelled: 'Cancelled {{time}}',
@@ -66,6 +68,9 @@ export const dispatchStop = {
     deliveries_other: '{{count}} deliveries',
     counting: 'Counting open offers and deliveries not yet picked up…',
     reason: 'Reason',
+    // Row 263: the written reason.
+    reasonText: 'In your words (optional)',
+    reasonTextHint: 'Riders and restaurants see this with the stop. Up to 140 characters.',
     startsOn: 'Starts on',
     at: 'At',
     hasEnd: 'Set an end time (otherwise until you restart)',

@@ -13,6 +13,8 @@ export type DispatchStopReason = 'HEAT' | 'STORM' | 'OTHER';
 export interface DispatchStopAdminDto {
     id: string;
     reason: DispatchStopReason;
+    // Hand edited (row 263): the admin's written reason, or null. Absent from an older backend.
+    reasonText?: string | null;
     startsAt: string;
     endsAt: string | null;
     createdByUserId: string;
@@ -45,6 +47,8 @@ export interface LocalDateTimeAdminInput {
 // Stop now: no startsOn (endsOn optional). Schedule: startsOn and endsOn.
 export interface DispatchStopCreateAdminInput {
     reason: DispatchStopReason;
+    // Row 263: optional, at most 140 characters; riders and restaurants read it with the stop.
+    reasonText?: string;
     startsOn?: LocalDateTimeAdminInput;
     endsOn?: LocalDateTimeAdminInput;
 }

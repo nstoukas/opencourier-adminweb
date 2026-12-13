@@ -24,7 +24,7 @@ import { useTranslation } from 'react-i18next'
 import { useFormat } from '@/i18n/useFormat'
 import { useServerText } from '@/i18n/useServerText'
 import { keyMessage, showMessage, textMessage, type ShownMessage } from '@/i18n/shownMessage'
-import { athensDateTime, athensEnd, effectiveEnd, reasonLabel, stopOutcome } from './dispatchStopDisplay'
+import { athensDateTime, athensEnd, effectiveEnd, reasonWithText, stopOutcome } from './dispatchStopDisplay'
 import { useAdminLabels } from '@/hooks/useAdminLabels'
 import { StopDispatchDialog } from './StopDispatchDialog'
 
@@ -126,9 +126,9 @@ export function DispatchPanel() {
               {effectiveEnd(current)
                 ? t('dispatchStop.panel.stoppedUntil', {
                     time: athensEnd(new Date().toISOString(), effectiveEnd(current) as string, language),
-                    reason: reasonLabel(t, current.reason),
+                    reason: reasonWithText(t, current),
                   })
-                : t('dispatchStop.panel.stoppedUntilRestart', { reason: reasonLabel(t, current.reason) })}
+                : t('dispatchStop.panel.stoppedUntilRestart', { reason: reasonWithText(t, current) })}
             </p>
           ) : (
             <p className="font-medium">{t('dispatchStop.panel.on')}</p>
@@ -141,11 +141,11 @@ export function DispatchPanel() {
                     ? t('dispatchStop.panel.scheduledTo', {
                         start: athensDateTime(stop.startsAt, language),
                         end: athensEnd(stop.startsAt, stop.endsAt, language),
-                        reason: reasonLabel(t, stop.reason),
+                        reason: reasonWithText(t, stop),
                       })
                     : t('dispatchStop.panel.scheduled', {
                         start: athensDateTime(stop.startsAt, language),
-                        reason: reasonLabel(t, stop.reason),
+                        reason: reasonWithText(t, stop),
                       })}{' '}
                   <button
                     type="button"
@@ -248,7 +248,8 @@ export function DispatchPanel() {
               <tbody>
                 {(overview.data?.history ?? []).map((stop) => (
                   <tr key={stop.id} className="border-b border-border last:border-b-0">
-                    <td className="py-2 pr-3">{reasonLabel(t, stop.reason)}</td>
+                    {/* Row 263: with the admin's written reason, when there is one. */}
+                    <td className="py-2 pr-3">{reasonWithText(t, stop)}</td>
                     <td className="py-2 pr-3">{athensDateTime(stop.startsAt, language)}</td>
                     <td className="py-2 pr-3">
                       {stop.endsAt ? athensDateTime(stop.endsAt, language) : t('dispatchStop.panel.untilRestarted')}

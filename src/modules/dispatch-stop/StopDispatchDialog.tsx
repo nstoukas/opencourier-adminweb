@@ -28,6 +28,9 @@ type Props = {
   returnFocusTo: React.RefObject<HTMLElement>
 }
 
+// Row 263: the backend's limit on the written reason (DISPATCH_STOP_REASON_TEXT_MAX).
+const REASON_TEXT_MAX = 140
+
 const SELECT_CLASS =
   'h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
@@ -44,6 +47,8 @@ export function StopDispatchDialog({ open, onOpenChange, mode, returnFocusTo }: 
     refetchOnMountOrArgChange: true,
   })
   const [reason, setReason] = useState<DispatchStopReason>('HEAT')
+  // Row 263: the admin's own short words for why; optional.
+  const [reasonText, setReasonText] = useState('')
   const [hasEnd, setHasEnd] = useState(false)
   const [startDate, setStartDate] = useState('')
   const [startTime, setStartTime] = useState('')
@@ -56,6 +61,7 @@ export function StopDispatchDialog({ open, onOpenChange, mode, returnFocusTo }: 
     if (open) {
       const today = athensToday()
       setReason('HEAT')
+      setReasonText('')
       setHasEnd(mode === 'schedule')
       setStartDate(today)
       setStartTime('12:00')
@@ -73,8 +79,11 @@ export function StopDispatchDialog({ open, onOpenChange, mode, returnFocusTo }: 
     if (!isValid || isLoading) return
     setError(null)
     try {
+      const writtenReason = reasonText.trim()
       await createStop({
         reason,
+        // Left out when empty: the stop then reads with the reason's word alone, as before.
+        ...(writtenReason ? { reasonText: writtenReason } : {}),
         ...(mode === 'schedule' ? { startsOn: { date: startDate, time: startTime } } : {}),
         ...(needsEnd ? { endsOn: { date: endDate, time: endTime } } : {}),
       }).unwrap()
@@ -147,6 +156,21 @@ export function StopDispatchDialog({ open, onOpenChange, mode, returnFocusTo }: 
                   </option>
                 ))}
               </select>
+            </div>
+
+            {/* Row 263: riders and restaurants read these words with the stop, so "Other" says what it is. */}
+            <div className="space-y-1">
+              <Label htmlFor="stop-reason-text">{t('dispatchStop.dialog.reasonText')}</Label>
+              <Input
+                id="stop-reason-text"
+                value={reasonText}
+                maxLength={REASON_TEXT_MAX}
+                aria-describedby="stop-reason-text-hint"
+                onChange={(e) => setReasonText(e.target.value)}
+              />
+              <p id="stop-reason-text-hint" className="text-xs text-muted-foreground">
+                {t('dispatchStop.dialog.reasonTextHint')}
+              </p>
             </div>
 
             {mode === 'schedule' ? (

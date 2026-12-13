@@ -18,6 +18,17 @@ export function reasonLabel(t: TFunction, reason: DispatchStopReason): string {
   return t(`dispatchStop.reason.${reason}`, { defaultValue: reason })
 }
 
+// Row 263: the reason with the admin's written words after it when there are some ("Other: road closed for the
+// festival"). The written words stay as the admin wrote them; they are never translated.
+export function reasonWithText(
+  t: TFunction,
+  stop: { reason: DispatchStopReason; reasonText?: string | null },
+): string {
+  const text = stop.reasonText?.trim()
+  const label = reasonLabel(t, stop.reason)
+  return text ? t('dispatchStop.reasonWithText', { reason: label, text }) : label
+}
+
 // "Sat 1 Nov, 12:00" (English) or "Σάβ 1 Νοε, 12:00" (Greek), in Athens time. `language` picks the
 // words of the weekday and month (spec 0054). Required, so a caller cannot forget it (row 47 review).
 export function athensDateTime(iso: string, language: Language): string {

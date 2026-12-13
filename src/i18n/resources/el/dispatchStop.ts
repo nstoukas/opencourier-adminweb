@@ -9,6 +9,8 @@ export const dispatchStop: Translations['dispatchStop'] = {
     STORM: 'Καταιγίδα',
     OTHER: 'Άλλο',
   },
+  // Row 263: η αιτία με τα γραπτά λόγια του διαχειριστή μετά.
+  reasonWithText: '{{reason}}: {{text}}',
   outcome: {
     cancelled: 'Ακυρώθηκε {{time}}',
     cancelledBy: 'Ακυρώθηκε {{time}} από {{user}}',
@@ -62,6 +64,9 @@ export const dispatchStop: Translations['dispatchStop'] = {
     deliveries_other: '{{count}} παραγγελίες',
     counting: 'Μέτρηση ανοιχτών προτάσεων και παραγγελιών που δεν έχουν παραληφθεί…',
     reason: 'Αιτία',
+    // Row 263: η γραπτή αιτία.
+    reasonText: 'Με δικά σας λόγια (προαιρετικό)',
+    reasonTextHint: 'Οι διανομείς και τα καταστήματα το βλέπουν μαζί με την παύση. Έως 140 χαρακτήρες.',
     startsOn: 'Ημερομηνία έναρξης',
     at: 'Ώρα',
     hasEnd: 'Ορισμός ώρας λήξης (αλλιώς μέχρι την επανέναρξη)',
