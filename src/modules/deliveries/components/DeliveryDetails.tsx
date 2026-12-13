@@ -27,7 +27,13 @@ import { FileComplaintCard } from '@/modules/complaints/FileComplaintCard'
 import { OfferSummary } from '@/modules/deliveries/components/OfferSummary'
 import { deliveryOffer, isLookingForRider, minutesWaiting, riderNameText } from '@/modules/deliveries/utils/offer'
 import { optionalDateTime } from '@/modules/deliveries/utils/optionalDate'
-import { dropoffTimeLine, pickupTimeLine, stepReached, type TimeLine } from '@/modules/deliveries/utils/deliveryTimes'
+import {
+  dropoffTimeLine,
+  estimateShown,
+  pickupTimeLine,
+  stepReached,
+  type TimeLine,
+} from '@/modules/deliveries/utils/deliveryTimes'
 import { type Formats, useFormat } from '@/i18n/useFormat'
 import { useServerText } from '@/i18n/useServerText'
 import { eventTypeLabel } from '@/utils/deliveryEventDisplay'
@@ -394,8 +400,11 @@ export function DeliveryDetails(props: DeliveryDetailsProps) {
               // Row 99: their own fields, not only inside the composed note.
               { label: t('deliveries.details.floor'), value: displayText(delivery.dropoffFloor) },
               { label: t('deliveries.details.doorbell'), value: displayText(delivery.dropoffDoorbell) },
-              // Worked out once when the order was priced; it never moves, so it says so.
-              { label: t('deliveries.details.etaAtOrder'), value: optionalDateTime(f, delivery.dropoffEta) },
+              // Row 242: the current estimate (the backend moves it with a delay and the pickup), shown only while
+              // the delivery is under way. A spread of an empty list adds no line.
+              ...(estimateShown(delivery.status)
+                ? [{ label: t('deliveries.details.etaAtOrder'), value: optionalDateTime(f, delivery.dropoffEta) }]
+                : []),
               ...timeItems(dropoffTime, t, f),
               { label: t('deliveries.details.deadline'), value: optionalDateTime(f, delivery.dropoffDeadlineAt) },
               { label: t('deliveries.details.notes'), value: delivery.dropoffNotes },

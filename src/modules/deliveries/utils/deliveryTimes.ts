@@ -7,7 +7,8 @@ import { EnumDeliveryStatus } from '../../../shared-types'
 //   rider picks the food up; from then on it is the pickup moment.
 // - `dropoffReadyAt` is a drop off time sent with the order (usually none), until the rider delivers;
 //   from then on it is the delivered moment.
-// - `dropoffEta` is worked out once, when the order is priced, and never moves after.
+// - `dropoffEta` is the current estimated delivery time: the ready time plus the route minutes before
+//   pickup, the pickup moment plus the route minutes after it (the backend keeps it current since row 242).
 // So the page has to know whether each step happened before it can name the time.
 
 // The two parts of an event this needs; the full DeliveryEventAdminDto fits.
@@ -66,4 +67,18 @@ export function dropoffTimeLine(
 ): TimeLine | null {
   if (delivered === null) return eventsFailed ? { labelKey: 'dropoffTime', value: dropoffReadyAt } : null
   return { labelKey: delivered ? 'delivered' : 'dropoffAsked', value: dropoffReadyAt }
+}
+
+// Row 242 rulings: a delivery that is over (delivered, cancelled or failed) has nothing on its way, so there is no
+// estimate to show. The same three statuses as request-web's order page (its `orderTimes.ts`, ENDED_STATUSES).
+// `: string[]` lets `.includes` take the plain string the API sends rather than only the enum type.
+const ENDED_STATUSES: string[] = [
+  EnumDeliveryStatus.DROPPED_OFF,
+  EnumDeliveryStatus.CANCELED,
+  EnumDeliveryStatus.FAILED,
+]
+
+// Whether the drop off card shows the estimated delivery time: only while the delivery is still under way.
+export function estimateShown(status: string): boolean {
+  return !ENDED_STATUSES.includes(status)
 }
