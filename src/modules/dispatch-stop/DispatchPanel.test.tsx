@@ -1,5 +1,7 @@
 import React from 'react'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react'
+import { I18nextProvider } from 'react-i18next'
+import { createI18n } from '../../i18n/createI18n'
 import { DispatchPanel } from './DispatchPanel'
 import type { DispatchStopAdminDto } from '../../backend-admin-sdk'
 
@@ -270,47 +272,280 @@ describe('DispatchPanel (spec 0014, AC-3, AC-8, AC-9)', () => {
     })
   })
 
-  describe('Restart now action (AC-3)', () => {
-    it('calls end mutation with current stop id and shows success toast', async () => {
-      mockEndStopMutation.mockReturnValue({
-        unwrap: () => Promise.resolve(sampleActiveStop),
-      })
-      mockUseGetDispatchStopsQuery.mockReturnValue({
-        data: { current: sampleActiveStop, scheduled: [], history: [] },
-        isLoading: false,
-        isError: false,
-      })
-      render(<DispatchPanel />)
-
+  // Row 263: Restart asks first. The panel's Restart now opens "Restart dispatch?"; only the dialog's own
+  // Restart now ends the stop. The review's rulings: a failed restart keeps the dialog open with the error,
+  // and after a restart focus lands on a control that stays (Schedule a stop).
+  describe('Restart asks to confirm (row 263)', () => {
+    const stoppedOverview = {
+      data: { current: sampleActiveStop, scheduled: [], history: [] },
+      isLoading: false,
+      isError: false,
+    }
+    const onOverview = {
+      data: { current: null, scheduled: [], history: [] },
+      isLoading: false,
+      isError: false,
+    }
+    const restartDialog = () => screen.getByRole('alertdialog')
+    const openRestartDialog = () => {
       fireEvent.click(screen.getByRole('button', { name: 'Restart now' }))
+      return restartDialog()
+    }
 
-      await waitFor(() => {
-        expect(mockEndStopMutation).toHaveBeenCalledWith({ id: sampleActiveStop.id })
-      })
-      expect(mockToast).toHaveBeenCalledWith({
-        title: 'Dispatch is on again.',
-      })
+    beforeEach(() => {
+      mockUseGetDispatchStopsQuery.mockReturnValue(stoppedOverview)
     })
 
-    it('shows destructive toast when restart mutation fails', async () => {
-      mockEndStopMutation.mockReturnValue({
-        unwrap: () => Promise.reject({ statusCode: 400, message: 'Stop has already ended.' }),
-      })
-      mockUseGetDispatchStopsQuery.mockReturnValue({
-        data: { current: sampleActiveStop, scheduled: [], history: [] },
-        isLoading: false,
-        isError: false,
-      })
+    // Point 1: one click no longer restarts.
+    it('the panel Restart now opens "Restart dispatch?" and ends nothing', () => {
+      mockEndStopMutation.mockReturnValue({ unwrap: () => Promise.resolve(sampleActiveStop) })
       render(<DispatchPanel />)
 
-      fireEvent.click(screen.getByRole('button', { name: 'Restart now' }))
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+      const dialog = openRestartDialog()
 
-      await waitFor(() => {
-        expect(mockToast).toHaveBeenCalledWith({
-          title: 'Stop has already ended.',
-          variant: 'destructive',
-        })
+      expect(within(dialog).getByRole('heading', { name: 'Restart dispatch?' })).toBeInTheDocument()
+      expect(mockEndStopMutation).not.toHaveBeenCalled()
+      expect(mockToast).not.toHaveBeenCalled()
+    })
+
+    // Point 8 (English half): the dialog's words.
+    it('shows the title, what a restart does, Keep it stopped and Restart now in English', () => {
+      render(<DispatchPanel />)
+      const dialog = openRestartDialog()
+
+      expect(within(dialog).getByRole('heading', { name: 'Restart dispatch?' })).toBeInTheDocument()
+      expect(
+        within(dialog).getByText(
+          'Riders get offers again and restaurants can order delivery. Every order waiting now is offered to riders at once.'
+        )
+      ).toBeInTheDocument()
+      expect(within(dialog).getByRole('button', { name: 'Keep it stopped' })).toBeInTheDocument()
+      expect(within(dialog).getByRole('button', { name: 'Restart now' })).toBeInTheDocument()
+      expect(dialog).toHaveAccessibleName('Restart dispatch?')
+    })
+
+    // Point 8 (Greek half).
+    it('shows the title, the description and both buttons in Greek', () => {
+      render(
+        <I18nextProvider i18n={createI18n('el')}>
+          <DispatchPanel />
+        </I18nextProvider>
+      )
+      fireEvent.click(screen.getByRole('button', { name: 'Επανέναρξη τώρα' }))
+      const dialog = restartDialog()
+
+      expect(within(dialog).getByRole('heading', { name: 'Επανέναρξη διανομών;' })).toBeInTheDocument()
+      expect(
+        within(dialog).getByText(
+          'Οι διανομείς παίρνουν ξανά προτάσεις και τα καταστήματα μπορούν να ζητούν διανομή. Κάθε παραγγελία που περιμένει τώρα προτείνεται αμέσως σε διανομείς.'
+        )
+      ).toBeInTheDocument()
+      expect(within(dialog).getByRole('button', { name: 'Να μείνει σε παύση' })).toBeInTheDocument()
+      expect(within(dialog).getByRole('button', { name: 'Επανέναρξη τώρα' })).toBeInTheDocument()
+      expect(mockEndStopMutation).not.toHaveBeenCalled()
+    })
+
+    // Point 2: Keep it stopped.
+    it('Keep it stopped closes the dialog, ends nothing and returns focus to the panel Restart now', async () => {
+      render(<DispatchPanel />)
+      const panelRestart = screen.getByRole('button', { name: 'Restart now' })
+      const dialog = openRestartDialog()
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Keep it stopped' }))
+
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+      expect(mockEndStopMutation).not.toHaveBeenCalled()
+      expect(mockToast).not.toHaveBeenCalled()
+      expect(screen.getByText(/Dispatch is stopped until/)).toBeInTheDocument()
+      expect(document.activeElement).toBe(panelRestart)
+    })
+
+    // Point 2: Escape is the same as Keep it stopped.
+    it('Escape closes the dialog and ends nothing', async () => {
+      render(<DispatchPanel />)
+      const dialog = openRestartDialog()
+
+      fireEvent.keyDown(dialog, { key: 'Escape' })
+
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+      expect(mockEndStopMutation).not.toHaveBeenCalled()
+    })
+
+    // Point 3: the dialog's Restart now restarts.
+    it("the dialog's Restart now ends the current stop once, says dispatch is on again and closes", async () => {
+      mockEndStopMutation.mockReturnValue({ unwrap: () => Promise.resolve(sampleActiveStop) })
+      render(<DispatchPanel />)
+      const dialog = openRestartDialog()
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Restart now' }))
+
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+      expect(mockEndStopMutation).toHaveBeenCalledTimes(1)
+      expect(mockEndStopMutation).toHaveBeenCalledWith({ id: sampleActiveStop.id })
+      expect(mockToast).toHaveBeenCalledWith({ title: 'Dispatch is on again.' })
+    })
+
+    // Point 4: no double restart, no closing mid request.
+    it('while the restart is sent, both dialog buttons and the panel button are off and Escape does not close it', async () => {
+      let finish: (value: DispatchStopAdminDto) => void = () => undefined
+      mockEndStopMutation.mockReturnValue({
+        unwrap: () =>
+          new Promise<DispatchStopAdminDto>((resolve) => {
+            finish = resolve
+          }),
       })
+      const { rerender } = render(<DispatchPanel />)
+      const panelRestart = screen.getByRole('button', { name: 'Restart now' })
+      const dialog = openRestartDialog()
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Restart now' }))
+      expect(mockEndStopMutation).toHaveBeenCalledTimes(1)
+
+      // RTK Query reports the request as running.
+      mockUseEndDispatchStopMutation.mockReturnValue([mockEndStopMutation, { isLoading: true }])
+      rerender(<DispatchPanel />)
+
+      expect(within(restartDialog()).getByRole('button', { name: 'Keep it stopped' })).toBeDisabled()
+      // The spinner adds "Loading" to the button's name while the request runs.
+      expect(within(restartDialog()).getByRole('button', { name: /Restart now/ })).toBeDisabled()
+      expect(panelRestart).toBeDisabled()
+
+      fireEvent.keyDown(restartDialog(), { key: 'Escape' })
+      expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+
+      // The answer arrives: the dialog closes on its own.
+      mockUseEndDispatchStopMutation.mockReturnValue([mockEndStopMutation, { isLoading: false }])
+      await act(async () => {
+        finish(sampleActiveStop)
+        await Promise.resolve()
+      })
+      rerender(<DispatchPanel />)
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+      expect(mockEndStopMutation).toHaveBeenCalledTimes(1)
+    })
+
+    // Point 5: the stop is read when the admin confirms.
+    it('a stop that ended on its own while the dialog was open is not ended again: confirm ends nothing and closes', async () => {
+      mockEndStopMutation.mockReturnValue({ unwrap: () => Promise.resolve(sampleActiveStop) })
+      const { rerender } = render(<DispatchPanel />)
+      openRestartDialog()
+
+      // The minute tick ended the stop; the next poll says dispatch is on.
+      mockUseGetDispatchStopsQuery.mockReturnValue(onOverview)
+      rerender(<DispatchPanel />)
+      expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+
+      fireEvent.click(within(restartDialog()).getByRole('button', { name: 'Restart now' }))
+
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+      expect(mockEndStopMutation).not.toHaveBeenCalled()
+    })
+
+    // Point 6 (ruling): a failed restart keeps the dialog open with the server's words.
+    it("a refused restart keeps the dialog open with the server's sentence, and the panel still says stopped", async () => {
+      mockEndStopMutation.mockReturnValue({
+        unwrap: () =>
+          Promise.reject({
+            statusCode: 409,
+            message: 'This dispatch stop has already ended or been cancelled.',
+          }),
+      })
+      render(<DispatchPanel />)
+      const dialog = openRestartDialog()
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Restart now' }))
+
+      const alert = await within(restartDialog()).findByRole('alert')
+      expect(alert).toHaveTextContent('This dispatch stop has already ended or been cancelled.')
+      expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+      expect(mockToast).not.toHaveBeenCalledWith({ title: 'Dispatch is on again.' })
+      expect(screen.getByText(/Dispatch is stopped until/)).toBeInTheDocument()
+      // The admin can try again from the same dialog.
+      expect(within(restartDialog()).getByRole('button', { name: 'Restart now' })).toBeEnabled()
+    })
+
+    // Point 6: a failure the server never answered shows our own sentence, in each language.
+    it('a failure with no server answer shows "That did not work" inside the dialog, in English and Greek', async () => {
+      mockEndStopMutation.mockReturnValue({
+        unwrap: () => Promise.reject(new Error('Network down')),
+      })
+      const { unmount } = render(<DispatchPanel />)
+      fireEvent.click(within(openRestartDialog()).getByRole('button', { name: 'Restart now' }))
+
+      const enAlert = await within(restartDialog()).findByRole('alert')
+      expect(enAlert).toHaveTextContent('That did not work. Please try again.')
+      unmount()
+
+      render(
+        <I18nextProvider i18n={createI18n('el')}>
+          <DispatchPanel />
+        </I18nextProvider>
+      )
+      fireEvent.click(screen.getByRole('button', { name: 'Επανέναρξη τώρα' }))
+      fireEvent.click(within(restartDialog()).getByRole('button', { name: 'Επανέναρξη τώρα' }))
+
+      const elAlert = await within(restartDialog()).findByRole('alert')
+      expect(elAlert).toHaveTextContent('Αυτό δεν έγινε. Δοκιμάστε ξανά.')
+      expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+    })
+
+    // Point 6: our own sentence is kept as a key, so a language switch reaches it while it is shown.
+    it('the shown "That did not work" follows a language switch', async () => {
+      mockEndStopMutation.mockReturnValue({
+        unwrap: () => Promise.reject(new Error('Network down')),
+      })
+      const i18n = createI18n('en')
+      render(
+        <I18nextProvider i18n={i18n}>
+          <DispatchPanel />
+        </I18nextProvider>
+      )
+      fireEvent.click(within(openRestartDialog()).getByRole('button', { name: 'Restart now' }))
+      expect(await within(restartDialog()).findByRole('alert')).toHaveTextContent(
+        'That did not work. Please try again.'
+      )
+
+      await act(async () => {
+        await i18n.changeLanguage('el')
+      })
+
+      expect(within(restartDialog()).getByRole('alert')).toHaveTextContent('Αυτό δεν έγινε. Δοκιμάστε ξανά.')
+    })
+
+    // Point 6: opening the dialog again starts it clean.
+    it('an error from an earlier try is gone when the dialog is opened again', async () => {
+      mockEndStopMutation.mockReturnValue({
+        unwrap: () => Promise.reject({ statusCode: 409, message: 'Refused for a test.' }),
+      })
+      render(<DispatchPanel />)
+      fireEvent.click(within(openRestartDialog()).getByRole('button', { name: 'Restart now' }))
+      await within(restartDialog()).findByRole('alert')
+
+      fireEvent.click(within(restartDialog()).getByRole('button', { name: 'Keep it stopped' }))
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+
+      const reopened = openRestartDialog()
+      expect(within(reopened).queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    // Point 7 (ruling): after a restart, focus lands on a control that stays once the list is read again.
+    it('after a restart and the refetch that removes Restart now, focus is on Schedule a stop, not the page', async () => {
+      mockEndStopMutation.mockReturnValue({ unwrap: () => Promise.resolve(sampleActiveStop) })
+      const { rerender } = render(<DispatchPanel />)
+      const scheduleBtn = screen.getByRole('button', { name: 'Schedule a stop' })
+      const dialog = openRestartDialog()
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Restart now' }))
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+
+      // The list is read again after the dialog closed: Stop now replaces Restart now.
+      mockUseGetDispatchStopsQuery.mockReturnValue(onOverview)
+      rerender(<DispatchPanel />)
+
+      expect(screen.queryByRole('button', { name: 'Restart now' })).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Stop now' })).toBeInTheDocument()
+      expect(document.activeElement).toBe(scheduleBtn)
+      expect(document.activeElement).not.toBe(document.body)
     })
   })
 
