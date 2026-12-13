@@ -211,6 +211,8 @@ export const partners = {
       lastUsed: 'Last used',
       actions: 'Actions',
     },
+    // A customer no order has used yet (row 245); request-web's own words.
+    notUsedYet: 'not used yet',
     editLabel: 'Edit {{name}}',
     deleteLabel: 'Delete {{name}}',
     showMore: 'Show more',

@@ -21,8 +21,8 @@ export interface SavedCustomerAdminDto {
     latitude: number;
     longitude: number;
     formattedAddress: string | null;
-    // ISO text, as the backend sends dates
-    lastUsedAt: string;
+    // ISO text, as the backend sends dates. null = never used yet (row 245): a new customer is not "used".
+    lastUsedAt: string | null;
     createdAt: string;
     updatedAt: string;
 }
@@ -40,7 +40,7 @@ export function SavedCustomerAdminDtoFromJSON(json: any): SavedCustomerAdminDto 
         latitude: json['latitude'],
         longitude: json['longitude'],
         formattedAddress: !exists(json, 'formattedAddress') ? null : json['formattedAddress'],
-        lastUsedAt: json['lastUsedAt'],
+        lastUsedAt: !exists(json, 'lastUsedAt') ? null : json['lastUsedAt'],
         createdAt: json['createdAt'],
         updatedAt: json['updatedAt'],
     };

@@ -204,6 +204,8 @@ export const partners: Translations['partners'] = {
       lastUsed: 'Τελευταία χρήση',
       actions: 'Ενέργειες',
     },
+    // A customer no order has used yet (row 245); request-web's own words.
+    notUsedYet: 'αχρησιμοποίητος',
     editLabel: 'Επεξεργασία: {{name}}',
     deleteLabel: 'Διαγραφή: {{name}}',
     showMore: 'Περισσότεροι',

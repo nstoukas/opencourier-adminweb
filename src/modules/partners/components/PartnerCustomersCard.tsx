@@ -205,13 +205,19 @@ export const PartnerCustomersCard: React.FC<PartnerCustomersCardProps> = ({ part
                       {customer.formattedAddress || customer.addressLine1}
                     </TableCell>
                     <TableCell className="whitespace-nowrap">
-                      {/* <time> gives the exact moment to assistive tech; the text is the friendly form. */}
-                      <time dateTime={customer.lastUsedAt}>
-                        {formatDistanceToNow(new Date(customer.lastUsedAt), {
-                          addSuffix: true,
-                          locale: f.language === 'el' ? el : undefined,
-                        })}
-                      </time>
+                      {/* Row 245: null means no order has used the customer yet. new Date(null) would
+                          read as 1970 ("55 years ago"), so say it in words instead. */}
+                      {customer.lastUsedAt === null ? (
+                        <span>{t('partners.customers.notUsedYet')}</span>
+                      ) : (
+                        // <time> gives the exact moment to assistive tech; the text is the friendly form.
+                        <time dateTime={customer.lastUsedAt}>
+                          {formatDistanceToNow(new Date(customer.lastUsedAt), {
+                            addSuffix: true,
+                            locale: f.language === 'el' ? el : undefined,
+                          })}
+                        </time>
+                      )}
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-right">
                       <Button
