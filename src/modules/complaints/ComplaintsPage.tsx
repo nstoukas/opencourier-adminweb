@@ -18,7 +18,7 @@ import {
   TabsList,
   TabsTrigger,
 } from '@/admin-web-components'
-import type { ComplaintAbout, ComplaintAdminDto, ComplaintStatus } from '@/backend-admin-sdk'
+import type { ComplaintAbout, ComplaintAdminDto, ComplaintFinding, ComplaintStatus } from '@/backend-admin-sdk'
 import { useGetComplaintsQuery } from '@/api/complaintApi'
 import { PageHeader } from '@/components/layouts/PageHeader'
 import { EAdminRoutes } from '@/hooks/useAdminPageNavigator'
@@ -26,25 +26,30 @@ import { usePageVisible } from '@/hooks/usePageVisible'
 import { athensDayTime } from '@/utils/athensMonth'
 import {
   COMPLAINT_ABOUT_FILTERS,
+  COMPLAINT_FINDING_FILTERS,
   COMPLAINT_STATUS_FILTERS,
   aboutText,
   categoryText,
   filerText,
-  statusText,
+  statusCellText,
 } from './complaintDisplay'
 
 export const COMPLAINTS_PAGE_SIZE = 20
 export const COMPLAINTS_POLL_MS = 30_000
 
 // Spec 0052 (AC-6, cross check 13): every complaint, newest first, one row each. The only filters are
-// status and who it is about. Never grouped, counted or sorted by rider, and no rider filter or search:
-// the backend's list takes no rider id (binding value 5). Each row opens the complaint's page.
+// status, who it is about and (spec 0075, AC-6) the finding. Never grouped, counted or sorted by rider,
+// and no rider filter or search: the backend's list takes no rider id (binding value 5). Each row opens
+// the complaint's page.
 export function ComplaintsPage() {
   const pageVisible = usePageVisible()
   // useTranslation gives t, which looks a key up in the reader's language.
   const { t } = useTranslation()
   const [status, setStatus] = useState<ComplaintStatus | 'ALL'>('ALL')
   const [about, setAbout] = useState<ComplaintAbout | 'ALL'>('ALL')
+  // Spec 0075: only a decided complaint has a finding, so choosing one sets the status to Decided and
+  // holds it there until the finding is back to "Any finding".
+  const [finding, setFinding] = useState<ComplaintFinding | 'ALL'>('ALL')
   const [page, setPage] = useState(1)
   // `currentData`, not `data`: after a filter or page change, the last list's rows must not sit under
   // the new filter while the new list loads (as Reviews).
@@ -52,6 +57,7 @@ export function ComplaintsPage() {
     {
       status: status === 'ALL' ? undefined : status,
       about: about === 'ALL' ? undefined : about,
+      finding: finding === 'ALL' ? undefined : finding,
       page,
       perPage: COMPLAINTS_PAGE_SIZE,
     },
@@ -85,7 +91,12 @@ export function ComplaintsPage() {
         >
           <TabsList>
             {COMPLAINT_STATUS_FILTERS.map((tab) => (
-              <TabsTrigger key={tab.value} value={tab.value}>
+              <TabsTrigger
+                key={tab.value}
+                value={tab.value}
+                // Held at Decided while a finding is chosen.
+                disabled={finding !== 'ALL' && tab.value !== 'DECIDED'}
+              >
                 {t(tab.labelKey)}
               </TabsTrigger>
             ))}
@@ -109,6 +120,29 @@ export function ComplaintsPage() {
             ))}
           </SelectContent>
         </Select>
+        <Select
+          value={finding}
+          onValueChange={(value) => {
+            const next = value as ComplaintFinding | 'ALL'
+            setFinding(next)
+            if (next !== 'ALL') setStatus('DECIDED')
+            setPage(1)
+          }}
+        >
+          <SelectTrigger className="w-56" aria-label={t('complaints.details.finding')}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {COMPLAINT_FINDING_FILTERS.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {t('complaints.findingOption', { label: t(option.labelKey) })}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {finding !== 'ALL' ? (
+          <p className="text-xs text-muted-foreground">{t('complaints.findingOnlyDecided')}</p>
+        ) : null}
       </div>
 
       {isError ? (
@@ -190,7 +224,8 @@ function ComplaintRow({ complaint }: { complaint: ComplaintAdminDto }) {
           {`${complaint.delivery.pickupName}, ${athensDayTime(complaint.delivery.createdAt)}`}
         </Link>
       </TableCell>
-      <TableCell className="align-top">{statusText(t, complaint.status)}</TableCell>
+      {/* Spec 0075: the finding after the status ("Decided · Upheld"); never the note. */}
+      <TableCell className="align-top">{statusCellText(t, complaint)}</TableCell>
       <TableCell className="text-right align-top">
         <Button asChild size="sm" variant="outline">
           <Link href={{ pathname: EAdminRoutes.COMPLAINT_DETAILS, query: { complaintId: complaint.id } }}>{t('complaints.fields.open')}</Link>

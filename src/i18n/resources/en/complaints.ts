@@ -28,6 +28,12 @@ export const complaints = {
     FOOD_DAMAGED: 'Food damaged',
     OTHER: 'Something else',
   },
+  // Spec 0075 (row 267): a decision's finding, by the backend's code.
+  finding: {
+    NO_FAULT: 'No fault',
+    UPHELD: 'Upheld',
+    UNCLEAR: 'Unclear',
+  },
   // The list's status tabs ("All" sends no filter).
   statusFilter: {
     ALL: 'All',
@@ -44,6 +50,15 @@ export const complaints = {
     CUSTOMER: 'A customer',
   },
   aboutOption: 'About: {{label}}',
+  // The list's finding filter ("Any finding" sends no filter; any other choice holds the status at Decided).
+  findingFilter: {
+    ALL: 'Any',
+    NO_FAULT: 'No fault',
+    UPHELD: 'Upheld',
+    UNCLEAR: 'Unclear',
+  },
+  findingOption: 'Finding: {{label}}',
+  findingOnlyDecided: 'Only decided complaints have a finding.',
   // Who the complaint is about, as one line.
   aboutRider: 'A rider',
   aboutRestaurant: '{{name}} (restaurant)',
@@ -117,7 +132,12 @@ export const complaints = {
     removedAdmin: 'a removed admin',
     withdrawnNoFinding: 'Withdrawn, with no finding against anyone.',
     withdrawnBy: 'Withdrawn {{when}} by {{name}}',
-    outcome: 'Outcome',
+    // Spec 0075: the Decide form's finding choice and its note.
+    finding: 'Finding',
+    note: 'Note',
+    noteHint: 'Required when the complaint is upheld, so they learn why; optional otherwise.',
+    needsFinding: 'Choose a finding to record the decision.',
+    needsNote: 'An upheld complaint needs a note saying why.',
     outcomeHintWaiting: "Waiting for the rider's reply: a decision can be recorded once they have replied.",
     outcomeHintRider: 'Shown to the rider who filed it. Once saved it cannot be changed.',
     outcomeHintOthers: 'Shown to the rider and to whoever filed it. Once saved it cannot be changed.',

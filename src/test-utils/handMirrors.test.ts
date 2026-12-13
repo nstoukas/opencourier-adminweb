@@ -178,6 +178,28 @@ const MIRRORS: Mirror[] = [
     read: union('ComplaintAbout'),
     backend: { prismaEnum: 'EnumComplaintAbout' },
   },
+  // Spec 0075 (row 267): a decision's finding.
+  {
+    name: 'COMPLAINT_FINDING_FILTERS',
+    file: 'modules/complaints/complaintDisplay.ts',
+    read: list('COMPLAINT_FINDING_FILTERS'),
+    backend: { prismaEnum: 'EnumComplaintFinding' },
+    appOnly: ['ALL'],
+    labels: 'complaints.findingFilter',
+  },
+  {
+    name: 'COMPLAINT_FINDINGS',
+    file: 'modules/complaints/complaintDisplay.ts',
+    read: list('COMPLAINT_FINDINGS'),
+    backend: { prismaEnum: 'EnumComplaintFinding' },
+    labels: 'complaints.finding',
+  },
+  {
+    name: 'ComplaintFinding (SDK)',
+    file: 'backend-admin-sdk/src/apis/ComplaintApi.ts',
+    read: union('ComplaintFinding'),
+    backend: { prismaEnum: 'EnumComplaintFinding' },
+  },
   // Review answers (spec 0038).
   {
     name: 'REVIEW_OUTCOMES',

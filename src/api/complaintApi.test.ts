@@ -208,12 +208,12 @@ describe('complaintApi (spec 0052, AC-1 to AC-6, AC-9, AC-10)', () => {
       actions.length = 0
 
       const result = await store.dispatch(
-        complaintApi.endpoints.decideComplaint.initiate({ id: 'cmp-1', outcome: 'Resolved by call.' })
+        complaintApi.endpoints.decideComplaint.initiate({ id: 'cmp-1', finding: 'UPHELD', outcome: 'Resolved by call.' })
       )
       await new Promise((resolve) => setTimeout(resolve, 0))
 
       expect(mockPrepareAdminSdk).toHaveBeenCalledWith('test-admin-token-777')
-      expect(mockComplaintsSdk.decide).toHaveBeenCalledWith('cmp-1', 'Resolved by call.')
+      expect(mockComplaintsSdk.decide).toHaveBeenCalledWith('cmp-1', 'UPHELD', 'Resolved by call.')
       expect(result).toHaveProperty('data', { id: 'cmp-1', outcome: 'Resolved by call.' })
 
       // Confirm that getComplaint was refetched

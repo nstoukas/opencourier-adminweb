@@ -89,6 +89,7 @@ describe('ComplaintApi (spec 0052)', () => {
             repliedAt: null,
             replyEnteredBy: null,
             replyEnteredForRider: false,
+            finding: null,
             outcome: null,
             decidedAt: null,
             decidedBy: null,
@@ -164,6 +165,7 @@ describe('ComplaintApi (spec 0052)', () => {
         repliedAt: null,
         replyEnteredBy: null,
         replyEnteredForRider: false,
+        finding: null,
         outcome: null,
         decidedAt: null,
         decidedBy: null,
@@ -241,18 +243,18 @@ describe('ComplaintApi (spec 0052)', () => {
     it('POST /api/admin/v1/complaints/{id}/decide with outcome JSON body', async () => {
       mockFetch.mockResolvedValueOnce(jsonResponse({ id: 'cmp-1', status: 'DECIDED', outcome: 'Warning issued.' }))
 
-      await api.decide('cmp-1', 'Warning issued.')
+      await api.decide('cmp-1', 'UPHELD', 'Warning issued.')
 
       const { url, init } = lastCall()
       expect(url).toBe('http://localhost:3000/api/admin/v1/complaints/cmp-1/decide')
       expect(init.method).toBe('POST')
       expect(init.headers['Content-Type']).toBe('application/json')
-      expect(JSON.parse(init.body as string)).toEqual({ outcome: 'Warning issued.' })
+      expect(JSON.parse(init.body as string)).toEqual({ finding: 'UPHELD', outcome: 'Warning issued.' })
     })
 
     it('rejects with 409 when attempting to decide before rider replied (AC-5)', async () => {
       mockFetch.mockResolvedValueOnce(jsonResponse({ message: "Waiting for the rider's reply" }, 409))
-      await expect(api.decide('cmp-1', 'Decide now')).rejects.toBeDefined()
+      await expect(api.decide('cmp-1', 'UPHELD', 'Decide now')).rejects.toBeDefined()
     })
   })
 

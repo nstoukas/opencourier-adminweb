@@ -3,6 +3,7 @@ import type {
   ComplaintAdminPageDto,
   ComplaintCreateAdminInput,
   ComplaintDeliveryRiderDto,
+  ComplaintFinding,
   ComplaintListAdminArgs,
 } from '../backend-admin-sdk'
 import { Tags } from '@/api/utils/tags'
@@ -15,7 +16,7 @@ import { handleBackendError } from './utils/api'
 export const complaintApi = baseApi.injectEndpoints({
   overrideExisting: true,
   endpoints: (build) => ({
-    // AC-6: newest first, filtered by status and about only. No rider filter exists (cross check 13).
+    // AC-6: newest first, filtered by status, about and finding only. No rider filter exists (cross check 13).
     getComplaints: build.query<ComplaintAdminPageDto, ComplaintListAdminArgs>({
       queryFn: async (args, api) => {
         try {
@@ -64,11 +65,12 @@ export const complaintApi = baseApi.injectEndpoints({
       },
       invalidatesTags: [Tags.complaints],
     }),
-    decideComplaint: build.mutation<ComplaintAdminDto, { id: string; outcome: string }>({
-      queryFn: async ({ id, outcome }, api) => {
+    // Spec 0075: a finding, and the note when one was written (left out when empty).
+    decideComplaint: build.mutation<ComplaintAdminDto, { id: string; finding: ComplaintFinding; outcome?: string }>({
+      queryFn: async ({ id, finding, outcome }, api) => {
         try {
           const { accessToken } = (api.getState() as AppState).auth
-          const data = await prepareAdminSdk(accessToken || '').complaints().decide(id, outcome)
+          const data = await prepareAdminSdk(accessToken || '').complaints().decide(id, finding, outcome)
           return { data }
         } catch (error) {
           return { error: handleBackendError(error, api) }

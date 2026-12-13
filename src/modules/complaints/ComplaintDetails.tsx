@@ -16,10 +16,12 @@ import {
   CardTitle,
   DetailList,
   Label,
+  RadioGroup,
+  RadioGroupItem,
   Textarea,
   useToast,
 } from '@/admin-web-components'
-import type { ComplaintAdminDto } from '@/backend-admin-sdk'
+import type { ComplaintAdminDto, ComplaintFinding } from '@/backend-admin-sdk'
 import {
   useDecideComplaintMutation,
   useGetComplaintQuery,
@@ -32,11 +34,13 @@ import { usePageVisible } from '@/hooks/usePageVisible'
 import { useServerText } from '@/i18n/useServerText'
 import { athensDayTime } from '@/utils/athensMonth'
 import {
+  COMPLAINT_FINDINGS,
   COMPLAINT_TEXT_MAX,
   RIDER_COULD_NOT_REPLY_KEY,
   aboutText,
   categoryText,
   filerText,
+  findingText,
   statusText,
 } from './complaintDisplay'
 import { ComplaintPhoto } from './ComplaintPhoto'
@@ -115,6 +119,117 @@ function TextForm({
               {/* A plain Button, so the dialog stays open until the save is done. */}
               <Button onClick={save} disabled={busy}>
                 {buttonText}
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      ) : null}
+    </div>
+  )
+}
+
+// Spec 0075 (row 267, AC-5): the Decide form. The admin picks one of the three findings (nothing is
+// chosen at first: a default would invent one) and may write a note, which is required for Upheld so
+// the person the complaint goes against learns why. Decide stays unavailable, saying why, until a finding
+// is chosen and, for Upheld, a note is written. An empty note is left out of the request.
+function DecideForm({
+  hint,
+  busy,
+  disabled,
+  confirm,
+  onSave,
+}: {
+  hint: string
+  busy: boolean
+  disabled: boolean
+  confirm: { title: string; body: string }
+  onSave: (finding: ComplaintFinding, note: string) => Promise<boolean>
+}) {
+  const { t } = useTranslation()
+  // `ComplaintFinding | ''`: the empty string stands for "nothing chosen yet".
+  const [finding, setFinding] = useState<ComplaintFinding | ''>('')
+  const [note, setNote] = useState('')
+  const [asking, setAsking] = useState(false)
+  const trimmed = note.trim()
+  // Why Decide is unavailable, in words; null when it can be pressed.
+  const blocked =
+    finding === ''
+      ? t('complaints.details.needsFinding')
+      : finding === 'UPHELD' && trimmed.length === 0
+        ? t('complaints.details.needsNote')
+        : null
+  const save = async () => {
+    if (finding !== '' && (await onSave(finding, trimmed))) {
+      setFinding('')
+      setNote('')
+    }
+    setAsking(false)
+  }
+  return (
+    <div className="space-y-3">
+      <fieldset className="space-y-2" disabled={disabled || busy}>
+        <legend className="text-sm font-medium">{t('complaints.details.finding')}</legend>
+        <p className="text-xs text-muted-foreground">{hint}</p>
+        <RadioGroup
+          value={finding}
+          onValueChange={(value) => setFinding(value as ComplaintFinding)}
+          disabled={disabled || busy}
+          aria-label={t('complaints.details.finding')}
+          className="flex flex-wrap gap-4"
+        >
+          {COMPLAINT_FINDINGS.map((option) => (
+            <label key={option} htmlFor={`finding-${option}`} className="flex cursor-pointer items-center gap-2">
+              <RadioGroupItem id={`finding-${option}`} value={option} />
+              <span>{findingText(t, option)}</span>
+            </label>
+          ))}
+        </RadioGroup>
+      </fieldset>
+      <div className="space-y-2">
+        <Label htmlFor="decide-note">{t('complaints.details.note')}</Label>
+        <p className="text-xs text-muted-foreground">{t('complaints.details.noteHint')}</p>
+        <Textarea
+          id="decide-note"
+          value={note}
+          maxLength={COMPLAINT_TEXT_MAX}
+          disabled={disabled || busy}
+          onChange={(event) => setNote(event.target.value)}
+        />
+        <p className="text-right text-xs text-muted-foreground">
+          {note.length}/{COMPLAINT_TEXT_MAX}
+        </p>
+      </div>
+      <div className="space-y-1">
+        <Button
+          type="button"
+          size="sm"
+          disabled={disabled || busy || blocked !== null}
+          aria-describedby={!disabled && blocked ? 'decide-blocked' : undefined}
+          onClick={() => setAsking(true)}
+        >
+          {t('complaints.details.recordDecision')}
+        </Button>
+        {!disabled && blocked ? (
+          <p id="decide-blocked" className="text-xs text-muted-foreground">
+            {blocked}
+          </p>
+        ) : null}
+      </div>
+      {asking ? (
+        <AlertDialog open onOpenChange={(open) => !open && !busy && setAsking(false)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{confirm.title}</AlertDialogTitle>
+              <AlertDialogDescription>
+                {finding !== '' ? `${findingText(t, finding)}. ` : ''}
+                {confirm.body}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={busy}>{t('common.cancel')}</AlertDialogCancel>
+              {/* A plain Button, so the dialog stays open until the save is done. */}
+              <Button onClick={save} disabled={busy}>
+                {t('complaints.details.recordDecision')}
               </Button>
             </AlertDialogFooter>
           </AlertDialogContent>
@@ -251,7 +366,14 @@ export function ComplaintDetails({ complaintId }: { complaintId: string }) {
             <CardContent className="space-y-4 text-sm">
               {complaint.status === 'DECIDED' ? (
                 <>
-                  <p className="whitespace-pre-wrap break-words">{complaint.outcome}</p>
+                  {/* Spec 0075: the finding word, with the note under it when there is one. A decision made
+                      before it has no finding and shows its text alone, as before. */}
+                  {complaint.finding ? (
+                    <p className="font-medium" data-testid="complaint-finding">
+                      {findingText(t, complaint.finding)}
+                    </p>
+                  ) : null}
+                  {complaint.outcome ? <p className="whitespace-pre-wrap break-words">{complaint.outcome}</p> : null}
                   <p className="text-xs text-muted-foreground">
                     {t('complaints.details.decidedBy', {
                       when: complaint.decidedAt ? athensDayTime(complaint.decidedAt) : '',
@@ -274,9 +396,7 @@ export function ComplaintDetails({ complaintId }: { complaintId: string }) {
               ) : null}
               {isOpen(complaint) ? (
                 <>
-                  <TextForm
-                    id="decide-outcome"
-                    label={t('complaints.details.outcome')}
+                  <DecideForm
                     hint={
                       awaitingReply
                         ? t('complaints.details.outcomeHintWaiting')
@@ -284,7 +404,6 @@ export function ComplaintDetails({ complaintId }: { complaintId: string }) {
                           ? t('complaints.details.outcomeHintRider')
                           : t('complaints.details.outcomeHintOthers')
                     }
-                    buttonText={t('complaints.details.recordDecision')}
                     busy={decideState.isLoading}
                     disabled={awaitingReply}
                     confirm={{
@@ -294,9 +413,10 @@ export function ComplaintDetails({ complaintId }: { complaintId: string }) {
                           ? t('complaints.details.confirmDecisionRider')
                           : t('complaints.details.confirmDecisionOthers'),
                     }}
-                    onSave={(outcome) =>
+                    onSave={(finding, note) =>
                       run(
-                        () => decide({ id: complaint.id, outcome }).unwrap(),
+                        // An empty note goes as undefined, which the SDK leaves out of the request (AC-5).
+                        () => decide({ id: complaint.id, finding, outcome: note || undefined }).unwrap(),
                         t('complaints.details.decisionRecorded'),
                         t('complaints.details.decisionFailed')
                       )

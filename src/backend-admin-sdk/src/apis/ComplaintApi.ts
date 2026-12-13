@@ -4,12 +4,15 @@
 import * as runtime from '../runtime';
 
 // Spec 0052 (row 83): complaints both ways, with no ratings. Hand written, like the rest of this SDK.
-// The list's only filters are status and about: the backend takes no rider id, so nothing here can
-// list, count or sort a rider's complaints (cross check 13, binding value 5).
+// The list's only filters are status, about and (spec 0075) finding: the backend takes no rider id, so
+// nothing here can list, count or sort a rider's complaints (cross check 13, binding value 5).
 
 export type ComplaintStatus = 'OPEN' | 'AWAITING_REPLY' | 'DECIDED' | 'WITHDRAWN';
 export type ComplaintAbout = 'RESTAURANT' | 'CUSTOMER' | 'RIDER';
 export type ComplaintFiledBy = 'RIDER' | 'RESTAURANT' | 'ADMIN';
+// Spec 0075 (row 267): a decision's coded finding, worded here from translation keys. Never counted or
+// grouped per rider (value 5).
+export type ComplaintFinding = 'NO_FAULT' | 'UPHELD' | 'UNCLEAR';
 export type ComplaintCategory =
     | 'LONG_WAIT'
     | 'FOOD_NOT_READY'
@@ -58,6 +61,10 @@ export interface ComplaintAdminDto {
     replyEnteredBy: string | null;
     // True when an admin entered the reply for the rider, even if that admin's account is gone since.
     replyEnteredForRider: boolean;
+    // Spec 0075: the decision's finding. Null on a decision made before it (its text is in outcome), and on
+    // an open or withdrawn complaint.
+    finding: ComplaintFinding | null;
+    // The admin's note on the decision (required for UPHELD), or an old decision's whole text.
     outcome: string | null;
     decidedAt: string | null;
     decidedBy: string | null;
@@ -100,6 +107,8 @@ export interface ComplaintCreateAdminInput {
 export interface ComplaintListAdminArgs {
     status?: ComplaintStatus;
     about?: ComplaintAbout;
+    // Spec 0075: only decided complaints have one, so the page sends status DECIDED with it.
+    finding?: ComplaintFinding;
     page: number;
     perPage: number;
 }
@@ -122,6 +131,7 @@ export class ComplaintApi extends runtime.BaseAPI {
         const query: runtime.HTTPQuery = { page: args.page, perPage: args.perPage };
         if (args.status) query.status = args.status;
         if (args.about) query.about = args.about;
+        if (args.finding) query.finding = args.finding;
         const response = await this.request({ path: '/api/admin/v1/complaints', method: 'GET', headers: await this.authHeaders(), query }, initOverrides);
         return await new runtime.JSONApiResponse<ComplaintAdminPageDto>(response).value();
     }
@@ -148,8 +158,11 @@ export class ComplaintApi extends runtime.BaseAPI {
         return await new runtime.JSONApiResponse<ComplaintAdminDto>(response).value();
     }
 
-    async decide(id: string, outcome: string, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<ComplaintAdminDto> {
-        const response = await this.request({ path: `/api/admin/v1/complaints/${encodeURIComponent(id)}/decide`, method: 'POST', headers: await this.authHeaders(true), query: {}, body: { outcome } }, initOverrides);
+    // Spec 0075: a finding, and a note only when one was written (an empty note is left out of the body).
+    async decide(id: string, finding: ComplaintFinding, outcome?: string, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<ComplaintAdminDto> {
+        const body: { finding: ComplaintFinding; outcome?: string } = { finding };
+        if (outcome) body.outcome = outcome;
+        const response = await this.request({ path: `/api/admin/v1/complaints/${encodeURIComponent(id)}/decide`, method: 'POST', headers: await this.authHeaders(true), query: {}, body }, initOverrides);
         return await new runtime.JSONApiResponse<ComplaintAdminDto>(response).value();
     }
 
