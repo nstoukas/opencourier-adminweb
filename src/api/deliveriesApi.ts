@@ -154,9 +154,11 @@ export const deliveriesApi = baseApi.injectEndpoints({
         eventType: EnumDeliveryEventType
         courierId?: string
         cancelledBy?: 'RESTAURANT' | 'CUSTOMER' | 'COOP'
+        // Row 253: the admin's written reason for a cancel, recorded on the event; left out when empty.
+        reason?: string
       }
     >({
-      queryFn: async ({ deliveryId, eventType, courierId, cancelledBy }, api) => {
+      queryFn: async ({ deliveryId, eventType, courierId, cancelledBy, reason }, api) => {
         try {
           const { accessToken } = (api.getState() as AppState).auth
           const sdk = prepareAdminSdk(accessToken || '')
@@ -172,6 +174,7 @@ export const deliveriesApi = baseApi.injectEndpoints({
               eventType: eventType as DeliverySubmitEventAdminInputEventTypeEnum,
               ...(courierId ? { courierId } : {}),
               ...(cancelledBy ? { cancelledBy } : {}),
+              ...(reason ? { reason } : {}),
             },
           })
           return { data }
