@@ -273,6 +273,22 @@ describe('the six privacy periods (spec 0078, slice 1)', () => {
       expect(saveButton()).toBeEnabled()
     })
 
+    // Review of slice 1, L1: the two boxes sit in different cards, so each says it, not the save bar alone.
+    it('says it under both boxes, and stops saying it once the pair is right', () => {
+      renderPage()
+      const boxes = ['restaurantHistoryDays', 'customerDetailsRetentionMonths'].map(box)
+      type('restaurantHistoryDays', 169)
+      for (const one of boxes) {
+        expect(one).toHaveAttribute('aria-invalid', 'true')
+        expect(one.parentElement).toHaveTextContent(refusalEn(169, 6, 168))
+      }
+      type('restaurantHistoryDays', 168)
+      for (const one of boxes) {
+        expect(one).not.toHaveAttribute('aria-invalid')
+        expect(one.parentElement).not.toHaveTextContent('already erased')
+      }
+    })
+
     it('a pair that was already saved wrong does not stop an unrelated setting', () => {
       const saved = formFromSettings({ ...serverConfig, restaurantHistoryDays: 365 } as never)
       const edited = { ...saved, reviewAnswerDays: '8' }

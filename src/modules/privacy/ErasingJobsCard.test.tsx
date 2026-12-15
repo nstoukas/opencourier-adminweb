@@ -191,7 +191,7 @@ describe('Privacy page (spec 0078)', () => {
       const { unmount } = renderPage('el')
       const many = section('Περιμένουν να κλείσει μια υπόθεση')
       expect(many).toHaveTextContent('4 παραγγελίες κρατούν τα στοιχεία του πελάτη')
-      expect(many).toHaveTextContent(/Η παλαιότερη ολοκληρώθηκε στις 0?1[/ ](0?6|Ιουν)/)
+      expect(many).toHaveTextContent(/Η παλαιότερη τελείωσε στις 0?1[/ ](0?6|Ιουν)/)
       unmount()
       given(answer({ deliveriesWaitingOnCase: { count: 1, oldestEndedAt } }))
       renderPage('el')

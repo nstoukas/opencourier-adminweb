@@ -529,7 +529,7 @@ export function blockers(
 
 // Spec 0078 (AC-4): the numbers of the refusal when the order history is longer than customer details are kept, else
 // null. Empty or non number boxes are left to the "is empty" check and the backend.
-function historyPastCustomerDetails(
+export function historyPastCustomerDetails(
   form: Pick<SettingsForm, 'restaurantHistoryDays' | 'customerDetailsRetentionMonths'>,
 ): { days: number; months: number; maxDays: number } | null {
   if (form.restaurantHistoryDays.trim() === '' || form.customerDetailsRetentionMonths.trim() === '') return null

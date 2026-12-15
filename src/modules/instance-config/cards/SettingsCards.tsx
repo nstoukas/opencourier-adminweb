@@ -31,6 +31,7 @@ import {
   CENTS_ERROR,
   QUICK_REPLIES_MAX_ENTRIES,
   feeAboveCeiling,
+  historyPastCustomerDetails,
   incompletePresetRows,
   isValidURL,
   labelOf,
@@ -40,6 +41,7 @@ import {
   type SettingsForm,
 } from '../settingsDiff'
 import { boxBounds, limitProblem, rangeText } from '../settingLimits'
+import { EAdminRoutes } from '@/hooks/useAdminPageNavigator'
 
 // The option lists the backend offers for each choice (today's options query).
 export type SettingsOptions = {
@@ -235,6 +237,13 @@ export function NumberField({
       {shownError && <FieldError>{shownError}</FieldError>}
     </Field>
   )
+}
+
+// Spec 0078 (AC-4): the refusal said under both boxes it is about, as well as in the save bar's list. The two sit in
+// different cards, so an admin who changed one must not have to look for the other.
+const historyError = (t: TFunction, form: SettingsForm): string | undefined => {
+  const past = historyPastCustomerDetails(form)
+  return past ? t('server.error.SETTING_HISTORY_PAST_CUSTOMER_DETAILS', past) : undefined
 }
 
 // The distance unit's short word after a box's name, in the reader's language.
@@ -1189,6 +1198,7 @@ export function InstanceCard({
             value={form.restaurantHistoryDays}
             disabled={!loaded}
             description={t('settings.instance.historyHelp')}
+            error={historyError(t, form)}
             onChange={(value) => set('restaurantHistoryDays', value)}
           />
           {/* Spec 0022: the positions a rider's phone shares during an SOS are personal data, kept only
@@ -1296,7 +1306,7 @@ export function PrivacyCard({ form, set, loaded }: CardProps) {
       description={
         <>
           {t('settings.privacy.description')}{' '}
-          <Link href="/privacy" className="underline underline-offset-2">
+          <Link href={EAdminRoutes.PRIVACY} className="underline underline-offset-2">
             {t('settings.privacy.pageLink')}
           </Link>
           {'.'}
@@ -1310,6 +1320,7 @@ export function PrivacyCard({ form, set, loaded }: CardProps) {
           value={form.customerDetailsRetentionMonths}
           disabled={!loaded}
           description={t('settings.privacy.help.customerDetailsRetentionMonths')}
+          error={historyError(t, form)}
           onChange={(value) => set('customerDetailsRetentionMonths', value)}
         />
         <NumberField

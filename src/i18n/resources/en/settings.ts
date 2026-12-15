@@ -398,7 +398,7 @@ export const settings = {
     pageLink: 'Privacy page',
     help: {
       customerDetailsRetentionMonths:
-        "Counted from the end of a delivery. Then the customer's name, phone, address and notes are erased; the delivery, its neighbourhood, pay and record stay. A delivery with an open case waits until the case closes. Never shorter than the restaurant order history. Whole months, 3 to 36.",
+        "This many months after a delivery ends, the customer's name, phone, address and notes are erased. The neighbourhood, pay and record stay. Whole months, 3 to 36.",
       unusedQuoteRetentionDays:
         'A price nobody turned into a delivery is deleted after this many days. Whole days, 1 to 30.',
       caseTextRetentionMonths:

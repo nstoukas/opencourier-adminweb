@@ -4,7 +4,7 @@
 // The parity check reads the backend beside this repo (or OPENCOURIER_BACKEND_DIR; REQUIRE_BACKEND=1 makes absence a failure).
 import React from 'react'
 import path from 'path'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { makeStore } from '@/redux/store'
 import { setAccessToken } from '@/modules/auth/slices/authSlice'
@@ -86,6 +86,109 @@ describe('the erasing jobs through the real store and SDK (spec 0078, AC-12)', (
       expect(screen.getByRole('alert')).toHaveTextContent('The erasing jobs could not be loaded. Try again in a moment.')
     )
     expect(screen.queryByRole('table')).toBeNull()
+  })
+})
+
+// Review of slice 1, M1: a page change or a return to the tab starts the ten minute timer again from zero, so the age
+// of the answer has to decide, or an admin who keeps moving never sees that a job stopped.
+describe('when the erasing jobs are asked for again (spec 0078, AC-12)', () => {
+  const START = new Date('2026-12-16T08:00:00.000Z').getTime()
+  const MINUTE = 60_000
+  const allWell = { ...late, jobs: [{ ...late.jobs[0], warning: false }], warning: false }
+
+  // Moves the clock without firing the timer, as a page change that starts the timer again does.
+  const minutesIn = (minutes: number) => jest.setSystemTime(START + minutes * MINUTE)
+
+  function setTabVisible(visible: boolean) {
+    Object.defineProperty(document, 'visibilityState', { value: visible ? 'visible' : 'hidden', configurable: true })
+    Object.defineProperty(document, 'hidden', { value: !visible, configurable: true })
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+  }
+
+  // One store, as in the app, where every page draws its own menu: opening a page draws the mark anew.
+  function openPages() {
+    const store = makeStore()
+    store.dispatch(setAccessToken('admin-token'))
+    mockPrepareAdminSdk.mockImplementation(
+      (accessToken: string) =>
+        new BackendAdminSdk({ basePath: 'http://api.test', accessToken: () => accessToken, fetchApi: mockGet })
+    )
+    const page = (name: string) => (
+      <Provider store={store}>
+        <div key={name}>
+          <PrivacyBadge />
+          {name === 'privacy' ? <ErasingJobsCard /> : <p>{name}</p>}
+        </div>
+      </Provider>
+    )
+    const view = render(page('deliveries'))
+    return { open: (name: string) => view.rerender(page(name)) }
+  }
+
+  const mark = () => screen.queryByRole('img', { name: 'An erasing job has not succeeded for 48 hours' })
+  // Lets an answer that is on its way land, so "asked once" is not read too early.
+  const settle = () => act(async () => void (await jest.advanceTimersByTimeAsync(50)))
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    jest.useFakeTimers({ now: START })
+    mockGet.mockResolvedValueOnce(reply(200, allWell)).mockResolvedValue(reply(200, late))
+  })
+  afterEach(() => {
+    setTabVisible(true)
+    jest.useRealTimers()
+    jest.restoreAllMocks()
+  })
+
+  it('a page change asks again once the answer is ten minutes old, and not before', async () => {
+    const { open } = openPages()
+    await settle()
+    expect(mockGet).toHaveBeenCalledTimes(1)
+
+    minutesIn(9)
+    open('couriers')
+    await settle()
+    expect(mockGet).toHaveBeenCalledTimes(1)
+    expect(mark()).toBeNull()
+
+    minutesIn(11)
+    open('restaurants')
+    await settle()
+    expect(mockGet).toHaveBeenCalledTimes(2)
+    expect(mark()).toHaveTextContent('!')
+  })
+
+  it('opening the Privacy page always asks, however new the answer is', async () => {
+    const { open } = openPages()
+    await settle()
+
+    minutesIn(1)
+    open('privacy')
+    await settle()
+    // Once for the page and its mark together.
+    expect(mockGet).toHaveBeenCalledTimes(2)
+    expect(screen.getByRole('alert')).toHaveTextContent('An erasing job has stopped')
+  })
+
+  it('coming back to the tab asks again once the answer is ten minutes old, and not before', async () => {
+    openPages()
+    await settle()
+
+    setTabVisible(false)
+    minutesIn(9)
+    setTabVisible(true)
+    await settle()
+    expect(mockGet).toHaveBeenCalledTimes(1)
+
+    setTabVisible(false)
+    minutesIn(11)
+    setTabVisible(true)
+    await settle()
+    expect(mockGet).toHaveBeenCalledTimes(2)
+    expect(mark()).toHaveTextContent('!')
   })
 })
 

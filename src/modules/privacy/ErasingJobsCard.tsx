@@ -31,7 +31,7 @@ const jobName = (t: TFunction, job: string): string => t(`privacy.jobs.name.${jo
 export function ErasingJobsCard() {
   // useTranslation gives t, which looks a key up in the reader's language.
   const { t } = useTranslation()
-  const { data, isError } = useRetentionRuns()
+  const { data, isError } = useRetentionRuns({ alwaysFresh: true })
 
   return (
     <section aria-labelledby="erasing-jobs-title">

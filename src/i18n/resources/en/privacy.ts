@@ -1,7 +1,7 @@
 // privacy: English texts for the Privacy page (spec 0078). Every key here has its Greek in ../el/privacy.ts.
 export const privacy = {
   title: 'Privacy',
-  description: 'What the co-op erases on its own, and whether it really runs.',
+  description: 'What is erased automatically, and whether the erasing really happens.',
   jobs: {
     title: 'Automatic erasing',
     periodsLink: 'Change the periods',
