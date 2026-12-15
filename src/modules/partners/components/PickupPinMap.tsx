@@ -21,7 +21,8 @@ export default function PickupPinMap({ latitude, longitude }: Props) {
         dragging={false}
         style={{ height: '100%', width: '100%' }}
       >
-        <CoopTileLayer holdInsideArea />
+        {/* Not held inside the area: a pin outside it is the mistake this map is here to show. */}
+        <CoopTileLayer holdInsideArea={false} />
         <CircleMarker
           center={[latitude, longitude]}
           radius={9}

@@ -199,30 +199,30 @@ export default function Map({
 
   return (
     <div className={`${width} space-y-1`}>
-    <div
-      className={`${height} w-full rounded-lg overflow-hidden border border-gray-300 relative z-0`}
-    >
-      <MapContainer
-        // Volos until the co-op's map knows its area; then the area's centre when no region is drawn (spec 0077, AC-4).
-        center={[39.3622, 22.9425]}
-        zoom={14}
-        style={{ height: "100%", width: "100%" }}
+      <div
+        className={`${height} w-full rounded-lg overflow-hidden border border-gray-300 relative z-0`}
       >
-        {/* The co-op's own map, held inside the area this instance serves (spec 0077). */}
-        <CoopTileLayer holdInsideArea startAtAreaCentre={!initialGeoJSON} />
+        <MapContainer
+          // Volos until the co-op's map knows its area; then the area's centre when no region is drawn (spec 0077, AC-4).
+          center={[39.3622, 22.9425]}
+          zoom={14}
+          style={{ height: "100%", width: "100%" }}
+        >
+          {/* The co-op's own map, held inside the area this instance serves (spec 0077). */}
+          <CoopTileLayer holdInsideArea startAtAreaCentre={!initialGeoJSON} />
 
-        <FeatureGroup ref={featureGroupRef} />
-        <GeomanControls
-          onUpdate={onUpdate}
-          featureGroupRef={featureGroupRef}
-          initialGeoJSON={initialGeoJSON}
-          readOnly={readOnly}
-          fitPadding={fitPadding}
-        />
-      </MapContainer>
-    </div>
-    {/* Why the map stops at the edge (spec 0077, AC-4): a wider area means widening the box on the server. */}
-    <p className="text-sm text-muted-foreground">{t("components.map.regionHelp")}</p>
+          <FeatureGroup ref={featureGroupRef} />
+          <GeomanControls
+            onUpdate={onUpdate}
+            featureGroupRef={featureGroupRef}
+            initialGeoJSON={initialGeoJSON}
+            readOnly={readOnly}
+            fitPadding={fitPadding}
+          />
+        </MapContainer>
+      </div>
+      {/* Why the map stops at the edge (spec 0077, AC-4): a wider area means widening the box on the server. */}
+      <p className="text-sm text-muted-foreground">{t("components.map.regionHelp")}</p>
     </div>
   );
 }
