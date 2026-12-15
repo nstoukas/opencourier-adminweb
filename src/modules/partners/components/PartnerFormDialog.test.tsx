@@ -1017,6 +1017,34 @@ describe('PartnerFormDialog: the full pickup address and the number twice hint (
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
+  // With the number typed first, the street brings the hint at once. An area that arrived together with its hint
+  // could leave a screen reader silent, so the empty area must be there before any street is typed.
+  it('has the polite area on the page, empty, before any street is typed', () => {
+    renderCreate()
+    type('House number', '120')
+    const area = document.querySelector('[aria-live="polite"]')
+    expect(area).toBeInTheDocument()
+    expect(area).toBeEmptyDOMElement()
+
+    type('Street', 'Ermou 120')
+    // toBe compares the element itself, so a new area in the same place would fail.
+    expect(screen.getByText(HINT_120).closest('[aria-live="polite"]')).toBe(area)
+  })
+
+  // The next hint has to be announced too, so the area outlives the street.
+  it('keeps the same polite area, empty, when the street is emptied', () => {
+    renderCreate()
+    type('Street', 'Ermou 120')
+    type('House number', '120')
+    const area = screen.getByText(HINT_120).closest('[aria-live="polite"]')
+
+    type('Street', '')
+    expect(screen.queryByTestId('pickup-full-address')).not.toBeInTheDocument()
+    expectNoHint()
+    expect(area).toBeInTheDocument()
+    expect(area).toBeEmptyDOMElement()
+  })
+
   it('says it all in Greek, with the number as it was typed', () => {
     render(
       <I18nextProvider i18n={createI18n('el')}>
