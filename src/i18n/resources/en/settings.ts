@@ -32,6 +32,7 @@ export const settings = {
     reviewRequests: 'Review requests',
     serviceArea: 'Service area',
     instance: 'Instance',
+    privacy: 'Privacy',
     publicPages: 'Public pages',
     changeHistory: 'Change history',
   },
@@ -92,6 +93,13 @@ export const settings = {
     chatQuickRepliesCourier: 'Courier quick replies',
     chatRetentionDays: 'Chat messages kept for (days)',
     addressNoteRetentionDays: 'Address notes kept without an upvote (days)',
+    // Privacy periods (spec 0078).
+    customerDetailsRetentionMonths: 'Customer details kept for (months)',
+    unusedQuoteRetentionDays: 'Unused quotes kept for (days)',
+    caseTextRetentionMonths: 'Case text kept for (months)',
+    offerComparisonRetentionMonths: 'Offer comparisons kept for (months)',
+    recordsRetentionYears: 'Work records kept for (years)',
+    livePositionRetentionMinutes: "Rider's live position kept for (minutes)",
     reviewAnswerDays: 'Days to answer a review request',
     reviewCorrectionMaxCents: 'Largest review pay correction (cents)',
     boxUnitsSmall: 'Box units a Small order takes',
@@ -383,6 +391,26 @@ export const settings = {
     chatRetentionHelp:
       'Chat messages are personal data. Each is deleted this many days after it was written, at 04:20. Whole days, 7 to 365.',
   },
+  // The Privacy card (spec 0078): `description` is followed by a link to the Privacy page.
+  privacy: {
+    description:
+      'How long personal data is kept before it is erased on its own. Erased data cannot be brought back. The jobs that already run are on the',
+    pageLink: 'Privacy page',
+    help: {
+      customerDetailsRetentionMonths:
+        "Counted from the end of a delivery. Then the customer's name, phone, address and notes are erased; the delivery, its neighbourhood, pay and record stay. A delivery with an open case waits until the case closes. Never shorter than the restaurant order history. Whole months, 3 to 36.",
+      unusedQuoteRetentionDays:
+        'A price nobody turned into a delivery is deleted after this many days. Whole days, 1 to 30.',
+      caseTextRetentionMonths:
+        'Counted from the day a case closed (complaints, review requests, reports, SOS and the like). Then its text and photo are erased; the decision, dates and amounts stay. Whole months, 6 to 60.',
+      offerComparisonRetentionMonths:
+        'The other riders compared for an offer are erased from its reason after this many months. The rest of the reason stays. Whole months, 6 to 60.',
+      recordsRetentionYears:
+        'Status changes, offer reasons and shifts are deleted after this many years, and a former rider or restaurant loses its name. Deliveries, pay and bills stay. Whole years, 1 to 10.',
+      livePositionRetentionMinutes:
+        "A position the rider's phone has not refreshed for this many minutes is erased. The rider gets no automatic offers until the phone reports again. Whole minutes, 60 to 1440.",
+    },
+  },
   // A chat preset list, edited as pairs (spec 0054, AC-7).
   presets: {
     greek: 'Greek',
@@ -509,6 +537,12 @@ export const settings = {
       savedCustomerRetentionMonths: 'every saved customer would be deleted the day it was saved',
       chatRetentionDays: 'every chat message would be deleted the day it was written',
       addressNoteRetentionDays: 'every address note would be deleted the night it was written',
+      customerDetailsRetentionMonths: "a customer's details would be erased the night after their order",
+      unusedQuoteRetentionDays: 'a quote would be deleted the night it was made',
+      caseTextRetentionMonths: "a case's text would be erased the night it closed",
+      offerComparisonRetentionMonths: 'nobody could check why an offer went to its rider',
+      recordsRetentionYears: 'hours and offers could not be checked the next day',
+      livePositionRetentionMinutes: 'matching would lose every rider between two reports of their position',
       reviewAnswerDays: 'every review request would be overdue the moment it was sent',
       reviewCorrectionMaxCents: "no review could ever put a rider's pay right",
       restaurantHistoryDays: 'a restaurant would not see the orders it sent today once they ended',
@@ -545,6 +579,7 @@ export const settings = {
     chatRetention: 'The daily job deletes chat messages under the new period from its next run.',
     addressNotes:
       'The nightly job deletes address notes under the new period from its next run, and riders see the new period in How notes work.',
+    privacyPeriods: 'The new periods apply from the next time the erasing job runs.',
     stackAndAddOn: 'Two orders together and one more order on a job',
     addOn: 'One more order on a job',
     stack: 'Two orders together',

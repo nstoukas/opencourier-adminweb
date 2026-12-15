@@ -63,6 +63,8 @@ export const deliveries = {
     RETURNED_TO_WAITING: 'Returned to waiting',
   },
   // describeTransition (src/utils/deliveryEventDisplay.ts); {{status}}, {{from}}, {{to}} are status words.
+  // Spec 0078 (AC-5): stands where a customer's details were, once they are erased.
+  customerErased: 'Customer details erased',
   transition: {
     noChange: 'No status change',
     stayed: 'Stayed {{status}}',

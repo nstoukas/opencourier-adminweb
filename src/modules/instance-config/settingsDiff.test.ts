@@ -124,6 +124,12 @@ describe('settingsDiff unit tests (spec 0010)', () => {
     chatRetentionDays: '90',
     // Address notes (spec 0053): days a courier note is kept when no rider upvotes it.
     addressNoteRetentionDays: '182',
+    customerDetailsRetentionMonths: '6',
+    unusedQuoteRetentionDays: '7',
+    caseTextRetentionMonths: '24',
+    offerComparisonRetentionMonths: '24',
+    recordsRetentionYears: '5',
+    livePositionRetentionMinutes: '60',
     reviewAnswerDays: '14',
     reviewCorrectionMaxCents: '5000',
     boxUnitsSmall: '30',

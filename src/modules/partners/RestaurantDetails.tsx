@@ -23,6 +23,7 @@ import { useFormat } from '@/i18n/useFormat'
 import { formatPickupAddressForDisplay } from '@/utils/partnerPickupAddress'
 import type { DeliveryListState } from '@/modules/deliveries/components/DeliveriesListFilters'
 import { DeliveryRow } from '@/modules/deliveries/components/DeliveryRow'
+import { customerText } from '@/modules/deliveries/utils/customerErased'
 import { PartnerFormDialog } from './components/PartnerFormDialog'
 import { RotateCredentialsDialog } from './components/RotateCredentialsDialog'
 import { MessageButton, NO_LOGIN_REASON } from '@/modules/chat/MessageButton'
@@ -227,7 +228,7 @@ export function RestaurantDetails({ partnerId }: { partnerId: string }) {
                       delivery={delivery}
                       onOpen={goToDeliveryDetails}
                       // The restaurant is this page, so the line under the reference is the customer.
-                      subtitle={delivery.dropoffName || t('common.dash')}
+                      subtitle={customerText(delivery, t)}
                       extra={
                         <span className="text-right text-xs text-muted-foreground tabular-nums">
                           {f.dateTime(delivery.createdAt)}

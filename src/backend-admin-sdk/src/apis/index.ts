@@ -24,3 +24,4 @@ export * from './ReviewRequestApi';
 export * from './ComplaintApi';
 export * from './TimeWorkedApi';
 export * from './AdminLabelsApi';
+export * from './RetentionRunApi';

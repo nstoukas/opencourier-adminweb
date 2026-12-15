@@ -62,6 +62,7 @@ export const deliveries: Translations['deliveries'] = {
     REASSIGNED: 'Ανάθεση σε άλλον διανομέα',
     RETURNED_TO_WAITING: 'Επιστροφή σε αναζήτηση διανομέα',
   },
+  customerErased: 'Τα στοιχεία του πελάτη διαγράφηκαν',
   transition: {
     noChange: 'Καμία αλλαγή κατάστασης',
     stayed: 'Παρέμεινε: {{status}}',

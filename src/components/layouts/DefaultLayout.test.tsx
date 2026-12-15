@@ -42,6 +42,12 @@ jest.mock('../../api/splitRequestApi', () => ({
   useGetSplitRequestCountQuery: () => mockUseGetSplitRequestCountQuery(),
 }))
 
+// Mock the erasing jobs query for the Privacy item's mark (spec 0078)
+const mockUseGetRetentionRunsQuery = jest.fn()
+jest.mock('../../api/retentionRunApi', () => ({
+  useGetRetentionRunsQuery: () => mockUseGetRetentionRunsQuery(),
+}))
+
 const mockDisconnectChatLive = jest.fn()
 jest.mock('../../modules/chat/chatLive', () => {
   const actual = jest.requireActual('../../modules/chat/chatLive')
@@ -74,6 +80,9 @@ describe('DefaultLayout and Admin shell (row 86)', () => {
     })
     mockUseGetSplitRequestCountQuery.mockReturnValue({
       data: { open: 0 },
+    })
+    mockUseGetRetentionRunsQuery.mockReturnValue({
+      data: { jobs: [], warning: false, deliveriesWaitingOnCase: { count: 0, oldestEndedAt: null } },
     })
   })
 
@@ -259,7 +268,8 @@ describe('DefaultLayout and Admin shell (row 86)', () => {
     // Spec 0052 (row 83): the Co-op group gains "Complaints" (/complaints).
     // Spec 0040 (row 36): the Co-op group gains "Time worked" (/time-worked).
     // Spec 0053 (row 82): the Co-op group gains "Address notes" (/address-notes).
-    it('lists Settings then "Shift slots" (/shift-slots), "Charges" (/charges), "Reviews" (/reviews), "Complaints" (/complaints), "Address notes" (/address-notes) and "Time worked" (/time-worked) in the Co-op group, and marks Shift slots active there', () => {
+    // Spec 0078 (row 46): the Co-op group gains "Privacy" (/privacy).
+    it('lists Settings then "Privacy" (/privacy), "Shift slots" (/shift-slots), "Charges" (/charges), "Reviews" (/reviews), "Complaints" (/complaints), "Address notes" (/address-notes) and "Time worked" (/time-worked) in the Co-op group, and marks Shift slots active there', () => {
       currentPathname = '/shift-slots'
       renderLayout()
 
@@ -267,6 +277,7 @@ describe('DefaultLayout and Admin shell (row 86)', () => {
       const links = within(coop).getAllByRole('link')
       expect(links.map((link) => link.textContent?.trim())).toEqual([
         'Settings',
+        'Privacy',
         'Shift slots',
         'Charges',
         'Reviews',
@@ -274,12 +285,13 @@ describe('DefaultLayout and Admin shell (row 86)', () => {
         'Address notes',
         'Time worked',
       ])
-      expect(links[1]).toHaveAttribute('href', '/shift-slots')
-      expect(links[2]).toHaveAttribute('href', '/charges')
-      expect(links[3]).toHaveAttribute('href', '/reviews')
-      expect(links[4]).toHaveAttribute('href', '/complaints')
-      expect(links[5]).toHaveAttribute('href', '/address-notes')
-      expect(links[6]).toHaveAttribute('href', '/time-worked')
+      expect(links[1]).toHaveAttribute('href', '/privacy')
+      expect(links[2]).toHaveAttribute('href', '/shift-slots')
+      expect(links[3]).toHaveAttribute('href', '/charges')
+      expect(links[4]).toHaveAttribute('href', '/reviews')
+      expect(links[5]).toHaveAttribute('href', '/complaints')
+      expect(links[6]).toHaveAttribute('href', '/address-notes')
+      expect(links[7]).toHaveAttribute('href', '/time-worked')
       expect(EAdminRoutes.SHIFT_SLOTS).toBe('/shift-slots')
       expect(EAdminRoutes.CHARGES).toBe('/charges')
       expect(EAdminRoutes.CHARGES_PARTNER_MONTH).toBe('/charges/[month]/[partnerId]')
@@ -289,13 +301,14 @@ describe('DefaultLayout and Admin shell (row 86)', () => {
       expect(EAdminRoutes.ADDRESS_NOTES).toBe('/address-notes')
       expect(EAdminRoutes.TIME_WORKED).toBe('/time-worked')
 
-      expect(links[1]).toHaveAttribute('aria-current', 'page')
+      expect(links[2]).toHaveAttribute('aria-current', 'page')
       expect(links[0]).not.toHaveAttribute('aria-current')
-      expect(links[2]).not.toHaveAttribute('aria-current')
+      expect(links[1]).not.toHaveAttribute('aria-current')
       expect(links[3]).not.toHaveAttribute('aria-current')
       expect(links[4]).not.toHaveAttribute('aria-current')
       expect(links[5]).not.toHaveAttribute('aria-current')
       expect(links[6]).not.toHaveAttribute('aria-current')
+      expect(links[7]).not.toHaveAttribute('aria-current')
       expect(screen.getAllByRole('link', { name: /Shift slots/ })).toHaveLength(1)
       expect(screen.getAllByRole('link', { name: /Charges/ })).toHaveLength(1)
       expect(screen.getAllByRole('link', { name: /Reviews/ })).toHaveLength(1)

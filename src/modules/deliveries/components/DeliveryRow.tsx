@@ -2,6 +2,8 @@ import React from 'react'
 import { StatusBadge } from '@/admin-web-components'
 import type { DeliveryAdminDto } from '@/backend-admin-sdk'
 import { shortId } from '@/utils/shortId'
+import { useTranslation } from 'react-i18next'
+import { customerText } from '../utils/customerErased'
 
 // One delivery in a card: its reference and short id, a line under it, its status, and whatever
 // the card adds on the right (a date, the rider's pay). Links to the delivery. Shared by the
@@ -19,6 +21,8 @@ export function DeliveryRow({
   // the customer only, since its own name is already the page's title.
   subtitle?: React.ReactNode
 }) {
+  // useTranslation gives t, which looks a key up in the reader's language.
+  const { t } = useTranslation()
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 border-b border-border py-2 last:border-b-0">
       <div className="min-w-0">
@@ -37,7 +41,7 @@ export function DeliveryRow({
           <span className="font-mono">{shortId(delivery.id)}</span>
         </a>
         <p className="text-xs text-muted-foreground">
-          {subtitle ?? `${delivery.pickupBusinessName || '—'} → ${delivery.dropoffName || '—'}`}
+          {subtitle ?? `${delivery.pickupBusinessName || '—'} → ${customerText(delivery, t)}`}
         </p>
       </div>
       <div className="flex items-center gap-3">

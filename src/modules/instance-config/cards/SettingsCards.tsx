@@ -120,6 +120,7 @@ export const SECTIONS = [
   { id: 'review-requests', titleKey: 'settings.sections.reviewRequests' },
   { id: 'service-area', titleKey: 'settings.sections.serviceArea' },
   { id: 'instance', titleKey: 'settings.sections.instance' },
+  { id: 'privacy', titleKey: 'settings.sections.privacy' },
   { id: 'public-pages', titleKey: 'settings.sections.publicPages' },
   { id: 'change-history', titleKey: 'settings.sections.changeHistory' },
 ] as const
@@ -1279,6 +1280,79 @@ export function InstanceCard({
           />
         </div>
       </FieldGroup>
+    </SettingsSection>
+  )
+}
+
+// Spec 0078 (AC-1, AC-6 to AC-10): how long personal data is kept before it is erased on its own. The lawyer confirms
+// the numbers before any real customer.
+export function PrivacyCard({ form, set, loaded }: CardProps) {
+  // useTranslation gives t, which looks a key up in the reader's language.
+  const { t } = useTranslation()
+  return (
+    <SettingsSection
+      id="privacy"
+      title={t('settings.sections.privacy')}
+      description={
+        <>
+          {t('settings.privacy.description')}{' '}
+          <Link href="/privacy" className="underline underline-offset-2">
+            {t('settings.privacy.pageLink')}
+          </Link>
+          {'.'}
+        </>
+      }
+    >
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <NumberField
+          id="customerDetailsRetentionMonths"
+          label={labelOf(t, 'customerDetailsRetentionMonths')}
+          value={form.customerDetailsRetentionMonths}
+          disabled={!loaded}
+          description={t('settings.privacy.help.customerDetailsRetentionMonths')}
+          onChange={(value) => set('customerDetailsRetentionMonths', value)}
+        />
+        <NumberField
+          id="unusedQuoteRetentionDays"
+          label={labelOf(t, 'unusedQuoteRetentionDays')}
+          value={form.unusedQuoteRetentionDays}
+          disabled={!loaded}
+          description={t('settings.privacy.help.unusedQuoteRetentionDays')}
+          onChange={(value) => set('unusedQuoteRetentionDays', value)}
+        />
+        <NumberField
+          id="caseTextRetentionMonths"
+          label={labelOf(t, 'caseTextRetentionMonths')}
+          value={form.caseTextRetentionMonths}
+          disabled={!loaded}
+          description={t('settings.privacy.help.caseTextRetentionMonths')}
+          onChange={(value) => set('caseTextRetentionMonths', value)}
+        />
+        <NumberField
+          id="offerComparisonRetentionMonths"
+          label={labelOf(t, 'offerComparisonRetentionMonths')}
+          value={form.offerComparisonRetentionMonths}
+          disabled={!loaded}
+          description={t('settings.privacy.help.offerComparisonRetentionMonths')}
+          onChange={(value) => set('offerComparisonRetentionMonths', value)}
+        />
+        <NumberField
+          id="recordsRetentionYears"
+          label={labelOf(t, 'recordsRetentionYears')}
+          value={form.recordsRetentionYears}
+          disabled={!loaded}
+          description={t('settings.privacy.help.recordsRetentionYears')}
+          onChange={(value) => set('recordsRetentionYears', value)}
+        />
+        <NumberField
+          id="livePositionRetentionMinutes"
+          label={labelOf(t, 'livePositionRetentionMinutes')}
+          value={form.livePositionRetentionMinutes}
+          disabled={!loaded}
+          description={t('settings.privacy.help.livePositionRetentionMinutes')}
+          onChange={(value) => set('livePositionRetentionMinutes', value)}
+        />
+      </div>
     </SettingsSection>
   )
 }

@@ -430,12 +430,12 @@ describe('settingLimits (row 252)', () => {
       }
     })
 
-    itBackend('has the same 20 zero refused settings the backend gives a reason for', () => {
+    itBackend('has the same 26 zero refused settings the backend gives a reason for', () => {
       const backendZeroRefused = backendRulesNow()
         .filter((rule) => rule.whyZeroIsRefused !== null)
         .map((rule) => rule.key)
         .sort()
-      expect(backendZeroRefused).toHaveLength(20)
+      expect(backendZeroRefused).toHaveLength(26)
       expect([...zeroRefusedKeys].sort()).toEqual(backendZeroRefused)
     })
   })

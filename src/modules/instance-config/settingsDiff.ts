@@ -83,6 +83,13 @@ export type SettingsForm = {
   chatRetentionDays: string
   // Address notes (spec 0053): days a courier note is kept when no rider upvotes it.
   addressNoteRetentionDays: string
+  // Privacy periods (spec 0078): how long personal data is kept before it is erased.
+  customerDetailsRetentionMonths: string
+  unusedQuoteRetentionDays: string
+  caseTextRetentionMonths: string
+  offerComparisonRetentionMonths: string
+  recordsRetentionYears: string
+  livePositionRetentionMinutes: string
   // Review requests (spec 0038): the days a person has to answer, and the largest correction in cents.
   reviewAnswerDays: string
   reviewCorrectionMaxCents: string
@@ -194,6 +201,13 @@ export const SETTINGS: SettingDefinition[] = [
   { key: 'chatRetentionDays', labelKey: 'settings.labels.chatRetentionDays', kind: 'number' },
   // Address notes (spec 0053, AC-6).
   { key: 'addressNoteRetentionDays', labelKey: 'settings.labels.addressNoteRetentionDays', kind: 'number' },
+  // Privacy periods (spec 0078).
+  { key: 'customerDetailsRetentionMonths', labelKey: 'settings.labels.customerDetailsRetentionMonths', kind: 'number' },
+  { key: 'unusedQuoteRetentionDays', labelKey: 'settings.labels.unusedQuoteRetentionDays', kind: 'number' },
+  { key: 'caseTextRetentionMonths', labelKey: 'settings.labels.caseTextRetentionMonths', kind: 'number' },
+  { key: 'offerComparisonRetentionMonths', labelKey: 'settings.labels.offerComparisonRetentionMonths', kind: 'number' },
+  { key: 'recordsRetentionYears', labelKey: 'settings.labels.recordsRetentionYears', kind: 'number' },
+  { key: 'livePositionRetentionMinutes', labelKey: 'settings.labels.livePositionRetentionMinutes', kind: 'number' },
   // Review requests (spec 0038).
   { key: 'reviewAnswerDays', labelKey: 'settings.labels.reviewAnswerDays', kind: 'number' },
   { key: 'reviewCorrectionMaxCents', labelKey: 'settings.labels.reviewCorrectionMaxCents', kind: 'number' },
@@ -216,6 +230,16 @@ export const SETTINGS: SettingDefinition[] = [
   { key: 'stackPairBlockMinutes', labelKey: 'settings.labels.stackPairBlockMinutes', kind: 'number' },
   { key: 'addOnOffersEnabled', labelKey: 'settings.labels.addOnOffersEnabled', kind: 'switch' },
   { key: 'addOnMoment', labelKey: 'settings.labels.addOnMoment', kind: 'select' },
+]
+
+// The Privacy card's periods (spec 0078), in the order the card shows them.
+const PRIVACY_PERIODS: SettingKey[] = [
+  'customerDetailsRetentionMonths',
+  'unusedQuoteRetentionDays',
+  'caseTextRetentionMonths',
+  'offerComparisonRetentionMonths',
+  'recordsRetentionYears',
+  'livePositionRetentionMinutes',
 ]
 
 // The words for a setting, shared by its box and the bar (row 87 review), in the reader's language.
@@ -278,6 +302,8 @@ export const QUICK_REPLIES_MAX_ENTRIES = 8
 export const QUICK_REPLY_MAX_LENGTH = 100
 // The backend's TOWN_NAME_MAX_LENGTH (spec 0072, src/domains/config/town-name.ts).
 export const TOWN_NAME_MAX_LENGTH = 60
+// The backend's CUSTOMER_DETAILS_DAYS_PER_MONTH (spec 0078, AC-4, src/constants.ts): a month counts as its shortest.
+const CUSTOMER_DETAILS_DAYS_PER_MONTH = 28
 
 // A link as it is saved: trimmed, without a trailing slash (today's sanitizeURL).
 export const sanitizeURL = (url: string): string => url.trim().replace(/\/$/, '')
@@ -492,7 +518,26 @@ export function blockers(
       )
     }
   }
+  // Spec 0078 (AC-4): a restaurant's order history may not reach orders whose customer is already erased, on the values
+  // the save would leave. The sentence is the backend's own refusal (the server.* copy), which has the last word.
+  if (changed.has('customerDetailsRetentionMonths') || changed.has('restaurantHistoryDays')) {
+    const past = historyPastCustomerDetails(edited)
+    if (past) found.push(t('server.error.SETTING_HISTORY_PAST_CUSTOMER_DETAILS', past))
+  }
   return found
+}
+
+// Spec 0078 (AC-4): the numbers of the refusal when the order history is longer than customer details are kept, else
+// null. Empty or non number boxes are left to the "is empty" check and the backend.
+function historyPastCustomerDetails(
+  form: Pick<SettingsForm, 'restaurantHistoryDays' | 'customerDetailsRetentionMonths'>,
+): { days: number; months: number; maxDays: number } | null {
+  if (form.restaurantHistoryDays.trim() === '' || form.customerDetailsRetentionMonths.trim() === '') return null
+  const days = Number(form.restaurantHistoryDays.trim())
+  const months = Number(form.customerDetailsRetentionMonths.trim())
+  const maxDays = months * CUSTOMER_DETAILS_DAYS_PER_MONTH
+  if (!Number.isFinite(days) || !Number.isFinite(months) || days <= maxDays) return null
+  return { days, months, maxDays }
 }
 
 // Spec 0043: the sentence when the three sizes' units are out of order, else null. Empty or non
@@ -639,6 +684,12 @@ export function formFromSettings(data: Record<string, any>): SettingsForm {
     chatQuickRepliesCourier: presetsOf(data.chatQuickRepliesCourier),
     chatRetentionDays: text(data.chatRetentionDays),
     addressNoteRetentionDays: text(data.addressNoteRetentionDays),
+    customerDetailsRetentionMonths: text(data.customerDetailsRetentionMonths),
+    unusedQuoteRetentionDays: text(data.unusedQuoteRetentionDays),
+    caseTextRetentionMonths: text(data.caseTextRetentionMonths),
+    offerComparisonRetentionMonths: text(data.offerComparisonRetentionMonths),
+    recordsRetentionYears: text(data.recordsRetentionYears),
+    livePositionRetentionMinutes: text(data.livePositionRetentionMinutes),
     reviewAnswerDays: text(data.reviewAnswerDays),
     reviewCorrectionMaxCents: text(data.reviewCorrectionMaxCents),
     boxUnitsSmall: text(data.boxUnitsSmall),
@@ -732,6 +783,9 @@ export function successMessage(t: TFunction, changes: PendingChange[]): string {
   }
   if (keys.has('addressNoteRetentionDays')) {
     parts.push(t('settings.success.addressNotes'))
+  }
+  if (PRIVACY_PERIODS.some((key) => keys.has(key))) {
+    parts.push(t('settings.success.privacyPeriods'))
   }
   if (
     keys.has('stackingEnabled') ||

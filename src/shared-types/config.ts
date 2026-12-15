@@ -127,6 +127,12 @@ export enum ConfigKey {
   ADDRESS_NOTE_RETENTION_DAYS = 'addressNoteRetentionDays',
   REVIEW_ANSWER_DAYS = 'reviewAnswerDays',
   REVIEW_CORRECTION_MAX_CENTS = 'reviewCorrectionMaxCents',
+  CUSTOMER_DETAILS_RETENTION_MONTHS = 'customerDetailsRetentionMonths',
+  UNUSED_QUOTE_RETENTION_DAYS = 'unusedQuoteRetentionDays',
+  CASE_TEXT_RETENTION_MONTHS = 'caseTextRetentionMonths',
+  OFFER_COMPARISON_RETENTION_MONTHS = 'offerComparisonRetentionMonths',
+  RECORDS_RETENTION_YEARS = 'recordsRetentionYears',
+  LIVE_POSITION_RETENTION_MINUTES = 'livePositionRetentionMinutes',
 }
 
 export type ConfigMap = { [key in ConfigKey]?: string | number | boolean | null }

@@ -92,7 +92,8 @@ const DeliveryStatusPage: NextPage = () => {
     }
   }
 
-  const allowedEvents = data ? adminEventsForStatus(data.status, data) : []
+  // Spec 0078 (AC-5): nothing moves a delivery whose customer is erased; there is nobody left to deliver to.
+  const allowedEvents = data && !data.customerErasedAt ? adminEventsForStatus(data.status, data) : []
   // Row 254: a cancel goes only through its own dialog, which asks who asked for it (spec 0015, AC-5), as on the
   // delivery page; the menu here offers every other step.
   const canCancel = allowedEvents.includes(EnumDeliveryEventType.CANCELED)
@@ -126,7 +127,9 @@ const DeliveryStatusPage: NextPage = () => {
               </Label>
               <Label className="flex flex-col space-y-1">
                 <span>{t('deliveries.details.customer')}</span>
-                <span className="font-normal leading-snug text-muted-foreground">{data.customerName}</span>
+                <span className="font-normal leading-snug text-muted-foreground">
+                  {data.customerErasedAt ? t('deliveries.customerErased') : data.customerName}
+                </span>
               </Label>
             </CardContent>
           </Card>

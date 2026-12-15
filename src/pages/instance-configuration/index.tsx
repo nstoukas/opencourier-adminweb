@@ -16,6 +16,7 @@ import {
   TwoOrdersCard,
   RestaurantDelaysCard,
   PricingCard,
+  PrivacyCard,
   PublicPagesCard,
   RiderPayCard,
   ShiftsCard,
@@ -330,6 +331,7 @@ const InstanceConfigurationPage: NextPage = () => {
               }
             />
             <InstanceCard {...cardProps} linkLocked={!!savedDetails.link} />
+            <PrivacyCard {...cardProps} />
             <PublicPagesCard onEdit={openPage} />
             <ChangeHistoryCard />
           </div>

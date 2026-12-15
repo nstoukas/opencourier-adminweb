@@ -11,7 +11,9 @@ type Kind = (typeof KINDS)[number]
 
 // Spec 0032 (AC-9): one delivery's product reports, with Add for someone who phoned the co-op.
 // Beside "Rider reports" on purpose: the two records hold different things.
-export function ProductReportsCard({ deliveryId }: { deliveryId: string }) {
+// `canAdd` is false once the customer is erased (spec 0078, AC-5): the order's items are gone too, so there is nothing
+// left to check a new report against. `= true` is the value when the caller leaves it out.
+export function ProductReportsCard({ deliveryId, canAdd = true }: { deliveryId: string; canAdd?: boolean }) {
   const { toast } = useToast()
   // useTranslation gives t, which looks a key up in the reader's language.
   const { t } = useTranslation()
@@ -60,7 +62,7 @@ export function ProductReportsCard({ deliveryId }: { deliveryId: string }) {
         {reports.map((report) => (
           <ProductReportRow key={report.id} report={report} />
         ))}
-        {adding ? (
+        {!canAdd ? null : adding ? (
           <div className="space-y-2">
             <div className="flex gap-2">
               {KINDS.map((value) => (

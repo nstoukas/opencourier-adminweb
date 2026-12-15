@@ -23,6 +23,7 @@ import { reviews } from './reviews'
 import { chat } from './chat'
 import { dispatch } from './dispatch'
 import { splitRequests } from './splitRequests'
+import { privacy } from './privacy'
 
 // `: Translations` makes TypeScript refuse this object if any area is missing or has another shape.
 export const el: Translations = {
@@ -48,5 +49,6 @@ export const el: Translations = {
   chat,
   dispatch,
   splitRequests,
+  privacy,
   ...serverEl,
 }

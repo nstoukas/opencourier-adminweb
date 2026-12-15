@@ -38,5 +38,6 @@ export const layout = {
     complaints: 'Complaints',
     addressNotes: 'Address notes',
     timeWorked: 'Time worked',
+    privacy: 'Privacy',
   },
 }

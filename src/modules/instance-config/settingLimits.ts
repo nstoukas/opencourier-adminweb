@@ -65,6 +65,12 @@ export const SETTING_LIMITS: Partial<Record<SettingKey, SettingLimit>> = {
   reviewCorrectionMaxCents: { zeroRefused: true, wholeNumber: true, min: 1, max: 100000 }, // REVIEW_CORRECTION_MAX_CENTS_*
   restaurantHistoryDays: { zeroRefused: true, wholeNumber: true, min: 1, max: 365 }, // RESTAURANT_HISTORY_DAYS_*
   sosLocationRetentionDays: { zeroRefused: true, wholeNumber: true, min: 1, max: 365 }, // SOS_LOCATION_RETENTION_DAYS_*
+  customerDetailsRetentionMonths: { zeroRefused: true, wholeNumber: true, min: 3, max: 36 }, // CUSTOMER_DETAILS_RETENTION_MONTHS_*
+  unusedQuoteRetentionDays: { zeroRefused: true, wholeNumber: true, min: 1, max: 30 }, // UNUSED_QUOTE_RETENTION_DAYS_*
+  caseTextRetentionMonths: { zeroRefused: true, wholeNumber: true, min: 6, max: 60 }, // CASE_TEXT_RETENTION_MONTHS_*
+  offerComparisonRetentionMonths: { zeroRefused: true, wholeNumber: true, min: 6, max: 60 }, // OFFER_COMPARISON_RETENTION_MONTHS_*
+  recordsRetentionYears: { zeroRefused: true, wholeNumber: true, min: 1, max: 10 }, // RECORDS_RETENTION_YEARS_*
+  livePositionRetentionMinutes: { zeroRefused: true, wholeNumber: true, min: 60, max: 1440 }, // LIVE_POSITION_RETENTION_MINUTES_*
   handBackSeconds: { wholeNumber: true, min: 0, max: 300 }, // HAND_BACK_SECONDS_*
   offerSkipMinutes: { zeroRefused: true, wholeNumber: true, min: 1, max: 60 }, // OFFER_SKIP_MINUTES_*
   stackPairBlockMinutes: { wholeNumber: true, min: 0, max: 60 }, // STACK_PAIR_BLOCK_MINUTES_*

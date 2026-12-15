@@ -34,6 +34,9 @@ const DAY_WORDS: Record<Language, { today: string; tomorrow: string; on: string 
   en: { today: 'today', tomorrow: 'tomorrow', on: 'on' },
 }
 
+// Spec 0078: what stands in a moved pin's record where the customer's door was, as the backend's renderer has it.
+const ERASED_POINT: Record<Language, string> = { el: '(διαγράφηκε)', en: '(erased)' }
+
 // The YYYY-MM-DD day of an instant on Greek time ('en-CA' writes dates in that order).
 function greekDay(date: Date): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE }).format(date)
@@ -156,7 +159,10 @@ export function eventMessageText(
 ): { text: string | null; recordedInEnglish: boolean } {
   const code = event.messageCode
   if (code && hasServerText(i18n, `server.event.${code}`)) {
-    return { text: renderServerText(i18n, `server.event.${code}`, event.messageParams ?? {}), recordedInEnglish: false }
+    const params = event.messageParams ?? {}
+    const erased = ERASED_POINT[toLanguage(i18n.language)]
+    const shown = params.pointErased === true ? { ...params, from: erased, to: erased } : params
+    return { text: renderServerText(i18n, `server.event.${code}`, shown), recordedInEnglish: false }
   }
   if (!event.message) return { text: null, recordedInEnglish: false }
   const fromPartner = !code && event.eventSource != null && event.eventSource !== 'OPENCOURIER'

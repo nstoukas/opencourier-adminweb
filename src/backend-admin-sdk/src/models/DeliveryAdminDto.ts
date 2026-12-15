@@ -410,6 +410,13 @@ export interface DeliveryAdminDto {
      */
     customerPhoneNumber: string | null;
     /**
+     * Spec 0078 (AC-5): when the customer's details were erased from this delivery; null while they are held.
+     * Once set, the customer's fields are empty. Optional: an older server does not send it. Hand edited.
+     * @type {Date}
+     * @memberof DeliveryAdminDto
+     */
+    customerErasedAt?: Date | null;
+    /**
      * 
      * @type {Date}
      * @memberof DeliveryAdminDto
@@ -678,6 +685,7 @@ export function DeliveryAdminDtoFromJSONTyped(json: any, ignoreDiscriminator: bo
         'deliveryQuoteId': json['deliveryQuoteId'],
         'customerName': json['customerName'],
         'customerPhoneNumber': json['customerPhoneNumber'],
+        'customerErasedAt': !exists(json, 'customerErasedAt') ? null : new Date(json['customerErasedAt']),
         'createdAt': (new Date(json['createdAt'])),
         // `exists` is false for both a missing key and null, so an older backend that sends
         // neither reads as "no offer" instead of an Invalid Date.
@@ -778,6 +786,7 @@ export function DeliveryAdminDtoToJSON(value?: DeliveryAdminDto | null): any {
         'deliveryQuoteId': value.deliveryQuoteId,
         'customerName': value.customerName,
         'customerPhoneNumber': value.customerPhoneNumber,
+        'customerErasedAt': value.customerErasedAt == null ? null : value.customerErasedAt.toISOString(),
         'createdAt': (value.createdAt.toISOString()),
         // `== null` (two equals signs) is true for both null and undefined, so an object built
         // without these fields (an old fixture) becomes null instead of throwing on toISOString.

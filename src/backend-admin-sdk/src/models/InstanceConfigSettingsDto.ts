@@ -328,6 +328,13 @@ export interface InstanceConfigSettingsDto {
   chatRetentionDays?: number | null;
   // Address notes (spec 0053): days a courier note is kept when no rider upvotes it.
   addressNoteRetentionDays?: number | null;
+  // Privacy periods (spec 0078): how long personal data is kept before it is erased. Hand edited.
+  customerDetailsRetentionMonths?: number | null;
+  unusedQuoteRetentionDays?: number | null;
+  caseTextRetentionMonths?: number | null;
+  offerComparisonRetentionMonths?: number | null;
+  recordsRetentionYears?: number | null;
+  livePositionRetentionMinutes?: number | null;
   // Two orders at once (spec 0048, row 80): the switch, SHORTAGE_ONLY or WHENEVER_FITS, and the delay limit.
   stackingEnabled?: boolean | null;
   twoOrderPolicy?: string | null;
@@ -582,6 +589,12 @@ export function InstanceConfigSettingsDtoFromJSONTyped(
       ? null
       : json["chatRetentionDays"],
     addressNoteRetentionDays: !exists(json, "addressNoteRetentionDays") ? null : json["addressNoteRetentionDays"],
+    customerDetailsRetentionMonths: !exists(json, "customerDetailsRetentionMonths") ? null : json["customerDetailsRetentionMonths"],
+    unusedQuoteRetentionDays: !exists(json, "unusedQuoteRetentionDays") ? null : json["unusedQuoteRetentionDays"],
+    caseTextRetentionMonths: !exists(json, "caseTextRetentionMonths") ? null : json["caseTextRetentionMonths"],
+    offerComparisonRetentionMonths: !exists(json, "offerComparisonRetentionMonths") ? null : json["offerComparisonRetentionMonths"],
+    recordsRetentionYears: !exists(json, "recordsRetentionYears") ? null : json["recordsRetentionYears"],
+    livePositionRetentionMinutes: !exists(json, "livePositionRetentionMinutes") ? null : json["livePositionRetentionMinutes"],
     stackingEnabled: !exists(json, "stackingEnabled") ? null : json["stackingEnabled"],
     twoOrderPolicy: !exists(json, "twoOrderPolicy") ? null : json["twoOrderPolicy"],
     twoOrderDelayLimitMinutes: !exists(json, "twoOrderDelayLimitMinutes") ? null : json["twoOrderDelayLimitMinutes"],
@@ -672,6 +685,12 @@ export function InstanceConfigSettingsDtoToJSON(
     chatQuickRepliesCourier: value.chatQuickRepliesCourier,
     chatRetentionDays: value.chatRetentionDays,
     addressNoteRetentionDays: value.addressNoteRetentionDays,
+    customerDetailsRetentionMonths: value.customerDetailsRetentionMonths,
+    unusedQuoteRetentionDays: value.unusedQuoteRetentionDays,
+    caseTextRetentionMonths: value.caseTextRetentionMonths,
+    offerComparisonRetentionMonths: value.offerComparisonRetentionMonths,
+    recordsRetentionYears: value.recordsRetentionYears,
+    livePositionRetentionMinutes: value.livePositionRetentionMinutes,
     stackingEnabled: value.stackingEnabled,
     twoOrderPolicy: value.twoOrderPolicy,
     twoOrderDelayLimitMinutes: value.twoOrderDelayLimitMinutes,

@@ -323,6 +323,14 @@ export interface InstanceConfigSettingsAdminInput {
   chatRetentionDays?: number;
   // Address notes (spec 0053). Without the ToJSON line below a save would drop it silently.
   addressNoteRetentionDays?: number;
+  // Privacy periods (spec 0078): how long personal data is kept before it is erased. Hand edited. Without the ToJSON
+  // lines below a save would drop them silently.
+  customerDetailsRetentionMonths?: number;
+  unusedQuoteRetentionDays?: number;
+  caseTextRetentionMonths?: number;
+  offerComparisonRetentionMonths?: number;
+  recordsRetentionYears?: number;
+  livePositionRetentionMinutes?: number;
   // Two orders at once (spec 0048, row 80). Without the ToJSON lines below a save would drop them silently.
   stackingEnabled?: boolean;
   twoOrderPolicy?: string;
@@ -602,6 +610,12 @@ export function InstanceConfigSettingsAdminInputFromJSONTyped(
       ? undefined
       : json["chatRetentionDays"],
     addressNoteRetentionDays: !exists(json, "addressNoteRetentionDays") ? undefined : json["addressNoteRetentionDays"],
+    customerDetailsRetentionMonths: !exists(json, "customerDetailsRetentionMonths") ? undefined : json["customerDetailsRetentionMonths"],
+    unusedQuoteRetentionDays: !exists(json, "unusedQuoteRetentionDays") ? undefined : json["unusedQuoteRetentionDays"],
+    caseTextRetentionMonths: !exists(json, "caseTextRetentionMonths") ? undefined : json["caseTextRetentionMonths"],
+    offerComparisonRetentionMonths: !exists(json, "offerComparisonRetentionMonths") ? undefined : json["offerComparisonRetentionMonths"],
+    recordsRetentionYears: !exists(json, "recordsRetentionYears") ? undefined : json["recordsRetentionYears"],
+    livePositionRetentionMinutes: !exists(json, "livePositionRetentionMinutes") ? undefined : json["livePositionRetentionMinutes"],
     stackingEnabled: !exists(json, "stackingEnabled") ? undefined : json["stackingEnabled"],
     twoOrderPolicy: !exists(json, "twoOrderPolicy") ? undefined : json["twoOrderPolicy"],
     twoOrderDelayLimitMinutes: !exists(json, "twoOrderDelayLimitMinutes") ? undefined : json["twoOrderDelayLimitMinutes"],
@@ -704,6 +718,12 @@ export function InstanceConfigSettingsAdminInputToJSON(
     chatQuickRepliesCourier: value.chatQuickRepliesCourier,
     chatRetentionDays: value.chatRetentionDays,
     addressNoteRetentionDays: value.addressNoteRetentionDays,
+    customerDetailsRetentionMonths: value.customerDetailsRetentionMonths,
+    unusedQuoteRetentionDays: value.unusedQuoteRetentionDays,
+    caseTextRetentionMonths: value.caseTextRetentionMonths,
+    offerComparisonRetentionMonths: value.offerComparisonRetentionMonths,
+    recordsRetentionYears: value.recordsRetentionYears,
+    livePositionRetentionMinutes: value.livePositionRetentionMinutes,
     stackingEnabled: value.stackingEnabled,
     twoOrderPolicy: value.twoOrderPolicy,
     twoOrderDelayLimitMinutes: value.twoOrderDelayLimitMinutes,

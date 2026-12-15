@@ -324,6 +324,12 @@ export function DeliveryDetails(props: DeliveryDetailsProps) {
     stepReached('DROPPED_OFF', delivery.status, events),
     eventsFailed
   )
+  // Spec 0078 (AC-5): the customer's fields are empty, and one line per card says so instead of a dash for each,
+  // which would read as "none was given".
+  const erased = !!delivery.customerErasedAt
+  const erasedItem = (labelKey: string): DetailListItem[] =>
+    erased ? [{ label: t(`deliveries.details.${labelKey}`), value: t('deliveries.customerErased') }] : []
+  const whileHeld = (items: DetailListItem[]): DetailListItem[] => (erased ? [] : items)
   const title = delivery.orderReference
     ? t('deliveries.details.titleWithReference', { reference: delivery.orderReference, id: shortId(delivery.id) })
     : t('deliveries.details.title', { id: shortId(delivery.id) })
@@ -333,7 +339,8 @@ export function DeliveryDetails(props: DeliveryDetailsProps) {
       <Breadcrumb steps={[{ label: t('deliveries.list.title'), href: '/deliveries', onClick: () => goToDeliveries() }, { label: title }]} />
       <PageHeader
         title={title}
-        action={
+        // Spec 0078 (AC-5): no action on an erased delivery. It ended months ago and there is nobody left to deliver to.
+        action={erased ? null : (
           <div className="flex flex-wrap items-center gap-2">
             {/* Only while nobody has accepted: once a rider holds it there is nothing to assign. */}
             {isLookingForRider(delivery) ? <AssignCourierCell delivery={delivery} /> : null}
@@ -354,7 +361,7 @@ export function DeliveryDetails(props: DeliveryDetailsProps) {
               </Menu>
             ) : null}
           </div>
-        }
+        )}
       />
       <div className="mb-6 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
         <StatusBadge status={delivery.status} />
@@ -377,7 +384,7 @@ export function DeliveryDetails(props: DeliveryDetailsProps) {
           <WaitChargesCard delivery={delivery} />
           <DeliveryIssues deliveryId={delivery.id} />
           <DeliveryRemovalRequests deliveryId={delivery.id} />
-          <ProductReportsCard deliveryId={delivery.id} />
+          <ProductReportsCard deliveryId={delivery.id} canAdd={!erased} />
           {/* Spec 0052 (AC-3): file a complaint about the rider for someone who phoned in. */}
           <FileComplaintCard deliveryId={delivery.id} />
           <DeliveryEventTimeline
@@ -396,19 +403,25 @@ export function DeliveryDetails(props: DeliveryDetailsProps) {
               { label: t('deliveries.details.phone'), value: delivery.pickupPhoneNumber },
               ...timeItems(pickupTime, t, f),
               { label: t('deliveries.details.deadline'), value: optionalDateTime(f, delivery.pickupDeadlineAt) },
-              { label: t('deliveries.details.notes'), value: delivery.pickupNotes },
-              { label: t('deliveries.details.verification'), value: displayText(delivery.pickupVerification) },
+              ...erasedItem('notes'),
+              ...whileHeld([
+                { label: t('deliveries.details.notes'), value: delivery.pickupNotes },
+                { label: t('deliveries.details.verification'), value: displayText(delivery.pickupVerification) },
+              ]),
             ]}
           />
           <FactsCard
             title={t('deliveries.details.dropoff')}
             items={[
-              { label: t('deliveries.details.name'), value: delivery.dropoffName },
-              { label: t('deliveries.details.business'), value: displayText(delivery.dropoffBusinessName) },
-              { label: t('deliveries.details.phone'), value: delivery.dropoffPhoneNumber },
-              // Row 99: their own fields, not only inside the composed note.
-              { label: t('deliveries.details.floor'), value: displayText(delivery.dropoffFloor) },
-              { label: t('deliveries.details.doorbell'), value: displayText(delivery.dropoffDoorbell) },
+              ...erasedItem('customer'),
+              ...whileHeld([
+                { label: t('deliveries.details.name'), value: delivery.dropoffName },
+                { label: t('deliveries.details.business'), value: displayText(delivery.dropoffBusinessName) },
+                { label: t('deliveries.details.phone'), value: delivery.dropoffPhoneNumber },
+                // Row 99: their own fields, not only inside the composed note.
+                { label: t('deliveries.details.floor'), value: displayText(delivery.dropoffFloor) },
+                { label: t('deliveries.details.doorbell'), value: displayText(delivery.dropoffDoorbell) },
+              ]),
               // Row 242: the current estimate (the backend moves it with a delay and the pickup), shown only while
               // the delivery is under way. A spread of an empty list adds no line.
               ...(estimateShown(delivery.status)
@@ -416,12 +429,14 @@ export function DeliveryDetails(props: DeliveryDetailsProps) {
                 : []),
               ...timeItems(dropoffTime, t, f),
               { label: t('deliveries.details.deadline'), value: optionalDateTime(f, delivery.dropoffDeadlineAt) },
-              { label: t('deliveries.details.notes'), value: delivery.dropoffNotes },
-              { label: t('deliveries.details.sellerNotes'), value: delivery.dropoffSellerNotes },
-              { label: t('deliveries.details.verification'), value: displayText(delivery.dropoffVerification) },
+              ...whileHeld([
+                { label: t('deliveries.details.notes'), value: delivery.dropoffNotes },
+                { label: t('deliveries.details.sellerNotes'), value: delivery.dropoffSellerNotes },
+                { label: t('deliveries.details.verification'), value: displayText(delivery.dropoffVerification) },
+              ]),
               { label: t('deliveries.details.whenDelivered'), value: enumLabel(t, 'deliverableAction', delivery.deliverableAction) },
               { label: t('deliveries.details.whenUndeliverable'), value: enumLabel(t, 'undeliverableAction', delivery.undeliverableAction) },
-              { label: t('deliveries.details.undeliverableReason'), value: delivery.undeliverableReason },
+              ...whileHeld([{ label: t('deliveries.details.undeliverableReason'), value: delivery.undeliverableReason }]),
             ]}
           />
           <Card>
@@ -436,11 +451,14 @@ export function DeliveryDetails(props: DeliveryDetailsProps) {
                   { label: t('deliveries.details.leg'), value: legText(delivery, t) },
                   // Spec 0043 (AC-8): "Medium, 50 units", with "assumed" when no size was sent.
                   { label: t('deliveries.details.boxSize'), value: boxSizeText(delivery, t) },
-                  { label: t('deliveries.details.customer'), value: delivery.customerName },
-                  { label: t('deliveries.details.customerPhone'), value: delivery.customerPhoneNumber },
+                  ...erasedItem('customer'),
+                  ...whileHeld([
+                    { label: t('deliveries.details.customer'), value: delivery.customerName },
+                    { label: t('deliveries.details.customerPhone'), value: delivery.customerPhoneNumber },
+                  ]),
                   { label: t('deliveries.details.orderTotal'), value: f.money(delivery.orderTotalValue, delivery.currencyCode) },
                   { label: t('deliveries.details.tips'), value: f.money(delivery.tips, delivery.currencyCode) },
-                  { label: t('deliveries.details.customerNotes'), value: joined(delivery.customerNotes, '\n') },
+                  ...whileHeld([{ label: t('deliveries.details.customerNotes'), value: joined(delivery.customerNotes, '\n') }]),
                   { label: t('deliveries.details.deliveryTypes'), value: joined(delivery.deliveryTypes) },
                   { label: t('deliveries.details.pickupTypes'), value: joined(delivery.pickupTypes) },
                   { label: t('deliveries.details.signatureRequired'), value: yesNo(delivery.requiresDropoffSignature, t) },

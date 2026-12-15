@@ -36,6 +36,8 @@ export enum EAdminRoutes {
   SPLIT_REQUESTS = '/split-requests',
   // The co-op's time worked totals (spec 0040).
   TIME_WORKED = '/time-worked',
+  // What is erased on its own and whether it runs (spec 0078).
+  PRIVACY = '/privacy',
 }
 
 export const Routes = Object.values(EAdminRoutes)

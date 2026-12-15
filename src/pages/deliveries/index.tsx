@@ -14,6 +14,7 @@ import {
   type DeliveryListState,
 } from '@/modules/deliveries/components/DeliveriesListFilters'
 import { deliveryOffer, isLookingForRider } from '@/modules/deliveries/utils/offer'
+import { customerText } from '@/modules/deliveries/utils/customerErased'
 import { OfferSummary } from '@/modules/deliveries/components/OfferSummary'
 import { Button, DEFAULT_PAGE_SIZE, DataTable, StatusBadge } from '../../admin-web-components'
 import { DeliveryAdminDto } from '../../backend-admin-sdk'
@@ -173,7 +174,7 @@ const OrdersPage: NextPage = () => {
       {
         id: 'deliverTo',
         header: t('deliveries.list.deliverTo'),
-        cell: ({ row }) => <span className="text-sm">{row.original.dropoffName || '—'}</span>,
+        cell: ({ row }) => <span className="text-sm">{customerText(row.original, t)}</span>,
       },
       {
         // The rider who accepted; while the delivery is offered, who holds the offer and for how
