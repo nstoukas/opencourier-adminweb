@@ -1,7 +1,7 @@
 import type { LocationAdminDto } from '../backend-admin-sdk/src/models'
 import type { PickupAddressFormValues } from './partnerFormInput'
 
-// Ported from request-web buildManualRequestFormattedAddress (opencourier-request-web/src/modules/manual-request/types/index.ts:19) to format restaurant pickup addresses identically.
+// The restaurant's full pickup address, built from the form's fields and stored with it (street number, town, region, postcode country).
 export function buildPickupFormattedAddress(a: {
   street?: string | null
   houseNumber?: string | null
@@ -17,12 +17,9 @@ export function buildPickupFormattedAddress(a: {
   const zipCode = a.zipCode?.trim() || ''
   const countryCode = a.countryCode?.trim() || ''
 
-  let streetLine = street
-  if (houseNumber) {
-    if (!street.toLowerCase().startsWith(houseNumber.toLowerCase())) {
-      streetLine = street ? `${street} ${houseNumber}` : houseNumber
-    }
-  }
+  // Row 280: the street and its number are joined as typed, never compared. "28ης Οκτωβρίου" at number 2 starts with "2",
+  // so leaving out a number the street seems to hold lost a real one. A repeat ("120 Ermou 120") is fine, a missing number is not.
+  const streetLine = [street, houseNumber].filter(Boolean).join(' ')
 
   const zipCountry = [zipCode, countryCode].filter(Boolean).join(' ')
   const parts = [streetLine, city, state, zipCountry].filter(Boolean)
