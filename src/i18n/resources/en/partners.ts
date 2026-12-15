@@ -136,6 +136,9 @@ export const partners = {
     zipCodePlaceholder: 'e.g. 38221',
     country: 'Country',
     countryPlaceholder: 'Select country',
+    fullAddress: 'Full address',
+    numberTwice:
+      'The street already ends in {{number}}, so the number shows twice. Keep it if it is part of the street name.',
     latitude: 'Latitude',
     latitudePlaceholder: 'e.g. 39.3628',
     longitude: 'Longitude',

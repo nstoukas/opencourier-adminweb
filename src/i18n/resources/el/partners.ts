@@ -133,6 +133,9 @@ export const partners: Translations['partners'] = {
     zipCodePlaceholder: 'π.χ. 38221',
     country: 'Χώρα',
     countryPlaceholder: 'Επιλέξτε χώρα',
+    fullAddress: 'Πλήρης διεύθυνση',
+    numberTwice:
+      'Η οδός τελειώνει ήδη σε {{number}}, οπότε ο αριθμός φαίνεται δύο φορές. Αφήστε τον αν είναι μέρος του ονόματος της οδού.',
     latitude: 'Γεωγραφικό πλάτος',
     latitudePlaceholder: 'π.χ. 39.3628',
     longitude: 'Γεωγραφικό μήκος',

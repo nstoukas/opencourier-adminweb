@@ -27,6 +27,18 @@ export function buildPickupFormattedAddress(a: {
   return parts.join(', ')
 }
 
+// Row 282: true when the street already ends in the house number as a word of its own ("Ermou 120" and "120"), so the
+// line reads "Ermou 120 120". It only points this out: "Parodos 3" at number 3 looks the same and is right, so nothing
+// may remove a number because of it. "Ermou 1120" does not end in "120": a space or a comma must come before it.
+export function streetEndsInHouseNumber(street: string, houseNumber: string): boolean {
+  const typedStreet = street.trim().toLowerCase()
+  const typedNumber = houseNumber.trim().toLowerCase()
+  if (!typedNumber || !typedStreet.endsWith(typedNumber)) return false
+  // What comes before the number: nothing (the street box holds only the number), or a text ending in a space or comma.
+  const before = typedStreet.slice(0, -typedNumber.length)
+  return before === '' || /[\s,]$/.test(before)
+}
+
 // Formats a LocationAdminDto for read-only display, preferring the stored formatted address.
 export function formatPickupAddressForDisplay(location: LocationAdminDto | null): string {
   if (!location) {

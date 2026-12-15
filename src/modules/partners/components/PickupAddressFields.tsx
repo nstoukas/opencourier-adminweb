@@ -1,8 +1,10 @@
 import React from 'react'
-import { UseFormReturn } from 'react-hook-form'
+import { UseFormReturn, useWatch } from 'react-hook-form'
 import { useLoadScript } from '@react-google-maps/api'
-import { CaretUpDown } from '@phosphor-icons/react'
+import { CaretUpDown, Info } from '@phosphor-icons/react'
 import {
+  Alert,
+  AlertDescription,
   FormControl,
   FormField,
   FormItem,
@@ -21,6 +23,8 @@ import {
 } from '@/admin-web-components'
 import { PlacesAutocomplete } from '@/components/places-autocomplete'
 import { transformAddress } from '@/ui-shared-utils/utils/address'
+import { buildPickupFormattedAddress, streetEndsInHouseNumber } from '@/utils/partnerPickupAddress'
+import type { PickupAddressFormValues } from '@/utils/partnerFormInput'
 import { useTranslation } from 'react-i18next'
 import { countryOptions } from '../countryOptions'
 
@@ -39,6 +43,12 @@ export const PickupAddressFields: React.FC<PickupAddressFieldsProps> = ({ form }
     googleMapsApiKey: apiKey,
     libraries,
   })
+
+  // Row 282: useWatch reads the boxes as they are typed and draws only this part of the form again.
+  // `Partial` because React Hook Form can answer before every box has a value.
+  const typed: Partial<PickupAddressFormValues> = useWatch({ control: form.control, name: 'pickupAddress' }) ?? {}
+  const street = typed.street?.trim() ?? ''
+  const houseNumber = typed.houseNumber?.trim() ?? ''
 
   return (
     <div className="space-y-4 border rounded-md p-4 bg-muted/20">
@@ -185,6 +195,29 @@ export const PickupAddressFields: React.FC<PickupAddressFieldsProps> = ({ form }
           )}
         />
       </div>
+
+      {/* Row 282: the line that is saved, made by the same function, so the admin reads it before saving. Riders read
+          the same street and number, joined as typed. */}
+      {street ? (
+        <div className="space-y-2 text-sm">
+          <div>
+            <p className="font-medium">{t('partners.pickup.fullAddress')}</p>
+            <p className="break-words text-muted-foreground" data-testid="pickup-full-address">
+              {buildPickupFormattedAddress(typed)}
+            </p>
+          </div>
+          {/* `aria-live` makes a screen reader say the hint when it appears. It is only a hint: Save is never blocked
+              and no box is changed (twice is better than missing). */}
+          <div aria-live="polite">
+            {streetEndsInHouseNumber(street, houseNumber) ? (
+              <Alert variant="info" role="note">
+                <Info aria-hidden="true" className="h-4 w-4" />
+                <AlertDescription>{t('partners.pickup.numberTwice', { number: houseNumber })}</AlertDescription>
+              </Alert>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
 
       <div>
         <div className="grid grid-cols-2 gap-3">
