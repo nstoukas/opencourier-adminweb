@@ -337,4 +337,14 @@ describe('ProductReportsCard component (spec 0032, AC-6, AC-9)', () => {
       expect(screen.getByRole('button', { name: 'Save report' })).toBeDisabled()
     })
   })
+
+  // Spec 0078 (AC-5): the order's items go with the customer, so there is nothing left to check a new report against.
+  it('with canAdd false shows the reports and no Add report button; left out, the button is there', () => {
+    const { unmount } = render(<ProductReportsCard deliveryId="del-1" />)
+    expect(screen.getByRole('button', { name: 'Add report' })).toBeInTheDocument()
+    unmount()
+    render(<ProductReportsCard deliveryId="del-1" canAdd={false} />)
+    expect(screen.getByText('No product has been reported for this delivery.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add report' })).toBeNull()
+  })
 })

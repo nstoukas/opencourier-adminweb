@@ -1,5 +1,7 @@
 import React from 'react'
 import { render, screen, fireEvent, act } from '@testing-library/react'
+import { I18nextProvider } from 'react-i18next'
+import { createI18n } from '../../i18n/createI18n'
 import OrdersPage from '../../pages/deliveries'
 import { EnumDeliveryStatus } from '../../shared-types'
 import type { DeliveryAdminDto } from '../../backend-admin-sdk'
@@ -1261,5 +1263,44 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
       expect(cell1).toHaveTextContent('Fallback Kitchen')
       expect(cell2).toHaveTextContent('—')
     })
+  })
+
+  // Spec 0078 (AC-5): an erased delivery stays in the list, and "Deliver to" says why there is no name.
+  it('says "Customer details erased" under Deliver to, beside a delivery that keeps its customer and one with no name', () => {
+    const base = { status: EnumDeliveryStatus.DROPPED_OFF, partnerId: 'p1', courierId: 'c1', createdAt: new Date('2026-04-26T10:00:00Z') }
+    mockUseGetDeliveriesQuery.mockReturnValue({
+      data: {
+        data: [
+          { ...base, id: 'del-erased-1', dropoffName: '', customerErasedAt: new Date('2026-10-26T02:40:00Z') } as any,
+          { ...base, id: 'del-held-2', dropoffName: 'Giannis S.', customerErasedAt: null } as any,
+          { ...base, id: 'del-noname-3', dropoffName: '' } as any,
+        ],
+        pagination: { totalItems: 3, page: 1, perPage: 10, totalPages: 1 },
+      },
+      isLoading: false,
+    })
+    const deliverTo = (id: string) => {
+      const column = screen.getAllByRole('columnheader').findIndex((header) => header.textContent === deliverToHeader)
+      const row = screen.getByTitle(id).closest('tr') as HTMLElement
+      return row.querySelectorAll('td')[column]?.textContent
+    }
+
+    let deliverToHeader = 'Deliver to'
+    const { unmount } = render(<OrdersPage />)
+    fireEvent.click(screen.getByRole('button', { name: 'More columns' }))
+    expect(deliverTo('del-erased-1')).toBe('Customer details erased')
+    expect(deliverTo('del-held-2')).toBe('Giannis S.')
+    expect(deliverTo('del-noname-3')).toBe('—')
+    unmount()
+
+    const el = createI18n('el')
+    deliverToHeader = el.t('deliveries.list.deliverTo')
+    render(
+      <I18nextProvider i18n={el}>
+        <OrdersPage />
+      </I18nextProvider>
+    )
+    fireEvent.click(screen.getByRole('button', { name: el.t('deliveries.list.moreColumns') }))
+    expect(deliverTo('del-erased-1')).toBe('Τα στοιχεία του πελάτη διαγράφηκαν')
   })
 })

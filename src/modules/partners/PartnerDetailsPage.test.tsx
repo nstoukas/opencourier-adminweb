@@ -1,5 +1,7 @@
 import React from 'react'
 import { render, screen, fireEvent, within } from '@testing-library/react'
+import { I18nextProvider } from 'react-i18next'
+import { createI18n } from '@/i18n/createI18n'
 import PartnerDetailsPage from '../../pages/partners/[partnerId]'
 import { useGetPartnerQuery } from '../../api/partnersApi'
 import { EnumDeliveryStatus } from '@/shared-types'
@@ -725,5 +727,31 @@ describe('Restaurant page (spec 0024, AC-2 to AC-6)', () => {
 
       expect(mockPartnerRefetch).not.toHaveBeenCalled()
     })
+  })
+
+  // Spec 0078 (AC-5): its latest orders name only the customer, so an erased one must say so.
+  it.each([
+    ['en', 'Customer details erased'],
+    ['el', 'Τα στοιχεία του πελάτη διαγράφηκαν'],
+  ] as const)('%s: an order whose customer is erased says so', (language, words) => {
+    recentResult = {
+      currentData: {
+        data: [
+          delivery({ id: 'del-erased-aaaaaa', orderReference: 'OLD-1', dropoffName: '', customerErasedAt: new Date('2026-12-16T02:40:00Z') }),
+          delivery({ id: 'del-held-bbbbbb', orderReference: 'NEW-2', customerErasedAt: null }),
+        ],
+        pagination: { totalItems: 2 },
+      },
+      isLoading: false,
+      isError: false,
+    }
+    render(
+      <I18nextProvider i18n={createI18n(language)}>
+        <PartnerDetailsPage />
+      </I18nextProvider>
+    )
+    expect(screen.getByRole('link', { name: /OLD-1/ }).closest('li')).toHaveTextContent(words)
+    expect(screen.getByRole('link', { name: /NEW-2/ }).closest('li')).toHaveTextContent('Giannis S.')
+    expect(screen.getAllByText(words)).toHaveLength(1)
   })
 })

@@ -1,5 +1,7 @@
 import React from 'react'
 import { render, screen, fireEvent } from '@testing-library/react'
+import { I18nextProvider } from 'react-i18next'
+import { createI18n } from '@/i18n/createI18n'
 import { DeliveryRow } from './DeliveryRow'
 import { EnumDeliveryStatus } from '@/shared-types'
 import type { DeliveryAdminDto } from '@/backend-admin-sdk'
@@ -50,5 +52,25 @@ describe('DeliveryRow', () => {
     expect(screen.getByText('Accepted')).toBeInTheDocument()
     fireEvent.click(link)
     expect(onOpen).toHaveBeenCalledWith('del-shared-abcdef')
+  })
+
+  // Spec 0078 (AC-5): the name is empty once erased; the line says so instead of a dash.
+  it('says the customer details were erased, in English and in Greek', () => {
+    const erased = { ...delivery, dropoffName: '', customerErasedAt: new Date('2026-12-16T02:40:00.000Z') }
+    const { unmount } = render(
+      <ul>
+        <DeliveryRow delivery={erased} onOpen={jest.fn()} />
+      </ul>,
+    )
+    expect(screen.getByText('Souvlaki Bar → Customer details erased')).toBeInTheDocument()
+    unmount()
+    render(
+      <I18nextProvider i18n={createI18n('el')}>
+        <ul>
+          <DeliveryRow delivery={erased} onOpen={jest.fn()} />
+        </ul>
+      </I18nextProvider>,
+    )
+    expect(screen.getByText('Souvlaki Bar → Τα στοιχεία του πελάτη διαγράφηκαν')).toBeInTheDocument()
   })
 })

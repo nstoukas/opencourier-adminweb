@@ -804,4 +804,34 @@ describe('DeliveryStatusPage (src/pages/deliveries/[deliveryId]/status.tsx)', ()
       confirmSpy.mockRestore()
     })
   })
+
+  describe('a delivery whose customer is erased (spec 0078, AC-5)', () => {
+    // A status that still offers steps, so what hides them is the erasing and nothing else.
+    const erased = { ...sampleDelivery, customerName: '', customerErasedAt: new Date('2026-12-16T02:40:00.000Z') }
+
+    it('says so in place of the name and offers no status change and no cancel', () => {
+      const { unmount } = render(<DeliveryStatusPage />)
+      // The same delivery with its customer still held does offer both.
+      expect(screen.getByRole('button', { name: 'Submit event' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Cancel delivery' })).toBeInTheDocument()
+      unmount()
+
+      mockUseGetDeliveryQuery.mockReturnValue({ data: erased, isLoading: false })
+      render(<DeliveryStatusPage />)
+      expect(screen.getByText('Customer').closest('label')).toHaveTextContent('Customer details erased')
+      expect(screen.queryByRole('option')).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Submit event' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Cancel delivery' })).toBeNull()
+    })
+
+    it('says so in Greek', () => {
+      mockUseGetDeliveryQuery.mockReturnValue({ data: erased, isLoading: false })
+      render(
+        <I18nextProvider i18n={createI18n('el')}>
+          <DeliveryStatusPage />
+        </I18nextProvider>
+      )
+      expect(screen.getByText('Τα στοιχεία του πελάτη διαγράφηκαν')).toBeInTheDocument()
+    })
+  })
 })

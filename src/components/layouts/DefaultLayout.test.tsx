@@ -530,4 +530,31 @@ describe('DefaultLayout and Admin shell (row 86)', () => {
       expect(offending).toEqual([])
     })
   })
+
+  // Spec 0078 (AC-12): the menu says when an erasing job has stopped, so nobody has to open the page to find out.
+  describe('the mark beside Privacy (spec 0078, AC-12)', () => {
+    const privacyLink = () => screen.getByRole('link', { name: /^Privacy/ })
+
+    it('carries the 48 hour warning in words inside the Privacy item, and on no other item', () => {
+      mockUseGetRetentionRunsQuery.mockReturnValue({
+        data: { jobs: [], warning: true, deliveriesWaitingOnCase: { count: 0, oldestEndedAt: null } },
+      })
+      renderLayout()
+      const mark = screen.getByRole('img', { name: 'An erasing job has not succeeded for 48 hours' })
+      expect(mark).toHaveTextContent('!')
+      expect(privacyLink()).toContainElement(mark)
+    })
+
+    it('shows "?" when the server could not be asked (an older server)', () => {
+      mockUseGetRetentionRunsQuery.mockReturnValue({ data: undefined, isError: true })
+      renderLayout()
+      expect(within(privacyLink()).getByRole('img', { name: 'The erasing jobs could not be checked' })).toHaveTextContent('?')
+    })
+
+    it('has no mark when every job is on time', () => {
+      renderLayout()
+      expect(privacyLink()).toHaveTextContent(/^Privacy$/)
+      expect(within(privacyLink()).queryByRole('img')).toBeNull()
+    })
+  })
 })

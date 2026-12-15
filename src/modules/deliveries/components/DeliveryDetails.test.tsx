@@ -2768,4 +2768,147 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
       expect(screen.getByText('Admin offered delivery to courier Nikos Papadopoulos')).toBeInTheDocument()
     })
   })
+
+  // Spec 0078 (AC-5): once the customer is erased, one line per card says so in place of the empty fields, the
+  // facts members check stay, and nothing can be done to the delivery any more.
+  describe('a delivery whose customer is erased (spec 0078, AC-5)', () => {
+    const customerErasedAt = new Date('2027-01-31T02:40:00.000Z')
+    // The fields as the backend leaves them (its ERASED_DELIVERY_VALUES). The status still offers every action, so
+    // what hides them here is the erasing and nothing else.
+    const erasedDelivery = {
+      ...sampleEurDelivery,
+      customerErasedAt,
+      customerName: '',
+      customerPhoneNumber: '',
+      customerNotes: [],
+      dropoffName: '',
+      dropoffPhoneNumber: '',
+      dropoffBusinessName: null,
+      dropoffNotes: null,
+      dropoffSellerNotes: null,
+      dropoffVerification: null,
+      dropoffFloor: null,
+      dropoffDoorbell: null,
+      undeliverableReason: null,
+      pickupNotes: null,
+      pickupVerification: null,
+      orderItems: null,
+    } as unknown as DeliveryAdminDto
+
+    function given(delivery: DeliveryAdminDto) {
+      mockUseGetDeliveryQuery.mockReturnValue({ data: delivery, currentData: delivery, isLoading: false, isError: false })
+    }
+    function renderPage(language: 'en' | 'el' = 'en') {
+      return render(
+        <I18nextProvider i18n={createI18n(language)}>
+          <DeliveryDetails deliveryId="d100" />
+        </I18nextProvider>
+      )
+    }
+    const terms = () => Array.from(document.querySelectorAll('dt')).map((term) => term.textContent)
+    const valueOf = (label: string) =>
+      Array.from(document.querySelectorAll('dt'))
+        .filter((term) => term.textContent === label)
+        .map((term) => term.nextElementSibling?.textContent)
+
+    // Labels only the customer's own fields use.
+    const CUSTOMER_LABELS = [
+      'Customer phone',
+      'Customer notes',
+      'Floor',
+      'Doorbell',
+      'Seller notes',
+      'Verification',
+      'Undeliverable reason',
+    ]
+
+    it('says it once on each card that held the details: pickup notes, drop off and order', () => {
+      given(erasedDelivery)
+      renderPage()
+      expect(screen.getAllByText('Customer details erased')).toHaveLength(3)
+      expect(valueOf('Notes')).toEqual(['Customer details erased'])
+      expect(valueOf('Customer')).toEqual(['Customer details erased', 'Customer details erased'])
+    })
+
+    it('shows no empty customer field, whose dash would read as "none was given"', () => {
+      // Held: every one of these labels is on the page, so the check below can fail.
+      given(sampleEurDelivery)
+      const { unmount } = renderPage()
+      for (const label of CUSTOMER_LABELS) expect(terms()).toContain(label)
+      expect(screen.queryByText('Customer details erased')).toBeNull()
+      unmount()
+
+      given(erasedDelivery)
+      renderPage()
+      for (const label of CUSTOMER_LABELS) expect(terms()).not.toContain(label)
+      expect(screen.queryByText('Order items')).toBeNull()
+    })
+
+    it('keeps what members check: the restaurant, the order reference, the totals and the record', () => {
+      given(erasedDelivery)
+      renderPage()
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('ORD-EUR-1')
+      expect(valueOf('Order total')).toEqual(['€112.04'])
+      expect(valueOf('Tips')).toEqual(['€1.00'])
+      expect(valueOf('Rider gets (base fee + distance fee)')).toEqual(['€3.50'])
+      expect(valueOf('Business')).toEqual(['Volos Kitchen Ltd'])
+      expect(screen.getByText('Delivery created')).toBeInTheDocument()
+    })
+
+    it('offers no action: no reassign, no cancel, no status change and no Add report', () => {
+      given(sampleEurDelivery)
+      const { unmount } = renderPage()
+      const heldButtons = ['Reassign', 'Cancel delivery', 'Change status', 'Add report']
+      for (const name of heldButtons) expect(screen.getAllByRole('button', { name: new RegExp(name) })).not.toHaveLength(0)
+      unmount()
+
+      given(erasedDelivery)
+      renderPage()
+      for (const name of heldButtons) expect(screen.queryByRole('button', { name: new RegExp(name) })).toBeNull()
+    })
+
+    it('still lets someone file a complaint about the rider, which needs no customer (decision 46.22)', () => {
+      given(erasedDelivery)
+      renderPage()
+      expect(within(screen.getByTestId('file-complaint')).getByRole('button')).toBeEnabled()
+    })
+
+    it('words a moved pin with "(erased)" in the record', () => {
+      given(erasedDelivery)
+      const events = [
+        {
+          id: 'e-pin',
+          type: 'DROPOFF_POINT_CORRECTED',
+          actor: 'PARTNER',
+          eventSource: 'OPENCOURIER',
+          oldStatus: 'DISPATCHED',
+          newStatus: 'DISPATCHED',
+          transitionSuccessful: true,
+          message: 'stored',
+          messageCode: 'DROPOFF_MOVED_BY_RESTAURANT',
+          messageParams: { metres: 42, from: '', to: '', pointErased: true },
+          createdAt: new Date('2026-07-30T10:01:00Z'),
+        },
+      ]
+      mockUseGetDeliveryEventsQuery.mockReturnValue({ data: events, currentData: events, isLoading: false, isError: false })
+      renderPage()
+      expect(
+        screen.getByText('Drop off pin moved 42 m by the restaurant, from (erased) to (erased)')
+      ).toBeInTheDocument()
+    })
+
+    it('says all three lines in Greek', () => {
+      given(erasedDelivery)
+      renderPage('el')
+      expect(screen.getAllByText('Τα στοιχεία του πελάτη διαγράφηκαν')).toHaveLength(3)
+      expect(screen.queryByText('Customer details erased')).toBeNull()
+    })
+
+    it('an older server that sends no customerErasedAt changes nothing', () => {
+      given({ ...sampleEurDelivery, customerErasedAt: undefined })
+      renderPage()
+      expect(valueOf('Customer')).toEqual(['Kostas Papadopoulos'])
+      expect(screen.queryByText('Customer details erased')).toBeNull()
+    })
+  })
 })
