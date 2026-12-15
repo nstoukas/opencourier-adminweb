@@ -155,69 +155,70 @@ export const PickupAddressFields: React.FC<PickupAddressFieldsProps> = ({ form }
         />
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        <FormField
-          control={form.control}
-          name="pickupAddress.zipCode"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>{t('partners.pickup.zipCode')}</FormLabel>
-              <FormControl>
-                <Input placeholder={t('partners.pickup.zipCodePlaceholder')} {...field} />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <FormField
-          control={form.control}
-          name="pickupAddress.countryCode"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>{t('partners.pickup.country')}</FormLabel>
-              <Select onValueChange={field.onChange} value={field.value || 'GR'}>
+      <div>
+        <div className="grid grid-cols-2 gap-3">
+          <FormField
+            control={form.control}
+            name="pickupAddress.zipCode"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t('partners.pickup.zipCode')}</FormLabel>
                 <FormControl>
-                  <SelectTrigger>
-                    <SelectValue placeholder={t('partners.pickup.countryPlaceholder')} />
-                  </SelectTrigger>
+                  <Input placeholder={t('partners.pickup.zipCodePlaceholder')} {...field} />
                 </FormControl>
-                <SelectContent>
-                  {countryOptions(i18n.language).map(({ code, name }) => (
-                    <SelectItem key={code} value={code}>
-                      {name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-      </div>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
 
-      {/* Row 282: the line that is saved, made by the same function, so the admin reads it before saving. Riders read
-          the same street and number, joined as typed. */}
-      {street ? (
-        <div className="space-y-2 text-sm">
-          <div>
+          <FormField
+            control={form.control}
+            name="pickupAddress.countryCode"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t('partners.pickup.country')}</FormLabel>
+                <Select onValueChange={field.onChange} value={field.value || 'GR'}>
+                  <FormControl>
+                    <SelectTrigger>
+                      <SelectValue placeholder={t('partners.pickup.countryPlaceholder')} />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    {countryOptions(i18n.language).map(({ code, name }) => (
+                      <SelectItem key={code} value={code}>
+                        {name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        </div>
+
+        {/* Row 282: the line that is saved, made by the same function, so the admin reads it before saving. Riders read
+            the same street and number, joined as typed. */}
+        {street ? (
+          <div className="mt-4 text-sm">
             <p className="font-medium">{t('partners.pickup.fullAddress')}</p>
             <p className="break-words text-muted-foreground" data-testid="pickup-full-address">
               {buildPickupFormattedAddress(typed)}
             </p>
           </div>
-          {/* `aria-live` makes a screen reader say the hint when it appears. It is only a hint: Save is never blocked
-              and no box is changed (twice is better than missing). */}
-          <div aria-live="polite">
-            {streetEndsInHouseNumber(street, houseNumber) ? (
-              <Alert variant="info" role="note">
-                <Info aria-hidden="true" className="h-4 w-4" />
-                <AlertDescription>{t('partners.pickup.numberTwice', { number: houseNumber })}</AlertDescription>
-              </Alert>
-            ) : null}
-          </div>
+        ) : null}
+        {/* A screen reader says what changes inside an `aria-live` box only if the box was on the page before, so it is
+            always here, empty until there is a hint. It is only a hint: Save is never blocked and no box is changed
+            (twice is better than missing). `note`, because Alert's own role interrupts whoever is typing. */}
+        <div aria-live="polite">
+          {streetEndsInHouseNumber(street, houseNumber) ? (
+            <Alert variant="info" role="note" className="mt-2">
+              <Info aria-hidden="true" className="h-4 w-4" />
+              <AlertDescription>{t('partners.pickup.numberTwice', { number: houseNumber })}</AlertDescription>
+            </Alert>
+          ) : null}
         </div>
-      ) : null}
+      </div>
 
       <div>
         <div className="grid grid-cols-2 gap-3">
