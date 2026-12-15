@@ -1,0 +1,7 @@
+{
+  // Fallow reads a package as unused when nothing imports it. These two are loaded by name.
+  "ignoreDependencies": [
+    "@next/eslint-plugin-next", // .eslintrc.js: 'plugin:@next/next/recommended'
+    "puppeteer-core" // webcheck.js in the workspace root drives headless Chrome with it
+  ]
+}
