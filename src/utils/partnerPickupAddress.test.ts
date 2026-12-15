@@ -37,7 +37,7 @@ describe('partnerPickupAddress utilities', () => {
       expect(formatted).toBe('Ermou 120, Volos, Thessaly, 38221 GR')
     })
 
-    it('avoids duplicating house number if street already starts with it', () => {
+    it('keeps the house number even when the street text already holds it', () => {
       const formatted = buildPickupFormattedAddress({
         street: '120 Ermou',
         houseNumber: '120',
@@ -47,7 +47,37 @@ describe('partnerPickupAddress utilities', () => {
         countryCode: 'GR',
       })
 
-      expect(formatted).toBe('120 Ermou, Volos, Thessaly, 38221 GR')
+      expect(formatted).toBe('120 Ermou 120, Volos, Thessaly, 38221 GR')
+    })
+
+    // Row 280, the operator's rule: a house number is never dropped, showing it twice is better than missing.
+    // it.each runs the same test once per row of the table.
+    it.each([
+      ['28ης Οκτωβρίου', '2', '28ης Οκτωβρίου 2'],
+      ['25 Μαρτίου', '25', '25 Μαρτίου 25'],
+      ['Ερμού', '12Α', 'Ερμού 12Α'],
+      ['3α Παρόδου', '3Α', '3α Παρόδου 3Α'],
+      ['Πάροδος 3', '3', 'Πάροδος 3 3'],
+      ['  28ης Οκτωβρίου ', ' 2 ', '28ης Οκτωβρίου 2'],
+    ])('street %j with number %j gives "%s" before the town', (street, houseNumber, streetLine) => {
+      const formatted = buildPickupFormattedAddress({
+        street,
+        houseNumber,
+        city: 'Βόλος',
+        state: 'Θεσσαλία',
+        zipCode: '38221',
+        countryCode: 'GR',
+      })
+
+      expect(formatted).toBe(`${streetLine}, Βόλος, Θεσσαλία, 38221 GR`)
+    })
+
+    it.each([undefined, null, '', '   '])('shows the street alone, with no trailing space, when the number is %j', (houseNumber) => {
+      expect(buildPickupFormattedAddress({ street: '25 Μαρτίου', houseNumber, city: 'Βόλος' })).toBe('25 Μαρτίου, Βόλος')
+    })
+
+    it.each([undefined, null, '', '   '])('shows the number alone when the street is %j', (street) => {
+      expect(buildPickupFormattedAddress({ street, houseNumber: '12Α', city: 'Βόλος' })).toBe('12Α, Βόλος')
     })
 
     it('handles missing state and zipCode cleanly without dangling commas', () => {
@@ -72,6 +102,17 @@ describe('partnerPickupAddress utilities', () => {
       }
 
       expect(formatPickupAddressForDisplay(customLocation)).toBe('Custom Stored Address Line')
+    })
+
+    it.each([null, '   '])('builds the line with its house number when the stored full address is %j', (formattedAddress) => {
+      const location = {
+        ...volosFixtureLocation,
+        street: '28ης Οκτωβρίου',
+        houseNumber: '2',
+        formattedAddress,
+      } as LocationAdminDto
+
+      expect(formatPickupAddressForDisplay(location)).toBe('28ης Οκτωβρίου 2, Volos, Thessaly, 38221 GR')
     })
 
     it('returns em dash "—" when location is null or empty', () => {

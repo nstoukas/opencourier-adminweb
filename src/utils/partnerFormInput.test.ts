@@ -275,6 +275,48 @@ describe('partnerFormInput utilities', () => {
     })
   })
 
+  // Row 280: the full address saved with a restaurant is what a rider may read, so it always carries the house number.
+  describe('the full pickup address keeps its house number', () => {
+    // A street that starts with its own number, the case that used to lose it.
+    const dateStreet: PickupAddressFormValues = {
+      street: '25 Μαρτίου',
+      houseNumber: '25',
+      city: 'Βόλος',
+      state: 'Θεσσαλία',
+      zipCode: '38221',
+      countryCode: 'GR',
+      latitude: '39.3628',
+      longitude: '22.9435',
+    }
+    const fullAddress = '25 Μαρτίου 25, Βόλος, Θεσσαλία, 38221 GR'
+
+    it('in the address built from the form, next to the street and number as typed', () => {
+      const res = buildPickupAddressInput(dateStreet)
+      expect(res.ok).toBe(true)
+      if (res.ok) {
+        expect(res.value).toMatchObject({ street: '25 Μαρτίου', houseNumber: '25', formattedAddress: fullAddress })
+      }
+    })
+
+    it('for a number the street only happens to start with ("28ης Οκτωβρίου" at 2)', () => {
+      const res = buildPickupAddressInput({ ...dateStreet, street: '28ης Οκτωβρίου', houseNumber: ' 2 ' })
+      expect(res.ok).toBe(true)
+      if (res.ok) expect(res.value?.formattedAddress).toBe('28ης Οκτωβρίου 2, Βόλος, Θεσσαλία, 38221 GR')
+    })
+
+    it('in what is sent when a restaurant is created', () => {
+      const res = buildPartnerCreateInput({ ...validCreate, pickupAddress: dateStreet })
+      expect(res.ok).toBe(true)
+      if (res.ok) expect(PartnerCreateAdminInputToJSON(res.value).pickupAddress.formattedAddress).toBe(fullAddress)
+    })
+
+    it('in what is sent when a restaurant is edited', () => {
+      const res = buildPartnerUpdateInput({ pickupAddress: dateStreet })
+      expect(res.ok).toBe(true)
+      if (res.ok) expect(PartnerUpdateAdminInputToJSON(res.value).pickupAddress.formattedAddress).toBe(fullAddress)
+    })
+  })
+
   // Spec 0023 (AC-9): "Usual prep time (minutes)", a whole number from 0 to 90.
   describe('parseUsualPrepMinutes', () => {
     it.each([
