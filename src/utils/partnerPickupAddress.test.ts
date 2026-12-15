@@ -2,6 +2,7 @@ import {
   buildPickupFormattedAddress,
   formatPickupAddressForDisplay,
   mapLocationToPickupFormValues,
+  streetEndsInHouseNumber,
 } from './partnerPickupAddress'
 import type { LocationAdminDto } from '../backend-admin-sdk/src/models'
 
@@ -91,6 +92,37 @@ describe('partnerPickupAddress utilities', () => {
       })
 
       expect(formatted).toBe('Ermou 120, Volos, GR')
+    })
+  })
+
+  // Row 282: the hint's question. It only decides whether to show a sentence, it never changes an address.
+  describe('streetEndsInHouseNumber', () => {
+    it.each([
+      ['Ermou 120', '120', 'after a space'],
+      ['Parodos 3', '3', 'a right address that looks like a repeat'],
+      ['Ermou,120', '120', 'after a comma'],
+      ['120', '120', 'the number is the whole street'],
+      ['Ερμού 12Α', '12α', 'capitals in the street only'],
+      ['Ερμού 12α', '12Α', 'capitals in the number only'],
+      ['  Ermou 120  ', ' 120 ', 'spaces around both'],
+    ])('says yes for street %j and number %j (%s)', (street, houseNumber) => {
+      expect(streetEndsInHouseNumber(street, houseNumber)).toBe(true)
+    })
+
+    it.each([
+      ['Ermou', '120', 'no number in the street'],
+      ['Ermou 1120', '120', 'the end of a longer number'],
+      ['Ermou 120', '20', 'the end of a longer number'],
+      ['Ermou 12', '120', 'only the start of the number'],
+      ['28ης Οκτωβρίου', '2', 'a date that starts with the number'],
+      ['25 Μαρτίου', '25', 'a date with the number as its first word'],
+      // Known and accepted: a number at the start gives no hint.
+      ['120 Ermou', '120', 'the number at the start'],
+      ['Ermou 120', '', 'no number'],
+      ['Ermou 120', '   ', 'a number of only spaces'],
+      ['', '120', 'no street'],
+    ])('says no for street %j and number %j (%s)', (street, houseNumber) => {
+      expect(streetEndsInHouseNumber(street, houseNumber)).toBe(false)
     })
   })
 

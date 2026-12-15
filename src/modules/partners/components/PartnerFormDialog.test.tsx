@@ -799,3 +799,241 @@ describe('PartnerFormDialog (spec 0024, AC-7 to AC-9)', () => {
     })
   })
 })
+
+// Row 282: the form shows the full pickup address before saving, and points out a number that shows twice.
+// Nothing is removed: "Ermou 120" at 120 may be a slip, but "Parodos 3" at number 3 is right, and they look the same.
+describe('PartnerFormDialog: the full pickup address and the number twice hint (row 282)', () => {
+  const HINT_120 =
+    'The street already ends in 120, so the number shows twice. Keep it if it is part of the street name.'
+  const HINT_3 = 'The street already ends in 3, so the number shows twice. Keep it if it is part of the street name.'
+
+  // One row each: the street, the number, the line the admin must see, the hint.
+  const REPEATS = [
+    ['Ermou 120', '120', 'Ermou 120 120, Volos, Thessaly, 38221 GR', HINT_120],
+    ['Parodos 3', '3', 'Parodos 3 3, Volos, Thessaly, 38221 GR', HINT_3],
+  ]
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    mockUseCreatePartnerMutation.mockReturnValue([mockCreatePartnerMutation, { isLoading: false }])
+    mockUseUpdatePartnerMutation.mockReturnValue([mockUpdatePartnerMutation, { isLoading: false }])
+    mockCreatePartnerMutation.mockReturnValue({ unwrap: () => Promise.resolve(samplePartnerDto) })
+    mockUpdatePartnerMutation.mockReturnValue({ unwrap: () => Promise.resolve(samplePartnerDto) })
+  })
+
+  const type = (label: string, value: string) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { value } })
+
+  const renderCreate = () => render(<PartnerFormDialog open={true} onOpenChange={jest.fn()} mode="create" />)
+
+  const renderEdit = (partner: PartnerAdminDto = samplePartnerDto) =>
+    render(<PartnerFormDialog open={true} onOpenChange={jest.fn()} mode="update" partner={partner} />)
+
+  const fullAddress = () => screen.getByTestId('pickup-full-address')
+
+  const expectNoHint = () => expect(screen.queryByText(/number shows twice/)).not.toBeInTheDocument()
+
+  it.each(REPEATS)(
+    'Add a Restaurant: street %j with number %j shows the line and the hint, and saves as typed',
+    async (street, houseNumber, line, hint) => {
+      renderCreate()
+      type('Restaurant name', 'Souvlaki tou Nikou')
+      type('Sign-in email', 'nikou@volos.test')
+      type('Password', 'securepassword123')
+      type('Street', street)
+      type('House number', houseNumber)
+      type('City', 'Volos')
+      type('State / Region', 'Thessaly')
+      type('Zip / Postal code', '38221')
+      type('Latitude', '39.3628')
+      type('Longitude', '22.9435')
+
+      expect(screen.getByText('Full address')).toBeInTheDocument()
+      expect(fullAddress().textContent).toBe(line)
+      expect(screen.getByText(hint)).toBeInTheDocument()
+      // The hint leaves the boxes as they were typed.
+      expect(screen.getByLabelText('Street')).toHaveValue(street)
+      expect(screen.getByLabelText('House number')).toHaveValue(houseNumber)
+
+      // One press saves: no second step because of the hint.
+      fireEvent.click(screen.getByRole('button', { name: 'Add Restaurant' }))
+
+      await waitFor(() => expect(mockCreatePartnerMutation).toHaveBeenCalledTimes(1))
+      expect(mockCreatePartnerMutation).toHaveBeenCalledWith({
+        name: 'Souvlaki tou Nikou',
+        email: 'nikou@volos.test',
+        password: 'securepassword123',
+        usualPrepMinutes: 15,
+        pickupAddress: {
+          street,
+          houseNumber,
+          city: 'Volos',
+          state: 'Thessaly',
+          zipCode: '38221',
+          countryCode: 'GR',
+          latitude: 39.3628,
+          longitude: 22.9435,
+          formattedAddress: line,
+        },
+      })
+      // Let the Restaurant Added panel arrive, so nothing changes after the test ends.
+      await screen.findByRole('heading', { name: 'Restaurant Added' })
+    }
+  )
+
+  it.each(REPEATS)(
+    'Edit Details: street %j with number %j shows the line and the hint, and saves as typed',
+    async (street, houseNumber, line, hint) => {
+      renderEdit()
+      type('Street', street)
+      type('House number', houseNumber)
+
+      expect(screen.getByText('Full address')).toBeInTheDocument()
+      expect(fullAddress().textContent).toBe(line)
+      expect(screen.getByText(hint)).toBeInTheDocument()
+      expect(screen.getByLabelText('Street')).toHaveValue(street)
+      expect(screen.getByLabelText('House number')).toHaveValue(houseNumber)
+
+      fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+
+      await waitFor(() => expect(mockUpdatePartnerMutation).toHaveBeenCalledTimes(1))
+      expect(mockUpdatePartnerMutation).toHaveBeenCalledWith({
+        id: 'p1',
+        data: {
+          pickupAddress: {
+            street,
+            houseNumber,
+            city: 'Volos',
+            state: 'Thessaly',
+            zipCode: '38221',
+            countryCode: 'GR',
+            latitude: 39.3628,
+            longitude: 22.9435,
+            formattedAddress: line,
+          },
+        },
+      })
+    }
+  )
+
+  // A repeat saved long ago: the admin sees it on opening, and saving something else must not tidy it behind their back.
+  it('Edit Details points out a repeat that is already saved, and leaves the address out of an unrelated save', async () => {
+    renderEdit({
+      ...samplePartnerDto,
+      pickupAddress: {
+        ...samplePartnerDto.pickupAddress,
+        street: 'Ermou 120',
+        formattedAddress: 'Ermou 120 120, Volos, Thessaly, 38221 GR',
+      },
+    } as PartnerAdminDto)
+
+    expect(fullAddress().textContent).toBe('Ermou 120 120, Volos, Thessaly, 38221 GR')
+    expect(screen.getByText(HINT_120)).toBeInTheDocument()
+
+    type('Phone couriers call', '+302421099999')
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+
+    await waitFor(() => expect(mockUpdatePartnerMutation).toHaveBeenCalledTimes(1))
+    expect(mockUpdatePartnerMutation).toHaveBeenCalledWith({ id: 'p1', data: { phoneNumber: '+302421099999' } })
+  })
+
+  it('the line appears once a street is typed, follows every box, and goes when the street is emptied', () => {
+    renderCreate()
+    expect(screen.queryByText('Full address')).not.toBeInTheDocument()
+
+    // A number alone, or a street of only spaces, is not a street yet.
+    type('House number', '120')
+    type('Street', '   ')
+    expect(screen.queryByText('Full address')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('pickup-full-address')).not.toBeInTheDocument()
+
+    type('Street', 'Ermou')
+    expect(screen.getByText('Full address')).toBeInTheDocument()
+    expect(fullAddress().textContent).toBe('Ermou 120, GR')
+    type('City', 'Volos')
+    expect(fullAddress().textContent).toBe('Ermou 120, Volos, GR')
+    type('State / Region', 'Thessaly')
+    expect(fullAddress().textContent).toBe('Ermou 120, Volos, Thessaly, GR')
+    type('Zip / Postal code', '38221')
+    expect(fullAddress().textContent).toBe('Ermou 120, Volos, Thessaly, 38221 GR')
+    fireEvent.click(screen.getByRole('option', { name: 'Canada' }))
+    expect(fullAddress().textContent).toBe('Ermou 120, Volos, Thessaly, 38221 CA')
+    type('House number', '7')
+    expect(fullAddress().textContent).toBe('Ermou 7, Volos, Thessaly, 38221 CA')
+
+    type('Street', '')
+    expect(screen.queryByText('Full address')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('pickup-full-address')).not.toBeInTheDocument()
+  })
+
+  it('the hint comes and goes with what is typed', () => {
+    renderCreate()
+    type('Street', 'Ermou 120')
+    expectNoHint()
+
+    type('House number', '120')
+    expect(screen.getByText(HINT_120)).toBeInTheDocument()
+
+    // 1120 only ends in the same digits, it is another number.
+    type('Street', 'Ermou 1120')
+    expectNoHint()
+    expect(fullAddress().textContent).toBe('Ermou 1120 120, GR')
+
+    type('Street', 'Ermou 120')
+    expect(screen.getByText(HINT_120)).toBeInTheDocument()
+    type('House number', '')
+    expectNoHint()
+    expect(fullAddress().textContent).toBe('Ermou 120, GR')
+  })
+
+  it('spaces around the street and number change neither the line, the hint nor what is saved', async () => {
+    renderEdit()
+    type('Street', '  Ermou 120 ')
+    type('House number', ' 120 ')
+
+    expect(fullAddress().textContent).toBe('Ermou 120 120, Volos, Thessaly, 38221 GR')
+    // textContent, because getByText would forgive a doubled space inside the sentence.
+    expect(screen.getByRole('note').textContent).toBe(HINT_120)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await waitFor(() => expect(mockUpdatePartnerMutation).toHaveBeenCalledTimes(1))
+    expect(mockUpdatePartnerMutation.mock.calls[0][0].data.pickupAddress).toMatchObject({
+      street: 'Ermou 120',
+      houseNumber: '120',
+      formattedAddress: 'Ermou 120 120, Volos, Thessaly, 38221 GR',
+    })
+  })
+
+  // A screen reader says what changes inside a polite area that was already on the page, so the area must come
+  // before the hint. The "alert" role would interrupt the admin in the middle of typing.
+  it('announces the hint politely, from an area that is there before the hint', () => {
+    renderCreate()
+    type('Street', 'Ermou 120')
+    const areasBefore = Array.from(document.querySelectorAll('[aria-live="polite"]'))
+    expectNoHint()
+
+    type('House number', '120')
+    expect(areasBefore).toContain(screen.getByText(HINT_120).closest('[aria-live="polite"]'))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('says it all in Greek, with the number as it was typed', () => {
+    render(
+      <I18nextProvider i18n={createI18n('el')}>
+        <PartnerFormDialog open={true} onOpenChange={jest.fn()} mode="create" />
+      </I18nextProvider>
+    )
+    type('Οδός', 'Ερμού 12α')
+    // A capital Α against a small α is the same number, and the sentence repeats the number box.
+    type('Αριθμός', '12Α')
+    type('Πόλη', 'Βόλος')
+
+    expect(screen.getByText('Πλήρης διεύθυνση')).toBeInTheDocument()
+    expect(fullAddress().textContent).toBe('Ερμού 12α 12Α, Βόλος, GR')
+    expect(
+      screen.getByText(
+        'Η οδός τελειώνει ήδη σε 12Α, οπότε ο αριθμός φαίνεται δύο φορές. Αφήστε τον αν είναι μέρος του ονόματος της οδού.'
+      )
+    ).toBeInTheDocument()
+  })
+})
