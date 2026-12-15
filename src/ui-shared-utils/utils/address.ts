@@ -1,5 +1,3 @@
-import { Address } from '@/shared-types'
-
 export const transformAddress = (detail: google.maps.places.PlaceResult) => {
   if (!detail.address_components || !detail.geometry?.location) {
     return
@@ -32,13 +30,4 @@ export const transformAddress = (detail: google.maps.places.PlaceResult) => {
     latitude,
     longitude,
   }
-}
-
-export const getAddressDisplay = (address?: Omit<Address, 'country'>) => {
-  if (!address) {
-    return ''
-  }
-  return `${address.addressLine1}${address.addressLine2 ? ' ' + address.addressLine2 : ''}, ${address.locality}, ${
-    address.postalCode
-  }`
 }

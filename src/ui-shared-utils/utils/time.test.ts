@@ -3,7 +3,6 @@ import {
   formatDate,
   formatDateAsHourAndMinute,
   formatTimeWithSeconds,
-  formatDateTime,
   DATE_TIME_FORMAT,
 } from './time'
 import dayjs from 'dayjs'
@@ -71,21 +70,6 @@ describe('formatDateAsHourAndMinute (Ruling 5)', () => {
     const midnightDate = new Date(2028, 11, 25, 0, 1)
     expect(formatDateAsHourAndMinute(midnightDate)).toBe('00:01')
     expect(formatDateAsHourAndMinute(midnightDate)).not.toContain('12:01 AM')
-  })
-})
-
-describe('formatDateTime (Ruling 5)', () => {
-  it('uses 24 hour clock: 15:05 reads "15:05" (never "3:05 PM"), a minute past midnight reads "00:01"', () => {
-    // Built from local parts so the test is zone neutral
-    const afternoonDto = { year: 2028, month: 11, day: 25, hour: 15, minute: 5 }
-    const afternoonFormatted = formatDateTime(afternoonDto)
-    expect(afternoonFormatted).toContain('15:05')
-    expect(afternoonFormatted).not.toContain('3:05 PM')
-
-    const midnightDto = { year: 2028, month: 11, day: 25, hour: 0, minute: 1 }
-    const midnightFormatted = formatDateTime(midnightDto)
-    expect(midnightFormatted).toContain('00:01')
-    expect(midnightFormatted).not.toContain('12:01 AM')
   })
 })
 

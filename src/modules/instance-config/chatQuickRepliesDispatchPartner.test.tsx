@@ -122,8 +122,8 @@ function createMockResponse(body: unknown, status = 200): Response {
     headers: {
       get: (header: string) => (header.toLowerCase() === 'content-type' ? 'application/json' : null),
     },
-    json: async () => body,
-    text: async () => JSON.stringify(body),
+    json: () => Promise.resolve(body),
+    text: () => Promise.resolve(JSON.stringify(body)),
     clone: function () {
       return this
     },
