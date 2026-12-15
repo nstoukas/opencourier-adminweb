@@ -402,6 +402,8 @@ export const serverEn = {
       PICKUP_NAME_LENGTH: 'Write the pickup contact name in 100 characters or fewer.',
       PICKUP_BUSINESS_NAME_LENGTH: 'Write the pickup business name in 100 characters or fewer.',
       DROPOFF_BUSINESS_NAME_LENGTH: "Write the customer's business name in 100 characters or fewer.",
+      PICKUP_NOTE_LENGTH: 'Write the pickup note in 255 characters or fewer.',
+      DROPOFF_NOTE_LENGTH: 'Write the drop off note in 255 characters or fewer.',
     },
 
     // Sentences that are not refusals, by code (spec 0054, AC-2, review of 2026-11-22). A dispatch stop's

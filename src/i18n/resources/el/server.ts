@@ -417,6 +417,8 @@ export const serverEl: ServerTranslations = {
       PICKUP_NAME_LENGTH: 'Γράψτε το όνομα επαφής παραλαβής σε έως 100 χαρακτήρες.',
       PICKUP_BUSINESS_NAME_LENGTH: 'Γράψτε το όνομα καταστήματος παραλαβής σε έως 100 χαρακτήρες.',
       DROPOFF_BUSINESS_NAME_LENGTH: 'Γράψτε το όνομα της επιχείρησης του πελάτη σε έως 100 χαρακτήρες.',
+      PICKUP_NOTE_LENGTH: 'Γράψτε τη σημείωση παραλαβής σε έως 255 χαρακτήρες.',
+      DROPOFF_NOTE_LENGTH: 'Γράψτε τη σημείωση παράδοσης σε έως 255 χαρακτήρες.',
     },
 
     notice: {
