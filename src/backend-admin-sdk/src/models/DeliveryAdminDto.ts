@@ -398,18 +398,6 @@ export interface DeliveryAdminDto {
      */
     deliveryQuoteId: string;
     /**
-     * 
-     * @type {string}
-     * @memberof DeliveryAdminDto
-     */
-    customerName: string;
-    /**
-     * 
-     * @type {string}
-     * @memberof DeliveryAdminDto
-     */
-    customerPhoneNumber: string | null;
-    /**
      * Spec 0078 (AC-5): when the customer's details were erased from this delivery; null while they are held.
      * Once set, the customer's fields are empty. Optional: an older server does not send it. Hand edited.
      * @type {Date}
@@ -609,8 +597,6 @@ export function instanceOfDeliveryAdminDto(value: object): boolean {
     isInstance = isInstance && "courierId" in value;
     isInstance = isInstance && "partnerId" in value;
     isInstance = isInstance && "deliveryQuoteId" in value;
-    isInstance = isInstance && "customerName" in value;
-    isInstance = isInstance && "customerPhoneNumber" in value;
     isInstance = isInstance && "createdAt" in value;
 
     return isInstance;
@@ -683,8 +669,6 @@ export function DeliveryAdminDtoFromJSONTyped(json: any, ignoreDiscriminator: bo
         'matchedCourierId': json['matchedCourierId'] == null ? null : json['matchedCourierId'],
         'partnerId': json['partnerId'],
         'deliveryQuoteId': json['deliveryQuoteId'],
-        'customerName': json['customerName'],
-        'customerPhoneNumber': json['customerPhoneNumber'],
         'customerErasedAt': !exists(json, 'customerErasedAt') ? null : new Date(json['customerErasedAt']),
         'createdAt': (new Date(json['createdAt'])),
         // `exists` is false for both a missing key and null, so an older backend that sends
@@ -784,8 +768,6 @@ export function DeliveryAdminDtoToJSON(value?: DeliveryAdminDto | null): any {
         'matchedCourierId': value.matchedCourierId,
         'partnerId': value.partnerId,
         'deliveryQuoteId': value.deliveryQuoteId,
-        'customerName': value.customerName,
-        'customerPhoneNumber': value.customerPhoneNumber,
         'customerErasedAt': value.customerErasedAt == null ? null : value.customerErasedAt.toISOString(),
         'createdAt': (value.createdAt.toISOString()),
         // `== null` (two equals signs) is true for both null and undefined, so an object built

@@ -415,9 +415,11 @@ export function DeliveryDetails(props: DeliveryDetailsProps) {
             items={[
               ...erasedItem('customer'),
               ...whileHeld([
-                { label: t('deliveries.details.name'), value: delivery.dropoffName },
+                // Row 285: the one place on this page that names the customer. The server sends the name and phone as
+                // the drop off's.
+                { label: t('deliveries.details.customer'), value: delivery.dropoffName },
                 { label: t('deliveries.details.business'), value: displayText(delivery.dropoffBusinessName) },
-                { label: t('deliveries.details.phone'), value: delivery.dropoffPhoneNumber },
+                { label: t('deliveries.details.customerPhone'), value: delivery.dropoffPhoneNumber },
                 // Row 99: their own fields, not only inside the composed note.
                 { label: t('deliveries.details.floor'), value: displayText(delivery.dropoffFloor) },
                 { label: t('deliveries.details.doorbell'), value: displayText(delivery.dropoffDoorbell) },
@@ -452,10 +454,6 @@ export function DeliveryDetails(props: DeliveryDetailsProps) {
                   // Spec 0043 (AC-8): "Medium, 50 units", with "assumed" when no size was sent.
                   { label: t('deliveries.details.boxSize'), value: boxSizeText(delivery, t) },
                   ...erasedItem('customer'),
-                  ...whileHeld([
-                    { label: t('deliveries.details.customer'), value: delivery.customerName },
-                    { label: t('deliveries.details.customerPhone'), value: delivery.customerPhoneNumber },
-                  ]),
                   { label: t('deliveries.details.orderTotal'), value: f.money(delivery.orderTotalValue, delivery.currencyCode) },
                   { label: t('deliveries.details.tips'), value: f.money(delivery.tips, delivery.currencyCode) },
                   ...whileHeld([{ label: t('deliveries.details.customerNotes'), value: joined(delivery.customerNotes, '\n') }]),

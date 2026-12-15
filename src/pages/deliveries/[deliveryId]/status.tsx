@@ -5,6 +5,7 @@ import { useAdminPageNavigator } from '@/hooks/useAdminPageNavigator'
 import { useOrderStatusForm } from '@/modules/deliveries/hooks/form/useOrderStatusForm'
 import { OrderEventFormValues } from '@/modules/deliveries/types'
 import { adminEventsForStatus, courierIdForAdminEvent } from '@/modules/deliveries/utils/adminEvents'
+import { customerText } from '@/modules/deliveries/utils/customerErased'
 import { CancelDeliveryDialog } from '@/modules/deliveries/components/CancelDeliveryDialog'
 import { EnumDeliveryEventType } from '@/shared-types'
 import { eventTypeLabel, statusText } from '@/utils/deliveryEventDisplay'
@@ -128,7 +129,7 @@ const DeliveryStatusPage: NextPage = () => {
               <Label className="flex flex-col space-y-1">
                 <span>{t('deliveries.details.customer')}</span>
                 <span className="font-normal leading-snug text-muted-foreground">
-                  {data.customerErasedAt ? t('deliveries.customerErased') : data.customerName}
+                  {customerText(data, t)}
                 </span>
               </Label>
             </CardContent>
