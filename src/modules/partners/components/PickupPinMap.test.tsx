@@ -45,12 +45,13 @@ describe('PickupPinMap (spec 0024, AC-4)', () => {
     expect(map).toHaveAttribute('data-zoom', '16')
   })
 
-  it('draws the co-op map held inside the area, and no TileLayer (spec 0077, AC-4, AC-7)', () => {
+  // Not held: a pin outside the area is the mistake this map is here to show (spec 0077, row 271's review).
+  it('draws the co-op map not held inside the area, and no TileLayer (spec 0077, AC-4, AC-7)', () => {
     render(<PickupPinMap latitude={39.3628} longitude={22.9435} />)
 
     const layers = screen.getAllByTestId('coop-tile-layer')
     expect(layers).toHaveLength(1)
-    expect(layers[0]).toHaveAttribute('data-hold', 'true')
+    expect(layers[0]).toHaveAttribute('data-hold', 'false')
   })
 
   it('is read only: no scroll wheel zoom and no dragging, at a fixed height', () => {

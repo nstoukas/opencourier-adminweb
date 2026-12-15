@@ -1,6 +1,6 @@
 // Spec 0077 (row 271, adminweb half): the co-op's own map background, AC-3 to AC-6. Written from the spec's
 // acceptance criteria, not from the code: what leafletLayer is given, the limits each kind of map gets (the
-// dispatch and SOS maps are never held inside the area, value 3), the region map's first centre, the single
+// dispatch, SOS and pickup maps are never held inside the area, value 3), the region map's first centre, the single
 // read of area.json and what a map shows when that read fails.
 import React from 'react'
 import '@testing-library/jest-dom'
@@ -261,20 +261,24 @@ describe('CoopTileLayer (spec 0077, AC-3 to AC-6)', () => {
       expect(mockCurrentMap.setZoom).not.toHaveBeenCalled()
     })
 
-    it('value 3: not held inside the area (dispatch, SOS) sets min and max zoom but never setMaxBounds or panInsideBounds, on ready or on resize', async () => {
-      mockCurrentMap = createFakeMap({ zoom: 14 })
+    it('value 3: not held inside the area (dispatch, SOS, pickup) sets only the max zoom: no min zoom, no zoom change, no max bounds, no pan, on ready or on resize', async () => {
+      // Zoom 9 is wider than the area (11): a held map would be zoomed in.
+      mockCurrentMap = createFakeMap({ zoom: 9 })
       mockCurrentMap.getBoundsZoom.mockReturnValue(11)
       global.fetch = jest.fn().mockResolvedValue(answer(200, AREA_JSON))
 
       render(<CoopTileLayer holdInsideArea={false} />)
 
-      await waitFor(() => expect(mockCurrentMap.setMinZoom).toHaveBeenCalledWith(11))
-      expect(mockCurrentMap.setMaxZoom).toHaveBeenCalledWith(19)
+      await waitFor(() => expect(mockCurrentMap.setMaxZoom).toHaveBeenCalledWith(19))
 
       mockCurrentMap.getBoundsZoom.mockReturnValue(12)
       act(() => mockCurrentMap.emit('resize'))
-      expect(mockCurrentMap.setMinZoom).toHaveBeenLastCalledWith(12)
+      expect(mockCurrentMap.setMaxZoom).toHaveBeenCalledTimes(2)
 
+      expect(mockCurrentMap.setMinZoom).not.toHaveBeenCalled()
+      expect(mockCurrentMap.options).not.toHaveProperty('minZoom')
+      expect(mockCurrentMap.setZoom).not.toHaveBeenCalled()
+      expect(mockCurrentMap.setView).not.toHaveBeenCalled()
       expect(mockCurrentMap.setMaxBounds).not.toHaveBeenCalled()
       expect(mockCurrentMap.panInsideBounds).not.toHaveBeenCalled()
       expect(mockCurrentMap.options.maxBoundsViscosity).toBeUndefined()
@@ -301,12 +305,12 @@ describe('CoopTileLayer (spec 0077, AC-3 to AC-6)', () => {
       expect(mockCurrentMap.setZoom).toHaveBeenCalledWith(13, { animate: false })
     })
 
-    it('raises a zoom below the least zoom on ready, never animated', async () => {
+    it('held: raises a zoom below the least zoom on ready, never animated', async () => {
       mockCurrentMap = createFakeMap({ zoom: 9 })
       mockCurrentMap.getBoundsZoom.mockReturnValue(12)
       global.fetch = jest.fn().mockResolvedValue(answer(200, AREA_JSON))
 
-      render(<CoopTileLayer holdInsideArea={false} />)
+      render(<CoopTileLayer holdInsideArea />)
 
       await waitFor(() => expect(mockCurrentMap.setMinZoom).toHaveBeenCalledWith(12))
       expect(mockCurrentMap.setZoom).toHaveBeenCalledWith(12, { animate: false })
