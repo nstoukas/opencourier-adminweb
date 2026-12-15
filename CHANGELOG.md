@@ -15,6 +15,8 @@ The editable pay settings (the first entry under Added) were built on the branch
 `feat/editable-pay-settings` and merged into `fix/accepted-event-courier-id` on 30 September.
 With them the suite is at **233 passing tests**, and lint and typecheck are unchanged.
 
+Scope row 271 (map tiles come from a service the co-op chooses, spec 0077) was built on the branch `feat/coop-map-tiles` and merged in on 15 December. The dispatch map, the SOS trail, the restaurant's pickup pin and the service area map loaded their background from OpenStreetMap's public server, which told it where dispatch was looking. All four now draw the co-op's own map file of the Volos area from this app's own address (`/tiles/`, prepared by `./devup.sh tiles-data`), in Greek, through one component, `src/components/map/CoopTileLayer.tsx`, and protomaps-leaflet 5.1.0. No map asks any other host for anything; without the file a map keeps a plain background and says so. The service area map opens on Volos instead of upstream's Princeton, with a line on why it stops at the edge (`213fc33`, `b70985c`, `ec97034`; tests by a fresh Claude subagent, agy out of quota, `e4feec7`). By the review's rulings (Sonnet, changes requested) the dispatch, SOS and pickup maps are never limited by the area: an SOS trail of 25 km had the rider's newest point off screen, and a pickup pin in the wrong town could not be seen. The zoom limit of the service area map also comes back down when the window shrinks (`1371da2`; tests on the real Leaflet `9b9d670`, `2fc9bb2`).
+
 Scope row 49 (zero is a valid value for every co-op setting) was built on the branch
 `fix/zero-valid-settings` and merged in on 30 September. With it the suite is at **261 passing
 tests**, and lint and typecheck are unchanged.
