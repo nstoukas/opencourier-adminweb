@@ -89,13 +89,10 @@ function App({ Component, language = DEFAULT_LANGUAGE, ...rest }: AppPropsWithEx
           {Component.public ? (
             getLayout(<Component {...props.pageProps} />)
           ) : (
-            // <WebSocketProvider>
-              <AuthGuard>
-                {/* <GlobalEventListener /> */}
-                {/* No <main> here: the shell (DefaultLayout) draws the page's one <main>. */}
-                {getLayout(<Component {...props.pageProps} />)}
-              </AuthGuard>
-            // </WebSocketProvider>
+            <AuthGuard>
+              {/* No <main> here: the shell (DefaultLayout) draws the page's one <main>. */}
+              {getLayout(<Component {...props.pageProps} />)}
+            </AuthGuard>
           )}
         </PersistGate>
         <Toaster />
