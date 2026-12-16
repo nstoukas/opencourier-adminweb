@@ -9,5 +9,7 @@ export function customerText(
   t: TFunction,
 ): string {
   if (delivery.customerErasedAt) return t('deliveries.customerErased')
-  return delivery.dropoffName || t('common.dash')
+  // `trim` cuts the spaces at both ends, so a name of only spaces counts as no name. The `|| ''` keeps a server that
+  // sends no name at all from breaking the page.
+  return (delivery.dropoffName || '').trim() || t('common.dash')
 }

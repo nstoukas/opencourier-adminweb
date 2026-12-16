@@ -21,6 +21,12 @@ describe('customerText (spec 0078, AC-5)', () => {
   it('keeps the dash for "no name was given", which is not the same as erased', () => {
     expect(customerText({ dropoffName: '', customerErasedAt: null }, en)).toBe('—')
   })
+
+  it('reads a name of only spaces as no name: the dash, or the erased wording once erased (row 285)', () => {
+    expect(customerText({ dropoffName: '   ', customerErasedAt: null }, en)).toBe('—')
+    expect(customerText({ dropoffName: '   ', customerErasedAt: null }, el)).toBe('—')
+    expect(customerText({ dropoffName: '   ', customerErasedAt }, en)).toBe('Customer details erased')
+  })
 })
 
 // The hand edited SDK drops a field it does not list, and the pages would then show empty fields with no reason.
