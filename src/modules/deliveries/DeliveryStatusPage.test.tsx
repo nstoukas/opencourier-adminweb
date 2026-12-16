@@ -97,7 +97,7 @@ const sampleDelivery = {
   status: EnumDeliveryStatus.CREATED,
   courierId: 'courier-assigned-99',
   matchedCourierId: 'courier-matched-42',
-  customerName: 'Nikos Galis',
+  dropoffName: 'Nikos Galis',
 }
 
 describe('DeliveryStatusPage (src/pages/deliveries/[deliveryId]/status.tsx)', () => {
@@ -807,7 +807,7 @@ describe('DeliveryStatusPage (src/pages/deliveries/[deliveryId]/status.tsx)', ()
 
   describe('a delivery whose customer is erased (spec 0078, AC-5)', () => {
     // A status that still offers steps, so what hides them is the erasing and nothing else.
-    const erased = { ...sampleDelivery, customerName: '', customerErasedAt: new Date('2026-12-16T02:40:00.000Z') }
+    const erased = { ...sampleDelivery, dropoffName: '', customerErasedAt: new Date('2026-12-16T02:40:00.000Z') }
 
     it('says so in place of the name and offers no status change and no cancel', () => {
       const { unmount } = render(<DeliveryStatusPage />)
@@ -832,6 +832,49 @@ describe('DeliveryStatusPage (src/pages/deliveries/[deliveryId]/status.tsx)', ()
         </I18nextProvider>
       )
       expect(screen.getByText('Τα στοιχεία του πελάτη διαγράφηκαν')).toBeInTheDocument()
+    })
+  })
+
+  // Row 285: the page used to read customerName, which no server ever fills, so the customer was always blank.
+  describe("the customer's name (row 285)", () => {
+    function renderWith(fields: Record<string, unknown>, language: 'en' | 'el') {
+      mockUseGetDeliveryQuery.mockReturnValue({ data: { ...sampleDelivery, ...fields }, isLoading: false })
+      render(
+        <I18nextProvider i18n={createI18n(language)}>
+          <DeliveryStatusPage />
+        </I18nextProvider>
+      )
+    }
+    // The whole line, label and value, so nothing extra can hide beside the name.
+    const customerLine = (label: string) => screen.getByText(label).closest('label')?.textContent
+
+    it.each([
+      ['en', 'Customer'],
+      ['el', 'Πελάτης'],
+    ] as const)('is the drop off name, shown once (%s)', (language, label) => {
+      // The old field, filled on purpose: nothing may read it.
+      renderWith({ customerName: 'Old Field' }, language)
+      expect(customerLine(label)).toBe(`${label}Nikos Galis`)
+      expect((document.body.textContent ?? '').split('Nikos Galis')).toHaveLength(2)
+      expect(document.body.textContent).not.toContain('Old Field')
+    })
+
+    it.each([
+      ['en', 'Customer', 'Customer details erased'],
+      ['el', 'Πελάτης', 'Τα στοιχεία του πελάτη διαγράφηκαν'],
+    ] as const)('gives way to the erased wording once erased (%s)', (language, label, erasedWording) => {
+      renderWith({ dropoffName: '', customerErasedAt: new Date('2026-12-16T02:40:00.000Z') }, language)
+      expect(customerLine(label)).toBe(`${label}${erasedWording}`)
+    })
+
+    it.each([
+      ['empty', ''],
+      ['null', null],
+      ['missing', undefined],
+    ])('a name that is %s shows a dash, never a blank, "undefined" or "null"', (_case, nothing) => {
+      renderWith({ dropoffName: nothing }, 'en')
+      expect(customerLine('Customer')).toBe('Customer—')
+      expect(document.body.textContent).not.toMatch(/undefined|null/)
     })
   })
 })

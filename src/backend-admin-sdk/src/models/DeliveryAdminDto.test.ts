@@ -299,3 +299,30 @@ describe('DeliveryAdminDto offerGroupId and stackStops (spec 0048, row 80)', () 
     expect(second.stackStops).toEqual(sampleStops)
   })
 })
+
+// Row 285: the SDK declared customerName and customerPhoneNumber, which the server never fills, and two pages read them.
+describe('DeliveryAdminDto names the customer by the drop off fields only (row 285)', () => {
+  const baseJson = {
+    id: 'd-285',
+    pickupReadyAt: '2026-12-16T10:00:00.000Z',
+    pickupDeadlineAt: '2026-12-16T10:30:00.000Z',
+    dropoffReadyAt: '2026-12-16T10:15:00.000Z',
+    dropoffEta: null,
+    dropoffDeadlineAt: '2026-12-16T10:45:00.000Z',
+    createdAt: '2026-12-16T09:55:00.000Z',
+    dropoffName: 'Giannis S.',
+    dropoffPhoneNumber: '+306911111111',
+  }
+
+  it('carries the name and phone both ways, and neither of the two fields no server fills', () => {
+    const dto = DeliveryAdminDtoFromJSON(baseJson)
+    const json = DeliveryAdminDtoToJSON(dto)
+
+    for (const record of [dto, json]) {
+      expect(record).toMatchObject({ dropoffName: 'Giannis S.', dropoffPhoneNumber: '+306911111111' })
+      // Asks about the key itself: a key holding undefined would still mean the field is declared.
+      expect(Object.keys(record)).not.toContain('customerName')
+      expect(Object.keys(record)).not.toContain('customerPhoneNumber')
+    }
+  })
+})

@@ -199,8 +199,6 @@ const sampleEurDelivery: DeliveryAdminDto = {
   pay: 250, // €2.50
   tips: 100, // €1.00
   totalCompensation: 350, // €3.50
-  customerName: 'Kostas Papadopoulos',
-  customerPhoneNumber: '+306900000000',
   orderReference: 'ORD-EUR-1',
   pickupName: 'Volos Kitchen',
   pickupPhoneNumber: '+302421000000',
@@ -316,7 +314,7 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
           ...sampleEurDelivery,
           id: 'del-previous-leg',
           orderReference: 'ORD-PREVIOUS-LEG',
-          customerName: 'Stale Customer',
+          dropoffName: 'Stale Customer',
         },
         currentData: undefined,
         isLoading: false,
@@ -1457,9 +1455,12 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
       expect(dropoffCard).not.toBeNull()
       const scope = within(dropoffCard as HTMLElement)
 
-      expect(scope.getByText('Name').nextElementSibling?.textContent).toBe('Giannis S.')
+      // Row 285: this card is where the page names the customer, so its labels say whose name and phone they are.
+      expect(scope.getByText('Customer').nextElementSibling?.textContent).toBe('Giannis S.')
+      expect(scope.queryByText('Name')).toBeNull()
       expect(scope.getByText('Business').nextElementSibling?.textContent).toBe('Acme Corp Office')
-      expect(scope.getByText('Phone').nextElementSibling?.textContent).toBe('+306911111111')
+      expect(scope.getByText('Customer phone').nextElementSibling?.textContent).toBe('+306911111111')
+      expect(scope.queryByText('Phone')).toBeNull()
       expect(scope.getByText('Estimated delivery').nextElementSibling?.textContent).toBe('30/07/2026, 13:20')
       expect(scope.getByText('Drop off time asked').nextElementSibling?.textContent).toBe('30/07/2026, 13:15')
       expect(scope.queryByText('ETA')).toBeNull()
@@ -1754,8 +1755,9 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
       const scope = within(orderCard as HTMLElement)
 
       expect(scope.getByText('Order reference').nextElementSibling?.textContent).toBe('ORD-EUR-1')
-      expect(scope.getByText('Customer').nextElementSibling?.textContent).toBe('Kostas Papadopoulos')
-      expect(scope.getByText('Customer phone').nextElementSibling?.textContent).toBe('+306900000000')
+      // Row 285: the Drop off card names the customer; the same two lines here would say it twice.
+      expect(scope.queryByText('Customer')).toBeNull()
+      expect(scope.queryByText('Customer phone')).toBeNull()
       expect(scope.getByText('Order total').nextElementSibling?.textContent).toBe('€112.04')
       expect(scope.getByText('Tips').nextElementSibling?.textContent).toBe('€1.00')
       expect(scope.getByText('Customer notes').nextElementSibling?.textContent).toBe(
@@ -2778,8 +2780,6 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
     const erasedDelivery = {
       ...sampleEurDelivery,
       customerErasedAt,
-      customerName: '',
-      customerPhoneNumber: '',
       customerNotes: [],
       dropoffName: '',
       dropoffPhoneNumber: '',
@@ -2907,8 +2907,70 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
     it('an older server that sends no customerErasedAt changes nothing', () => {
       given({ ...sampleEurDelivery, customerErasedAt: undefined })
       renderPage()
-      expect(valueOf('Customer')).toEqual(['Kostas Papadopoulos'])
+      expect(valueOf('Customer')).toEqual(['Giannis S.'])
       expect(screen.queryByText('Customer details erased')).toBeNull()
+    })
+  })
+
+  // Row 285: the server sends the customer's name and phone as the drop off's. The page used to read customerName and
+  // customerPhoneNumber, which no server ever fills, so the customer was always a dash.
+  describe("the customer's name and phone (row 285)", () => {
+    const LABELS = {
+      en: { customer: 'Customer', phone: 'Customer phone', erased: 'Customer details erased' },
+      el: { customer: 'Πελάτης', phone: 'Τηλέφωνο πελάτη', erased: 'Τα στοιχεία του πελάτη διαγράφηκαν' },
+    }
+
+    function renderWith(fields: Record<string, unknown>, language: 'en' | 'el') {
+      const delivery = { ...sampleEurDelivery, ...fields }
+      mockUseGetDeliveryQuery.mockReturnValue({ data: delivery, currentData: delivery, isLoading: false, isError: false })
+      render(
+        <I18nextProvider i18n={createI18n(language)}>
+          <DeliveryDetails deliveryId="d100" />
+        </I18nextProvider>
+      )
+    }
+    // Every value on the page under this label, so a line shown twice is seen too.
+    const valuesOf = (label: string) =>
+      Array.from(document.querySelectorAll('dt'))
+        .filter((term) => term.textContent === label)
+        .map((term) => term.nextElementSibling?.textContent)
+    const timesOnPage = (text: string) => (document.body.textContent ?? '').split(text).length - 1
+
+    // `it.each` runs the same test once per entry of the list.
+    it.each(['en', 'el'] as const)('come from the drop off, and each shows once on the whole page (%s)', (language) => {
+      // The two old fields, filled on purpose: nothing may read them.
+      renderWith({ customerName: 'Old Field', customerPhoneNumber: '+300000000000' }, language)
+
+      expect(valuesOf(LABELS[language].customer)).toEqual(['Giannis S.'])
+      expect(valuesOf(LABELS[language].phone)).toEqual(['+306911111111'])
+      expect(timesOnPage('Giannis S.')).toBe(1)
+      expect(timesOnPage('+306911111111')).toBe(1)
+      expect(timesOnPage('Old Field')).toBe(0)
+      expect(timesOnPage('+300000000000')).toBe(0)
+    })
+
+    it.each(['en', 'el'] as const)('give way to the erased wording once erased, with no phone line (%s)', (language) => {
+      renderWith(
+        { dropoffName: '', dropoffPhoneNumber: '', customerErasedAt: new Date('2027-01-31T02:40:00.000Z') },
+        language
+      )
+
+      const { customer, phone, erased } = LABELS[language]
+      // The Drop off card and the Order card each say it.
+      expect(valuesOf(customer)).toEqual([erased, erased])
+      expect(valuesOf(phone)).toEqual([])
+    })
+
+    it.each([
+      ['empty', ''],
+      ['null', null],
+      ['missing', undefined],
+    ])('a name and phone that are %s show a dash, never "undefined" or "null"', (_case, nothing) => {
+      renderWith({ dropoffName: nothing, dropoffPhoneNumber: nothing }, 'en')
+
+      expect(valuesOf('Customer')).toEqual(['—'])
+      expect(valuesOf('Customer phone')).toEqual(['—'])
+      expect(document.body.textContent).not.toMatch(/undefined|null/)
     })
   })
 })
