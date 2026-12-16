@@ -20,6 +20,7 @@ import { PageHeader } from '@/components/layouts/PageHeader'
 import { EAdminRoutes } from '@/hooks/useAdminPageNavigator'
 import { usePageVisible } from '@/hooks/usePageVisible'
 import { athensDayTime } from '@/utils/athensMonth'
+import { caseText } from '@/utils/caseText'
 import { useFormat } from '@/i18n/useFormat'
 import { AnswerReviewButton } from './AnswerReviewDialog'
 import { REVIEW_TABS, dueText, outcomeText, topicText } from './reviewDisplay'
@@ -172,6 +173,7 @@ function ReviewRow({
         : request.withdrawnAt
           ? athensDayTime(request.withdrawnAt)
           : null
+  const answer = caseText(request.answer, request.textErasedAt, t)
 
   return (
     <TableRow>
@@ -207,11 +209,12 @@ function ReviewRow({
         )}
       </TableCell>
       <TableCell className="align-top">
-        <p className="whitespace-pre-wrap break-words text-sm">{request.note}</p>
+        <p className="whitespace-pre-wrap break-words text-sm">{caseText(request.note, request.textErasedAt, t)}</p>
         {request.status === 'ANSWERED' && request.outcome ? (
           <div className="mt-2 space-y-1 border-l-2 pl-3 text-sm">
             <p className="font-medium">{outcomeText(t, request.outcome)}</p>
-            {request.answer ? <p className="whitespace-pre-wrap break-words">{request.answer}</p> : null}
+            {/* Every answer has words, so once they are erased the line always belongs here. */}
+            {answer ? <p className="whitespace-pre-wrap break-words">{answer}</p> : null}
             {request.correctionCents !== null ? (
               <p>
                 {t('reviews.list.payCorrection', {

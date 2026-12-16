@@ -8,7 +8,9 @@ import type { EarningsFiguresDto, WorkedDayDto, WorkedJobDto, WorkedShiftDto } f
 import { athensToday } from '@/modules/dispatch-stop/dispatchStopDisplay'
 import { enumLabel } from '@/i18n/enumLabel'
 import { useFormat } from '@/i18n/useFormat'
+import { useServerText } from '@/i18n/useServerText'
 import { DayRangeForm } from './DayRangeForm'
+import { useHoursKeptFrom } from './useHoursKeptFrom'
 import {
   CAUSE_KEYS,
   DayRange,
@@ -231,6 +233,9 @@ export function CourierTimeWorkedCard({
 }) {
   const { t } = useTranslation()
   const f = useFormat()
+  // errorText: the server's refusal in the reader's language, or our own sentence when it gave none.
+  const { errorText } = useServerText()
+  const keptFrom = useHoursKeptFrom()
   const dayTitle = (day: string) => formatDay(day, true, f.language)
   const today = athensToday()
   const [range, setRange] = useState<DayRange>({
@@ -287,12 +292,18 @@ export function CourierTimeWorkedCard({
       </CardHeader>
       <CardContent className="flex flex-col gap-3 text-sm">
         <p className="text-muted-foreground">{t('timeWorked.card.intro')}</p>
-        <DayRangeForm idPrefix="courier-time-worked" value={range} maxDays={RIDER_MAX_DAYS} onChange={setRange} />
+        <DayRangeForm
+          idPrefix="courier-time-worked"
+          value={range}
+          maxDays={RIDER_MAX_DAYS}
+          keptFrom={keptFrom}
+          onChange={setRange}
+        />
         {query.isLoading || (query.isFetching && !data) ? (
           <p className="text-muted-foreground">{t('common.loading')}</p>
         ) : query.isError ? (
           <p role="alert" className="text-destructive">
-            {t('timeWorked.page.loadFailed')}
+            {errorText(query.error, t('timeWorked.page.loadFailed'))}
           </p>
         ) : data ? (
           <>

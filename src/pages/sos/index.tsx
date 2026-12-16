@@ -6,6 +6,7 @@ import { riderName } from '@/modules/sos/sosAlerts'
 import { closedByName, outcomeLabel, riderEnd, sosTime } from '@/modules/sos/sosDisplay'
 import { SosStateBadge } from '@/modules/sos/SosStateBadge'
 import { NextPageWithLayout } from '@/pages/_app'
+import { caseText } from '@/utils/caseText'
 import { Button, DEFAULT_PAGE_SIZE, DataTable } from '../../admin-web-components'
 import type { SosIncidentAdminDto } from '../../backend-admin-sdk'
 import { ColumnDef, PaginationState } from '@tanstack/react-table'
@@ -70,7 +71,9 @@ function useColumns(): ColumnDef<SosIncidentAdminDto>[] {
         id: 'note',
         header: t('sos.details.note'),
         cell: ({ row }) => (
-          <span className="line-clamp-2 max-w-xs text-sm">{row.original.note ?? t('common.dash')}</span>
+          <span className="line-clamp-2 max-w-xs text-sm">
+            {caseText(row.original.note, row.original.textErasedAt, t) ?? t('common.dash')}
+          </span>
         ),
       },
       {

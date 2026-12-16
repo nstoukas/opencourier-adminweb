@@ -31,6 +31,9 @@ export interface DeliveryIssueAdminDto {
     courierName: string;
     // Spec 0034, AC-7: null while the report is open.
     handledAt: Date | null;
+    // Spec 0078 (AC-7): when the words of this report were erased; the texts are then empty. Optional (`?`): an older
+    // backend does not send it.
+    textErasedAt?: Date | null;
     // Hand edited (row 268): `displayName`, the name the admin set, is absent from an older backend.
     handledBy: { id: string; email: string | null; username: string | null; displayName?: string | null } | null;
 }
@@ -62,6 +65,7 @@ export function DeliveryIssueAdminDtoFromJSONTyped(json: any, ignoreDiscriminato
         'courierId': json['courierId'],
         'courierName': json['courierName'],
         'handledAt': json['handledAt'] == null ? null : new Date(json['handledAt']),
+        'textErasedAt': json['textErasedAt'] == null ? null : new Date(json['textErasedAt']),
         'handledBy': json['handledBy'] == null ? null : json['handledBy'],
     };
 }
@@ -81,6 +85,7 @@ export function DeliveryIssueAdminDtoToJSON(value?: DeliveryIssueAdminDto | null
         'courierId': value.courierId,
         'courierName': value.courierName,
         'handledAt': value.handledAt == null ? null : value.handledAt.toISOString(),
+        'textErasedAt': value.textErasedAt == null ? null : value.textErasedAt.toISOString(),
         'handledBy': value.handledBy,
     };
 }

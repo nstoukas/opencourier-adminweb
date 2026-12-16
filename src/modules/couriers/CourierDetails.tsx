@@ -9,7 +9,7 @@ import { useFormat } from '@/i18n/useFormat'
 import { Key, PhoneCall } from '@phosphor-icons/react'
 import { Breadcrumb, Button, Card, CardContent, CardHeader, CardTitle, DetailList, StatusBadge } from '@/admin-web-components'
 import { DeliveryRow } from '@/modules/deliveries/components/DeliveryRow'
-import { courierName, deliverySettingLabel } from './courierDisplay'
+import { courierName, deliverySettingLabel, isErasedRider } from './courierDisplay'
 import { RotateCourierPasswordDialog } from './RotateCourierPasswordDialog'
 import { MessageButton } from '@/modules/chat/MessageButton'
 import { CourierTimeWorkedCard } from '@/modules/time-worked/CourierTimeWorkedCard'
@@ -104,6 +104,8 @@ export function CourierDetails({ courierId }: { courierId: string }) {
 
   const name = courierName(courier, t)
   const firstName = courier.firstName.trim()
+  // Spec 0078 (AC-11): years after they left, the name, phone and login are gone: nobody to call, write to or sign in.
+  const erased = isErasedRider(courier)
 
   return (
     <>
@@ -120,24 +122,26 @@ export function CourierDetails({ courierId }: { courierId: string }) {
       <PageHeader
         title={name}
         action={
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Their chat thread with dispatch (spec 0034, AC-15). */}
-            <MessageButton party={{ courierId: courier.id }} name={name} />
-            <Button ref={passwordButtonRef} type="button" variant="outline" onClick={() => setPasswordDialogOpen(true)}>
-              <Key aria-hidden="true" className="mr-2 h-4 w-4" />
-              {t('couriers.rotate.title')}
-            </Button>
-            {courier.phoneNumber ? (
-              // A plain link styled as the design system's default button: the phone dials it.
-              <a
-                href={`tel:${courier.phoneNumber}`}
-                className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <PhoneCall aria-hidden="true" className="h-4 w-4" />
-                {firstName ? t('couriers.details.callNamed', { name: firstName }) : t('couriers.details.call')}
-              </a>
-            ) : null}
-          </div>
+          erased ? undefined : (
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Their chat thread with dispatch (spec 0034, AC-15). */}
+              <MessageButton party={{ courierId: courier.id }} name={name} />
+              <Button ref={passwordButtonRef} type="button" variant="outline" onClick={() => setPasswordDialogOpen(true)}>
+                <Key aria-hidden="true" className="mr-2 h-4 w-4" />
+                {t('couriers.rotate.title')}
+              </Button>
+              {courier.phoneNumber ? (
+                // A plain link styled as the design system's default button: the phone dials it.
+                <a
+                  href={`tel:${courier.phoneNumber}`}
+                  className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <PhoneCall aria-hidden="true" className="h-4 w-4" />
+                  {firstName ? t('couriers.details.callNamed', { name: firstName }) : t('couriers.details.call')}
+                </a>
+              ) : null}
+            </div>
+          )
         }
       />
       <RotateCourierPasswordDialog
@@ -150,7 +154,7 @@ export function CourierDetails({ courierId }: { courierId: string }) {
       />
       <div className="mb-6 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
         <StatusBadge kind="courier" status={courier.status} />
-        <span>{courier.phoneNumber ?? t('couriers.details.noPhone')}</span>
+        {erased ? null : <span>{courier.phoneNumber ?? t('couriers.details.noPhone')}</span>}
         <span>{t('couriers.details.memberSince', { date: f.monthYear(courier.createdAt) })}</span>
       </div>
 

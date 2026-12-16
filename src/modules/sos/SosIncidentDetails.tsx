@@ -1,6 +1,7 @@
 import { useGetSosIncidentQuery } from '@/api/sosApi'
 import { PageHeader } from '@/components/layouts/PageHeader'
 import { useFormat } from '@/i18n/useFormat'
+import { caseText } from '@/utils/caseText'
 import { Button, DetailList, Spinner } from '../../admin-web-components'
 import { CheckCircle } from '@phosphor-icons/react'
 import dynamic from 'next/dynamic'
@@ -155,7 +156,7 @@ export function SosIncidentDetails({ incidentId }: { incidentId: string }) {
               { label: t('sos.details.closed'), value: incident.closedAt ? sosTime(f, incident.closedAt) : null },
               { label: t('sos.details.closedBy'), value: closedByName(incident, t) },
               { label: t('sos.details.outcome'), value: incident.outcome ? outcomeLabel(incident.outcome, t) : null },
-              { label: t('sos.details.note'), value: incident.note },
+              { label: t('sos.details.note'), value: caseText(incident.note, incident.textErasedAt, t) },
             ]}
           />
         </section>

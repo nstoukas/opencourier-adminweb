@@ -26,6 +26,8 @@ export const common = {
   optional: '(optional)',
   required: 'Required',
   dash: '—',
+  // Spec 0078 (AC-7): where someone's own words were, once they are erased; the backend writes the same.
+  textErased: '(text erased)',
   of: 'of',
   from: 'From',
   to: 'to',

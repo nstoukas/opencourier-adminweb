@@ -220,7 +220,8 @@ export function PartnerMonthPage() {
                         </p>
                         {bill.undoneAt ? (
                           <p>
-                            {t('charges.partnerMonth.undoneBy', {
+                            {/* The reason is erased after the co-op's period (spec 0078). */}
+                            {t(bill.undoReason ? 'charges.partnerMonth.undoneBy' : 'charges.partnerMonth.undoneByNoReason', {
                               name: bill.undoneByLabel,
                               when: athensDayTime(bill.undoneAt),
                               reason: bill.undoReason,

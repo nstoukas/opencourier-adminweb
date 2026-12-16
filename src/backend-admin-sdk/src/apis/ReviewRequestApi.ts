@@ -41,6 +41,9 @@ export interface ReviewRequestAdminDto {
     courierName: string;
     // The answering admin's login, or null while unanswered.
     answeredBy: string | null;
+    // Spec 0078 (AC-7): when the words of this request were erased; the texts are then empty. Optional (`?`): an older
+    // backend does not send it.
+    textErasedAt?: string | null;
 }
 
 export interface ReviewPagination {

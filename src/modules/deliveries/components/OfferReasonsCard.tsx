@@ -214,6 +214,12 @@ function hasShiftColumn(reason: OfferReasonAdmin): boolean {
   return (reason.candidates ?? []).some((candidate) => typeof candidate.onShift === "boolean");
 }
 
+// Spec 0078 (AC-8): the riders compared are erased after the co-op's period. Only the fairness matcher records them, for
+// every offer but an add on, so a missing list there means it was erased.
+function comparedRidersErased(reason: OfferReasonAdmin): boolean {
+  return reason.strategy === "FAIRNESS" && reason.kind !== "ADD_ON" && !reason.candidates;
+}
+
 export function OfferReasonsCard({
   reasons,
   courierNameById,
@@ -355,6 +361,8 @@ export function OfferReasonsCard({
                     </tbody>
                   </table>
                 </div>
+              ) : comparedRidersErased(reason) ? (
+                <p className="text-xs text-muted-foreground">{t("deliveries.offerReasons.comparedErased")}</p>
               ) : null}
             </section>
           ))

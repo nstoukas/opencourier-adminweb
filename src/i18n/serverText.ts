@@ -161,7 +161,12 @@ export function eventMessageText(
   if (code && hasServerText(i18n, `server.event.${code}`)) {
     const params = event.messageParams ?? {}
     const erased = ERASED_POINT[toLanguage(i18n.language)]
-    const shown = params.pointErased === true ? { ...params, from: erased, to: erased } : params
+    const shown = {
+      ...params,
+      ...(params.pointErased === true ? { from: erased, to: erased } : {}),
+      // The same where the line quoted someone and the words were erased (AC-7).
+      ...(params.noteErased === true ? { note: renderServerText(i18n, 'common.textErased') } : {}),
+    }
     return { text: renderServerText(i18n, `server.event.${code}`, shown), recordedInEnglish: false }
   }
   if (!event.message) return { text: null, recordedInEnglish: false }

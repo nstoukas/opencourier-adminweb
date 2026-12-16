@@ -98,6 +98,8 @@ export const couriers = {
     deactivatedOn: 'Deactivated on {{date}}',
     emergencyContact: 'Emergency contact',
     noneGiven: 'None given',
+    // Spec 0078 (AC-11): years after the rider left.
+    erased: "This rider's personal data was erased. The account cannot be reactivated.",
     editDetails: 'Edit details',
     reactivate: 'Reactivate',
     deactivate: 'Deactivate',
@@ -112,7 +114,10 @@ export const couriers = {
       reactivatedReason: 'Reactivated: {{reason}}',
       passwordChanged: 'Password changed',
       statementDownloaded: 'Statement downloaded: {{what}}',
+      // Spec 0078: the values of an old change are erased; what changed, when and by whom stays.
+      statementDownloadedErased: 'Statement downloaded',
       fieldEdited: '{{field}}: {{before}} → {{after}}',
+      fieldEditedErased: '{{field}}: changed (values erased)',
       aDetail: 'A detail',
       empty: 'empty',
     },
@@ -125,9 +130,9 @@ export const couriers = {
     reactivateTitle: 'Reactivate {{name}}',
     deactivateTitle: 'Deactivate {{name}}',
     reactivateDescription:
-      'They keep their login and history and start Offline. Their password is cleared: they set a new one with Forgot password, or you set one with Change password.',
+      'They keep their login and history and start Offline. Their password is cleared: they set a new one with Forgot password, or you set one with Change password. Their emergency contact and app settings do not come back.',
     deactivateDescription:
-      'They are signed out on every phone and set Offline, and can no longer sign in or get offers. Their shift bookings that have not ended are dropped. Their deliveries, pay and records stay. A rider who holds a job or has an open SOS cannot be deactivated.',
+      'They are signed out on every phone and set Offline, and can no longer sign in or get offers. Their shift bookings that have not ended are dropped. Their emergency contact, app settings and last position are erased at once, for good. Their deliveries, pay and records stay. A rider who holds a job or has an open SOS cannot be deactivated.',
     reason: 'Reason',
     reasonOptional: 'Reason (optional)',
     reasonHelp: 'Up to {{max}} characters. The rider sees it in their account history.',

@@ -27,6 +27,7 @@ export const common: Translations['common'] = {
   optional: '(προαιρετικό)',
   required: 'Υποχρεωτικό',
   dash: '—',
+  textErased: '(το κείμενο διαγράφηκε)',
   of: 'από',
   from: 'Από',
   to: 'έως',

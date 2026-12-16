@@ -187,6 +187,7 @@ export const partners = {
       pausedUntil: 'Paused until {{date}}',
       resumed: 'Resumed',
       disabled: 'Disabled: {{reason}}',
+      disabledNoReason: 'Disabled',
       enabled: 'Enabled',
     },
     // Who made a change, as the server's role code. English shows the code as it always has.

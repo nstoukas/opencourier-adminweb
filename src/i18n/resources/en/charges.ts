@@ -54,6 +54,7 @@ export const charges = {
     billSummary_one: 'Billed by {{name}} on {{when}} · {{count}} line · {{amounts}}',
     billSummary_other: 'Billed by {{name}} on {{when}} · {{count}} lines · {{amounts}}',
     undoneBy: 'Undone by {{name}} on {{when}}: {{reason}}',
+    undoneByNoReason: 'Undone by {{name}} on {{when}}',
     statement: 'Statement',
     statementLabel: 'Statement for {{bill}}, opens in a new tab',
     undo: 'Undo',

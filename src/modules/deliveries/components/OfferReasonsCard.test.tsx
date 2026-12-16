@@ -356,14 +356,14 @@ describe("OfferReasonsCard and formatting helpers (spec 0044, AC-6, AC-8)", () =
         screen.getByText("Why each offer went to its rider")
       ).toBeInTheDocument();
       expect(
-        screen.getByText("No offer has a recorded reason yet.")
+        screen.getByText("No offer has a recorded reason.")
       ).toBeInTheDocument();
 
       rerender(
         <OfferReasonsCard reasons={[]} courierNameById={courierNames} />
       );
       expect(
-        screen.getByText("No offer has a recorded reason yet.")
+        screen.getByText("No offer has a recorded reason.")
       ).toBeInTheDocument();
     });
 

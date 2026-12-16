@@ -57,6 +57,7 @@ export const charges: Translations['charges'] = {
     billSummary_one: 'Από {{name}}, {{when}} · {{count}} γραμμή · {{amounts}}',
     billSummary_other: 'Από {{name}}, {{when}} · {{count}} γραμμές · {{amounts}}',
     undoneBy: 'Αναιρέθηκε από {{name}}, {{when}}: {{reason}}',
+    undoneByNoReason: 'Αναιρέθηκε από {{name}}, {{when}}',
     statement: 'Κατάσταση',
     statementLabel: 'Κατάσταση για {{bill}}, ανοίγει σε νέα καρτέλα',
     undo: 'Αναίρεση',

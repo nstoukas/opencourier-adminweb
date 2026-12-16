@@ -6,6 +6,7 @@ import { usePageVisible } from '@/hooks/usePageVisible'
 import { enumLabel } from '@/i18n/enumLabel'
 import { useFormat } from '@/i18n/useFormat'
 import { adminLabel } from '@/utils/adminLabel'
+import { CaseNote } from '@/components/CaseNote'
 
 interface DeliveryIssuesProps {
   deliveryId: string
@@ -57,9 +58,7 @@ export function DeliveryIssues({ deliveryId }: DeliveryIssuesProps) {
                 <span className="text-muted-foreground">{t('deliveries.removal.from')} </span>
                 <span className="font-medium">{issue.courierName || issue.courierId}</span>
               </div>
-              {issue.note ? (
-                <p className="text-xs whitespace-pre-wrap break-words">{issue.note}</p>
-              ) : null}
+              <CaseNote note={issue.note} textErasedAt={issue.textErasedAt} />
               {issue.handledAt ? (
                 <p className="text-xs text-muted-foreground">
                   {t('deliveries.issues.handledBy', {

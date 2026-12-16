@@ -24,6 +24,7 @@ import { PageHeader } from '@/components/layouts/PageHeader'
 import { EAdminRoutes } from '@/hooks/useAdminPageNavigator'
 import { usePageVisible } from '@/hooks/usePageVisible'
 import { athensDayTime } from '@/utils/athensMonth'
+import { caseText } from '@/utils/caseText'
 import {
   COMPLAINT_ABOUT_FILTERS,
   COMPLAINT_FINDING_FILTERS,
@@ -214,7 +215,9 @@ function ComplaintRow({ complaint }: { complaint: ComplaintAdminDto }) {
       <TableCell className="align-top">{aboutText(t, complaint)}</TableCell>
       <TableCell className="align-top">
         <p className="font-medium">{categoryText(t, complaint.category)}</p>
-        <p className="line-clamp-2 whitespace-pre-wrap break-words text-muted-foreground">{complaint.text}</p>
+        <p className="line-clamp-2 whitespace-pre-wrap break-words text-muted-foreground">
+          {caseText(complaint.text, complaint.textErasedAt, t)}
+        </p>
       </TableCell>
       <TableCell className="align-top">
         <Link

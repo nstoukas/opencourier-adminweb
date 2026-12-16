@@ -10,6 +10,7 @@ import { useFormat, type Formats } from '@/i18n/useFormat'
 import type { RemovalRequestAdminDto } from '@/backend-admin-sdk'
 import { removalLabelText } from '../utils/removalLabel'
 import { adminLabel } from '@/utils/adminLabel'
+import { CaseNote } from '@/components/CaseNote'
 
 // Who answered, and when. Only an admin's answer has one: a withdrawn or closed request was decided by nobody.
 // Takes `t` and the formats so the sentence and its time are in the reader's language.
@@ -78,7 +79,7 @@ export function DeliveryRemovalRequests({ deliveryId }: { deliveryId: string }) 
                   <span className="font-medium">{request.courierName || request.courierId}</span>
                   <span className="text-muted-foreground">{` · ${enumLabel(t, 'removalRequestStatus', request.status)}`}</span>
                 </div>
-                {request.note ? <p className="text-xs whitespace-pre-wrap break-words">{request.note}</p> : null}
+                <CaseNote note={request.note} textErasedAt={request.textErasedAt} />
                 {decision ? <p className="text-xs text-muted-foreground">{decision}</p> : null}
                 {request.decisionNote ? (
                   <p className="text-xs whitespace-pre-wrap break-words">

@@ -60,6 +60,9 @@ export interface RemovalRequestAdminDto {
     payPolicy: string | null;
     afterPickup: boolean;
     settledAt: string | null;
+    // Spec 0078 (AC-7): when the words of this request were erased; the texts are then empty. Optional (`?`): an older
+    // backend does not send it.
+    textErasedAt?: string | null;
 }
 
 export interface RemovalApproveAdminResponse {

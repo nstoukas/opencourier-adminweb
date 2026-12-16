@@ -88,6 +88,7 @@ describe('DeliveryIssueAdminDto (decision 66.11)', () => {
       courierId: 'courier-4',
       courierName: 'Fourth Courier',
       handledAt: null,
+      textErasedAt: null,
       handledBy: null,
     })
 
@@ -104,6 +105,7 @@ describe('DeliveryIssueAdminDto (decision 66.11)', () => {
       courierId: 'courier-5',
       courierName: 'Fifth Courier',
       handledAt: '2026-10-27T10:25:00.000Z',
+      textErasedAt: null,
       handledBy: { id: 'user-1', email: 'admin@coop.gr', username: 'kostas' },
     }
 

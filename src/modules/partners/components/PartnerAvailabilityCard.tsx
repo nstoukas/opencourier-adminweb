@@ -46,8 +46,10 @@ function changeWords(change: PartnerAvailabilityChangeAdminDto, t: TFunction, f:
     case 'RESUMED':
       return t('partners.availability.change.resumed')
     case 'DISABLED':
-      // The reason is the representative's own words, shown as written.
-      return t('partners.availability.change.disabled', { reason: change.reason ?? '' })
+      // The reason is the representative's own words, shown as written. It is erased after the co-op's period (spec 0078).
+      return change.reason
+        ? t('partners.availability.change.disabled', { reason: change.reason })
+        : t('partners.availability.change.disabledNoReason')
     case 'ENABLED':
       return t('partners.availability.change.enabled')
   }

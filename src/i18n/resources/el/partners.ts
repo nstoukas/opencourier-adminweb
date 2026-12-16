@@ -182,6 +182,7 @@ export const partners: Translations['partners'] = {
       pausedUntil: 'Σε παύση έως {{date}}',
       resumed: 'Συνέχισε',
       disabled: 'Απενεργοποιήθηκε: {{reason}}',
+      disabledNoReason: 'Απενεργοποιήθηκε',
       enabled: 'Ενεργοποιήθηκε',
     },
     actorRole: {

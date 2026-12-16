@@ -34,6 +34,24 @@ export function daysInRange(from: string, to: string): number {
 
 export type DayRange = { from: string; to: string }
 
+// Spec 0078 (AC-9): work records are deleted this many years after they were made, so the hours of an earlier day would
+// read zero. The day after that moment is the first one that is whole.
+export function firstKeptDay(years: number, now: Date = new Date()): string {
+  const date = new Date(`${athensToday(now)}T00:00:00Z`)
+  date.setUTCFullYear(date.getUTCFullYear() - years)
+  return addDays(date.toISOString().slice(0, 10), 1)
+}
+
+// What is wrong with a range the admin typed or pasted, or null when nothing is. The form and the page's URL both ask
+// here, so they refuse the same ranges in the same words.
+export function rangeProblem(range: DayRange, maxDays: number, keptFrom?: string): ShownMessage | null {
+  if (range.from > range.to) return keyMessage('timeWorked.problem.order')
+  if (daysInRange(range.from, range.to) > maxDays) return keyMessage('timeWorked.problem.tooLong', { max: maxDays })
+  // The server's own sentence: it refuses a range that is all too old.
+  if (keptFrom && range.from < keptFrom) return keyMessage('server.error.TIME_WORKED_NOT_KEPT')
+  return null
+}
+
 // The range in the URL when it is valid and within the limit, else the last `defaultDays` days ending
 // today. A sentence says why a range was not used, so a pasted link never fails silently. The sentence
 // is a translation key (with its values), translated by the page, so it follows the reader's language.
@@ -42,7 +60,8 @@ export function rangeFromQuery(
   to: unknown,
   maxDays: number,
   defaultDays: number,
-  now: Date = new Date()
+  now: Date = new Date(),
+  keptFrom?: string
 ): { range: DayRange; problem: ShownMessage | null } {
   const today = athensToday(now)
   const fallback = { from: addDays(today, -(defaultDays - 1)), to: today }
@@ -52,17 +71,8 @@ export function rangeFromQuery(
       range: fallback,
       problem: keyMessage('timeWorked.problem.format'),
     }
-  if (from > to)
-    return {
-      range: fallback,
-      problem: keyMessage('timeWorked.problem.order'),
-    }
-  if (daysInRange(from, to) > maxDays)
-    return {
-      range: fallback,
-      problem: keyMessage('timeWorked.problem.tooLong', { max: maxDays }),
-    }
-  return { range: { from, to }, problem: null }
+  const problem = rangeProblem({ from, to }, maxDays, keptFrom)
+  return { range: problem ? fallback : { from, to }, problem }
 }
 
 // A calendar day (YYYY-MM-DD) in words, "Thu 19 Nov 2026" (Greek "Πέμ 19 Νοε 2026"). The day is formatted

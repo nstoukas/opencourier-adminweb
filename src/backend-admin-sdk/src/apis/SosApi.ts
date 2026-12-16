@@ -29,6 +29,9 @@ export interface SosIncidentAdminDto {
     outcome: SosOutcome | null;
     note: string | null;
     pointsDeletedAt: string | null;
+    // Spec 0078 (AC-7): when the words of this incident were erased; the texts are then empty. Optional (`?`): an older
+    // backend does not send it.
+    textErasedAt?: string | null;
 }
 
 export interface SosPointAdminDto {

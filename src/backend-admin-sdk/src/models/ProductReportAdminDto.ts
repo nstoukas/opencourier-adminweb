@@ -14,6 +14,9 @@ export interface ProductReportAdminDto {
     note: string | null;
     resolvedAt: Date | null;
     resolution: string | null;
+    // Spec 0078 (AC-7): when the words of this report were erased; the texts are then empty. Optional (`?`): an older
+    // backend does not send it.
+    textErasedAt?: Date | null;
     createdAt: Date;
 }
 
@@ -29,6 +32,7 @@ export function ProductReportAdminDtoFromJSON(json: any): ProductReportAdminDto 
         'note': json['note'] ?? null,
         'resolvedAt': json['resolvedAt'] ? new Date(json['resolvedAt']) : null,
         'resolution': json['resolution'] ?? null,
+        'textErasedAt': json['textErasedAt'] ? new Date(json['textErasedAt']) : null,
         'createdAt': new Date(json['createdAt']),
     };
 }

@@ -30,6 +30,7 @@ import {
 import { useFormat } from '@/i18n/useFormat'
 import { useServerText } from '@/i18n/useServerText'
 import { compactEmergencyPhone, isValidEmail, isValidRiderPhone, phoneWithoutSpaces } from './courierAccountRules'
+import { isErasedRider } from './courierDisplay'
 import { adminLabel } from '@/utils/adminLabel'
 
 // Spec 0051 (row 108, AC-6): a rider's account. The login email and the emergency contact, Deactivate or
@@ -50,6 +51,19 @@ const NAMED_FIELDS = new Set([
   'deliverySetting',
 ])
 
+// "Phone: old → new", or only which detail changed once its values are erased.
+function fieldEditedText({ field, oldValue, newValue }: CourierAccountChangeAdminDto, t: TFunction): string {
+  const name = field
+    ? NAMED_FIELDS.has(field)
+      ? t(`couriers.field.${field}`)
+      : field
+    : t('couriers.account.change.aDetail')
+  // Spec 0078 (AC-11): an edit always had a value before or after it, so when both are gone they were erased.
+  if (oldValue === null && newValue === null) return t('couriers.account.change.fieldEditedErased', { field: name })
+  const empty = t('couriers.account.change.empty')
+  return t('couriers.account.change.fieldEdited', { field: name, before: oldValue ?? empty, after: newValue ?? empty })
+}
+
 // One history line in words, in the reader's language (`t` comes from the component's useTranslation).
 // The reason and the values are the rider's or admin's own words, shown as written.
 export function accountChangeText(change: CourierAccountChangeAdminDto, t: TFunction): string {
@@ -66,20 +80,11 @@ export function accountChangeText(change: CourierAccountChangeAdminDto, t: TFunc
       return t('couriers.account.change.passwordChanged')
     // Spec 0050 (cross check 14): an admin downloaded the rider's statement ("2026-10 PDF").
     case 'STATEMENT_DOWNLOADED':
-      return t('couriers.account.change.statementDownloaded', { what: change.newValue ?? '' })
-    case 'FIELD_EDITED': {
-      const field = change.field
-        ? NAMED_FIELDS.has(change.field)
-          ? t(`couriers.field.${change.field}`)
-          : change.field
-        : t('couriers.account.change.aDetail')
-      const empty = t('couriers.account.change.empty')
-      return t('couriers.account.change.fieldEdited', {
-        field,
-        before: change.oldValue ?? empty,
-        after: change.newValue ?? empty,
-      })
-    }
+      return change.newValue
+        ? t('couriers.account.change.statementDownloaded', { what: change.newValue })
+        : t('couriers.account.change.statementDownloadedErased')
+    case 'FIELD_EDITED':
+      return fieldEditedText(change, t)
     default:
       return change.kind
   }
@@ -106,6 +111,8 @@ export function CourierAccountCard({ courier, name }: Props) {
   const account = accountQuery.data
   const deactivated = Boolean(courier.deactivatedAt ?? account?.deactivatedAt)
   const changes = changesQuery.data ?? []
+  const erased = isErasedRider(courier)
+  const emergencyContact = [account?.emergencyContactName, account?.emergencyContactPhone].filter(Boolean).join(', ')
 
   return (
     <Card>
@@ -126,30 +133,37 @@ export function CourierAccountCard({ courier, name }: Props) {
                     : t('couriers.account.deactivated')
                   : t('couriers.account.active'),
               },
-              { label: t('couriers.field.email'), value: account?.email ?? t('common.dash') },
-              {
-                label: t('couriers.account.emergencyContact'),
-                value:
-                  account && (account.emergencyContactName || account.emergencyContactPhone)
-                    ? [account.emergencyContactName, account.emergencyContactPhone].filter(Boolean).join(', ')
-                    : t('couriers.account.noneGiven'),
-              },
+              ...(erased ? [] : [{ label: t('couriers.field.email'), value: account?.email ?? t('common.dash') }]),
+              // Spec 0078 (AC-11): the contact is erased when a rider leaves, so "None given" would not be true of them.
+              ...(emergencyContact || !deactivated
+                ? [
+                    {
+                      label: t('couriers.account.emergencyContact'),
+                      value: emergencyContact || t('couriers.account.noneGiven'),
+                    },
+                  ]
+                : []),
             ]}
           />
         )}
-        <div className="flex flex-wrap gap-2">
-          <Button ref={editRef} type="button" variant="outline" disabled={!account} onClick={() => setDialog('edit')}>
-            {t('couriers.account.editDetails')}
-          </Button>
-          <Button
-            ref={actionRef}
-            type="button"
-            variant={deactivated ? 'outline' : 'destructive'}
-            onClick={() => setDialog(deactivated ? 'reactivate' : 'deactivate')}
-          >
-            {deactivated ? t('couriers.account.reactivate') : t('couriers.account.deactivate')}
-          </Button>
-        </div>
+        {erased ? (
+          // Nobody to bring back, and an edit would write a name where one was erased.
+          <p>{t('couriers.account.erased')}</p>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            <Button ref={editRef} type="button" variant="outline" disabled={!account} onClick={() => setDialog('edit')}>
+              {t('couriers.account.editDetails')}
+            </Button>
+            <Button
+              ref={actionRef}
+              type="button"
+              variant={deactivated ? 'outline' : 'destructive'}
+              onClick={() => setDialog(deactivated ? 'reactivate' : 'deactivate')}
+            >
+              {deactivated ? t('couriers.account.reactivate') : t('couriers.account.deactivate')}
+            </Button>
+          </div>
+        )}
 
         <div>
           <h3 className="mb-2 font-medium">{t('couriers.account.history')}</h3>

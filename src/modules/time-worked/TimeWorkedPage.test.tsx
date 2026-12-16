@@ -4,6 +4,11 @@ import { TimeWorkedPage } from './TimeWorkedPage'
 import { useGetTimeWorkedTotalsQuery } from '../../api/timeWorkedApi'
 import { EAdminRoutes } from '../../hooks/useAdminPageNavigator'
 
+// The co-op's settings, asked for how long hours are kept (spec 0078): none here, so no day is refused.
+jest.mock('../../api/configApi', () => ({
+  useGetInstanceConfigQuery: () => ({ data: undefined }),
+}))
+
 jest.mock('../../api/timeWorkedApi', () => ({
   useGetTimeWorkedTotalsQuery: jest.fn(),
 }))

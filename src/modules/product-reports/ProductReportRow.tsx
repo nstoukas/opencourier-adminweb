@@ -8,6 +8,7 @@ import { useServerText } from '@/i18n/useServerText'
 import { useFormat } from '@/i18n/useFormat'
 import { shortId } from '@/utils/shortId'
 import { adminLabel } from '@/utils/adminLabel'
+import { CaseNote } from '@/components/CaseNote'
 
 // The two kinds of report, in the order the Add form offers them. Their words are
 // `productReports.kind.<KIND>` and the senders' `productReports.source.<SOURCE>` (src/i18n/resources).
@@ -57,7 +58,7 @@ export function ProductReportRow({ report }: { report: ProductReportAdminDto }) 
           {report.reporterName || report.reporterEmail ? ` · ${adminLabel(report.reporterName, report.reporterEmail)}` : ''}
         </span>
       </div>
-      {report.note ? <p className="text-xs whitespace-pre-wrap break-words">{report.note}</p> : null}
+      <CaseNote note={report.note} textErasedAt={report.textErasedAt} />
       {report.resolvedAt ? (
         <p className="text-xs text-muted-foreground">
           {t('productReports.row.resolved', { date: f.dateTime(report.resolvedAt) })}

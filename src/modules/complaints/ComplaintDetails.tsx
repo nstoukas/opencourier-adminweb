@@ -33,6 +33,7 @@ import { EAdminRoutes } from '@/hooks/useAdminPageNavigator'
 import { usePageVisible } from '@/hooks/usePageVisible'
 import { useServerText } from '@/i18n/useServerText'
 import { athensDayTime } from '@/utils/athensMonth'
+import { caseText } from '@/utils/caseText'
 import {
   COMPLAINT_FINDINGS,
   COMPLAINT_TEXT_MAX,
@@ -286,6 +287,13 @@ export function ComplaintDetails({ complaintId }: { complaintId: string }) {
 
   const aboutRider = complaint.about === 'RIDER'
   const awaitingReply = complaint.status === 'AWAITING_REPLY'
+  // Spec 0078 (AC-7): once the words are erased, "(text erased)" stands only where there surely were some. The rider
+  // replied when `repliedAt` is set. A decision had a note when it was upheld, or was made before there were findings;
+  // any other finding may have had none, so nothing is claimed there.
+  const erasedAt = complaint.textErasedAt
+  const riderReply = caseText(complaint.riderReply, complaint.repliedAt ? erasedAt : null, t)
+  const noteWasRequired = !complaint.finding || complaint.finding === 'UPHELD'
+  const outcome = caseText(complaint.outcome, noteWasRequired ? erasedAt : null, t)
 
   return (
     <>
@@ -305,8 +313,9 @@ export function ComplaintDetails({ complaintId }: { complaintId: string }) {
               <CardTitle className="text-lg">{t('complaints.details.complaint')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4 text-sm">
-              <p className="whitespace-pre-wrap break-words">{complaint.text}</p>
-              {complaint.hasPhoto ? <ComplaintPhoto complaintId={complaint.id} /> : null}
+              <p className="whitespace-pre-wrap break-words">{caseText(complaint.text, erasedAt, t)}</p>
+              {/* The photo is erased together with the words. */}
+              {complaint.hasPhoto && !erasedAt ? <ComplaintPhoto complaintId={complaint.id} /> : null}
             </CardContent>
           </Card>
 
@@ -316,9 +325,9 @@ export function ComplaintDetails({ complaintId }: { complaintId: string }) {
                 <CardTitle className="text-lg">{t('complaints.details.reply')}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3 text-sm">
-                {complaint.riderReply !== null ? (
+                {riderReply !== null ? (
                   <>
-                    <p className="whitespace-pre-wrap break-words">{complaint.riderReply}</p>
+                    <p className="whitespace-pre-wrap break-words">{riderReply}</p>
                     <p className="text-xs text-muted-foreground">
                       {complaint.repliedAt ? athensDayTime(complaint.repliedAt) : null}
                       {' · '}
@@ -373,7 +382,7 @@ export function ComplaintDetails({ complaintId }: { complaintId: string }) {
                       {findingText(t, complaint.finding)}
                     </p>
                   ) : null}
-                  {complaint.outcome ? <p className="whitespace-pre-wrap break-words">{complaint.outcome}</p> : null}
+                  {outcome ? <p className="whitespace-pre-wrap break-words">{outcome}</p> : null}
                   <p className="text-xs text-muted-foreground">
                     {t('complaints.details.decidedBy', {
                       when: complaint.decidedAt ? athensDayTime(complaint.decidedAt) : '',
@@ -385,7 +394,9 @@ export function ComplaintDetails({ complaintId }: { complaintId: string }) {
               {complaint.status === 'WITHDRAWN' ? (
                 <>
                   <p className="font-medium">{t('complaints.details.withdrawnNoFinding')}</p>
-                  <p className="whitespace-pre-wrap break-words">{complaint.withdrawnReason}</p>
+                  <p className="whitespace-pre-wrap break-words">
+                    {caseText(complaint.withdrawnReason, erasedAt, t)}
+                  </p>
                   <p className="text-xs text-muted-foreground">
                     {t('complaints.details.withdrawnBy', {
                       when: complaint.withdrawnAt ? athensDayTime(complaint.withdrawnAt) : '',

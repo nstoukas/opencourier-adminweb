@@ -18,9 +18,11 @@ import type { TimeWorkedTotalsBy } from '@/backend-admin-sdk'
 import { PageHeader } from '@/components/layouts/PageHeader'
 import { EAdminRoutes } from '@/hooks/useAdminPageNavigator'
 import { useFormat } from '@/i18n/useFormat'
+import { useServerText } from '@/i18n/useServerText'
 import { showMessage } from '@/i18n/shownMessage'
 import type { Language } from '@/i18n/language'
 import { DayRangeForm } from './DayRangeForm'
+import { useHoursKeptFrom } from './useHoursKeptFrom'
 import {
   DayRange,
   TOTALS_MAX_DAYS,
@@ -47,7 +49,17 @@ export function TimeWorkedPage() {
   const { t } = useTranslation()
   const f = useFormat()
   const router = useRouter()
-  const { range, problem } = rangeFromQuery(router.query.from, router.query.to, TOTALS_MAX_DAYS, DEFAULT_DAYS)
+  // errorText: the server's refusal in the reader's language, or our own sentence when it gave none.
+  const { errorText } = useServerText()
+  const keptFrom = useHoursKeptFrom()
+  const { range, problem } = rangeFromQuery(
+    router.query.from,
+    router.query.to,
+    TOTALS_MAX_DAYS,
+    DEFAULT_DAYS,
+    new Date(),
+    keptFrom,
+  )
   const by: TimeWorkedTotalsBy = router.query.by === 'week' ? 'week' : 'day'
   const query = useGetTimeWorkedTotalsQuery({ ...range, by }, { skip: !router.isReady })
   // currentData: a new range never shows the previous range's rows (adminweb AGENTS.md).
@@ -72,6 +84,7 @@ export function TimeWorkedPage() {
           idPrefix="time-worked"
           value={range}
           maxDays={TOTALS_MAX_DAYS}
+          keptFrom={keptFrom}
           onChange={(next) => go(next, by)}
         />
         <Tabs value={by} onValueChange={(value) => go(range, value === 'week' ? 'week' : 'day')}>
@@ -91,7 +104,7 @@ export function TimeWorkedPage() {
         <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
       ) : query.isError ? (
         <p role="alert" className="text-sm text-destructive">
-          {t('timeWorked.page.loadFailed')}
+          {errorText(query.error, t('timeWorked.page.loadFailed'))}
         </p>
       ) : !data || data.rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t('timeWorked.page.noDays')}</p>

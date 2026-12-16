@@ -2,19 +2,21 @@ import React, { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button, Input, Label } from '@/admin-web-components'
 import { keyMessage, showMessage, type ShownMessage } from '@/i18n/shownMessage'
-import { DayRange, daysInRange, isDay } from './timeWorkedFormat'
+import { DayRange, isDay, rangeProblem } from './timeWorkedFormat'
 
 type Props = {
   // Prefixes the inputs' ids, so two forms on one page never share an id.
   idPrefix: string
   value: DayRange
   maxDays: number
+  // The first day whose hours are still kept (spec 0078); earlier days are not offered. Undefined: no such limit known.
+  keptFrom?: string
   onChange: (range: DayRange) => void
 }
 
 // Spec 0040: two days (Athens) and a Show button. A range the server would refuse is refused here
 // first, with the same limit in words, and nothing is asked of the server.
-export function DayRangeForm({ idPrefix, value, maxDays, onChange }: Props) {
+export function DayRangeForm({ idPrefix, value, maxDays, keptFrom, onChange }: Props) {
   const [from, setFrom] = useState(value.from)
   const [to, setTo] = useState(value.to)
   // useTranslation gives t, which looks a key up in the reader's language.
@@ -31,21 +33,33 @@ export function DayRangeForm({ idPrefix, value, maxDays, onChange }: Props) {
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
     if (!isDay(from) || !isDay(to)) return setProblem(keyMessage('timeWorked.problem.chooseBoth'))
-    if (from > to) return setProblem(keyMessage('timeWorked.problem.order'))
-    if (daysInRange(from, to) > maxDays) return setProblem(keyMessage('timeWorked.problem.tooLong', { max: maxDays }))
-    setProblem(null)
-    onChange({ from, to })
+    const found = rangeProblem({ from, to }, maxDays, keptFrom)
+    setProblem(found)
+    if (!found) onChange({ from, to })
   }
 
   return (
-    <form className="flex flex-wrap items-end gap-3" onSubmit={submit} aria-label={t('timeWorked.form.label')}>
+    // noValidate: the browser greys out the days before `min` but leaves the refusal to our own words.
+    <form className="flex flex-wrap items-end gap-3" onSubmit={submit} noValidate aria-label={t('timeWorked.form.label')}>
       <div className="flex flex-col gap-1">
         <Label htmlFor={`${idPrefix}-from`}>{t('timeWorked.form.from')}</Label>
-        <Input id={`${idPrefix}-from`} type="date" value={from} onChange={(event) => setFrom(event.target.value)} />
+        <Input
+          id={`${idPrefix}-from`}
+          type="date"
+          value={from}
+          min={keptFrom}
+          onChange={(event) => setFrom(event.target.value)}
+        />
       </div>
       <div className="flex flex-col gap-1">
         <Label htmlFor={`${idPrefix}-to`}>{t('timeWorked.form.to')}</Label>
-        <Input id={`${idPrefix}-to`} type="date" value={to} onChange={(event) => setTo(event.target.value)} />
+        <Input
+          id={`${idPrefix}-to`}
+          type="date"
+          value={to}
+          min={keptFrom}
+          onChange={(event) => setTo(event.target.value)}
+        />
       </div>
       <Button type="submit" variant="outline">
         {t('timeWorked.form.show')}

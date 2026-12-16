@@ -14,6 +14,17 @@ export function deliverySettingLabel(value: CourierAdminDto['deliverySetting'], 
 // the month through useFormat().monthYear, in the reader's language.
 export { memberSince } from '@/utils/memberSince'
 
+// What the server leaves of a former rider's name once their record period is over (spec 0078, AC-11): always this Greek
+// name, in both languages, so every screen that prints a name keeps working. A copy of FORMER_RIDER_NAME in the
+// backend's src/domains/privacy/former-people.ts.
+const FORMER_RIDER_NAME = 'Πρώην διανομέας'
+
+// Whether a rider who left has had their personal data erased. The server sends no date for it, so the fixed name says
+// so, and only on a deactivated rider.
+export function isErasedRider(courier: Pick<CourierAdminDto, 'firstName' | 'lastName' | 'deactivatedAt'>): boolean {
+  return !!courier.deactivatedAt && courier.firstName === FORMER_RIDER_NAME && !courier.lastName
+}
+
 // The rider's full name, or "Courier" when both parts are empty.
 export function courierName(courier: Pick<CourierAdminDto, 'firstName' | 'lastName'>, t: TFunction): string {
   return `${courier.firstName} ${courier.lastName}`.trim() || t('couriers.fallbackName')
