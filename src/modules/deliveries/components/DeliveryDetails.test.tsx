@@ -2972,5 +2972,10 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
       expect(valuesOf('Customer phone')).toEqual(['—'])
       expect(document.body.textContent).not.toMatch(/undefined|null/)
     })
+
+    it.each(['en', 'el'] as const)('a name of only spaces shows the dash, not a blank (%s)', (language) => {
+      renderWith({ dropoffName: '   ' }, language)
+      expect(valuesOf(LABELS[language].customer)).toEqual(['—'])
+    })
   })
 })

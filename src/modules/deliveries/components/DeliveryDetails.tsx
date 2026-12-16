@@ -26,6 +26,7 @@ import { ProductReportsCard } from '@/modules/product-reports/ProductReportsCard
 import { FileComplaintCard } from '@/modules/complaints/FileComplaintCard'
 import { OfferSummary } from '@/modules/deliveries/components/OfferSummary'
 import { deliveryOffer, isLookingForRider, minutesWaiting, riderNameText } from '@/modules/deliveries/utils/offer'
+import { customerText } from '@/modules/deliveries/utils/customerErased'
 import { optionalDateTime } from '@/modules/deliveries/utils/optionalDate'
 import {
   dropoffTimeLine,
@@ -417,7 +418,7 @@ export function DeliveryDetails(props: DeliveryDetailsProps) {
               ...whileHeld([
                 // Row 285: the one place on this page that names the customer. The server sends the name and phone as
                 // the drop off's.
-                { label: t('deliveries.details.customer'), value: delivery.dropoffName },
+                { label: t('deliveries.details.customer'), value: customerText(delivery, t) },
                 { label: t('deliveries.details.business'), value: displayText(delivery.dropoffBusinessName) },
                 { label: t('deliveries.details.customerPhone'), value: delivery.dropoffPhoneNumber },
                 // Row 99: their own fields, not only inside the composed note.
