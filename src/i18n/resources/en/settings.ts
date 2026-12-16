@@ -165,7 +165,7 @@ export const settings = {
     offerStuckHelp:
       'The Dispatch board marks an offer nobody answered, with no deadline, as stuck after this many minutes, so you can withdraw it. 0 never marks one; otherwise 1 to 1440.',
     positionMaxAgeHelp:
-      'Offers skip a rider whose phone has sent no position for this many minutes. 0 switches this off, but the position of a silent phone is still erased after the period in the Privacy card. Otherwise 5 to 60. Suggested: 10, once every rider runs the app that refreshes its position.',
+      'Offers skip a rider whose phone has sent no position for this many minutes. 0 switches this off, but the position of a silent phone is still erased after the period in the Privacy card, and that rider gets no automatic offers until the phone reports again. Otherwise 5 to 60. Suggested: 10, once every rider runs the app that refreshes its position.',
     quoteValidFor: 'Quote stays valid for (minutes)',
     maxAssignmentHelp: 'Riders further than this from the pickup are not offered the delivery.',
     maxDriftHelp: "How far a delivery's pickup or drop off may be from where it was quoted.",

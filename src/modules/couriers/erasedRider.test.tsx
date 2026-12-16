@@ -1,15 +1,11 @@
 // Spec 0078 (AC-11): years after a rider left, their name becomes «Πρώην διανομέας» and their phone and login are gone.
 // Such a rider can't be reactivated, so their page offers no Reactivate, no edit (it would write a name back), no new
 // password, no message and no call, and says why. Also what deactivating erases at once.
-// The parity check reads the backend beside this repo (or OPENCOURIER_BACKEND_DIR; REQUIRE_BACKEND=1 makes absence a failure).
-import fs from 'fs'
-import path from 'path'
 import React from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
 import { createI18n } from '@/i18n/createI18n'
 import { CourierAdminDtoFromJSON, type CourierAccountChangeAdminDto } from '@/backend-admin-sdk'
-import { getBackendPaths, warnBackendAbsentOnce } from '@/test-utils/backendCopies'
 import { CourierDetails } from './CourierDetails'
 
 const mockCourier = jest.fn()
@@ -59,10 +55,15 @@ const rider = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 })
 
-// THE ONE PLACE that says how an erased rider comes from the server. Today the page knows them by the fixed name; decision
-// 46.54 adds `personalErasedAt`, already here. When the name no longer counts, only this fixture may need a change.
-const erasedRider = (name = 'Πρώην διανομέας') =>
-  rider({ firstName: name, lastName: '', phoneNumber: null, deactivatedAt: LEFT_AT, personalErasedAt: '2026-06-11T02:40:00.000Z' })
+// An erased rider as the server sends one: `personalErasedAt` says so (decision 46.54), the fixed name does not.
+const erasedRider = () =>
+  rider({
+    firstName: 'Πρώην διανομέας',
+    lastName: '',
+    phoneNumber: null,
+    deactivatedAt: LEFT_AT,
+    personalErasedAt: '2026-06-11T02:40:00.000Z',
+  })
 
 const change = (id: string, overrides: Partial<CourierAccountChangeAdminDto>): CourierAccountChangeAdminDto => ({
   id,
@@ -123,6 +124,21 @@ describe('a rider whose personal data was erased (spec 0078, AC-11)', () => {
   })
 
   it.each([
+    ['only deactivated, so nothing was erased', { deactivatedAt: LEFT_AT, personalErasedAt: null }],
+    ['from an older server, which sends no date', { deactivatedAt: LEFT_AT }],
+  ])('a rider merely named «Πρώην διανομέας» is not erased: %s', (_name, overrides) => {
+    open(rider({ firstName: 'Πρώην διανομέας', lastName: '', ...overrides }))
+    for (const name of ACTS.en) expect(screen.getByRole('button', { name })).toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent(/personal data was erased/)
+  })
+
+  it('the date alone is enough, whatever the name', () => {
+    open(rider({ deactivatedAt: LEFT_AT, personalErasedAt: '2026-06-11T02:40:00.000Z' }))
+    expect(screen.queryByRole('button', { name: 'Reactivate' })).toBeNull()
+    expect(document.body).toHaveTextContent(/personal data was erased/)
+  })
+
+  it.each([
     ['en' as const, "This rider's details were erased, so the account can't be reactivated. Create a new one."],
     ['el' as const, 'Τα στοιχεία του διανομέα διαγράφηκαν, οπότε ο λογαριασμός δεν ενεργοποιείται ξανά. Φτιάξτε νέο.'],
   ])('%s: a page opened before the erase shows the server\'s refusal in words', async (language, sentence) => {
@@ -172,19 +188,5 @@ describe('what leaving erases at once (spec 0078, AC-11)', () => {
     open(rider(), language)
     fireEvent.click(screen.getByRole('button', { name: button }))
     expect(screen.getByRole('dialog')).toHaveTextContent(sentence)
-  })
-})
-
-const backendPaths = getBackendPaths()
-if (backendPaths.shouldSkip) warnBackendAbsentOnce(backendPaths.backendDir, 'the former rider name check (spec 0078)')
-const describeBackend = backendPaths.shouldSkip ? describe.skip : describe
-
-describeBackend('the name the backend leaves (its src/domains/privacy/former-people.ts)', () => {
-  it('is one this page recognises', () => {
-    const source = fs.readFileSync(path.join(backendPaths.backendDir, 'src/domains/privacy/former-people.ts'), 'utf-8')
-    const name = source.match(/FORMER_RIDER_NAME\s*=\s*'([^']+)'/)?.[1]
-    expect(name).toBeTruthy()
-    open(erasedRider(name))
-    expect(screen.queryByRole('button', { name: 'Reactivate' })).toBeNull()
   })
 })

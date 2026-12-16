@@ -14,11 +14,6 @@ import type {
   WorkedShiftDto,
 } from '../../backend-admin-sdk'
 
-// The co-op's settings, asked for how long hours are kept (spec 0078): none here, so no day is refused.
-jest.mock('../../api/configApi', () => ({
-  useGetInstanceConfigQuery: () => ({ data: undefined }),
-}))
-
 jest.mock('../../api/timeWorkedApi', () => ({
   useGetCourierTimeWorkedQuery: jest.fn(),
 }))

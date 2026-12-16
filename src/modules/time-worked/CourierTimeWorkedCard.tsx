@@ -10,7 +10,6 @@ import { enumLabel } from '@/i18n/enumLabel'
 import { useFormat } from '@/i18n/useFormat'
 import { useServerText } from '@/i18n/useServerText'
 import { DayRangeForm } from './DayRangeForm'
-import { useHoursKeptFrom } from './useHoursKeptFrom'
 import {
   CAUSE_KEYS,
   DayRange,
@@ -235,7 +234,6 @@ export function CourierTimeWorkedCard({
   const f = useFormat()
   // errorText: the server's refusal in the reader's language, or our own sentence when it gave none.
   const { errorText } = useServerText()
-  const keptFrom = useHoursKeptFrom()
   const dayTitle = (day: string) => formatDay(day, true, f.language)
   const today = athensToday()
   const [range, setRange] = useState<DayRange>({
@@ -250,6 +248,10 @@ export function CourierTimeWorkedCard({
     }
   )
   const data = query.currentData
+  // Spec 0078 (AC-9): the server says the first day it still keeps. `data` (not currentData) also holds the last good
+  // answer, so the form still knows that day after a refusal.
+  const keptFrom = query.data?.keptFrom
+  const recordedDay = data?.recordedFrom ? athensToday(new Date(data.recordedFrom)) : null
 
   // Spec 0042 (AC-8): a day's job rows are the jobs accepted that Athens day, in or out of a shift,
   // ordered by accept time. Grouped once per answer (useMemo keeps the result until `data` changes), so
@@ -308,9 +310,12 @@ export function CourierTimeWorkedCard({
         ) : data ? (
           <>
             <p className="text-muted-foreground">
-              {data.recordedFrom
-                ? t('timeWorked.card.recordedFrom', { day: dayTitle(athensToday(new Date(data.recordedFrom))) })
-                : t('timeWorked.card.recordedFromToday')}
+              {recordedDay === null
+                ? t('timeWorked.card.recordedFromToday')
+                : keptFrom && recordedDay < keptFrom
+                ? // Older records were deleted, so the first day to name is the first one the form takes.
+                  t('timeWorked.card.keptFrom', { day: dayTitle(keptFrom) })
+                : t('timeWorked.card.recordedFrom', { day: dayTitle(recordedDay) })}
             </p>
             {shownDays.length === 0 && earlier.length === 0 ? (
               <p className="text-muted-foreground">{t('timeWorked.card.none')}</p>

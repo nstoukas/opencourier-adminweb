@@ -34,20 +34,12 @@ export function daysInRange(from: string, to: string): number {
 
 export type DayRange = { from: string; to: string }
 
-// Spec 0078 (AC-9): work records are deleted this many years after they were made, so the hours of an earlier day would
-// read zero. The day after that moment is the first one that is whole.
-export function firstKeptDay(years: number, now: Date = new Date()): string {
-  const date = new Date(`${athensToday(now)}T00:00:00Z`)
-  date.setUTCFullYear(date.getUTCFullYear() - years)
-  return addDays(date.toISOString().slice(0, 10), 1)
-}
-
 // What is wrong with a range the admin typed or pasted, or null when nothing is. The form and the page's URL both ask
 // here, so they refuse the same ranges in the same words.
 export function rangeProblem(range: DayRange, maxDays: number, keptFrom?: string): ShownMessage | null {
   if (range.from > range.to) return keyMessage('timeWorked.problem.order')
   if (daysInRange(range.from, range.to) > maxDays) return keyMessage('timeWorked.problem.tooLong', { max: maxDays })
-  // The server's own sentence: it refuses a range that is all too old.
+  // The server's own sentence: it refuses every range that starts before the first day it still keeps (spec 0078).
   if (keptFrom && range.from < keptFrom) return keyMessage('server.error.TIME_WORKED_NOT_KEPT')
   return null
 }
@@ -60,8 +52,7 @@ export function rangeFromQuery(
   to: unknown,
   maxDays: number,
   defaultDays: number,
-  now: Date = new Date(),
-  keptFrom?: string
+  now: Date = new Date()
 ): { range: DayRange; problem: ShownMessage | null } {
   const today = athensToday(now)
   const fallback = { from: addDays(today, -(defaultDays - 1)), to: today }
@@ -71,7 +62,7 @@ export function rangeFromQuery(
       range: fallback,
       problem: keyMessage('timeWorked.problem.format'),
     }
-  const problem = rangeProblem({ from, to }, maxDays, keptFrom)
+  const problem = rangeProblem({ from, to }, maxDays)
   return { range: problem ? fallback : { from, to }, problem }
 }
 

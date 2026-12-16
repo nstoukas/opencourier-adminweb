@@ -196,6 +196,16 @@ describe('positionMaxAgeMinutes on Instance configuration (spec 0066, AC-2)', ()
       expect(set).toHaveBeenCalledWith('positionMaxAgeMinutes', '15')
     })
 
+    // Spec 0078 (decision 46.55, M2): with the check off, an erased position still keeps the rider out of automatic offers.
+    it.each([
+      ['en' as const, 'that rider gets no automatic offers until the phone reports again'],
+      ['el' as const, 'ο διανομέας δεν παίρνει αυτόματες προτάσεις ώσπου το κινητό να στείλει ξανά θέση'],
+    ])('%s: says what 0 does not change', (language, words) => {
+      renderMatchingCard({ positionMaxAgeMinutes: '0' }, { language })
+      const help = screen.getByText(/Offers skip a rider whose phone|Οι προτάσεις παραλείπουν διανομέα/)
+      expect(help.textContent).toContain(words)
+    })
+
     it('shows the English help sentence stating what 0 means, the 5 to 60 range, and suggested 10', () => {
       renderMatchingCard({ positionMaxAgeMinutes: '0' }, { language: 'en' })
 

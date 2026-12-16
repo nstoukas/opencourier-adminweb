@@ -411,7 +411,7 @@ export const deliveries: Translations['deliveries'] = {
     leftOutNoRecentPosition_one: 'Χωρίς πρόσφατη θέση: {{count}} διανομέας εντός εμβέλειας παραλείφθηκε',
     leftOutNoRecentPosition_other: 'Χωρίς πρόσφατη θέση: {{count}} διανομείς εντός εμβέλειας παραλείφθηκαν',
     empty: 'Καμία πρόταση δεν έχει καταγεγραμμένο λόγο.',
-    comparedErased: 'Οι διανομείς της σύγκρισης διαγράφηκαν.',
+    comparedErased: 'Οι διανομείς που συγκρίθηκαν δεν κρατιούνται πια.',
     sectionLabel: 'Πρόταση σε {{name}}, {{date}}',
     courierFallback: 'Διανομέας {{id}}',
     twoTogether: 'Δύο παραγγελίες μαζί',

@@ -118,6 +118,8 @@ export interface CourierTimeWorkedDto {
     to: string;
     // When recording began for the instance; null while nothing is recorded.
     recordedFrom: string | null;
+    // Spec 0078 (AC-9): YYYY-MM-DD, the first day whose hours are still kept. An earlier range is refused (400).
+    keptFrom?: string;
     currencyCode: string;
     days: WorkedDayDto[];
     // Spec 0042: every Monday to Sunday week that overlaps the range, with its own figures.
@@ -144,6 +146,8 @@ export interface TimeWorkedTotalsRowDto {
 
 export interface TimeWorkedTotalsDto {
     currencyCode: string;
+    // Spec 0078 (AC-9): YYYY-MM-DD, the first day whose hours are still kept. An earlier range is refused (400).
+    keptFrom?: string;
     rows: TimeWorkedTotalsRowDto[];
 }
 

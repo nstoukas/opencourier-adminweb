@@ -431,7 +431,7 @@ export const deliveries = {
     leftOutNoRecentPosition_other: 'No recent position: {{count}} riders in range left out',
     empty: 'No offer has a recorded reason.',
     // Spec 0078 (AC-8).
-    comparedErased: 'The riders compared were erased.',
+    comparedErased: 'The list of riders compared is no longer kept.',
     sectionLabel: 'Offer to {{name}}, {{date}}',
     courierFallback: 'Courier {{id}}',
     twoTogether: 'Two orders together',

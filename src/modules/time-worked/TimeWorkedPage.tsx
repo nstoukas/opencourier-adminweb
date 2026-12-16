@@ -22,7 +22,6 @@ import { useServerText } from '@/i18n/useServerText'
 import { showMessage } from '@/i18n/shownMessage'
 import type { Language } from '@/i18n/language'
 import { DayRangeForm } from './DayRangeForm'
-import { useHoursKeptFrom } from './useHoursKeptFrom'
 import {
   DayRange,
   TOTALS_MAX_DAYS,
@@ -51,19 +50,20 @@ export function TimeWorkedPage() {
   const router = useRouter()
   // errorText: the server's refusal in the reader's language, or our own sentence when it gave none.
   const { errorText } = useServerText()
-  const keptFrom = useHoursKeptFrom()
   const { range, problem } = rangeFromQuery(
     router.query.from,
     router.query.to,
     TOTALS_MAX_DAYS,
     DEFAULT_DAYS,
-    new Date(),
-    keptFrom,
+    new Date()
   )
   const by: TimeWorkedTotalsBy = router.query.by === 'week' ? 'week' : 'day'
   const query = useGetTimeWorkedTotalsQuery({ ...range, by }, { skip: !router.isReady })
   // currentData: a new range never shows the previous range's rows (adminweb AGENTS.md).
   const data = query.currentData
+  // Spec 0078 (AC-9): the first day still kept is the server's to say. `data` (not currentData) also holds the last good
+  // answer, so the form still knows that day after a refusal. A link to older days gets the server's own refusal.
+  const keptFrom = query.data?.keptFrom
   const money = (cents: number | null) => (cents === null ? t('common.dash') : f.money(cents, data?.currencyCode))
 
   const go = (next: DayRange, nextBy: TimeWorkedTotalsBy) =>

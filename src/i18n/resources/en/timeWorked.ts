@@ -72,6 +72,8 @@ export const timeWorked = {
   card: {
     intro: 'The same figures the rider sees in the app, to answer their questions and review requests.',
     recordedFrom: 'Time worked is recorded from {{day}}.',
+    // Spec 0078 (AC-9): older records were deleted.
+    keptFrom: 'Time worked is kept from {{day}}.',
     recordedFromToday: 'Time worked is recorded from today.',
     none: 'No time worked in these days.',
     week: 'Week {{from}} to {{to}}',

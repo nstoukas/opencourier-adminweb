@@ -75,6 +75,8 @@ export interface CourierAdminDto {
     createdAt: Date;
     // Hand edited (spec 0051): set while the rider's account is deactivated.
     deactivatedAt?: Date | null;
+    // Hand edited (spec 0078): set once this former rider's name, phone and login were erased.
+    personalErasedAt?: Date | null;
     // Hand edited (spec 0069): only the get by id answer carries these: the open offers to this rider, oldest first,
     // and whether they hold a job.
     openOffers?: CourierOpenOfferAdmin[];
@@ -151,6 +153,7 @@ export function CourierAdminDtoFromJSONTyped(json: any, ignoreDiscriminator: boo
         'userId': json['userId'],
         'createdAt': (new Date(json['createdAt'])),
         'deactivatedAt': json['deactivatedAt'] ? new Date(json['deactivatedAt']) : null,
+        'personalErasedAt': json['personalErasedAt'] ? new Date(json['personalErasedAt']) : null,
         'openOffers': Array.isArray(json['openOffers']) ? json['openOffers'] : [],
         'hasJob': json['hasJob'] === true,
     };

@@ -1,5 +1,5 @@
 // Spec 0078 (AC-8): the riders an offer was compared with are erased after the co-op's period; the offer's own reason
-// stays. The card says the riders compared were erased, but only where they had been recorded.
+// stays. The card says the list is no longer kept (not that a rider was erased), but only where they had been recorded.
 import React from 'react'
 import { render, screen } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
@@ -35,8 +35,8 @@ function show(one: OfferReasonAdmin, language: 'en' | 'el' = 'en') {
 
 describe('an offer whose riders compared were erased (spec 0078, AC-8)', () => {
   it.each([
-    ['en' as const, 'The riders compared were erased.', '8.40'],
-    ['el' as const, 'Οι διανομείς της σύγκρισης διαγράφηκαν.', '8,40'],
+    ['en' as const, 'The list of riders compared is no longer kept.', '8.40'],
+    ['el' as const, 'Οι διανομείς που συγκρίθηκαν δεν κρατιούνται πια.', '8,40'],
   ])('%s: says so, and keeps the reason of the rider who got it', (language, sentence, perHour) => {
     show(reason(), language)
     expect(screen.getByText(sentence)).toBeInTheDocument()
@@ -50,6 +50,6 @@ describe('an offer whose riders compared were erased (spec 0078, AC-8)', () => {
     ['another way of choosing', { strategy: 'NEAREST_COURIER' }],
   ])('%s never recorded them, so nothing is claimed', (_name, overrides) => {
     show(reason(overrides))
-    expect(document.body).not.toHaveTextContent('were erased')
+    expect(document.body).not.toHaveTextContent('no longer kept')
   })
 })
