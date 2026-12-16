@@ -238,6 +238,18 @@ describe('PartnerMonthPage (spec 0036, AC-3 to AC-8, AC-10)', () => {
     expect(screen.queryByRole('button', { name: /Undo Billed 14\/11\/2026/ })).toBeNull()
   })
 
+  it('an undone bill whose reason was erased keeps who and when, with no colon left hanging (spec 0078, AC-7)', () => {
+    mockUseGetPartnerChargePartnerMonthQuery.mockReturnValue({
+      currentData: { ...sampleData, bills: sampleData.bills.map((bill) => ({ ...bill, undoReason: null })) },
+      isLoading: false,
+      isFetching: false,
+      isError: false,
+    })
+    renderPage()
+
+    expect(screen.getByText(/^Undone by admin@coop\.gr on .*\d$/)).toBeInTheDocument()
+  })
+
   it('Download CSV triggers download with sanitized filename', () => {
     renderPage()
 

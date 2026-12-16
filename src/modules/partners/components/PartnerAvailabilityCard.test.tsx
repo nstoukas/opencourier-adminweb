@@ -531,6 +531,28 @@ describe('PartnerAvailabilityCard (spec 0029, AC-9)', () => {
       expect(items[5]).toHaveTextContent(`${expectedDate} Enabled (ADMIN)`)
     })
 
+    it('a Disabled whose reason was erased after the co-op\'s period reads whole, with no colon left hanging (spec 0078, AC-7)', () => {
+      mockUseGetPartnerAvailabilityChangesQuery.mockReturnValue({
+        data: [
+          {
+            id: 'ch-erased',
+            action: 'DISABLED',
+            actorRole: 'ADMIN',
+            actorEmail: 'admin@opencourier.org',
+            extraMinutes: null,
+            pausedUntil: null,
+            reason: null,
+            createdAt: new Date('2024-11-09T12:00:00.000Z'),
+          },
+        ],
+        isLoading: false,
+        isError: false,
+      })
+      render(<PartnerAvailabilityCard partner={samplePartner} />)
+
+      expect(screen.getByRole('listitem')).toHaveTextContent(/Disabled \(ADMIN · admin@opencourier\.org\)$/)
+    })
+
     it('shows role and email when email is present, and role alone when email is null or undefined (AC-9)', () => {
       const now = new Date('2026-11-09T12:00:00.000Z')
       const changes: PartnerAvailabilityChangeAdminDto[] = [

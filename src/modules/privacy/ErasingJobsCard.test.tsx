@@ -130,6 +130,36 @@ describe('Privacy page (spec 0078)', () => {
       expect(document.body).not.toHaveTextContent('privacy.jobs')
     })
 
+    // The four jobs that existed and the seven of spec 0078, by the names the server records them under.
+    const ALL_JOBS = [
+      'address-note-retention',
+      'saved-customer-retention',
+      'sos-location-retention',
+      'chat-retention',
+      'customer-details-retention',
+      'unused-quote-retention',
+      'case-text-retention',
+      'offer-comparison-retention',
+      'old-records-retention',
+      'former-people-retention',
+      'live-position-retention',
+    ]
+
+    it.each(['en', 'el'] as const)('%s: every job is named in words, in the list and in the warning, never by its raw name', (language) => {
+      given(answer({ jobs: ALL_JOBS.map((name) => job(name, { warning: true })) }))
+      renderPage(language)
+
+      const names = screen.getAllByRole('row').slice(1).map((row) => within(row).getAllByRole('cell')[0]?.textContent ?? '')
+      expect(names).toHaveLength(ALL_JOBS.length)
+      // No two jobs share a name, or a stopped one could not be told from another.
+      expect(new Set(names).size).toBe(ALL_JOBS.length)
+      for (const name of names) {
+        expect(name).toMatch(language === 'el' ? /^[Α-ΩΆ-Ώ]/ : /^[A-Z]/)
+        expect(screen.getByRole('alert')).toHaveTextContent(name)
+      }
+      expect(document.body).not.toHaveTextContent(/-retention|privacy\.jobs/)
+    })
+
     it('says all of it in Greek', () => {
       given(
         answer({
