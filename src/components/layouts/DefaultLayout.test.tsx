@@ -48,6 +48,12 @@ jest.mock('../../api/retentionRunApi', () => ({
   useGetRetentionRunsQuery: () => mockUseGetRetentionRunsQuery(),
 }))
 
+// Mock the due data requests query for the Data requests item's count (spec 0078, AC-13)
+const mockUseGetDataRequestsDueQuery = jest.fn()
+jest.mock('../../api/dataRequestApi', () => ({
+  useGetDataRequestsDueQuery: () => mockUseGetDataRequestsDueQuery(),
+}))
+
 const mockDisconnectChatLive = jest.fn()
 jest.mock('../../modules/chat/chatLive', () => {
   const actual = jest.requireActual('../../modules/chat/chatLive')
@@ -84,6 +90,7 @@ describe('DefaultLayout and Admin shell (row 86)', () => {
     mockUseGetRetentionRunsQuery.mockReturnValue({
       data: { jobs: [], warning: false, deliveriesWaitingOnCase: { count: 0, oldestEndedAt: null } },
     })
+    mockUseGetDataRequestsDueQuery.mockReturnValue({ data: { dueSoon: 0, overdue: 0 } })
   })
 
   const renderLayout = (
@@ -269,7 +276,8 @@ describe('DefaultLayout and Admin shell (row 86)', () => {
     // Spec 0040 (row 36): the Co-op group gains "Time worked" (/time-worked).
     // Spec 0053 (row 82): the Co-op group gains "Address notes" (/address-notes).
     // Spec 0078 (row 46): the Co-op group gains "Privacy" (/privacy).
-    it('lists Settings then "Privacy" (/privacy), "Shift slots" (/shift-slots), "Charges" (/charges), "Reviews" (/reviews), "Complaints" (/complaints), "Address notes" (/address-notes) and "Time worked" (/time-worked) in the Co-op group, and marks Shift slots active there', () => {
+    // Spec 0078 slice 3 (AC-13): the Co-op group gains "Data requests" (/data-requests) under Privacy.
+    it('lists Settings then "Privacy" (/privacy), "Data requests" (/data-requests), "Shift slots" (/shift-slots), "Charges" (/charges), "Reviews" (/reviews), "Complaints" (/complaints), "Address notes" (/address-notes) and "Time worked" (/time-worked) in the Co-op group, and marks Shift slots active there', () => {
       currentPathname = '/shift-slots'
       renderLayout()
 
@@ -278,6 +286,7 @@ describe('DefaultLayout and Admin shell (row 86)', () => {
       expect(links.map((link) => link.textContent?.trim())).toEqual([
         'Settings',
         'Privacy',
+        'Data requests',
         'Shift slots',
         'Charges',
         'Reviews',
@@ -286,13 +295,16 @@ describe('DefaultLayout and Admin shell (row 86)', () => {
         'Time worked',
       ])
       expect(links[1]).toHaveAttribute('href', '/privacy')
-      expect(links[2]).toHaveAttribute('href', '/shift-slots')
-      expect(links[3]).toHaveAttribute('href', '/charges')
-      expect(links[4]).toHaveAttribute('href', '/reviews')
-      expect(links[5]).toHaveAttribute('href', '/complaints')
-      expect(links[6]).toHaveAttribute('href', '/address-notes')
-      expect(links[7]).toHaveAttribute('href', '/time-worked')
+      expect(links[2]).toHaveAttribute('href', '/data-requests')
+      expect(links[3]).toHaveAttribute('href', '/shift-slots')
+      expect(links[4]).toHaveAttribute('href', '/charges')
+      expect(links[5]).toHaveAttribute('href', '/reviews')
+      expect(links[6]).toHaveAttribute('href', '/complaints')
+      expect(links[7]).toHaveAttribute('href', '/address-notes')
+      expect(links[8]).toHaveAttribute('href', '/time-worked')
       expect(EAdminRoutes.SHIFT_SLOTS).toBe('/shift-slots')
+      expect(EAdminRoutes.DATA_REQUESTS).toBe('/data-requests')
+      expect(EAdminRoutes.DATA_REQUEST_DETAILS).toBe('/data-requests/[requestId]')
       expect(EAdminRoutes.CHARGES).toBe('/charges')
       expect(EAdminRoutes.CHARGES_PARTNER_MONTH).toBe('/charges/[month]/[partnerId]')
       expect(EAdminRoutes.CHARGES_STATEMENT).toBe('/charges/statement/[billId]')
@@ -301,15 +313,12 @@ describe('DefaultLayout and Admin shell (row 86)', () => {
       expect(EAdminRoutes.ADDRESS_NOTES).toBe('/address-notes')
       expect(EAdminRoutes.TIME_WORKED).toBe('/time-worked')
 
-      expect(links[2]).toHaveAttribute('aria-current', 'page')
-      expect(links[0]).not.toHaveAttribute('aria-current')
-      expect(links[1]).not.toHaveAttribute('aria-current')
-      expect(links[3]).not.toHaveAttribute('aria-current')
-      expect(links[4]).not.toHaveAttribute('aria-current')
-      expect(links[5]).not.toHaveAttribute('aria-current')
-      expect(links[6]).not.toHaveAttribute('aria-current')
-      expect(links[7]).not.toHaveAttribute('aria-current')
+      expect(links[3]).toHaveAttribute('aria-current', 'page')
+      links.forEach((link, index) => {
+        if (index !== 3) expect(link).not.toHaveAttribute('aria-current')
+      })
       expect(screen.getAllByRole('link', { name: /Shift slots/ })).toHaveLength(1)
+      expect(screen.getAllByRole('link', { name: /Data requests/ })).toHaveLength(1)
       expect(screen.getAllByRole('link', { name: /Charges/ })).toHaveLength(1)
       expect(screen.getAllByRole('link', { name: /Reviews/ })).toHaveLength(1)
       expect(screen.getAllByRole('link', { name: /Complaints/ })).toHaveLength(1)
@@ -555,6 +564,42 @@ describe('DefaultLayout and Admin shell (row 86)', () => {
       renderLayout()
       expect(privacyLink()).toHaveTextContent(/^Privacy$/)
       expect(within(privacyLink()).queryByRole('img')).toBeNull()
+    })
+  })
+  // Spec 0078 slice 3 (AC-13): the requests have their own item, so Privacy and Data requests never light up together.
+  describe('the Data requests item (spec 0078, AC-13)', () => {
+    const coopLink = (name: RegExp) => within(screen.getByRole('list', { name: 'Co-op' })).getByRole('link', { name })
+
+    it.each([
+      ['/data-requests', 'list'],
+      ['/data-requests/dr-1', 'one request'],
+    ])('on %s (%s) Data requests is active and Privacy is not', (pathname) => {
+      currentPathname = pathname
+      renderLayout()
+      expect(coopLink(/^Data requests/)).toHaveAttribute('aria-current', 'page')
+      expect(coopLink(/^Privacy/)).not.toHaveAttribute('aria-current')
+    })
+
+    it('on /privacy Privacy is active and Data requests is not', () => {
+      currentPathname = '/privacy'
+      renderLayout()
+      expect(coopLink(/^Privacy/)).toHaveAttribute('aria-current', 'page')
+      expect(coopLink(/^Data requests/)).not.toHaveAttribute('aria-current')
+    })
+
+    it('carries the count of due and overdue requests inside the Data requests item only', () => {
+      mockUseGetDataRequestsDueQuery.mockReturnValue({ data: { dueSoon: 2, overdue: 1 } })
+      renderLayout()
+      const mark = screen.getByRole('img', { name: '2 requests due within 7 days. 1 request overdue' })
+      expect(mark).toHaveTextContent('3!')
+      expect(coopLink(/^Data requests/)).toContainElement(mark)
+      expect(coopLink(/^Privacy/)).not.toContainElement(mark)
+    })
+
+    it('has no count when nothing is due', () => {
+      renderLayout()
+      expect(coopLink(/^Data requests/)).toHaveTextContent(/^Data requests$/)
+      expect(within(coopLink(/^Data requests/)).queryByRole('img')).toBeNull()
     })
   })
 })

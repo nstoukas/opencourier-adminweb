@@ -1,0 +1,232 @@
+// Spec 0078 (AC-13) on the real store, the real RTK slice and the real SDK: only the network, the router and the two
+// pickers' lists are replaced. It pins what reaches the server when an admin opens a request: the kind, who it is
+// about, the day it arrived, and only the one field for that kind of person.
+import React from 'react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { Provider } from 'react-redux'
+import { I18nextProvider } from 'react-i18next'
+import { makeStore } from '@/redux/store'
+import { setAccessToken } from '@/modules/auth/slices/authSlice'
+import { createI18n } from '@/i18n/createI18n'
+import { BackendAdminSdk } from '@/backend-admin-sdk/src/backend-admin-sdk'
+import { OpenDataRequestButton } from './OpenDataRequestDialog'
+
+const mockFetch = jest.fn()
+jest.mock('../../../api', () => {
+  const actual = jest.requireActual('../../../api')
+  return { ...actual, prepareAdminSdk: jest.fn() }
+})
+const mockPrepareAdminSdk = jest.requireMock('../../../api').prepareAdminSdk as jest.Mock
+
+const mockUseGetAllCouriersQuery = jest.fn()
+jest.mock('../../../api/couriersApi', () => ({
+  ...jest.requireActual('../../../api/couriersApi'),
+  useGetAllCouriersQuery: (arg: unknown, opts: unknown) => mockUseGetAllCouriersQuery(arg, opts),
+}))
+const mockUseGetPartnersQuery = jest.fn()
+jest.mock('../../../api/partnersApi', () => ({
+  ...jest.requireActual('../../../api/partnersApi'),
+  useGetPartnersQuery: (arg: unknown, opts: unknown) => mockUseGetPartnersQuery(arg, opts),
+}))
+
+const mockPush = jest.fn()
+jest.mock('next/router', () => ({ useRouter: () => ({ push: mockPush }) }))
+
+// What fetch answers, as far as the SDK reads it (jsdom has no Response).
+function reply(status: number, body: unknown) {
+  const response = {
+    status,
+    ok: status < 400,
+    headers: { get: () => 'application/json' },
+    json: () => Promise.resolve(body),
+    text: () => Promise.resolve(JSON.stringify(body)),
+    clone: () => response,
+  }
+  return response
+}
+
+// The backend's refusal, as its exception filter sends it.
+const refusal = (statusCode: number, code: string, message: string) =>
+  reply(statusCode, { error: true, result: { code, message, statusCode } })
+
+const created = {
+  id: 'dr-new',
+  kind: 'ERASURE',
+  subjectKind: 'CUSTOMER',
+  phone: '+306912345678',
+  courierId: null,
+  partnerId: null,
+  subjectName: null,
+  receivedAt: '2026-12-17T22:00:00.000Z',
+  dueAt: '2027-01-18T21:59:59.999Z',
+  identityConfirmedAt: null,
+  status: 'OPEN',
+  outcome: null,
+  refusalReason: null,
+  closedAt: null,
+  closedBy: null,
+  createdAt: '2026-12-17T23:30:00.000Z',
+}
+
+// 23:30 UTC on 17 December is already 18 December in Athens: the form's day is the co-op's, not UTC's.
+const NOW = new Date('2026-12-17T23:30:00.000Z')
+const ATHENS_TODAY = '2026-12-18'
+
+function renderButton(language: 'en' | 'el' = 'en') {
+  const store = makeStore()
+  store.dispatch(setAccessToken('admin-token'))
+  mockPrepareAdminSdk.mockImplementation(
+    (accessToken: string) =>
+      new BackendAdminSdk({ basePath: 'http://api.test', accessToken: () => accessToken, fetchApi: mockFetch })
+  )
+  return render(
+    <Provider store={store}>
+      <I18nextProvider i18n={createI18n(language)}>
+        <OpenDataRequestButton />
+      </I18nextProvider>
+    </Provider>
+  )
+}
+
+const posts = () => mockFetch.mock.calls.filter(([, init]) => init.method === 'POST')
+const bodyOf = (call: [string, RequestInit]) => JSON.parse(call[1].body as string)
+
+describe('opening a data request (spec 0078, AC-13)', () => {
+  beforeEach(() => {
+    jest.clearAllMocks()
+    jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    // Only the clock is fixed: the store's own timers keep running.
+    jest.useFakeTimers({
+      now: NOW,
+      doNotFake: [
+        'hrtime',
+        'nextTick',
+        'performance',
+        'queueMicrotask',
+        'requestAnimationFrame',
+        'cancelAnimationFrame',
+        'requestIdleCallback',
+        'cancelIdleCallback',
+        'setImmediate',
+        'clearImmediate',
+        'setInterval',
+        'clearInterval',
+        'setTimeout',
+        'clearTimeout',
+      ],
+    })
+    mockUseGetAllCouriersQuery.mockReturnValue({
+      data: [
+        { id: 'c-1', firstName: 'Nikos', lastName: 'Rider', deactivatedAt: null },
+        { id: 'c-2', firstName: 'Maria', lastName: 'Papa', deactivatedAt: '2026-10-01T00:00:00.000Z' },
+      ],
+    })
+    mockUseGetPartnersQuery.mockReturnValue({ data: { data: [{ id: 'p-1', name: 'Volos Kitchen' }] } })
+    mockFetch.mockResolvedValue(reply(201, created))
+  })
+  afterEach(() => {
+    jest.useRealTimers()
+    jest.restoreAllMocks()
+  })
+
+  const openDialog = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'New Request' }))
+    return screen.getByRole('dialog')
+  }
+  const submit = (dialog: HTMLElement) => fireEvent.click(within(dialog).getByRole('button', { name: 'Open Request' }))
+
+  it('the day it arrived is Athens today by default, and no later day can be picked', () => {
+    renderButton()
+    const dialog = openDialog()
+    const day = within(dialog).getByLabelText('Day it arrived')
+    expect(day).toHaveValue(ATHENS_TODAY)
+    expect(day).toHaveAttribute('max', ATHENS_TODAY)
+  })
+
+  it('a customer request sends the phone and no rider or restaurant id, then goes to the new request', async () => {
+    renderButton()
+    const dialog = openDialog()
+    fireEvent.change(within(dialog).getByLabelText('What they ask'), { target: { value: 'ERASURE' } })
+    fireEvent.change(within(dialog).getByLabelText('Their phone number'), { target: { value: '691 234 5678' } })
+    submit(dialog)
+
+    await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(1))
+    expect(posts()).toHaveLength(1)
+    const [url, init] = posts()[0]
+    expect(url).toBe('http://api.test/api/admin/v1/data-requests')
+    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer admin-token')
+    expect(bodyOf(posts()[0])).toEqual({
+      kind: 'ERASURE',
+      subjectKind: 'CUSTOMER',
+      receivedDay: ATHENS_TODAY,
+      phone: '691 234 5678',
+    })
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/data-requests/[requestId]', query: { requestId: 'dr-new' } })
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('a rider request sends only the rider, lists riders who left as "(left)", and asks for riders only then', async () => {
+    renderButton()
+    const dialog = openDialog()
+    expect(mockUseGetAllCouriersQuery).toHaveBeenLastCalledWith(undefined, { skip: true })
+    fireEvent.change(within(dialog).getByLabelText('Who it is about'), { target: { value: 'RIDER' } })
+    expect(mockUseGetAllCouriersQuery).toHaveBeenLastCalledWith(undefined, { skip: false })
+    expect(within(dialog).queryByLabelText('Their phone number')).toBeNull()
+
+    const rider = within(dialog).getByLabelText('Rider')
+    expect(within(rider).getByRole('option', { name: 'Nikos Rider' })).toBeInTheDocument()
+    expect(within(rider).getByRole('option', { name: 'Maria Papa (left)' })).toBeInTheDocument()
+    fireEvent.change(rider, { target: { value: 'c-2' } })
+    fireEvent.change(within(dialog).getByLabelText('Day it arrived'), { target: { value: '2026-12-10' } })
+    submit(dialog)
+
+    await waitFor(() => expect(mockPush).toHaveBeenCalled())
+    expect(bodyOf(posts()[0])).toEqual({
+      kind: 'ACCESS',
+      subjectKind: 'RIDER',
+      receivedDay: '2026-12-10',
+      courierId: 'c-2',
+    })
+  })
+
+  it('in Greek a rider who left reads "(αποχώρησε)"', () => {
+    renderButton('el')
+    fireEvent.click(screen.getByRole('button', { name: 'Νέο Αίτημα' }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText('Ποιον αφορά'), { target: { value: 'RIDER' } })
+    expect(within(dialog).getByRole('option', { name: 'Maria Papa (αποχώρησε)' })).toBeInTheDocument()
+  })
+
+  it('a restaurant request sends only the restaurant, even after a phone was typed', async () => {
+    renderButton()
+    const dialog = openDialog()
+    fireEvent.change(within(dialog).getByLabelText('Their phone number'), { target: { value: '6912345678' } })
+    fireEvent.change(within(dialog).getByLabelText('Who it is about'), { target: { value: 'RESTAURANT' } })
+    fireEvent.change(within(dialog).getByLabelText('Restaurant'), { target: { value: 'p-1' } })
+    fireEvent.change(within(dialog).getByLabelText('What they ask'), { target: { value: 'OBJECTION' } })
+    submit(dialog)
+
+    await waitFor(() => expect(mockPush).toHaveBeenCalled())
+    expect(bodyOf(posts()[0])).toEqual({
+      kind: 'OBJECTION',
+      subjectKind: 'RESTAURANT',
+      receivedDay: ATHENS_TODAY,
+      partnerId: 'p-1',
+    })
+  })
+
+  it.each([
+    ['en', 'Write the whole phone number. A number from another country needs its country code.'],
+    ['el', 'Γράψτε ολόκληρο τον αριθμό τηλεφώνου. Ένας αριθμός άλλης χώρας χρειάζεται τον κωδικό της χώρας.'],
+  ] as const)('%s: a refused phone shows the server’s sentence in the reader’s language, and stays open', async (language, words) => {
+    mockFetch.mockResolvedValue(refusal(400, 'DATA_REQUEST_PHONE', 'Write the whole phone number. (server English)'))
+    renderButton(language)
+    fireEvent.click(screen.getByRole('button', { name: language === 'en' ? 'New Request' : 'Νέο Αίτημα' }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: language === 'en' ? 'Open Request' : 'Άνοιγμα Αιτήματος' }))
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(words)
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(mockPush).not.toHaveBeenCalled()
+  })
+})
