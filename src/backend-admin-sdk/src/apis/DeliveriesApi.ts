@@ -241,19 +241,8 @@ export class DeliveriesApi extends runtime.BaseAPI {
 
     // Spec 0079 (hand edited): this order's messages to its restaurant's own system, in sequence.
     async getDeliveryWebhookMessages(requestParameters: { deliveryId: string }, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<PartnerWebhookMessageAdminDto>> {
-        const headerParameters: runtime.HTTPHeaders = {};
-        if (this.configuration && this.configuration.accessToken) {
-            const tokenString = await this.configuration.accessToken("bearer", []);
-            if (tokenString) {
-                headerParameters["Authorization"] = `Bearer ${tokenString}`;
-            }
-        }
-        const response = await this.request({
-            path: `/api/admin/v1/deliveries/${encodeURIComponent(requestParameters.deliveryId)}/webhook-messages`,
-            method: 'GET',
-            headers: headerParameters,
-            query: {},
-        }, initOverrides);
+        // The same request as the product reports below: the admin token, a path, no body.
+        const response = await this.productReportRequest(`/api/admin/v1/deliveries/${encodeURIComponent(requestParameters.deliveryId)}/webhook-messages`, 'GET', undefined, initOverrides);
         return ((await response.json()) as any[]).map(PartnerWebhookMessageAdminDtoFromJSON);
     }
 

@@ -28,6 +28,8 @@ import { PickupAddressFields } from './PickupAddressFields'
 import { buildPartnerCreateInput, buildPartnerUpdateInput, PartnerCreateFormValues, PartnerUpdateFormValues } from '@/utils/partnerFormInput'
 import { mapLocationToPickupFormValues } from '@/utils/partnerPickupAddress'
 import { ApiKeyShownOnce } from './ApiKeyShownOnce'
+// TFunction is the type of t, so a plain helper can take it as a parameter.
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { useServerText } from '@/i18n/useServerText'
 import { showMessage, type ShownMessage } from '@/i18n/shownMessage'
@@ -54,6 +56,24 @@ type CopyState = 'idle' | 'copied' | 'failed'
 
 // The restaurant dialogs (spec 0024): Add a Restaurant, then Restaurant Added; and Edit Details.
 // The requests they send are the same as before the redesign (AC-7, AC-9).
+// The dialog's title and description for each step: the forms, the Restaurant Added panel (spec 0024) and a webhook
+// secret an edit made (spec 0079). A plain function, so the component keeps one line for it.
+function dialogWords(
+  t: TFunction,
+  { step, name }: { step: 'create' | 'update' | 'added' | 'secret'; name: string },
+): { title: string; description: string } {
+  switch (step) {
+    case 'secret':
+      return { title: t('partners.webhook.shownTitle'), description: t('partners.webhook.shownDescription', { name }) }
+    case 'added':
+      return { title: t('partners.form.addedTitle'), description: t('partners.form.addedDescription') }
+    case 'create':
+      return { title: t('partners.form.addTitle'), description: t('partners.form.addDescription') }
+    default:
+      return { title: t('partners.form.editTitle'), description: t('partners.form.editDescription', { name }) }
+  }
+}
+
 export const PartnerFormDialog: React.FC<PartnerFormDialogProps> = ({
   open,
   onOpenChange,
@@ -190,20 +210,12 @@ export const PartnerFormDialog: React.FC<PartnerFormDialogProps> = ({
 
   // The title and description stay the same while the dialog animates closed, because `created`
   // is only cleared after the close (onCloseAutoFocus) or on the next open (adminweb AGENTS.md).
-  const title = newSecret
-    ? t('partners.webhook.shownTitle')
-    : created
-    ? t('partners.form.addedTitle')
-    : mode === 'create'
-      ? t('partners.form.addTitle')
-      : t('partners.form.editTitle')
-  const description = newSecret
-    ? t('partners.webhook.shownDescription', { name: partner?.name || t('partners.form.thisRestaurant') })
-    : created
-    ? t('partners.form.addedDescription')
-    : mode === 'create'
-      ? t('partners.form.addDescription')
-      : t('partners.form.editDescription', { name: partner?.name || t('partners.form.thisRestaurant') })
+  const { title, description } = dialogWords(t, {
+    step: newSecret ? 'secret' : created ? 'added' : mode,
+    name: partner?.name || t('partners.form.thisRestaurant'),
+  })
+  // The Restaurant Added panel and a new webhook secret are shown once: only their Done closes the dialog.
+  const holdOpen = created !== null || newSecret !== null
 
   return (
     <Dialog
@@ -220,10 +232,10 @@ export const PartnerFormDialog: React.FC<PartnerFormDialogProps> = ({
         // The Restaurant Added panel is the only time the password is shown, so only Done closes
         // it: Escape and a click outside do nothing there (spec 0024, AC-8).
         onEscapeKeyDown={(event) => {
-          if (created || newSecret) event.preventDefault()
+          if (holdOpen) event.preventDefault()
         }}
         onPointerDownOutside={(event) => {
-          if (created || newSecret) event.preventDefault()
+          if (holdOpen) event.preventDefault()
         }}
         onCloseAutoFocus={(event) => {
           // Forget the password or the secret once the dialog has closed, and give focus back to its button.

@@ -236,12 +236,6 @@ const MIRRORS: Mirror[] = [
     file: 'backend-admin-sdk/src/models/PartnerWebhookMessageAdminDto.ts',
     read: union('PartnerWebhookStatus'),
     backend: { prismaEnum: 'EnumPartnerWebhookStatus' },
-  },
-  {
-    name: 'WEBHOOK_STATUSES',
-    file: 'modules/deliveries/components/DeliveryWebhookMessagesCard.tsx',
-    read: list('WEBHOOK_STATUSES'),
-    backend: { prismaEnum: 'EnumPartnerWebhookStatus' },
     labels: 'deliveries.webhook.status',
   },
   {

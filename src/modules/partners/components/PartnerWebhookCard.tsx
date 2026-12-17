@@ -20,7 +20,11 @@ import {
   useGetPartnerWebhookMessagesQuery,
   useResendPartnerWebhookMessageMutation,
 } from '@/api/partnersApi'
-import type { PartnerAdminDto, PartnerWebhookMessageAdminDto } from '@/backend-admin-sdk'
+import type {
+  PartnerAdminDto,
+  PartnerWebhookMessageAdminDto,
+  PartnerWebhookMessagesAdminDto,
+} from '@/backend-admin-sdk'
 import { ApiKeyShownOnce } from './ApiKeyShownOnce'
 import { useTranslation } from 'react-i18next'
 // TFunction is the type of t, so a plain helper can take it as a parameter.
@@ -31,10 +35,10 @@ import { eventTypeLabel } from '@/utils/deliveryEventDisplay'
 import { shortId } from '@/utils/shortId'
 
 // The server lists at most this many given up messages (the newest); the count says how many there were.
-export const GIVEN_UP_SHOWN_MAX = 100
+const GIVEN_UP_SHOWN_MAX = 100
 
 // Spec 0079 (AC-9, AC-11): the card's first sentence, whether messages are signed and since when.
-export function signingText(partner: PartnerAdminDto, t: TFunction, f: Formats): string {
+function signingText(partner: PartnerAdminDto, t: TFunction, f: Formats): string {
   if (!partner.webhookUrl) return t('partners.webhook.noAddress')
   if (partner.webhookSigning === 'UNAVAILABLE') return t('partners.webhook.unavailable')
   if (partner.webhookSigning === 'SIGNED' && partner.webhookSecretCreatedAt) {
@@ -145,56 +149,12 @@ export function PartnerWebhookCard({ partner }: { partner: PartnerAdminDto }) {
           <p className="text-muted-foreground">{t('common.loading')}</p>
         ) : (
           <>
-            <p data-testid="webhook-figures">
-              {messages.lastDeliveredAt
-                ? t('partners.webhook.lastDelivered', { date: f.dateTime(messages.lastDeliveredAt) })
-                : t('partners.webhook.noneDelivered')}{' '}
-              {t('partners.webhook.waiting', { count: messages.waitingCount })}
-            </p>
-            {messages.givenUpCount === 0 ? (
-              <p className="text-muted-foreground">{t('partners.webhook.noneGivenUp')}</p>
-            ) : (
-              <div className="space-y-2">
-                <p className="font-medium">
-                  {t('partners.webhook.givenUp', { count: messages.givenUpCount })}
-                  {messages.givenUpCount > GIVEN_UP_SHOWN_MAX
-                    ? ` ${t('partners.webhook.newestShown', { count: GIVEN_UP_SHOWN_MAX })}`
-                    : ''}
-                </p>
-                <ul className="divide-y rounded-md border" data-testid="webhook-given-up">
-                  {messages.givenUp.map((message) => (
-                    <li key={message.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
-                      <div className="min-w-0 space-y-0.5">
-                        <p>
-                          <Link href={`/deliveries/${message.deliveryId}`} className="font-mono underline" title={message.deliveryId}>
-                            {shortId(message.deliveryId)}
-                          </Link>{' '}
-                          {t('partners.webhook.messageLine', {
-                            sequence: message.sequence,
-                            event: eventTypeLabel(t, message.eventType),
-                          })}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {message.givenUpAt
-                            ? t('partners.webhook.givenUpAt', { date: f.dateTime(message.givenUpAt) })
-                            : null}{' '}
-                          {message.lastAnswer ? t('partners.webhook.lastAnswer', { answer: message.lastAnswer }) : null}
-                        </p>
-                      </div>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={resendState.isLoading}
-                        onClick={() => void onResend(message)}
-                      >
-                        {t('partners.webhook.sendAgain')}
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+            <WebhookFigures messages={messages} />
+            <GivenUpList
+              messages={messages}
+              onResend={(message) => void onResend(message)}
+              resending={resendState.isLoading}
+            />
           </>
         )}
 
@@ -269,5 +229,68 @@ export function PartnerWebhookCard({ partner }: { partner: PartnerAdminDto }) {
         </DialogContent>
       </Dialog>
     </Card>
+  )
+}
+
+// AC-11, AC-13: the messages given up in the last 7 days (the newest 100), each with Send again.
+function GivenUpList({
+  messages,
+  onResend,
+  resending,
+}: {
+  messages: PartnerWebhookMessagesAdminDto
+  onResend: (message: PartnerWebhookMessageAdminDto) => void
+  resending: boolean
+}) {
+  const { t } = useTranslation()
+  const f = useFormat()
+  if (messages.givenUpCount === 0) return <p className="text-muted-foreground">{t('partners.webhook.noneGivenUp')}</p>
+  return (
+    <div className="space-y-2">
+      <p className="font-medium">
+        {t('partners.webhook.givenUp', { count: messages.givenUpCount })}
+        {messages.givenUpCount > GIVEN_UP_SHOWN_MAX
+          ? ` ${t('partners.webhook.newestShown', { count: GIVEN_UP_SHOWN_MAX })}`
+          : ''}
+      </p>
+      <ul className="divide-y rounded-md border" data-testid="webhook-given-up">
+        {messages.givenUp.map((message) => (
+          <li key={message.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
+            <div className="min-w-0 space-y-0.5">
+              <p>
+                <Link href={`/deliveries/${message.deliveryId}`} className="font-mono underline" title={message.deliveryId}>
+                  {shortId(message.deliveryId)}
+                </Link>{' '}
+                {t('partners.webhook.messageLine', {
+                  sequence: message.sequence,
+                  event: eventTypeLabel(t, message.eventType),
+                })}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {message.givenUpAt ? t('partners.webhook.givenUpAt', { date: f.dateTime(message.givenUpAt) }) : null}{' '}
+                {message.lastAnswer ? t('partners.webhook.lastAnswer', { answer: message.lastAnswer }) : null}
+              </p>
+            </div>
+            <Button type="button" variant="outline" size="sm" disabled={resending} onClick={() => onResend(message)}>
+              {t('partners.webhook.sendAgain')}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+// AC-11: the last message delivered, and how many wait.
+function WebhookFigures({ messages }: { messages: PartnerWebhookMessagesAdminDto }) {
+  const { t } = useTranslation()
+  const f = useFormat()
+  return (
+    <p data-testid="webhook-figures">
+      {messages.lastDeliveredAt
+        ? t('partners.webhook.lastDelivered', { date: f.dateTime(messages.lastDeliveredAt) })
+        : t('partners.webhook.noneDelivered')}{' '}
+      {t('partners.webhook.waiting', { count: messages.waitingCount })}
+    </p>
   )
 }

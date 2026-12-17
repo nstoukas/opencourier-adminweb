@@ -1,16 +1,13 @@
 import React from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/admin-web-components'
 import { useGetDeliveryWebhookMessagesQuery } from '@/api/deliveriesApi'
-import type { PartnerWebhookStatus } from '@/backend-admin-sdk'
 import { usePageVisible } from '@/hooks/usePageVisible'
 import { useFormat } from '@/i18n/useFormat'
 import { eventTypeLabel } from '@/utils/deliveryEventDisplay'
 import { useTranslation } from 'react-i18next'
 
-// The backend's EnumPartnerWebhookStatus, in the order the card's labels list them (handMirrors.test.ts compares
-// the two, and the labels under deliveries.webhook.status).
-export const WEBHOOK_STATUSES: PartnerWebhookStatus[] = ['WAITING', 'DELIVERED', 'GIVEN_UP']
-
+// The status words are deliveries.webhook.status.<status>; handMirrors.test.ts checks one exists for every value of
+// the SDK's PartnerWebhookStatus, which it compares with the backend's EnumPartnerWebhookStatus.
 // Spec 0079 (AC-12): this order's messages to its restaurant's own system, in sequence. Nothing shows for an order
 // whose restaurant has no system (no message was ever written for it).
 export function DeliveryWebhookMessagesCard({ deliveryId }: { deliveryId: string }) {
