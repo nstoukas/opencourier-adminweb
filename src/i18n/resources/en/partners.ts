@@ -269,7 +269,6 @@ export const partners = {
     removeDescription: 'The key of {{name}} stops working at once, and no new one is made.',
     makeNew: 'Make a new key',
   },
-  // A new API key, shown once (ApiKeyShownOnce).
   // Spec 0079: messages to the restaurant's own system (PartnerWebhookCard), and a secret shown once.
   webhook: {
     title: 'Messages to its own system',
@@ -307,6 +306,7 @@ export const partners = {
     secretWarning:
       "This secret will not be shown again. Copy it now and give it to whoever runs the restaurant's system: it checks with it that each message came from the co-op.",
   },
+  // A new API key, shown once (ApiKeyShownOnce).
   keyShownOnce: {
     label: 'New API key',
     warning:
