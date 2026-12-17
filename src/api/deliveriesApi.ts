@@ -2,6 +2,7 @@ import {
   DeliveryAdminDto,
   DeliveryAdminPaginatedDto,
   DeliveryEventAdminDto,
+  PartnerWebhookMessageAdminDto,
   DeliveryIssueAdminDto,
   ProductReportAdminDto,
   ProductReportPageAdminDto,
@@ -55,6 +56,21 @@ export const deliveriesApi = baseApi.injectEndpoints({
           const { accessToken } = (api.getState() as AppState).auth
           const sdk = prepareAdminSdk(accessToken || '')
           const data = await sdk.deliveries().getDeliveryEvents({ deliveryId })
+          return { data }
+        } catch (error) {
+          return { error: handleBackendError(error, api) }
+        }
+      },
+      providesTags: [Tags.deliveryEvents],
+    }),
+    // Spec 0079, AC-12: this order's messages to its restaurant's own system, in sequence. Under the events tag, so
+    // the page's 30 s poll and a Send again read it again.
+    getDeliveryWebhookMessages: build.query<PartnerWebhookMessageAdminDto[], { deliveryId: string }>({
+      queryFn: async ({ deliveryId }, api) => {
+        try {
+          const { accessToken } = (api.getState() as AppState).auth
+          const sdk = prepareAdminSdk(accessToken || '')
+          const data = await sdk.deliveries().getDeliveryWebhookMessages({ deliveryId })
           return { data }
         } catch (error) {
           return { error: handleBackendError(error, api) }
@@ -314,6 +330,7 @@ export const {
   // Spec 0069: the Withdraw dialog loads its delivery when it opens from the board or a rider's page.
   useLazyGetDeliveryQuery,
   useGetDeliveryEventsQuery,
+  useGetDeliveryWebhookMessagesQuery,
   useGetDeliveryIssuesQuery,
   useGetDeliveryProductReportsQuery,
   useGetProductReportsQuery,

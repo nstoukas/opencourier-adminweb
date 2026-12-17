@@ -514,4 +514,18 @@ export const deliveries = {
     statusNow: 'Status is now {{status}}.',
     submitFailed: 'Submit failed',
   },
+  // Spec 0079: an order's messages to its restaurant's own system (DeliveryWebhookMessagesCard).
+  webhook: {
+    title: "Messages to the restaurant's system",
+    loadFailed: 'Could not load the messages.',
+    status: {
+      WAITING: 'Waiting',
+      DELIVERED: 'Delivered',
+      GIVEN_UP: 'Given up',
+    },
+    tries_one: '{{count}} try',
+    tries_other: '{{count}} tries',
+    lastAnswer: 'last answer {{answer}}',
+    resentAt: 'sent again {{date}}',
+  },
 }

@@ -7,6 +7,9 @@ import type {
   PartnerUpdateAdminInput,
   PartnerApiKeyAdminAnswer,
   PartnerRotatePasswordAdminAnswer,
+  PartnerWebhookMessageAdminDto,
+  PartnerWebhookMessagesAdminDto,
+  PartnerWebhookSecretAdminDto,
 } from '../backend-admin-sdk'
 import { Tags } from '@/api/utils/tags'
 import { api as baseApi, prepareAdminSdk } from '.'
@@ -196,6 +199,49 @@ export const partnersApi = baseApi.injectEndpoints({
       },
       providesTags: [Tags.partners],
     }),
+    // Spec 0079, AC-8: a new signing secret for the restaurant's webhook, shown once.
+    createPartnerWebhookSecret: build.mutation<PartnerWebhookSecretAdminDto, { id: string }>({
+      queryFn: async ({ id }, api) => {
+        try {
+          const { accessToken } = (api.getState() as AppState).auth
+          const sdk = prepareAdminSdk(accessToken || '')
+          const data = await sdk.partners().createPartnerWebhookSecret({ id })
+          return { data }
+        } catch (error) {
+          return { error: handleBackendError(error, api) }
+        }
+      },
+      invalidatesTags: [Tags.partners],
+    }),
+    // Spec 0079, AC-11: the restaurant's messages to its own system. Under the partners tag, so an edit of the
+    // address or a new secret reads it again.
+    getPartnerWebhookMessages: build.query<PartnerWebhookMessagesAdminDto, { id: string }>({
+      queryFn: async ({ id }, api) => {
+        try {
+          const { accessToken } = (api.getState() as AppState).auth
+          const sdk = prepareAdminSdk(accessToken || '')
+          const data = await sdk.partners().getPartnerWebhookMessages({ id })
+          return { data }
+        } catch (error) {
+          return { error: handleBackendError(error, api) }
+        }
+      },
+      providesTags: [Tags.partners],
+    }),
+    // Spec 0079, AC-13: a given up message waits again. Its order's list on the delivery page is read again too.
+    resendPartnerWebhookMessage: build.mutation<PartnerWebhookMessageAdminDto, { id: string; messageId: string }>({
+      queryFn: async ({ id, messageId }, api) => {
+        try {
+          const { accessToken } = (api.getState() as AppState).auth
+          const sdk = prepareAdminSdk(accessToken || '')
+          const data = await sdk.partners().resendPartnerWebhookMessage({ id, messageId })
+          return { data }
+        } catch (error) {
+          return { error: handleBackendError(error, api) }
+        }
+      },
+      invalidatesTags: [Tags.partners, Tags.deliveryEvents],
+    }),
   }),
 })
 
@@ -211,4 +257,7 @@ export const {
   useEnablePartnerMutation,
   useGetPartnerAvailabilityChangesQuery,
   useGetPartnerWaitRecordQuery,
+  useCreatePartnerWebhookSecretMutation,
+  useGetPartnerWebhookMessagesQuery,
+  useResendPartnerWebhookMessageMutation,
 } = partnersApi

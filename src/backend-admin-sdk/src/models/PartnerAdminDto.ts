@@ -59,6 +59,16 @@ export interface PartnerAdminDto {
      */
     webhookUrl: string | null;
     /**
+     * Spec 0079 (hand edited): whether messages to the restaurant's system are signed; null without an address.
+     * Optional, like the next three, so older fixtures still read.
+     */
+    webhookSigning?: PartnerWebhookSigning | null;
+    // When the current secret was made, and until when the previous one still signs.
+    webhookSecretCreatedAt?: Date | null;
+    webhookPreviousSecretUntil?: Date | null;
+    // Only in the answer to an edit that made a secret (an address saved on a restaurant without one): shown once.
+    newWebhookSecret?: string;
+    /**
      * Spec 0023: whole minutes this restaurant usually takes to prepare an order (hand edited).
      * @type {number}
      * @memberof PartnerAdminDto
@@ -129,6 +139,9 @@ export function instanceOfPartnerAdminDto(value: object): boolean {
     return isInstance;
 }
 
+// Spec 0079 (hand edited): the backend's WebhookSigning (handMirrors.test.ts compares the two).
+export type PartnerWebhookSigning = 'SIGNED' | 'UNSIGNED' | 'UNAVAILABLE'
+
 export function PartnerAdminDtoFromJSON(json: any): PartnerAdminDto {
     return PartnerAdminDtoFromJSONTyped(json, false);
 }
@@ -143,6 +156,10 @@ export function PartnerAdminDtoFromJSONTyped(json: any, ignoreDiscriminator: boo
         'phoneNumber': !exists(json, 'phoneNumber') ? null : json['phoneNumber'],
         'logo': !exists(json, 'logo') ? null : json['logo'],
         'webhookUrl': !exists(json, 'webhookUrl') ? null : json['webhookUrl'],
+        'webhookSigning': !exists(json, 'webhookSigning') ? null : json['webhookSigning'],
+        'webhookSecretCreatedAt': !exists(json, 'webhookSecretCreatedAt') || json['webhookSecretCreatedAt'] === null ? null : new Date(json['webhookSecretCreatedAt']),
+        'webhookPreviousSecretUntil': !exists(json, 'webhookPreviousSecretUntil') || json['webhookPreviousSecretUntil'] === null ? null : new Date(json['webhookPreviousSecretUntil']),
+        ...(typeof json['newWebhookSecret'] === 'string' ? { 'newWebhookSecret': json['newWebhookSecret'] } : {}),
         'usualPrepMinutes': !exists(json, 'usualPrepMinutes') ? 15 : json['usualPrepMinutes'],
         'availability': !exists(json, 'availability') ? undefined : PartnerAvailabilityAdminDtoFromJSON(json['availability']),
         'userId': !exists(json, 'userId') ? null : json['userId'],

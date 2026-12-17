@@ -27,6 +27,7 @@ import { usePartnerCreateForm, usePartnerUpdateForm } from '../hooks/form/usePar
 import { PickupAddressFields } from './PickupAddressFields'
 import { buildPartnerCreateInput, buildPartnerUpdateInput, PartnerCreateFormValues, PartnerUpdateFormValues } from '@/utils/partnerFormInput'
 import { mapLocationToPickupFormValues } from '@/utils/partnerPickupAddress'
+import { ApiKeyShownOnce } from './ApiKeyShownOnce'
 import { useTranslation } from 'react-i18next'
 import { useServerText } from '@/i18n/useServerText'
 import { showMessage, type ShownMessage } from '@/i18n/shownMessage'
@@ -71,6 +72,8 @@ export const PartnerFormDialog: React.FC<PartnerFormDialogProps> = ({
   const [validationErrors, setValidationErrors] = useState<ShownMessage[]>([])
   const [created, setCreated] = useState<CreatedRestaurant | null>(null)
   const [copyState, setCopyState] = useState<CopyState>('idle')
+  // Spec 0079 (AC-8): the webhook secret an edit made (an address saved on a restaurant without one), shown once.
+  const [newSecret, setNewSecret] = useState<string | null>(null)
 
   const createForm = usePartnerCreateForm()
   const updateForm = usePartnerUpdateForm()
@@ -82,6 +85,7 @@ export const PartnerFormDialog: React.FC<PartnerFormDialogProps> = ({
       setValidationErrors([])
       setCreated(null)
       setCopyState('idle')
+      setNewSecret(null)
       if (mode === 'update' && partner) {
         updateForm.reset({
           // Partner.name is a required column in Prisma, so unlike the three fields below
@@ -146,16 +150,25 @@ export const PartnerFormDialog: React.FC<PartnerFormDialogProps> = ({
       return
     }
 
+    // The request object, kept so its answer (which may hold a new webhook secret) can be dropped from the Redux store
+    // once read: the secret must live only in this panel (adminweb AGENTS.md, as the API key card does).
+    const request = updatePartner({ id: partner.id, data: buildRes.value })
     try {
-      await updatePartner({ id: partner.id, data: buildRes.value }).unwrap()
+      const saved = await request.unwrap()
       toast({ title: t('partners.form.updated') })
-      onOpenChange(false)
+      if (saved.newWebhookSecret) {
+        setNewSecret(saved.newWebhookSecret)
+      } else {
+        onOpenChange(false)
+      }
     } catch (err: any) {
       toast({
         title: t('partners.form.updateFailedTitle'),
         description: errorText(err, t('partners.form.updateFailed')),
         variant: 'destructive',
       })
+    } finally {
+      request.reset()
     }
   }
 
@@ -177,32 +190,45 @@ export const PartnerFormDialog: React.FC<PartnerFormDialogProps> = ({
 
   // The title and description stay the same while the dialog animates closed, because `created`
   // is only cleared after the close (onCloseAutoFocus) or on the next open (adminweb AGENTS.md).
-  const title = created
+  const title = newSecret
+    ? t('partners.webhook.shownTitle')
+    : created
     ? t('partners.form.addedTitle')
     : mode === 'create'
       ? t('partners.form.addTitle')
       : t('partners.form.editTitle')
-  const description = created
+  const description = newSecret
+    ? t('partners.webhook.shownDescription', { name: partner?.name || t('partners.form.thisRestaurant') })
+    : created
     ? t('partners.form.addedDescription')
     : mode === 'create'
       ? t('partners.form.addDescription')
       : t('partners.form.editDescription', { name: partner?.name || t('partners.form.thisRestaurant') })
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // While a new webhook secret shows, only Done closes the dialog (spec 0079, AC-8).
+        if (!next && newSecret) return
+        onOpenChange(next)
+      }}
+    >
       <DialogContent
         className="sm:max-w-xl max-h-[90vh] overflow-y-auto"
+        hideCloseButton={newSecret !== null}
         // The Restaurant Added panel is the only time the password is shown, so only Done closes
         // it: Escape and a click outside do nothing there (spec 0024, AC-8).
         onEscapeKeyDown={(event) => {
-          if (created) event.preventDefault()
+          if (created || newSecret) event.preventDefault()
         }}
         onPointerDownOutside={(event) => {
-          if (created) event.preventDefault()
+          if (created || newSecret) event.preventDefault()
         }}
         onCloseAutoFocus={(event) => {
-          // Forget the password once the dialog has closed, and give focus back to its button.
+          // Forget the password or the secret once the dialog has closed, and give focus back to its button.
           setCreated(null)
+          setNewSecret(null)
           setCopyState('idle')
           if (returnFocusTo?.current) {
             event.preventDefault()
@@ -226,7 +252,14 @@ export const PartnerFormDialog: React.FC<PartnerFormDialogProps> = ({
           </div>
         ) : null}
 
-        {created ? (
+        {newSecret ? (
+          <ApiKeyShownOnce
+            apiKey={newSecret}
+            label={t('partners.webhook.secretLabel')}
+            warning={t('partners.webhook.secretWarning')}
+            onDone={() => onOpenChange(false)}
+          />
+        ) : created ? (
           <div className="space-y-4">
             <Alert variant="success">
               <CheckCircle aria-hidden="true" className="h-4 w-4" />

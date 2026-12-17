@@ -29,6 +29,7 @@ export * from './PartnerRotatePasswordAdminInput';
 export * from './PartnerAvailabilityAdminDto';
 export * from './ProductReportAdminDto';
 export * from './PartnerWaitRecordAdminDto';
+export * from './PartnerWebhookMessageAdminDto';
 export * from './PartnerUpdateAdminInput';
 export * from './PickupAddressAdminInput';
 export * from './UserAdminDto';

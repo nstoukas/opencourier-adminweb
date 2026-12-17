@@ -492,4 +492,18 @@ export const deliveries: Translations['deliveries'] = {
     statusNow: 'Η κατάσταση τώρα: {{status}}.',
     submitFailed: 'Η καταχώριση απέτυχε',
   },
+  // Spec 0079: τα μηνύματα μιας παραγγελίας στο σύστημα του καταστήματος (DeliveryWebhookMessagesCard).
+  webhook: {
+    title: 'Μηνύματα στο σύστημα του καταστήματος',
+    loadFailed: 'Δεν φορτώθηκαν τα μηνύματα.',
+    status: {
+      WAITING: 'Σε αναμονή',
+      DELIVERED: 'Παραδόθηκε',
+      GIVEN_UP: 'Εγκαταλείφθηκε',
+    },
+    tries_one: '{{count}} προσπάθεια',
+    tries_other: '{{count}} προσπάθειες',
+    lastAnswer: 'τελευταία απάντηση {{answer}}',
+    resentAt: 'στάλθηκε ξανά {{date}}',
+  },
 }

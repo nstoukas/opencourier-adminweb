@@ -24,6 +24,7 @@ export const privacy = {
       'offer-comparison-retention': 'Other riders compared for an offer',
       'old-records-retention': 'Old work records',
       'former-people-retention': 'Names of riders and restaurants that left years ago',
+      'partner-webhook-message-retention': 'Messages to restaurants\' own systems, 7 days after delivery, 30 after giving up',
       'live-position-retention': 'Position of a rider whose phone went silent',
       'requested-erasure': 'What people asked to erase, once their order or case ended',
     },

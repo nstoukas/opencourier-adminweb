@@ -24,6 +24,7 @@ import { DeliveryIssues } from '@/modules/deliveries/components/DeliveryIssues'
 import { DeliveryRemovalRequests } from '@/modules/deliveries/components/DeliveryRemovalRequests'
 import { ProductReportsCard } from '@/modules/product-reports/ProductReportsCard'
 import { FileComplaintCard } from '@/modules/complaints/FileComplaintCard'
+import { DeliveryWebhookMessagesCard } from '@/modules/deliveries/components/DeliveryWebhookMessagesCard'
 import { OfferSummary } from '@/modules/deliveries/components/OfferSummary'
 import { deliveryOffer, isLookingForRider, minutesWaiting, riderNameText } from '@/modules/deliveries/utils/offer'
 import { customerText } from '@/modules/deliveries/utils/customerErased'
@@ -393,6 +394,8 @@ export function DeliveryDetails(props: DeliveryDetailsProps) {
             courierNameById={courierNameById}
             restaurant={{ id: delivery.partnerId, name: delivery.pickupBusinessName }}
           />
+          {/* Spec 0079 (AC-12): what the restaurant's own system was told, and whether it got it. */}
+          <DeliveryWebhookMessagesCard deliveryId={delivery.id} />
         </div>
 
         <div className="flex min-w-0 flex-col gap-6">

@@ -13,6 +13,14 @@
  */
 
 import * as runtime from '../runtime';
+import {
+    type PartnerWebhookMessageAdminDto,
+    PartnerWebhookMessageAdminDtoFromJSON,
+    type PartnerWebhookMessagesAdminDto,
+    PartnerWebhookMessagesAdminDtoFromJSON,
+    type PartnerWebhookSecretAdminDto,
+    PartnerWebhookSecretAdminDtoFromJSON,
+} from '../models/PartnerWebhookMessageAdminDto';
 import type { PartnerAvailabilityChangeAdminDto } from '../models/PartnerAvailabilityAdminDto';
 import { PartnerAvailabilityChangeAdminDtoFromJSON } from '../models/PartnerAvailabilityAdminDto';
 import type { PartnerWaitRecordAdminDto } from '../models/PartnerWaitRecordAdminDto';
@@ -325,6 +333,24 @@ export class PartnerApi extends runtime.BaseAPI {
     // Spec 0037 (hand edited): the restaurant's API key stops working. 204, no body.
     async removePartnerApiKey(requestParameters: { id: string }, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
         await this.availabilityRequest(`/api/admin/v1/partner/${encodeURIComponent(requestParameters.id)}/api-key`, 'DELETE', undefined, initOverrides);
+    }
+
+    // Spec 0079 (hand edited): a new signing secret for the restaurant's webhook, shown once.
+    async createPartnerWebhookSecret(requestParameters: { id: string }, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PartnerWebhookSecretAdminDto> {
+        const response = await this.availabilityRequest(`/api/admin/v1/partner/${encodeURIComponent(requestParameters.id)}/webhook-secret`, 'POST', undefined, initOverrides);
+        return PartnerWebhookSecretAdminDtoFromJSON(await response.json());
+    }
+
+    // Spec 0079 (hand edited): the restaurant page's block on messages to its own system.
+    async getPartnerWebhookMessages(requestParameters: { id: string }, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PartnerWebhookMessagesAdminDto> {
+        const response = await this.availabilityRequest(`/api/admin/v1/partner/${encodeURIComponent(requestParameters.id)}/webhook-messages`, 'GET', undefined, initOverrides);
+        return PartnerWebhookMessagesAdminDtoFromJSON(await response.json());
+    }
+
+    // Spec 0079 (hand edited): a given up message waits again, with fresh tries.
+    async resendPartnerWebhookMessage(requestParameters: { id: string; messageId: string }, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PartnerWebhookMessageAdminDto> {
+        const response = await this.availabilityRequest(`/api/admin/v1/partner/${encodeURIComponent(requestParameters.id)}/webhook-messages/${encodeURIComponent(requestParameters.messageId)}/resend`, 'POST', undefined, initOverrides);
+        return PartnerWebhookMessageAdminDtoFromJSON(await response.json());
     }
 
     async getPartnerAvailabilityChanges(requestParameters: { id: string }, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<PartnerAvailabilityChangeAdminDto>> {

@@ -270,6 +270,43 @@ export const partners = {
     makeNew: 'Make a new key',
   },
   // A new API key, shown once (ApiKeyShownOnce).
+  // Spec 0079: messages to the restaurant's own system (PartnerWebhookCard), and a secret shown once.
+  webhook: {
+    title: 'Messages to its own system',
+    noAddress: 'No webhook address. Add one in Edit details to send status updates to the restaurant\'s own system.',
+    signed: 'Messages are signed. Secret made {{date}}.',
+    unsigned: 'Messages are not signed: this address was saved before secrets existed. Make a secret to sign them.',
+    unavailable: "Messages can't be signed: the server's WEBHOOK_SECRET_KEY is missing or wrong.",
+    previousUntil: 'The previous secret still signs until {{date}}.',
+    loadFailed: 'Could not load the messages.',
+    lastDelivered: 'Last delivered {{date}}.',
+    noneDelivered: 'None delivered in the last 7 days.',
+    waiting_one: '{{count}} waiting.',
+    waiting_other: '{{count}} waiting.',
+    noneGivenUp: 'None given up in the last 7 days.',
+    givenUp_one: '{{count}} given up in the last 7 days.',
+    givenUp_other: '{{count}} given up in the last 7 days.',
+    newestShown: 'The newest {{count}} are shown.',
+    messageLine: '#{{sequence}} {{event}}',
+    givenUpAt: 'Given up {{date}}.',
+    lastAnswer: 'Last answer: {{answer}}.',
+    sendAgain: 'Send again',
+    resent: 'Message #{{sequence}} will be sent again.',
+    resendFailed: 'Could not send the message again.',
+    explainer:
+      "Each status change of the restaurant's orders is sent to its system in the background, in order, and tried again for about 17 minutes when it fails. No rider waits for it.",
+    newSecret: 'New secret',
+    makeFailed: 'Could not make a new secret.',
+    replaceTitle: 'Replace the signing secret?',
+    replaceDescription:
+      "The current secret of {{name}} keeps signing for 24 hours, so their system can switch. Give the new one to whoever runs it.",
+    makeNew: 'Make a new secret',
+    shownTitle: 'New signing secret',
+    shownDescription: 'For {{name}}.',
+    secretLabel: 'New signing secret',
+    secretWarning:
+      "This secret will not be shown again. Copy it now and give it to whoever runs the restaurant's system: it checks with it that each message came from the co-op.",
+  },
   keyShownOnce: {
     label: 'New API key',
     warning:

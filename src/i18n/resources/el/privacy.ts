@@ -26,6 +26,7 @@ export const privacy: Translations['privacy'] = {
       'offer-comparison-retention': 'Οι άλλοι διανομείς που συγκρίθηκαν για μια πρόταση',
       'old-records-retention': 'Παλιά αρχεία εργασίας',
       'former-people-retention': 'Ονόματα διανομέων και καταστημάτων που έφυγαν πριν από χρόνια',
+      'partner-webhook-message-retention': 'Μηνύματα στα συστήματα των καταστημάτων, 7 ημέρες μετά την παράδοση, 30 μετά την εγκατάλειψη',
       'live-position-retention': 'Θέση διανομέα που το κινητό του σταμάτησε να στέλνει',
       'requested-erasure': 'Ό,τι ζήτησαν να διαγραφεί, όταν τελείωσε η παραγγελία ή η υπόθεσή τους',
     },

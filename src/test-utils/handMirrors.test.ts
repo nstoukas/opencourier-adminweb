@@ -230,6 +230,26 @@ const MIRRORS: Mirror[] = [
     read: union('DispatchStopReason'),
     backend: { prismaEnum: 'EnumDispatchStopReason' },
   },
+  // Spec 0079: messages to a restaurant's own system.
+  {
+    name: 'PartnerWebhookStatus (SDK)',
+    file: 'backend-admin-sdk/src/models/PartnerWebhookMessageAdminDto.ts',
+    read: union('PartnerWebhookStatus'),
+    backend: { prismaEnum: 'EnumPartnerWebhookStatus' },
+  },
+  {
+    name: 'WEBHOOK_STATUSES',
+    file: 'modules/deliveries/components/DeliveryWebhookMessagesCard.tsx',
+    read: list('WEBHOOK_STATUSES'),
+    backend: { prismaEnum: 'EnumPartnerWebhookStatus' },
+    labels: 'deliveries.webhook.status',
+  },
+  {
+    name: 'PartnerWebhookSigning (SDK)',
+    file: 'backend-admin-sdk/src/models/PartnerAdminDto.ts',
+    read: union('PartnerWebhookSigning'),
+    backend: { backendFile: 'src/services/partner-webhooks/webhook-secret.ts', unionType: 'WebhookSigning' },
+  },
   {
     name: 'PartnerChargeReason (SDK)',
     file: 'backend-admin-sdk/src/apis/PartnerChargeApi.ts',

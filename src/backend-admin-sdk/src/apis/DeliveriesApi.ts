@@ -14,6 +14,7 @@
 
 
 import * as runtime from '../runtime';
+import { type PartnerWebhookMessageAdminDto, PartnerWebhookMessageAdminDtoFromJSON } from '../models/PartnerWebhookMessageAdminDto';
 import type { ProductReportAdminDto, ProductReportPageAdminDto } from '../models/ProductReportAdminDto';
 import { ProductReportAdminDtoFromJSON } from '../models/ProductReportAdminDto';
 import type {
@@ -236,6 +237,24 @@ export class DeliveriesApi extends runtime.BaseAPI {
         }, initOverrides);
 
         return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(DeliveryEventAdminDtoFromJSON));
+    }
+
+    // Spec 0079 (hand edited): this order's messages to its restaurant's own system, in sequence.
+    async getDeliveryWebhookMessages(requestParameters: { deliveryId: string }, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<PartnerWebhookMessageAdminDto>> {
+        const headerParameters: runtime.HTTPHeaders = {};
+        if (this.configuration && this.configuration.accessToken) {
+            const tokenString = await this.configuration.accessToken("bearer", []);
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        const response = await this.request({
+            path: `/api/admin/v1/deliveries/${encodeURIComponent(requestParameters.deliveryId)}/webhook-messages`,
+            method: 'GET',
+            headers: headerParameters,
+            query: {},
+        }, initOverrides);
+        return ((await response.json()) as any[]).map(PartnerWebhookMessageAdminDtoFromJSON);
     }
 
     async getDeliveryEvents(requestParameters: DeliveriesApiGetDeliveryEventsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<DeliveryEventAdminDto>> {

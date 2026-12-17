@@ -30,6 +30,7 @@ import { MessageButton, NO_LOGIN_REASON } from '@/modules/chat/MessageButton'
 import { PartnerAvailabilityCard } from './components/PartnerAvailabilityCard'
 import { PartnerWaitRecordCard } from './components/PartnerWaitRecordCard'
 import { PartnerApiKeyCard } from './components/PartnerApiKeyCard'
+import { PartnerWebhookCard } from './components/PartnerWebhookCard'
 import { PartnerUnbilledLine } from '@/modules/charges/PartnerUnbilledLine'
 import { PartnerCustomersCard } from './components/PartnerCustomersCard'
 
@@ -251,6 +252,10 @@ export function RestaurantDetails({ partnerId }: { partnerId: string }) {
             never appear under the next one's name (Fable review, minor 3). Prefixed, since the customers
             card beside it already uses the bare id and React keys must differ between siblings. */}
         <PartnerApiKeyCard key={`api-key-${partner.id}`} partner={partner} />
+
+        {/* Messages to the restaurant's own system: signing, the last delivered, given up ones (spec 0079). Its own
+            key, so a secret shown for one restaurant never appears under the next one's name. */}
+        <PartnerWebhookCard key={`webhook-${partner.id}`} partner={partner} />
       </div>
 
       <PartnerFormDialog
