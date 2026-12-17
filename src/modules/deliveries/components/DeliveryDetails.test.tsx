@@ -124,6 +124,15 @@ jest.mock('../../../api/deliveriesApi', () => ({
   useGetDeliveryProductReportsQuery: jest.fn(),
   useCreateDeliveryProductReportMutation: jest.fn(),
   useResolveProductReportMutation: jest.fn(),
+  // Spec 0079: the order's messages to its restaurant's own system.
+  useGetDeliveryWebhookMessagesQuery: (args: any, options: any) => mockUseGetDeliveryWebhookMessagesQuery(args, options),
+}))
+// No messages by default (a restaurant with no system); an implementation given to jest.fn survives clearAllMocks.
+let mockWebhookMessages: unknown[] = []
+const mockUseGetDeliveryWebhookMessagesQuery = jest.fn((_args: any, _options: any): any => ({
+  currentData: mockWebhookMessages,
+  isLoading: false,
+  isError: false,
 }))
 
 jest.mock('../../../api/couriersApi', () => ({
@@ -303,6 +312,42 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
     render(<DeliveryDetails deliveryId="d100" />)
     expect(screen.getByText('There was a problem loading data.')).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'Delivery' })).toBeInTheDocument()
+  })
+
+  // Spec 0079 (AC-12): the page shows the order's messages to its restaurant's system, asked for by this id.
+  it('shows the messages to the restaurant\'s system for this delivery, and nothing when it has none', () => {
+    const { unmount } = render(<DeliveryDetails deliveryId="d100" />)
+    expect(mockUseGetDeliveryWebhookMessagesQuery).toHaveBeenCalledWith(
+      { deliveryId: sampleEurDelivery.id },
+      expect.anything()
+    )
+    expect(screen.queryByRole('heading', { name: "Messages to the restaurant's system" })).toBeNull()
+    unmount()
+
+    mockWebhookMessages = [
+      {
+        id: 'm1',
+        deliveryId: sampleEurDelivery.id,
+        sequence: 1,
+        eventType: 'ACCEPTED',
+        oldStatus: 'ASSIGNING_COURIER',
+        newStatus: 'ACCEPTED',
+        status: 'DELIVERED',
+        tries: 1,
+        lastAnswer: null,
+        occurredAt: new Date('2026-07-30T10:01:00Z'),
+        deliveredAt: new Date('2026-07-30T10:01:02Z'),
+        givenUpAt: null,
+        resentAt: null,
+      },
+    ]
+    try {
+      render(<DeliveryDetails deliveryId="d100" />)
+      expect(screen.getByRole('heading', { name: "Messages to the restaurant's system" })).toBeInTheDocument()
+      expect(screen.getByTestId('delivery-webhook-messages')).toHaveTextContent('#1 Accepted')
+    } finally {
+      mockWebhookMessages = []
+    }
   })
 
   // Row 10 fix (spec 0046, AC-1 & review): currentData is the answer for THIS id only; data keeps the previous

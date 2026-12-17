@@ -130,7 +130,8 @@ describe('Privacy page (spec 0078)', () => {
       expect(document.body).not.toHaveTextContent('privacy.jobs')
     })
 
-    // The four jobs that existed and the seven of spec 0078, by the names the server records them under.
+    // The four jobs that existed, the seven of spec 0078 and the one of spec 0079 (AC-14), by the names the server
+    // records them under.
     const ALL_JOBS = [
       'address-note-retention',
       'saved-customer-retention',
@@ -143,7 +144,19 @@ describe('Privacy page (spec 0078)', () => {
       'old-records-retention',
       'former-people-retention',
       'live-position-retention',
+      'partner-webhook-message-retention',
     ]
+
+    // Spec 0079, AC-14: the Privacy page names the nightly step for messages to restaurants' own systems.
+    it.each([
+      ['en', "Messages to restaurants' own systems, 7 days after delivery, 30 after giving up"],
+      ['el', 'Μηνύματα στα συστήματα των καταστημάτων, 7 ημέρες μετά την παράδοση, 30 μετά την εγκατάλειψη'],
+    ] as const)('%s: names the partner-webhook-message-retention job in words', (language, words) => {
+      given(answer({ jobs: [job('partner-webhook-message-retention', { lastErasedCount: 12 })] }))
+      renderPage(language)
+      expect(cellsOf(words).slice(2)).toEqual(['12', language === 'en' ? 'On time' : 'Στην ώρα της'])
+      expect(document.body).not.toHaveTextContent('partner-webhook-message-retention')
+    })
 
     it.each(['en', 'el'] as const)('%s: every job is named in words, in the list and in the warning, never by its raw name', (language) => {
       given(answer({ jobs: ALL_JOBS.map((name) => job(name, { warning: true })) }))

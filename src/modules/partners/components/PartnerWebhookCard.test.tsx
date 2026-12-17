@@ -1,0 +1,542 @@
+import React from 'react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { configureStore } from '@reduxjs/toolkit'
+import { Provider } from 'react-redux'
+import { I18nextProvider } from 'react-i18next'
+import { PartnerWebhookCard } from './PartnerWebhookCard'
+import { createI18n } from '@/i18n/createI18n'
+import { formatDateTime } from '@/i18n/format'
+import {
+  partnersApi,
+  useCreatePartnerWebhookSecretMutation,
+  useGetPartnerWebhookMessagesQuery,
+  useResendPartnerWebhookMessageMutation,
+} from '../../../api/partnersApi'
+import { authSlice } from '@/modules/auth/slices/authSlice'
+import type {
+  PartnerAdminDto,
+  PartnerWebhookMessageAdminDto,
+  PartnerWebhookMessagesAdminDto,
+} from '../../../backend-admin-sdk'
+
+// Spec 0079: the restaurant page's "Messages to its own system" card. Written from the spec's acceptance
+// criteria (AC-8 the secret shown once, AC-9 signing unavailable, AC-11 the card's contents, AC-13 Send again).
+
+const actualPartnersApi = jest.requireActual('../../../api/partnersApi')
+
+// The three hooks are replaced by mocks; the real ones are put back for the real store tests below.
+jest.mock('../../../api/partnersApi', () => {
+  const actual = jest.requireActual('../../../api/partnersApi')
+  return {
+    ...actual,
+    useCreatePartnerWebhookSecretMutation: jest.fn(),
+    useGetPartnerWebhookMessagesQuery: jest.fn(),
+    useResendPartnerWebhookMessageMutation: jest.fn(),
+  }
+})
+
+const mockPrepareAdminSdk = jest.fn()
+jest.mock('../../../api', () => {
+  const actual = jest.requireActual('../../../api')
+  return {
+    ...actual,
+    prepareAdminSdk: (...args: any[]) => mockPrepareAdminSdk(...args),
+  }
+})
+
+const mockToast = jest.fn()
+jest.mock('../../../admin-web-components', () => {
+  const actual = jest.requireActual('../../../admin-web-components')
+  return {
+    ...actual,
+    useToast: () => ({ toast: mockToast }),
+  }
+})
+
+const mockUseCreateSecret = useCreatePartnerWebhookSecretMutation as jest.Mock
+const mockUseMessages = useGetPartnerWebhookMessagesQuery as jest.Mock
+const mockUseResend = useResendPartnerWebhookMessageMutation as jest.Mock
+
+const mockCreateSecret = jest.fn()
+const mockCreateReset = jest.fn()
+const mockResend = jest.fn()
+
+const en = (date: Date) => formatDateTime(date, 'en')
+
+const SECRET = 'whsec_fresh_signing_secret_0079'
+
+const basePartner: PartnerAdminDto = {
+  id: 'partner-volos-1',
+  name: 'Nosh Volos',
+  phoneNumber: '+302421012345',
+  logo: null,
+  webhookUrl: 'https://nosh.example/hook',
+  webhookSigning: 'UNSIGNED',
+  webhookSecretCreatedAt: null,
+  webhookPreviousSecretUntil: null,
+  usualPrepMinutes: 15,
+  userId: 'user-volos-1',
+  email: 'nosh@volos.gr',
+  apiKeyCreatedAt: null,
+  pickupAddress: null,
+  createdAt: new Date('2026-11-01T10:00:00.000Z'),
+  updatedAt: new Date('2026-11-01T10:00:00.000Z'),
+  availability: undefined,
+}
+
+const givenUpMessage = (overrides: Partial<PartnerWebhookMessageAdminDto> = {}): PartnerWebhookMessageAdminDto => ({
+  id: 'msg-1',
+  deliveryId: 'delivery-cuid-00abc123',
+  sequence: 2,
+  eventType: 'ACCEPTED',
+  oldStatus: 'CONFIRMED',
+  newStatus: 'ACCEPTED',
+  status: 'GIVEN_UP',
+  tries: 5,
+  lastAnswer: 'HTTP 500',
+  occurredAt: new Date('2026-12-16T09:00:00.000Z'),
+  deliveredAt: null,
+  // 09:17:30 UTC is 11:17 in Athens in winter.
+  givenUpAt: new Date('2026-12-16T09:17:30.000Z'),
+  resentAt: null,
+  ...overrides,
+})
+
+const messagesBlock = (overrides: Partial<PartnerWebhookMessagesAdminDto> = {}): PartnerWebhookMessagesAdminDto => ({
+  lastDeliveredAt: new Date('2026-12-17T08:05:00.000Z'),
+  waitingCount: 3,
+  givenUpCount: 1,
+  givenUp: [givenUpMessage()],
+  ...overrides,
+})
+
+function givenMessages(data: PartnerWebhookMessagesAdminDto | undefined, isError = false) {
+  mockUseMessages.mockReturnValue({ currentData: data, data, isLoading: !data && !isError, isError })
+}
+
+function renderCard(partner: PartnerAdminDto = basePartner, language: 'en' | 'el' = 'en') {
+  if (language === 'en') return render(<PartnerWebhookCard partner={partner} />)
+  return render(
+    <I18nextProvider i18n={createI18n('el')}>
+      <PartnerWebhookCard partner={partner} />
+    </I18nextProvider>
+  )
+}
+
+beforeEach(() => {
+  jest.clearAllMocks()
+  mockCreateSecret.mockReturnValue({
+    unwrap: () =>
+      Promise.resolve({ secret: SECRET, createdAt: new Date('2026-12-17T10:00:00.000Z'), previousValidUntil: null }),
+    reset: mockCreateReset,
+  })
+  mockResend.mockReturnValue({ unwrap: () => Promise.resolve(givenUpMessage({ status: 'WAITING', tries: 0 })) })
+  mockUseCreateSecret.mockReturnValue([mockCreateSecret, { isLoading: false }])
+  mockUseResend.mockReturnValue([mockResend, { isLoading: false }])
+  givenMessages(messagesBlock())
+})
+
+describe('PartnerWebhookCard: signing wording (AC-9, AC-11)', () => {
+  it('asks for this restaurant\'s messages by its id', () => {
+    renderCard()
+    expect(mockUseMessages).toHaveBeenCalledWith({ id: 'partner-volos-1' })
+    expect(screen.getByRole('heading', { name: 'Messages to its own system' })).toBeInTheDocument()
+  })
+
+  it('SIGNED: says the messages are signed and when the secret was made (Athens time)', () => {
+    const made = new Date('2026-12-10T12:30:00.000Z')
+    renderCard({ ...basePartner, webhookSigning: 'SIGNED', webhookSecretCreatedAt: made })
+    expect(screen.getByTestId('webhook-signing')).toHaveTextContent(`Messages are signed. Secret made ${en(made)}.`)
+    // 12:30 UTC is 14:30 in Athens in December.
+    expect(screen.getByTestId('webhook-signing')).toHaveTextContent('10/12/2026, 14:30')
+  })
+
+  it('UNSIGNED: says the messages are not signed', () => {
+    renderCard({ ...basePartner, webhookSigning: 'UNSIGNED' })
+    expect(screen.getByTestId('webhook-signing')).toHaveTextContent(
+      'Messages are not signed: this address was saved before secrets existed. Make a secret to sign them.'
+    )
+  })
+
+  it('UNAVAILABLE: says signing is unavailable, and New secret is disabled (AC-9)', () => {
+    renderCard({ ...basePartner, webhookSigning: 'UNAVAILABLE', webhookSecretCreatedAt: new Date('2026-12-10T12:30:00Z') })
+    expect(screen.getByTestId('webhook-signing')).toHaveTextContent(
+      "Messages can't be signed: the server's WEBHOOK_SECRET_KEY is missing or wrong."
+    )
+    expect(screen.getByTestId('webhook-signing')).not.toHaveTextContent('signed. Secret made')
+    expect(screen.getByRole('button', { name: 'New secret' })).toBeDisabled()
+  })
+
+  it('UNAVAILABLE in Greek', () => {
+    renderCard({ ...basePartner, webhookSigning: 'UNAVAILABLE' }, 'el')
+    expect(screen.getByTestId('webhook-signing')).toHaveTextContent(
+      'Τα μηνύματα δεν μπορούν να υπογραφούν: το κλειδί WEBHOOK_SECRET_KEY του διακομιστή λείπει ή είναι λάθος.'
+    )
+  })
+
+  it('no address: says to add one in Edit details, and New secret is disabled', () => {
+    renderCard({ ...basePartner, webhookUrl: null, webhookSigning: null })
+    expect(screen.getByTestId('webhook-signing')).toHaveTextContent(
+      "No webhook address. Add one in Edit details to send status updates to the restaurant's own system."
+    )
+    expect(screen.getByRole('button', { name: 'New secret' })).toBeDisabled()
+  })
+
+  it('says until when the previous secret still signs, and nothing about it when there is none', () => {
+    const until = new Date('2026-12-18T10:00:00.000Z')
+    const { unmount } = renderCard({
+      ...basePartner,
+      webhookSigning: 'SIGNED',
+      webhookSecretCreatedAt: new Date('2026-12-17T10:00:00.000Z'),
+      webhookPreviousSecretUntil: until,
+    })
+    expect(screen.getByText(`The previous secret still signs until ${en(until)}.`)).toBeInTheDocument()
+    unmount()
+
+    renderCard({ ...basePartner, webhookSigning: 'SIGNED', webhookSecretCreatedAt: new Date('2026-12-17T10:00:00Z') })
+    expect(screen.queryByText(/previous secret still signs/)).toBeNull()
+  })
+})
+
+describe('PartnerWebhookCard: figures and given up messages (AC-11)', () => {
+  it('shows the last delivered time and how many wait', () => {
+    renderCard()
+    const figures = screen.getByTestId('webhook-figures')
+    expect(figures).toHaveTextContent(`Last delivered ${en(new Date('2026-12-17T08:05:00.000Z'))}.`)
+    expect(figures).toHaveTextContent('3 waiting.')
+  })
+
+  it('says none were delivered when there is no last delivered time, and 0 waiting', () => {
+    givenMessages(messagesBlock({ lastDeliveredAt: null, waitingCount: 0 }))
+    renderCard()
+    const figures = screen.getByTestId('webhook-figures')
+    expect(figures).toHaveTextContent('None delivered in the last 7 days.')
+    expect(figures).toHaveTextContent('0 waiting.')
+  })
+
+  it('lists each given up message with its order link, event, sequence, time given up, last answer and Send again', () => {
+    const second = givenUpMessage({
+      id: 'msg-2',
+      deliveryId: 'delivery-cuid-00zzz999',
+      sequence: 4,
+      eventType: 'PICKED_UP',
+      lastAnswer: 'no answer in 5 s',
+      givenUpAt: new Date('2026-12-15T21:30:00.000Z'),
+    })
+    givenMessages(messagesBlock({ givenUpCount: 2, givenUp: [givenUpMessage(), second] }))
+    renderCard()
+
+    expect(screen.getByText('2 given up in the last 7 days.')).toBeInTheDocument()
+    const items = within(screen.getByTestId('webhook-given-up')).getAllByRole('listitem')
+    expect(items).toHaveLength(2)
+
+    const first = items[0] as HTMLElement
+    const link = within(first).getByRole('link', { name: 'abc123' })
+    expect(link).toHaveAttribute('href', '/deliveries/delivery-cuid-00abc123')
+    expect(first).toHaveTextContent('#2 Accepted')
+    expect(first).toHaveTextContent(`Given up ${en(new Date('2026-12-16T09:17:30.000Z'))}.`)
+    expect(first).toHaveTextContent('Last answer: HTTP 500.')
+    expect(within(first).getByRole('button', { name: 'Send again' })).toBeEnabled()
+
+    const other = items[1] as HTMLElement
+    expect(within(other).getByRole('link', { name: 'zzz999' })).toHaveAttribute(
+      'href',
+      '/deliveries/delivery-cuid-00zzz999'
+    )
+    expect(other).toHaveTextContent('#4 Picked up')
+    expect(other).toHaveTextContent('Last answer: no answer in 5 s.')
+    expect(within(other).getByRole('button', { name: 'Send again' })).toBeInTheDocument()
+  })
+
+  it('says none were given up when the count is 0, with no list and no Send again', () => {
+    givenMessages(messagesBlock({ givenUpCount: 0, givenUp: [] }))
+    renderCard()
+    expect(screen.getByText('None given up in the last 7 days.')).toBeInTheDocument()
+    expect(screen.queryByTestId('webhook-given-up')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Send again' })).toBeNull()
+  })
+
+  it('with more than 100 given up, says the count and that the newest 100 are shown', () => {
+    const hundred = Array.from({ length: 100 }, (_, i) =>
+      givenUpMessage({ id: `msg-${i}`, deliveryId: `delivery-${String(i).padStart(6, '0')}`, sequence: 1 })
+    )
+    givenMessages(messagesBlock({ givenUpCount: 137, givenUp: hundred }))
+    renderCard()
+    expect(screen.getByText('137 given up in the last 7 days. The newest 100 are shown.')).toBeInTheDocument()
+    expect(within(screen.getByTestId('webhook-given-up')).getAllByRole('listitem')).toHaveLength(100)
+  })
+
+  it('with exactly 100 given up, does not say only the newest are shown', () => {
+    const hundred = Array.from({ length: 100 }, (_, i) => givenUpMessage({ id: `msg-${i}` }))
+    givenMessages(messagesBlock({ givenUpCount: 100, givenUp: hundred }))
+    renderCard()
+    expect(screen.getByText('100 given up in the last 7 days.')).toBeInTheDocument()
+    expect(screen.queryByText(/newest 100/)).toBeNull()
+  })
+
+  it('says the messages could not load on an error, and Loading while they load', () => {
+    givenMessages(undefined, true)
+    const { unmount } = renderCard()
+    expect(screen.getByText('Could not load the messages.')).toBeInTheDocument()
+    unmount()
+
+    givenMessages(undefined)
+    renderCard()
+    expect(screen.getByText('Loading…')).toBeInTheDocument()
+  })
+
+  it('says it all in Greek', () => {
+    givenMessages(messagesBlock({ givenUpCount: 2, givenUp: [givenUpMessage()] }))
+    renderCard({ ...basePartner, webhookSigning: 'UNSIGNED' }, 'el')
+    expect(screen.getByRole('heading', { name: 'Μηνύματα στο δικό του σύστημα' })).toBeInTheDocument()
+    expect(screen.getByTestId('webhook-figures')).toHaveTextContent('3 σε αναμονή.')
+    expect(screen.getByText('2 εγκαταλείφθηκαν τις τελευταίες 7 ημέρες.')).toBeInTheDocument()
+    const item = within(screen.getByTestId('webhook-given-up')).getAllByRole('listitem')[0] as HTMLElement
+    expect(item).toHaveTextContent('#2 Έγινε αποδοχή')
+    expect(item).toHaveTextContent('Τελευταία απάντηση: HTTP 500.')
+    expect(within(item).getByRole('button', { name: 'Αποστολή ξανά' })).toBeInTheDocument()
+  })
+})
+
+describe('PartnerWebhookCard: Send again (AC-13)', () => {
+  it('calls the resend route for that message of this restaurant, then says it will be sent again', async () => {
+    const second = givenUpMessage({ id: 'msg-2', sequence: 4 })
+    givenMessages(messagesBlock({ givenUpCount: 2, givenUp: [givenUpMessage(), second] }))
+    renderCard()
+
+    const items = within(screen.getByTestId('webhook-given-up')).getAllByRole('listitem')
+    fireEvent.click(within(items[1] as HTMLElement).getByRole('button', { name: 'Send again' }))
+
+    expect(mockResend).toHaveBeenCalledTimes(1)
+    expect(mockResend).toHaveBeenCalledWith({ id: 'partner-volos-1', messageId: 'msg-2' })
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith({ title: 'Message #4 will be sent again.' }))
+  })
+
+  it.each([
+    [404, 'WEBHOOK_MESSAGE_NOT_FOUND', 'This message does not exist.'],
+    [409, 'WEBHOOK_MESSAGE_NOT_GIVEN_UP', 'Only a message that was given up can be sent again.'],
+  ])('a %i answer shows its error, never the success', async (statusCode, code, sentence) => {
+    mockResend.mockReturnValue({ unwrap: () => Promise.reject({ statusCode, code, message: 'raw server text' }) })
+    renderCard()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Send again' }))
+
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith({ title: sentence, variant: 'destructive' }))
+    expect(mockToast).toHaveBeenCalledTimes(1)
+    expect(mockToast).not.toHaveBeenCalledWith(expect.objectContaining({ title: expect.stringContaining('will be sent again') }))
+  })
+
+  it('an answer with no code of ours shows the card\'s own failure sentence', async () => {
+    mockResend.mockReturnValue({ unwrap: () => Promise.reject({ status: 'FETCH_ERROR' }) })
+    renderCard()
+    fireEvent.click(screen.getByRole('button', { name: 'Send again' }))
+    await waitFor(() =>
+      expect(mockToast).toHaveBeenCalledWith({ title: 'Could not send the message again.', variant: 'destructive' })
+    )
+  })
+
+  it('disables Send again while a resend runs', () => {
+    mockUseResend.mockReturnValue([mockResend, { isLoading: true }])
+    renderCard()
+    expect(screen.getByRole('button', { name: 'Send again' })).toBeDisabled()
+  })
+})
+
+describe('PartnerWebhookCard: New secret, shown once (AC-8, AC-9)', () => {
+  it('UNSIGNED: makes a secret at once, shows it once with Copy and Done, resets the request, and only Done closes', async () => {
+    renderCard({ ...basePartner, webhookSigning: 'UNSIGNED' })
+
+    fireEvent.click(screen.getByRole('button', { name: 'New secret' }))
+    expect(mockCreateSecret).toHaveBeenCalledTimes(1)
+    expect(mockCreateSecret).toHaveBeenCalledWith({ id: 'partner-volos-1' })
+
+    expect(await screen.findByRole('heading', { name: 'New signing secret' })).toBeInTheDocument()
+    expect(mockCreateReset).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('For Nosh Volos.')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'New signing secret' })).toHaveValue(SECRET)
+    expect(screen.getByRole('button', { name: 'Copy' })).toBeInTheDocument()
+    expect(screen.getByText(/This secret will not be shown again/)).toBeInTheDocument()
+
+    // No X, and neither Escape nor a click outside closes it.
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull()
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape', code: 'Escape' })
+    expect(screen.getByRole('heading', { name: 'New signing secret' })).toBeInTheDocument()
+    fireEvent.pointerDown(document.body)
+    expect(screen.getByRole('heading', { name: 'New signing secret' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.queryByDisplayValue(SECRET)).toBeNull()
+  })
+
+  it('Copy writes the secret to the clipboard', async () => {
+    const writeText = jest.fn().mockResolvedValue(undefined)
+    const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true, writable: true })
+    try {
+      renderCard()
+      fireEvent.click(screen.getByRole('button', { name: 'New secret' }))
+      await screen.findByRole('heading', { name: 'New signing secret' })
+      fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
+      await screen.findByRole('button', { name: 'Copied' })
+      expect(writeText).toHaveBeenCalledWith(SECRET)
+    } finally {
+      if (original) Object.defineProperty(navigator, 'clipboard', original)
+      else delete (navigator as any).clipboard
+    }
+  })
+
+  it('SIGNED: asks for confirmation first, makes nothing on Cancel, and makes one on confirm', async () => {
+    renderCard({ ...basePartner, webhookSigning: 'SIGNED', webhookSecretCreatedAt: new Date('2026-12-01T10:00:00Z') })
+
+    fireEvent.click(screen.getByRole('button', { name: 'New secret' }))
+    expect(mockCreateSecret).not.toHaveBeenCalled()
+    expect(screen.getByRole('heading', { name: 'Replace the signing secret?' })).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'The current secret of Nosh Volos keeps signing for 24 hours, so their system can switch. Give the new one to whoever runs it.'
+      )
+    ).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(mockCreateSecret).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'New secret' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Make a new secret' }))
+    expect(mockCreateSecret).toHaveBeenCalledTimes(1)
+    expect(await screen.findByRole('heading', { name: 'New signing secret' })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'New signing secret' })).toHaveValue(SECRET)
+    expect(mockCreateReset).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull()
+  })
+
+  it('UNSIGNED: a 503 WEBHOOK_SIGNING_UNAVAILABLE answer shows its translated message, and still resets the request (AC-9)', async () => {
+    mockCreateSecret.mockReturnValue({
+      unwrap: () =>
+        Promise.reject({ statusCode: 503, code: 'WEBHOOK_SIGNING_UNAVAILABLE', message: 'Service Unavailable' }),
+      reset: mockCreateReset,
+    })
+    renderCard({ ...basePartner, webhookSigning: 'UNSIGNED' })
+
+    fireEvent.click(screen.getByRole('button', { name: 'New secret' }))
+
+    await waitFor(() =>
+      expect(mockToast).toHaveBeenCalledWith({
+        title: "Messages can't be signed: the server's WEBHOOK_SECRET_KEY is missing or wrong.",
+        variant: 'destructive',
+      })
+    )
+    expect(mockCreateReset).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('heading', { name: 'New signing secret' })).toBeNull()
+  })
+
+  it('SIGNED: a 503 after confirming shows the translated message inside the dialog', async () => {
+    mockCreateSecret.mockReturnValue({
+      unwrap: () =>
+        Promise.reject({ statusCode: 503, code: 'WEBHOOK_SIGNING_UNAVAILABLE', message: 'Service Unavailable' }),
+      reset: mockCreateReset,
+    })
+    renderCard({ ...basePartner, webhookSigning: 'SIGNED', webhookSecretCreatedAt: new Date('2026-12-01T10:00:00Z') })
+
+    fireEvent.click(screen.getByRole('button', { name: 'New secret' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Make a new secret' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "Messages can't be signed: the server's WEBHOOK_SECRET_KEY is missing or wrong."
+    )
+    expect(screen.queryByText('Service Unavailable')).toBeNull()
+    expect(mockCreateReset).toHaveBeenCalledTimes(1)
+  })
+
+  it('the 503 message in Greek', async () => {
+    mockCreateSecret.mockReturnValue({
+      unwrap: () =>
+        Promise.reject({ statusCode: 503, code: 'WEBHOOK_SIGNING_UNAVAILABLE', message: 'Service Unavailable' }),
+      reset: mockCreateReset,
+    })
+    renderCard({ ...basePartner, webhookSigning: 'UNSIGNED' }, 'el')
+    fireEvent.click(screen.getByRole('button', { name: 'Νέο μυστικό' }))
+    await waitFor(() =>
+      expect(mockToast).toHaveBeenCalledWith({
+        title: 'Τα μηνύματα δεν μπορούν να υπογραφούν: το κλειδί WEBHOOK_SECRET_KEY του διακομιστή λείπει ή είναι λάθος.',
+        variant: 'destructive',
+      })
+    )
+  })
+})
+
+// The real store: what reaches Redux, and what refreshes after Send again.
+function setupTestStore() {
+  return configureStore({
+    reducer: {
+      [partnersApi.reducerPath]: partnersApi.reducer,
+      [authSlice.name]: authSlice.reducer,
+    },
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware({ serializableCheck: false, immutableCheck: false }).concat(partnersApi.middleware),
+    preloadedState: { auth: { accessToken: 'admin-token' } },
+  })
+}
+
+describe('PartnerWebhookCard with a real Redux store (AC-8, AC-13)', () => {
+  beforeEach(() => {
+    mockUseCreateSecret.mockImplementation(actualPartnersApi.useCreatePartnerWebhookSecretMutation)
+    mockUseMessages.mockImplementation(actualPartnersApi.useGetPartnerWebhookMessagesQuery)
+    mockUseResend.mockImplementation(actualPartnersApi.useResendPartnerWebhookMessageMutation)
+  })
+
+  it('the new secret never stays in the Redux store', async () => {
+    const store = setupTestStore()
+    const sdkCreate = jest.fn().mockResolvedValue({
+      secret: 'whsec_real_store_secret_must_not_stay',
+      createdAt: new Date('2026-12-17T10:00:00.000Z'),
+      previousValidUntil: null,
+    })
+    mockPrepareAdminSdk.mockReturnValue({
+      partners: () => ({
+        createPartnerWebhookSecret: sdkCreate,
+        getPartnerWebhookMessages: jest.fn().mockResolvedValue(messagesBlock()),
+      }),
+    })
+
+    render(
+      <Provider store={store}>
+        <PartnerWebhookCard partner={{ ...basePartner, webhookSigning: 'UNSIGNED' }} />
+      </Provider>
+    )
+    await screen.findByTestId('webhook-figures')
+
+    fireEvent.click(screen.getByRole('button', { name: 'New secret' }))
+    expect(await screen.findByRole('textbox', { name: 'New signing secret' })).toHaveValue(
+      'whsec_real_store_secret_must_not_stay'
+    )
+    expect(sdkCreate).toHaveBeenCalledWith({ id: 'partner-volos-1' })
+
+    expect(JSON.stringify((store.getState() as any).api)).not.toContain('whsec_real_store_secret_must_not_stay')
+  })
+
+  it('Send again calls the resend route and reads the restaurant\'s messages again', async () => {
+    const store = setupTestStore()
+    const sdkMessages = jest
+      .fn()
+      .mockResolvedValueOnce(messagesBlock())
+      .mockResolvedValue(messagesBlock({ givenUpCount: 0, givenUp: [], waitingCount: 4 }))
+    const sdkResend = jest.fn().mockResolvedValue(givenUpMessage({ status: 'WAITING', tries: 0 }))
+    mockPrepareAdminSdk.mockReturnValue({
+      partners: () => ({ getPartnerWebhookMessages: sdkMessages, resendPartnerWebhookMessage: sdkResend }),
+    })
+
+    render(
+      <Provider store={store}>
+        <PartnerWebhookCard partner={basePartner} />
+      </Provider>
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Send again' }))
+
+    await waitFor(() => expect(sdkResend).toHaveBeenCalledWith({ id: 'partner-volos-1', messageId: 'msg-1' }))
+    await waitFor(() => expect(sdkMessages).toHaveBeenCalledTimes(2))
+    expect(await screen.findByText('None given up in the last 7 days.')).toBeInTheDocument()
+    expect(screen.getByTestId('webhook-figures')).toHaveTextContent('4 waiting.')
+  })
+})

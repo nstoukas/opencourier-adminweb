@@ -732,8 +732,13 @@ describe('Negative tests: hand mirror parity checks fail when either side change
   describe('(b2) Backend side: a value added to a union in a backend source file fails comparison', () => {
     const fileMirrors = MIRRORS.filter((m) => 'backendFile' in m.backend)
 
-    it('covers the two SDK unions the backend keeps as types', () => {
-      expect(fileMirrors.map((m) => m.name).sort()).toEqual(['ChatPartyKind (SDK)', 'SosIncidentState (SDK)'])
+    // Spec 0079 added the third: the restaurant's signing state, kept as the backend's WebhookSigning type.
+    it('covers the three SDK unions the backend keeps as types', () => {
+      expect(fileMirrors.map((m) => m.name).sort()).toEqual([
+        'ChatPartyKind (SDK)',
+        'PartnerWebhookSigning (SDK)',
+        'SosIncidentState (SDK)',
+      ])
     })
 
     describe.each(fileMirrors.map((m) => [m.name, m] as const))('%s', (_name, mirror) => {

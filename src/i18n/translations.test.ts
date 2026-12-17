@@ -831,3 +831,67 @@ describe('Row 269: EMERGENCY_PHONE_NOT_INTERNATIONAL is copied word for word', (
     expect(thrown).toBe(en.server.error.EMERGENCY_PHONE_NOT_INTERNATIONAL)
   })
 })
+
+// Spec 0079: the six refusals of the webhook routes are shown from adminweb's own copy, so each must be the backend's
+// word for word in both languages. Like row 269's block, this one names only these codes, so it stays meaningful while
+// another row's generic Row 163 difference is red. The card and dialog words must exist in both languages too.
+describe('Spec 0079: the webhook refusals are copied word for word, and the new words exist in both languages', () => {
+  const CODES = [
+    'WEBHOOK_ADDRESS_INVALID',
+    'WEBHOOK_ADDRESS_NOT_HTTPS',
+    'WEBHOOK_ADDRESS_MISSING',
+    'WEBHOOK_SIGNING_UNAVAILABLE',
+    'WEBHOOK_MESSAGE_NOT_FOUND',
+    'WEBHOOK_MESSAGE_NOT_GIVEN_UP',
+  ] as const
+  const enErrors = en.server.error as Record<string, unknown>
+  const elErrors = el.server.error as Record<string, unknown>
+
+  it.each(CODES)('%s has a sentence in English and in Greek', (code) => {
+    expect(typeof enErrors[code]).toBe('string')
+    expect(typeof elErrors[code]).toBe('string')
+    expect((enErrors[code] as string).trim()).not.toBe('')
+    expect((elErrors[code] as string).trim()).not.toBe('')
+    expect(elErrors[code]).not.toBe(enErrors[code])
+  })
+
+  it('every new partners.webhook, deliveries.webhook and privacy job key exists, non empty, in both languages', () => {
+    const enLeaves = leaves(en)
+    const elLeaves = leaves(el)
+    const newKeys = Array.from(enLeaves.keys()).filter(
+      (key) =>
+        key.startsWith('partners.webhook.') ||
+        key.startsWith('deliveries.webhook.') ||
+        key === 'privacy.jobs.name.partner-webhook-message-retention'
+    )
+    // The card's and dialog's words, the order card's, and the Privacy job's name.
+    expect(newKeys.length).toBeGreaterThanOrEqual(40)
+    for (const key of newKeys) {
+      expect([key, typeof elLeaves.get(key)]).toEqual([key, 'string'])
+      expect([key, (elLeaves.get(key) as string).trim() === '']).toEqual([key, false])
+    }
+    expect(elLeaves.has('privacy.jobs.name.partner-webhook-message-retention')).toBe(true)
+    for (const status of ['WAITING', 'DELIVERED', 'GIVEN_UP']) {
+      expect(elLeaves.has(`deliveries.webhook.status.${status}`)).toBe(true)
+    }
+  })
+
+  const backendPaths = getBackendPaths()
+  if (backendPaths.shouldSkip) {
+    warnBackendAbsentOnce(backendPaths.backendDir, 'spec 0079 webhook refusal sentences check')
+  }
+  const itBackend = backendPaths.shouldSkip ? it.skip : it
+
+  itBackend("each English and Greek sentence is the backend's own, word for word", () => {
+    const backendEn = loadBackendSharedFile<{ en: { server: { error: Record<string, unknown> } } }>(
+      backendPaths.backendEnPath,
+    )
+    const backendEl = loadBackendSharedFile<{ el: { server: { error: Record<string, unknown> } } }>(
+      backendPaths.backendElPath,
+    )
+    for (const code of CODES) {
+      expect([code, enErrors[code]]).toEqual([code, backendEn.en.server.error[code]])
+      expect([code, elErrors[code]]).toEqual([code, backendEl.el.server.error[code]])
+    }
+  })
+})

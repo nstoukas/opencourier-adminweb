@@ -1,0 +1,170 @@
+import React from 'react'
+import { render, screen, within } from '@testing-library/react'
+import { I18nextProvider } from 'react-i18next'
+import { createI18n } from '@/i18n/createI18n'
+import { formatDateTime } from '@/i18n/format'
+import { DeliveryWebhookMessagesCard } from './DeliveryWebhookMessagesCard'
+import type { PartnerWebhookMessageAdminDto } from '@/backend-admin-sdk'
+
+// Spec 0079, AC-12: an order's page lists that order's messages to its restaurant's own system, in sequence:
+// event, status (Waiting, Delivered, Given up), tries, last answer, delivered or given up time; nothing for an
+// order whose restaurant has no system.
+
+const mockUseQuery = jest.fn()
+jest.mock('../../../api/deliveriesApi', () => ({
+  useGetDeliveryWebhookMessagesQuery: (args: unknown, options: unknown) => mockUseQuery(args, options),
+}))
+
+let mockPageVisible = true
+jest.mock('../../../hooks/usePageVisible', () => ({ usePageVisible: () => mockPageVisible }))
+
+const en = (date: Date) => formatDateTime(date, 'en')
+
+const message = (overrides: Partial<PartnerWebhookMessageAdminDto>): PartnerWebhookMessageAdminDto => ({
+  id: 'm',
+  deliveryId: 'delivery-1',
+  sequence: 1,
+  eventType: 'ACCEPTED',
+  oldStatus: 'ASSIGNING_COURIER',
+  newStatus: 'ACCEPTED',
+  status: 'DELIVERED',
+  tries: 1,
+  lastAnswer: null,
+  occurredAt: new Date('2026-12-17T10:00:00.000Z'),
+  deliveredAt: null,
+  givenUpAt: null,
+  resentAt: null,
+  ...overrides,
+})
+
+// One order's three messages, as the server answers them: by sequence.
+const delivered = message({
+  id: 'm1',
+  sequence: 1,
+  eventType: 'ACCEPTED',
+  status: 'DELIVERED',
+  tries: 2,
+  lastAnswer: 'HTTP 500',
+  deliveredAt: new Date('2026-12-17T10:00:31.000Z'),
+})
+const givenUp = message({
+  id: 'm2',
+  sequence: 2,
+  eventType: 'PICKED_UP',
+  status: 'GIVEN_UP',
+  tries: 5,
+  lastAnswer: 'no answer in 5 s',
+  givenUpAt: new Date('2026-12-17T10:20:00.000Z'),
+})
+const waiting = message({
+  id: 'm3',
+  sequence: 3,
+  eventType: 'DROPPED_OFF',
+  status: 'WAITING',
+  tries: 0,
+  lastAnswer: null,
+})
+
+function given(data: PartnerWebhookMessageAdminDto[] | undefined, isError = false) {
+  mockUseQuery.mockReturnValue({ currentData: data, data, isLoading: !data && !isError, isError })
+}
+
+function renderCard(language: 'en' | 'el' = 'en') {
+  return render(
+    <I18nextProvider i18n={createI18n(language)}>
+      <DeliveryWebhookMessagesCard deliveryId="delivery-1" />
+    </I18nextProvider>
+  )
+}
+
+const rows = () => within(screen.getByTestId('delivery-webhook-messages')).getAllByRole('listitem') as HTMLElement[]
+
+beforeEach(() => {
+  jest.clearAllMocks()
+  mockPageVisible = true
+  given([delivered, givenUp, waiting])
+})
+
+describe('DeliveryWebhookMessagesCard (spec 0079, AC-12)', () => {
+  it('asks for this order\'s messages and polls every 30 s while the page is visible, not while hidden', () => {
+    const { unmount } = renderCard()
+    expect(mockUseQuery).toHaveBeenCalledWith({ deliveryId: 'delivery-1' }, { pollingInterval: 30_000 })
+    unmount()
+
+    mockPageVisible = false
+    renderCard()
+    expect(mockUseQuery).toHaveBeenLastCalledWith({ deliveryId: 'delivery-1' }, { pollingInterval: 0 })
+  })
+
+  it('lists the messages in sequence, each with its event and status', () => {
+    renderCard()
+    expect(screen.getByRole('heading', { name: "Messages to the restaurant's system" })).toBeInTheDocument()
+    const items = rows()
+    expect(items).toHaveLength(3)
+    expect(items.map((item) => item.textContent?.match(/#\d+/)?.[0])).toEqual(['#1', '#2', '#3'])
+    expect(items[0]).toHaveTextContent('#1 Accepted · Delivered')
+    expect(items[1]).toHaveTextContent('#2 Picked up · Given up')
+    expect(items[2]).toHaveTextContent('#3 Dropped off · Waiting')
+  })
+
+  it('shows the delivered time on a delivered message and the given up time on a given up one', () => {
+    renderCard()
+    const [first, second, third] = rows()
+    expect(first).toHaveTextContent(`Delivered ${en(new Date('2026-12-17T10:00:31.000Z'))}`)
+    expect(second).toHaveTextContent(`Given up ${en(new Date('2026-12-17T10:20:00.000Z'))}`)
+    // A waiting message has neither time.
+    expect(third?.querySelector('p')?.textContent).toBe('#3 Dropped off · Waiting')
+  })
+
+  it('shows the tries and the last answer of each', () => {
+    renderCard()
+    const [first, second, third] = rows()
+    expect(first).toHaveTextContent('2 tries · last answer HTTP 500')
+    expect(second).toHaveTextContent('5 tries · last answer no answer in 5 s')
+    expect(third).toHaveTextContent('0 tries')
+    expect(third).not.toHaveTextContent('last answer')
+  })
+
+  it('says one try in the singular', () => {
+    given([message({ id: 'one', tries: 1, deliveredAt: new Date('2026-12-17T10:00:01Z') })])
+    renderCard()
+    expect(rows()[0]).toHaveTextContent('1 try')
+    expect(rows()[0]).not.toHaveTextContent('1 tries')
+  })
+
+  it('says when a given up message was sent again', () => {
+    const resentAt = new Date('2026-12-17T11:00:00.000Z')
+    given([message({ id: 'r', status: 'WAITING', tries: 0, resentAt })])
+    renderCard()
+    expect(rows()[0]).toHaveTextContent(`sent again ${en(resentAt)}`)
+  })
+
+  it('shows nothing for an order whose restaurant has no system (no messages)', () => {
+    given([])
+    const { container } = renderCard()
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('shows nothing while loading', () => {
+    given(undefined)
+    const { container } = renderCard()
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('says the messages could not load on an error', () => {
+    given(undefined, true)
+    renderCard()
+    expect(screen.getByText('Could not load the messages.')).toBeInTheDocument()
+  })
+
+  it('says it all in Greek', () => {
+    renderCard('el')
+    expect(screen.getByRole('heading', { name: 'Μηνύματα στο σύστημα του καταστήματος' })).toBeInTheDocument()
+    const [first, second, third] = rows()
+    expect(first).toHaveTextContent('#1 Έγινε αποδοχή · Παραδόθηκε')
+    expect(first).toHaveTextContent('2 προσπάθειες · τελευταία απάντηση HTTP 500')
+    expect(second).toHaveTextContent('Εγκαταλείφθηκε')
+    expect(third).toHaveTextContent('Σε αναμονή')
+    expect(third).toHaveTextContent('0 προσπάθειες')
+  })
+})

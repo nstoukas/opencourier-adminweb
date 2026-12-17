@@ -60,6 +60,16 @@ jest.mock('../../api/partnersApi', () => ({
   useUpdatePartnerMutation: () => [jest.fn(), { isLoading: false }],
   useCreatePartnerApiKeyMutation: () => [jest.fn(), { isLoading: false, reset: jest.fn() }],
   useRemovePartnerApiKeyMutation: () => [jest.fn(), { isLoading: false }],
+  // Spec 0079: the "Messages to its own system" card's three hooks.
+  useGetPartnerWebhookMessagesQuery: (arg: unknown) => mockUseGetPartnerWebhookMessagesQuery(arg),
+  useCreatePartnerWebhookSecretMutation: () => [jest.fn(), { isLoading: false }],
+  useResendPartnerWebhookMessageMutation: () => [jest.fn(), { isLoading: false }],
+}))
+// An implementation given to jest.fn survives jest.clearAllMocks, so every test of the page sees these figures.
+const mockUseGetPartnerWebhookMessagesQuery = jest.fn((_arg: unknown) => ({
+  currentData: { lastDeliveredAt: new Date('2026-12-16T10:00:00Z'), waitingCount: 2, givenUpCount: 0, givenUp: [] },
+  isLoading: false,
+  isError: false,
 }))
 
 const mockUseGetDeliveriesQuery = jest.fn()
@@ -661,6 +671,19 @@ describe('Restaurant page (spec 0024, AC-2 to AC-6)', () => {
         call.some((arg) => typeof arg === 'string' && arg.includes('Encountered two children with the same key'))
       )
       expect(duplicateKeyWarnings).toHaveLength(0)
+    })
+  })
+
+  // Spec 0079 (AC-11): the restaurant page carries the "Messages to its own system" card, asking for this
+  // restaurant's messages by its id.
+  describe('spec 0079: messages to its own system', () => {
+    it('renders the card under its heading and asks for this restaurant\'s messages', () => {
+      render(<PartnerDetailsPage />)
+
+      expect(screen.getByRole('heading', { level: 3, name: 'Messages to its own system' })).toBeInTheDocument()
+      expect(mockUseGetPartnerWebhookMessagesQuery).toHaveBeenCalledWith({ id: 'partner-abc-123' })
+      expect(screen.getByTestId('webhook-figures')).toHaveTextContent('Last delivered')
+      expect(screen.getByTestId('webhook-figures')).toHaveTextContent('2 waiting.')
     })
   })
 

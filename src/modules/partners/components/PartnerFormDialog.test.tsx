@@ -196,6 +196,7 @@ describe('PartnerFormDialog component', () => {
   it('submits update payload with modified phone number when updating restaurant', async () => {
     mockUpdatePartnerMutation.mockReturnValue({
       unwrap: () => Promise.resolve(samplePartnerDto),
+      reset: jest.fn(),
     })
 
     render(
@@ -227,6 +228,7 @@ describe('PartnerFormDialog component', () => {
   it('allows updating partner with pickupAddress: null without triggering address validation errors', async () => {
     mockUpdatePartnerMutation.mockReturnValue({
       unwrap: () => Promise.resolve(samplePartnerDto),
+      reset: jest.fn(),
     })
 
     const partnerNoAddress: PartnerAdminDto = {
@@ -262,6 +264,7 @@ describe('PartnerFormDialog component', () => {
   it('submits update payload with countryCode GR when adding pickup address to a partner with null pickupAddress', async () => {
     mockUpdatePartnerMutation.mockReturnValue({
       unwrap: () => Promise.resolve(samplePartnerDto),
+      reset: jest.fn(),
     })
 
     const partnerNoAddress: PartnerAdminDto = {
@@ -400,7 +403,7 @@ describe('PartnerFormDialog component', () => {
     })
 
     it('edit does not send usualPrepMinutes when it was not changed', async () => {
-      mockUpdatePartnerMutation.mockReturnValue({ unwrap: () => Promise.resolve(samplePartnerDto) })
+      mockUpdatePartnerMutation.mockReturnValue({ unwrap: () => Promise.resolve(samplePartnerDto), reset: jest.fn() })
       renderEdit()
       fireEvent.change(screen.getByLabelText(/restaurant name/i), { target: { value: 'Renamed' } })
       fireEvent.click(screen.getByRole('button', { name: /save changes/i }))
@@ -410,7 +413,7 @@ describe('PartnerFormDialog component', () => {
     })
 
     it('edit sends only the changed usual prep time, as a number', async () => {
-      mockUpdatePartnerMutation.mockReturnValue({ unwrap: () => Promise.resolve(samplePartnerDto) })
+      mockUpdatePartnerMutation.mockReturnValue({ unwrap: () => Promise.resolve(samplePartnerDto), reset: jest.fn() })
       renderEdit()
       fireEvent.change(screen.getByLabelText('Usual prep time (minutes)'), { target: { value: '40' } })
       fireEvent.click(screen.getByRole('button', { name: /save changes/i }))
@@ -752,7 +755,7 @@ describe('PartnerFormDialog (spec 0024, AC-7 to AC-9)', () => {
     })
 
     it('sends only the changed field (the webhook URL) and toasts the update', async () => {
-      mockUpdatePartnerMutation.mockReturnValue({ unwrap: () => Promise.resolve(samplePartnerDto) })
+      mockUpdatePartnerMutation.mockReturnValue({ unwrap: () => Promise.resolve(samplePartnerDto), reset: jest.fn() })
       const onOpenChange = jest.fn()
       render(<PartnerFormDialog open={true} onOpenChange={onOpenChange} mode="update" partner={samplePartnerDto} />)
 
@@ -818,7 +821,7 @@ describe('PartnerFormDialog: the full pickup address and the number twice hint (
     mockUseCreatePartnerMutation.mockReturnValue([mockCreatePartnerMutation, { isLoading: false }])
     mockUseUpdatePartnerMutation.mockReturnValue([mockUpdatePartnerMutation, { isLoading: false }])
     mockCreatePartnerMutation.mockReturnValue({ unwrap: () => Promise.resolve(samplePartnerDto) })
-    mockUpdatePartnerMutation.mockReturnValue({ unwrap: () => Promise.resolve(samplePartnerDto) })
+    mockUpdatePartnerMutation.mockReturnValue({ unwrap: () => Promise.resolve(samplePartnerDto), reset: jest.fn() })
   })
 
   const type = (label: string, value: string) =>
