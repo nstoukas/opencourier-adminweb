@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import Link from 'next/link'
 import { useDispatch } from 'react-redux'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import {
   AlertDialog,
@@ -52,6 +53,7 @@ const REFUSALS: DataRequestRefusalReason[] = ['IDENTITY_NOT_CONFIRMED', 'KEPT_BY
 export function DataRequestDetails({ requestId }: { requestId: string }) {
   // useTranslation gives t, which looks a key up in the reader's language.
   const { t } = useTranslation()
+  const { errorText } = useServerText()
   const query = useGetDataRequestQuery({ id: requestId }, { skip: !requestId })
   const details = query.currentData
 
@@ -63,7 +65,7 @@ export function DataRequestDetails({ requestId }: { requestId: string }) {
       {!details ? (
         query.isError ? (
           <p role="alert" className="text-sm text-destructive">
-            {t('privacy.requests.details.loadFailed')}
+            {errorText(query.error, t('privacy.requests.details.loadFailed'))}
           </p>
         ) : (
           <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
@@ -168,7 +170,9 @@ function IdentityCard({ details }: { details: DataRequestDetailsAdminDto }) {
 // AC-14: what matches a customer, counted, and what can't be erased yet and why.
 function HoldsCard({ details }: { details: DataRequestDetailsAdminDto }) {
   const { t } = useTranslation()
-  if (!details.matches && details.blocked.length === 0) return null
+  // A member or an enabled restaurant is said once, in the Erase card, where it blocks something.
+  const blocked = details.blocked.filter((block) => block.reason === 'UNDER_WAY' || block.reason === 'OPEN_CASE')
+  if (!details.matches && blocked.length === 0) return null
   const matches = details.matches
   return (
     <Card>
@@ -186,19 +190,17 @@ function HoldsCard({ details }: { details: DataRequestDetailsAdminDto }) {
             ))}
           </dl>
         ) : null}
-        {details.blocked.length > 0 ? (
+        {blocked.length > 0 ? (
           <div>
             <p className="font-medium">{t('privacy.requests.details.blocked.title')}</p>
             <ul className="list-disc pl-5">
-              {details.blocked.map((block) => (
+              {blocked.map((block) => (
                 <li key={block.reason}>
                   {t(`privacy.requests.details.blocked.${block.reason}`, { count: block.count, defaultValue: block.reason })}
                 </li>
               ))}
             </ul>
-            {details.blocked.some((block) => block.reason === 'UNDER_WAY' || block.reason === 'OPEN_CASE') ? (
-              <p className="text-muted-foreground">{t('privacy.requests.details.blocked.later')}</p>
-            ) : null}
+            <p className="text-muted-foreground">{t('privacy.requests.details.blocked.later')}</p>
           </div>
         ) : null}
       </CardContent>
@@ -223,7 +225,7 @@ function CopyCard({ requestId }: { requestId: string }) {
     try {
       const blob = await downloadDataCopy(accessToken || '', { id: requestId, format, language })
       // A proxy's error page passed on as an empty answer is not a copy.
-      if (blob.size === 0) throw new Error('empty copy')
+      if (blob.size === 0 || !/pdf|octet-stream/.test(blob.type)) throw new Error('not a copy')
       saveBlob(blob, `data-copy-${requestId}.${format}`)
     } catch (error) {
       setProblem(errorText(error, t('privacy.requests.details.copy.failed')))
@@ -285,6 +287,8 @@ function EraseCard({ details }: { details: DataRequestDetailsAdminDto }) {
   const [problem, setProblem] = useState<string | null>(null)
   const { request } = details
   const word = t('privacy.requests.details.erase.word')
+  // Focus goes back to the button that opened the dialog when it closes.
+  const opener = useRef<HTMLButtonElement>(null)
   const blockedByMembership = details.blocked.some(
     (block) => block.reason === 'MEMBERSHIP_ACTIVE' || block.reason === 'RESTAURANT_ENABLED'
   )
@@ -313,6 +317,7 @@ function EraseCard({ details }: { details: DataRequestDetailsAdminDto }) {
             <p>{t(`privacy.requests.details.erase.explain.${request.subjectKind}`, { defaultValue: '' })}</p>
             <Button
               type="button"
+              ref={opener}
               variant="destructive"
               disabled={blockedByMembership}
               aria-describedby={blockedByMembership ? 'data-request-erase-blocked' : undefined}
@@ -328,19 +333,23 @@ function EraseCard({ details }: { details: DataRequestDetailsAdminDto }) {
               <p id="data-request-erase-blocked" className="text-muted-foreground">
                 {t(
                   `privacy.requests.details.blocked.${request.subjectKind === 'RIDER' ? 'MEMBERSHIP_ACTIVE' : 'RESTAURANT_ENABLED'}`
-                )}
+                )}{' '}
+                {t('privacy.requests.details.blocked.stillPossible')}
               </p>
             ) : null}
           </>
         )}
       </CardContent>
       <AlertDialog open={asking} onOpenChange={(open) => !open && !busy && setAsking(false)}>
-        <AlertDialogContent>
+        <AlertDialogContent
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            opener.current?.focus()
+          }}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>{t('privacy.requests.details.erase.dialogTitle')}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t(`privacy.requests.details.erase.explain.${request.subjectKind}`, { defaultValue: '' })}
-            </AlertDialogDescription>
+            <AlertDialogDescription>{t('privacy.requests.details.erase.dialogText')}</AlertDialogDescription>
           </AlertDialogHeader>
           <div className="space-y-2">
             <Label htmlFor="data-request-erase-word">{t('privacy.requests.details.erase.typeWord', { word })}</Label>
@@ -362,7 +371,7 @@ function EraseCard({ details }: { details: DataRequestDetailsAdminDto }) {
             <Button
               type="button"
               variant="destructive"
-              disabled={busy || typed.trim().toLocaleLowerCase() !== word.toLocaleLowerCase()}
+              disabled={busy || plainWord(typed) !== plainWord(word)}
               onClick={run}
             >
               {t('privacy.requests.details.erase.confirm')}
@@ -385,6 +394,7 @@ function CloseCard({ details }: { details: DataRequestDetailsAdminDto }) {
   const [reason, setReason] = useState<DataRequestRefusalReason>('IDENTITY_NOT_CONFIRMED')
   const [problem, setProblem] = useState<string | null>(null)
   const { request } = details
+  const opener = useRef<HTMLButtonElement>(null)
 
   const run = async () => {
     setProblem(null)
@@ -407,6 +417,7 @@ function CloseCard({ details }: { details: DataRequestDetailsAdminDto }) {
           <p className="text-muted-foreground">{t('privacy.requests.details.close.phoneNote')}</p>
         ) : null}
         <Button
+          ref={opener}
           type="button"
           variant="outline"
           onClick={() => {
@@ -419,7 +430,12 @@ function CloseCard({ details }: { details: DataRequestDetailsAdminDto }) {
         </Button>
       </CardContent>
       <AlertDialog open={asking} onOpenChange={(open) => !open && !busy && setAsking(false)}>
-        <AlertDialogContent>
+        <AlertDialogContent
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            opener.current?.focus()
+          }}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>{t('privacy.requests.details.close.dialogTitle')}</AlertDialogTitle>
             <AlertDialogDescription>
@@ -473,6 +489,23 @@ function CloseCard({ details }: { details: DataRequestDetailsAdminDto }) {
   )
 }
 
+// The typed word, in lower case and without accents: «ΔΙΑΓΡΑΦΗ» and «διαγραφη» both match «διαγραφή».
+// `normalize('NFD')` splits each accent off its letter, and the pattern then drops the accents.
+function plainWord(text: string): string {
+  return text.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase()
+}
+
+// An act's numbers: a download as its rows in total, any other act by what it counted.
+function countsText(t: TFunction, action: string, counts: Record<string, number>): string {
+  if (action === 'DOWNLOADED') {
+    const rows = Object.values(counts).reduce((sum, count) => sum + count, 0)
+    return t('privacy.requests.details.counts.rows', { count: rows })
+  }
+  return Object.entries(counts)
+    .map(([key, count]) => `${t(`privacy.requests.details.counts.${key}`, { defaultValue: key })}: ${count}`)
+    .join(', ')
+}
+
 // AC-20: every act on the request, with the admin and the time. Numbers only, as the server keeps them.
 function RecordCard({ details }: { details: DataRequestDetailsAdminDto }) {
   const { t } = useTranslation()
@@ -488,6 +521,7 @@ function RecordCard({ details }: { details: DataRequestDetailsAdminDto }) {
               <span className="text-muted-foreground">{athensDayTime(action.createdAt)}</span>{' '}
               {t(`privacy.requests.details.history.${action.action}`, { defaultValue: action.action })}
               {action.admin ? ` ${t('privacy.requests.details.history.by', { admin: action.admin })}` : null}
+              {action.counts ? ` · ${countsText(t, action.action, action.counts)}` : null}
             </li>
           ))}
         </ol>

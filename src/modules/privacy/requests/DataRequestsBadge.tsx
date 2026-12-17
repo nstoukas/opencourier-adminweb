@@ -29,13 +29,17 @@ export function DataRequestsBadge() {
   }
   const dueSoon = data?.dueSoon ?? 0
   const overdue = data?.overdue ?? 0
-  if (dueSoon + overdue === 0) return null
-  const label = [
+  if (dueSoon + overdue === 0 && !isError) return null
+  // A refresh that failed after a good count keeps the count, with "?" and words saying it may be out of date.
+  const stale = isError
+  const label = stale
+    ? t('privacy.requestsBadge.notRefreshed', { count: dueSoon + overdue })
+    : [
     dueSoon > 0 ? t('privacy.requestsBadge.due', { count: dueSoon }) : null,
     overdue > 0 ? t('privacy.requestsBadge.overdue', { count: overdue }) : null,
   ]
-    .filter(Boolean)
-    .join('. ')
+        .filter(Boolean)
+        .join('. ')
   return (
     <span
       role="img"
@@ -49,6 +53,7 @@ export function DataRequestsBadge() {
     >
       {dueSoon + overdue}
       {overdue > 0 ? '!' : ''}
+      {stale ? '?' : ''}
     </span>
   )
 }

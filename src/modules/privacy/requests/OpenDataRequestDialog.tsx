@@ -1,4 +1,4 @@
-import { FormEvent, useState } from 'react'
+import { FormEvent, useRef, useState } from 'react'
 import { useRouter } from 'next/router'
 import { useTranslation } from 'react-i18next'
 import {
@@ -35,12 +35,18 @@ export function OpenDataRequestButton() {
   // useTranslation gives t, which looks a key up in the reader's language.
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
+  // Focus goes back to this button when the dialog closes without opening a request.
+  const opener = useRef<HTMLButtonElement>(null)
+  const close = () => {
+    setOpen(false)
+    requestAnimationFrame(() => opener.current?.focus())
+  }
   return (
     <>
-      <Button type="button" onClick={() => setOpen(true)}>
+      <Button ref={opener} type="button" onClick={() => setOpen(true)}>
         {t('privacy.requests.newRequest')}
       </Button>
-      {open ? <OpenDataRequestDialog onClose={() => setOpen(false)} /> : null}
+      {open ? <OpenDataRequestDialog onClose={close} /> : null}
     </>
   )
 }
@@ -125,6 +131,7 @@ function OpenDataRequestDialog({ onClose }: { onClose: () => void }) {
                 id="data-request-phone"
                 type="tel"
                 autoComplete="off"
+                maxLength={40}
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 aria-describedby="data-request-phone-hint"
@@ -149,6 +156,11 @@ function OpenDataRequestDialog({ onClose }: { onClose: () => void }) {
                   )
                 })}
               </NativeSelect>
+              {couriers.isError ? (
+                <p role="alert" className="text-xs text-destructive">
+                  {t('privacy.requests.open.listFailed')}
+                </p>
+              ) : null}
             </div>
           ) : null}
 
@@ -167,6 +179,11 @@ function OpenDataRequestDialog({ onClose }: { onClose: () => void }) {
                   </option>
                 ))}
               </NativeSelect>
+              {partners.isError ? (
+                <p role="alert" className="text-xs text-destructive">
+                  {t('privacy.requests.open.listFailed')}
+                </p>
+              ) : null}
             </div>
           ) : null}
 

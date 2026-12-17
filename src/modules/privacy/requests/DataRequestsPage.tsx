@@ -74,7 +74,7 @@ export function DataRequestsPage() {
         </p>
       ) : null}
 
-      {rows.length === 0 ? (
+      {isError && rows.length === 0 ? null : rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           {isFetching && !data ? t('common.loading') : t(`privacy.requests.empty.${status}`)}
         </p>
