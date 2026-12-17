@@ -15,6 +15,9 @@ jest.mock('../../api/retentionRunApi', () => ({
   useGetRetentionRunsQuery: (arg: unknown, options: unknown) => mockUseGetRetentionRunsQuery(arg, options),
 }))
 
+// The page also draws the privacy notices card (slice 4); it has its own tests, so it draws nothing here.
+jest.mock('../../modules/privacy/notices/PrivacyNoticesCard', () => ({ PrivacyNoticesCard: () => null }))
+
 let mockPageVisible = true
 jest.mock('../../hooks/usePageVisible', () => ({ usePageVisible: () => mockPageVisible }))
 
