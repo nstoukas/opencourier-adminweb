@@ -41,7 +41,7 @@ describe('DataRequestsBadge (spec 0078, AC-13)', () => {
 
   it.each([
     ['en', '2 requests due within 7 days'],
-    ['el', '2 αιτήματα λήγουν σε 7 ημέρες'],
+    ['el', '2 αιτήματα λήγουν μέσα σε 7 ημέρες'],
   ] as const)('%s: due soon only is a neutral number with no "!"', (language, words) => {
     mockUseGetDataRequestsDueQuery.mockReturnValue({ data: { dueSoon: 2, overdue: 0 }, isError: false })
     renderBadge(language)
@@ -54,7 +54,7 @@ describe('DataRequestsBadge (spec 0078, AC-13)', () => {
 
   it.each([
     ['en', '1 request due within 7 days. 2 requests overdue'],
-    ['el', '1 αίτημα λήγει σε 7 ημέρες. 2 αιτήματα εκπρόθεσμα'],
+    ['el', '1 αίτημα λήγει μέσα σε 7 ημέρες. 2 αιτήματα εκπρόθεσμα'],
   ] as const)('%s: any overdue makes it red with "!" and the sum of both counts', (language, words) => {
     mockUseGetDataRequestsDueQuery.mockReturnValue({ data: { dueSoon: 1, overdue: 2 }, isError: false })
     renderBadge(language)
@@ -81,10 +81,39 @@ describe('DataRequestsBadge (spec 0078, AC-13)', () => {
     expect(badge).toHaveAttribute('title', words)
   })
 
-  it('a count that loaded stays when a later refresh fails', () => {
-    mockUseGetDataRequestsDueQuery.mockReturnValue({ data: { dueSoon: 0, overdue: 1 }, isError: true })
+  // Review of slice 3: a refresh that failed after a good count keeps the count, adds "?" and says it may be old.
+  it.each([
+    ['en', 'Could not be counted again. The last count was 3.'],
+    ['el', 'Δεν μετρήθηκαν ξανά. Η τελευταία μέτρηση ήταν 3.'],
+  ] as const)('%s: a failed refresh keeps the count with "!" and adds "?" with words', (language, words) => {
+    mockUseGetDataRequestsDueQuery.mockReturnValue({ data: { dueSoon: 2, overdue: 1 }, isError: true })
+    renderBadge(language)
+    const badge = screen.getByRole('img', { name: words })
+    expect(badge).toHaveTextContent(/^3!\?$/)
+    expect(badge).toHaveAttribute('title', words)
+    expect(badge).toHaveClass('bg-destructive')
+  })
+
+  it('a failed refresh of a count with nothing overdue keeps it neutral, with "?"', () => {
+    mockUseGetDataRequestsDueQuery.mockReturnValue({ data: { dueSoon: 2, overdue: 0 }, isError: true })
     renderBadge()
-    expect(screen.getByRole('img', { name: '1 request overdue' })).toHaveTextContent('1!')
+    const badge = screen.getByRole('img', { name: 'Could not be counted again. The last count was 2.' })
+    expect(badge).toHaveTextContent(/^2\?$/)
+    expect(badge).toHaveClass('bg-secondary')
+  })
+
+  it('a failed refresh after a count of 0 is not silence: "0?" with words', () => {
+    mockUseGetDataRequestsDueQuery.mockReturnValue({ data: { dueSoon: 0, overdue: 0 }, isError: true })
+    renderBadge()
+    expect(screen.getByRole('img', { name: 'Could not be counted again. The last count was 0.' })).toHaveTextContent(
+      /^0\?$/
+    )
+  })
+
+  it('a good count carries no "?"', () => {
+    mockUseGetDataRequestsDueQuery.mockReturnValue({ data: { dueSoon: 2, overdue: 1 }, isError: false })
+    renderBadge()
+    expect(screen.getByRole('img')).not.toHaveTextContent('?')
   })
 
   it('asks again every minute while the page is visible', () => {

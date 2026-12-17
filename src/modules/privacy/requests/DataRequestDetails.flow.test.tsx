@@ -102,7 +102,7 @@ function defaultRoutes(): typeof routes {
     },
     'POST /dr-1/erase': () => reply(201, { erased: 4, waiting: 1 }),
     'POST /dr-1/close': () => reply(201, { ...state.request, status: 'CLOSED' }),
-    'GET /dr-1/export': () => reply(200, new Blob(['%PDF-1.4 copy']), 'application/pdf'),
+    'GET /dr-1/export': () => reply(200, new Blob(['%PDF-1.4 copy'], { type: 'application/pdf' }), 'application/pdf'),
   }
 }
 
@@ -193,11 +193,15 @@ describe('who is asking, before anything else (spec 0078, AC-15)', () => {
     expect(screen.getByText(words)).toBeInTheDocument()
   })
 
-  it('in Greek, a customer’s help says to call the number first', async () => {
+  it('in Greek, a customer’s help says to call the number first, and the card says «ποιος κάνει το αίτημα»', async () => {
     renderPage('el')
     expect(
-      await screen.findByText('Πάρτε πρώτα τηλέφωνο σε αυτόν τον αριθμό και βεβαιωθείτε ότι ρωτά ο κάτοχός του.')
+      await screen.findByText(
+        'Πάρτε πρώτα τηλέφωνο σε αυτόν τον αριθμό και βεβαιωθείτε ότι το αίτημα το κάνει ο κάτοχός του.'
+      )
     ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Ποιος κάνει το αίτημα' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Έλεγξα Ποιος Κάνει το Αίτημα' })).toBeInTheDocument()
   })
 })
 
@@ -245,7 +249,12 @@ describe('erasing (spec 0078, AC-17 to AC-19)', () => {
     renderPage()
     const button = await screen.findByRole('button', { name: 'Erase Their Data' })
     expect(button).toBeDisabled()
-    expect(button).toHaveAccessibleDescription('The rider is still a member. Deactivate their account first.')
+    expect(button).toHaveAccessibleDescription(
+      'The rider is still a member. Deactivate their account first. A copy and corrections are still possible.'
+    )
+    // Said once, in the Erase card: the holds card does not list it.
+    expect(screen.getAllByText(/The rider is still a member/)).toHaveLength(1)
+    expect(screen.queryByText('Can’t be erased yet')).toBeNull()
   })
 
   it('a restaurant still enabled: Erase is disabled and says why', async () => {
@@ -256,7 +265,45 @@ describe('erasing (spec 0078, AC-17 to AC-19)', () => {
     renderPage()
     const button = await screen.findByRole('button', { name: 'Erase Their Data' })
     expect(button).toBeDisabled()
-    expect(button).toHaveAccessibleDescription('The restaurant is still active. Disable it first.')
+    expect(button).toHaveAccessibleDescription(
+      'The restaurant is still active. Disable it first. A copy and corrections are still possible.'
+    )
+    expect(screen.getAllByText(/The restaurant is still active/)).toHaveLength(1)
+    expect(screen.queryByText('Can’t be erased yet')).toBeNull()
+  })
+
+  it('a rider with a delivery under way: the holds card lists only that, and the membership once, in the Erase card', async () => {
+    state = confirmed(
+      { subjectKind: 'RIDER', phone: null, courierId: 'c-1', subjectName: 'Maria Papa' },
+      {
+        blocked: [
+          { reason: 'UNDER_WAY', count: 1 },
+          { reason: 'MEMBERSHIP_ACTIVE', count: 1 },
+        ],
+      }
+    )
+    renderPage()
+    const holdsTitle = await screen.findByText('Can’t be erased yet')
+    const holdsList = holdsTitle.parentElement as HTMLElement
+    expect(within(holdsList).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      '1 delivery is still under way.',
+    ])
+    expect(holdsList).not.toHaveTextContent(/still a member/)
+    expect(screen.getAllByText(/The rider is still a member/)).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Erase Their Data' })).toHaveAccessibleDescription(
+      'The rider is still a member. Deactivate their account first. A copy and corrections are still possible.'
+    )
+  })
+
+  it('in Greek the Erase card says a copy and corrections still go ahead', async () => {
+    state = confirmed(
+      { subjectKind: 'RIDER', phone: null, courierId: 'c-1', subjectName: 'Maria Papa' },
+      { blocked: [{ reason: 'MEMBERSHIP_ACTIVE', count: 1 }] }
+    )
+    renderPage('el')
+    expect(await screen.findByRole('button', { name: 'Διαγραφή Στοιχείων' })).toHaveAccessibleDescription(
+      'Ο διανομέας είναι ακόμη μέλος. Απενεργοποιήστε πρώτα τον λογαριασμό του. Αντίγραφο και διορθώσεις γίνονται κανονικά.'
+    )
   })
 
   it('a former rider can be erased', async () => {
@@ -295,7 +342,7 @@ describe('erasing (spec 0078, AC-17 to AC-19)', () => {
     expect(confirm).toBeEnabled()
 
     fireEvent.click(confirm)
-    expect(await screen.findByText('4 erased. 1 wait until their delivery or case ends.')).toBeInTheDocument()
+    expect(await screen.findByText('4 records erased. 1 wait until their delivery or case ends.')).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
     const erase = callsTo('POST /dr-1/erase')
     expect(erase).toHaveLength(1)
@@ -313,7 +360,54 @@ describe('erasing (spec 0078, AC-17 to AC-19)', () => {
     fireEvent.change(word, { target: { value: 'Διαγραφή' } })
     expect(confirm).toBeEnabled()
     fireEvent.click(confirm)
-    expect(await screen.findByText('4 διαγράφηκαν. 1 περιμένουν να τελειώσει η παράδοση ή η υπόθεσή τους.')).toBeInTheDocument()
+    expect(
+      await screen.findByText('4 εγγραφές διαγράφηκαν. 1 περιμένουν να τελειώσει η παράδοση ή η υπόθεσή τους.')
+    ).toBeInTheDocument()
+  })
+
+  it.each([
+    ['ΔΙΑΓΡΑΦΗ'],
+    ['διαγραφη'],
+    [' Διαγραφή '],
+    ['ΔΙΑΓΡΑΦΉ'],
+  ])('in Greek «%s» unlocks Erase (case and accents ignored)', async (typed) => {
+    state = confirmed()
+    renderPage('el')
+    const dialog = await openEraseDialog('Διαγραφή Στοιχείων')
+    fireEvent.change(within(dialog).getByLabelText(/για επιβεβαίωση/), { target: { value: typed } })
+    expect(within(dialog).getByRole('button', { name: 'Διαγραφή' })).toBeEnabled()
+  })
+
+  it.each([['διαγραφές'], ['διαγρα'], ['erase'], ['διαγραφή τώρα']])('in Greek «%s» does not unlock Erase', async (typed) => {
+    state = confirmed()
+    renderPage('el')
+    const dialog = await openEraseDialog('Διαγραφή Στοιχείων')
+    fireEvent.change(within(dialog).getByLabelText(/για επιβεβαίωση/), { target: { value: typed } })
+    expect(within(dialog).getByRole('button', { name: 'Διαγραφή' })).toBeDisabled()
+  })
+
+  it.each([
+    ['ERASE', true],
+    ['Erase', true],
+    ['erased', false],
+    ['ERAS', false],
+  ] as const)('in English "%s" unlocks Erase: %s', async (typed, unlocks) => {
+    state = confirmed()
+    renderPage()
+    const dialog = await openEraseDialog()
+    fireEvent.change(within(dialog).getByLabelText(/to confirm/), { target: { value: typed } })
+    const confirm = within(dialog).getByRole('button', { name: 'Erase' })
+    if (unlocks) expect(confirm).toBeEnabled()
+    else expect(confirm).toBeDisabled()
+  })
+
+  it('the dialog gives focus back to Erase Their Data when cancelled', async () => {
+    state = confirmed()
+    renderPage()
+    const dialog = await openEraseDialog()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Erase Their Data' })).toHaveFocus())
   })
 
   it('a refusal shows the server’s sentence and keeps the dialog open', async () => {
@@ -387,6 +481,14 @@ describe('closing (spec 0078, AC-20)', () => {
     expect(firstCallTo('POST /dr-1/close').body).toEqual({ outcome: 'NOTHING_FOUND' })
   })
 
+  it('the dialog gives focus back to Close Request when cancelled', async () => {
+    renderPage()
+    const dialog = await openCloseDialog()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Close Request' })).toHaveFocus())
+  })
+
   it('the outcome starts at "Partly done" while records still wait', async () => {
     state = details({}, { records: { erased: 4, waiting: 1 } })
     renderPage()
@@ -433,7 +535,7 @@ describe('the copy (spec 0078, AC-16)', () => {
   })
 
   it('is fetched only on the click, in the reader’s language, saved as data-copy-<id>.pdf, then the request is read again', async () => {
-    const pdf = new Blob(['%PDF-1.4 copy'])
+    const pdf = new Blob(['%PDF-1.4 copy'], { type: 'application/pdf' })
     routes['GET /dr-1/export'] = () => reply(200, pdf, 'application/pdf')
     renderPage()
     const download = await screen.findByRole('button', { name: 'Download' })
@@ -460,7 +562,7 @@ describe('the copy (spec 0078, AC-16)', () => {
   })
 
   it('the data file in Greek: the JSON copy sent as application/octet-stream reaches the save untouched', async () => {
-    const json = new Blob(['{"customer":{}}'])
+    const json = new Blob(['{"customer":{}}'], { type: 'application/octet-stream' })
     routes['GET /dr-1/export'] = () => reply(200, json, 'application/octet-stream')
     renderPage()
     await screen.findByRole('button', { name: 'Download' })
@@ -475,13 +577,32 @@ describe('the copy (spec 0078, AC-16)', () => {
   })
 
   it('an empty file is a failure, and the request is still read again', async () => {
-    routes['GET /dr-1/export'] = () => reply(200, new Blob([]), 'application/pdf')
+    routes['GET /dr-1/export'] = () => reply(200, new Blob([], { type: 'application/pdf' }), 'application/pdf')
     renderPage()
     const readsBefore = await screen.findByRole('button', { name: 'Download' }).then(() => callsTo('GET /dr-1').length)
     fireEvent.click(screen.getByRole('button', { name: 'Download' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('The copy could not be made.')
     expect(mockSaveBlob).not.toHaveBeenCalled()
     await waitFor(() => expect(callsTo('GET /dr-1').length).toBe(readsBefore + 1))
+  })
+
+  it.each([
+    ['application/json', '{}'],
+    ['text/html', '<html>proxy error</html>'],
+    ['', 'untyped bytes'],
+  ])('a file of type "%s" is not a copy: the failure shows and nothing is saved', async (type, text) => {
+    routes['GET /dr-1/export'] = () => reply(200, new Blob([text], { type }), type || 'application/pdf')
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Download' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('The copy could not be made.')
+    expect(mockSaveBlob).not.toHaveBeenCalled()
+  })
+
+  it('in Greek the identity refusal reads «ποιος κάνει το αίτημα»', async () => {
+    routes['GET /dr-1/export'] = () => refusal(409, 'DATA_REQUEST_IDENTITY')
+    renderPage('el')
+    fireEvent.click(await screen.findByRole('button', { name: 'Λήψη' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Πρώτα επιβεβαιώστε ότι ελέγξατε ποιος κάνει το αίτημα.')
   })
 
   it('a refusal shows the server’s sentence', async () => {
@@ -494,7 +615,7 @@ describe('the copy (spec 0078, AC-16)', () => {
 })
 
 describe('the record (spec 0078, AC-20)', () => {
-  it('words each act with its admin and time, and nothing else', async () => {
+  it('words each act with its admin and time, and its numbers by what they count', async () => {
     state = details(
       {},
       {
@@ -502,8 +623,10 @@ describe('the record (spec 0078, AC-20)', () => {
           { action: 'OPENED', admin: 'Admin One', counts: null, createdAt: '2026-12-01T08:00:00.000Z' },
           { action: 'SEARCHED', admin: 'Admin One', counts: { deliveries: 3, quotes: 1 }, createdAt: '2026-12-01T08:01:00.000Z' },
           { action: 'ERASED', admin: 'Admin Two', counts: { erased: 4, waiting: 1 }, createdAt: '2026-12-02T10:00:00.000Z' },
-          { action: 'DOWNLOADED', admin: null, counts: null, createdAt: '2026-12-02T11:00:00.000Z' },
+          { action: 'DOWNLOADED', admin: null, counts: { deliveries: 20, quotes: 3 }, createdAt: '2026-12-02T11:00:00.000Z' },
           { action: 'SOMETHING_NEW', admin: 'Admin Two', counts: null, createdAt: '2026-12-02T12:00:00.000Z' },
+          { action: 'DOWNLOADED', admin: 'Admin One', counts: { deliveries: 1 }, createdAt: '2026-12-02T13:00:00.000Z' },
+          { action: 'SEARCHED', admin: 'Admin One', counts: { listed: 11, brandNew: 2 }, createdAt: '2026-12-02T14:00:00.000Z' },
         ],
       }
     )
@@ -512,28 +635,48 @@ describe('the record (spec 0078, AC-20)', () => {
     const items = within(record).getAllByRole('listitem').map((item) => item.textContent)
     expect(items).toEqual([
       `${athensDayTime('2026-12-01T08:00:00.000Z')} Opened by Admin One`,
-      `${athensDayTime('2026-12-01T08:01:00.000Z')} Looked up by Admin One`,
-      `${athensDayTime('2026-12-02T10:00:00.000Z')} Erased by Admin Two`,
-      `${athensDayTime('2026-12-02T11:00:00.000Z')} Copy downloaded`,
+      `${athensDayTime('2026-12-01T08:01:00.000Z')} Looked up by Admin One · deliveries: 3, price quotes: 1`,
+      `${athensDayTime('2026-12-02T10:00:00.000Z')} Erased by Admin Two · erased: 4, waiting: 1`,
+      `${athensDayTime('2026-12-02T11:00:00.000Z')} Copy downloaded · 23 rows`,
       `${athensDayTime('2026-12-02T12:00:00.000Z')} SOMETHING_NEW by Admin Two`,
+      `${athensDayTime('2026-12-02T13:00:00.000Z')} Copy downloaded by Admin One · 1 row`,
+      `${athensDayTime('2026-12-02T14:00:00.000Z')} Looked up by Admin One · listed: 11, brandNew: 2`,
     ])
   })
 
   it('in Greek', async () => {
     state = details(
       {},
-      { actions: [{ action: 'IDENTITY_CONFIRMED', admin: 'Admin One', counts: null, createdAt: '2026-12-01T08:00:00.000Z' }] }
+      {
+        actions: [
+          { action: 'IDENTITY_CONFIRMED', admin: 'Admin One', counts: null, createdAt: '2026-12-01T08:00:00.000Z' },
+          { action: 'DOWNLOADED', admin: 'Admin One', counts: { deliveries: 20, quotes: 3 }, createdAt: '2026-12-01T09:00:00.000Z' },
+          { action: 'SEARCHED', admin: 'Admin One', counts: { listed: 11 }, createdAt: '2026-12-01T10:00:00.000Z' },
+        ],
+      }
     )
     renderPage('el')
-    expect(
-      await screen.findByText((_, el) => el?.tagName === 'LI' && el.textContent === `${athensDayTime('2026-12-01T08:00:00.000Z')} Ελέγχθηκε ποιος ρωτά από Admin One`)
-    ).toBeInTheDocument()
+    const record = (await screen.findByRole('heading', { name: 'Ιστορικό' })).parentElement?.parentElement as HTMLElement
+    expect(within(record).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      `${athensDayTime('2026-12-01T08:00:00.000Z')} Ελέγχθηκε ποιος κάνει το αίτημα από Admin One`,
+      `${athensDayTime('2026-12-01T09:00:00.000Z')} Λήψη αντιγράφου από Admin One · 23 γραμμές`,
+      `${athensDayTime('2026-12-01T10:00:00.000Z')} Αναζήτηση από Admin One · καταγράφηκαν: 11`,
+    ])
   })
 })
 
 describe('loading (spec 0078)', () => {
-  it('a request the server can’t give says so', async () => {
+  it.each([
+    ['en', 'This request does not exist.'],
+    ['el', 'Αυτό το αίτημα δεν υπάρχει.'],
+  ] as const)('%s: a bad id shows the server’s sentence', async (language, words) => {
     routes['GET /dr-1'] = () => refusal(404, 'DATA_REQUEST_NOT_FOUND')
+    renderPage(language)
+    expect(await screen.findByRole('alert')).toHaveTextContent(words)
+  })
+
+  it('a failure with no sentence of its own says it could not be loaded', async () => {
+    routes['GET /dr-1'] = () => Promise.reject(new TypeError('Failed to fetch'))
     renderPage()
     expect(await screen.findByRole('alert')).toHaveTextContent('This request could not be loaded. Try again in a moment.')
   })

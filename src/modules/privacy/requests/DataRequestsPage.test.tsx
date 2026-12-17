@@ -186,6 +186,16 @@ describe('DataRequestsPage (spec 0078, AC-13)', () => {
     renderPage()
     expect(screen.getByRole('alert')).toHaveTextContent('The requests could not be loaded. Try again in a moment.')
     expect(screen.queryByRole('table')).toBeNull()
+    // Review of slice 3: no empty line under the error.
+    expect(screen.queryByText('No open requests.')).toBeNull()
+    expect(screen.queryByText('Loading…')).toBeNull()
+  })
+
+  it('a failed refresh of a list that has rows keeps the rows under the error', () => {
+    mockUseGetDataRequestsQuery.mockReturnValue({ ...page(openRows), isError: true })
+    renderPage()
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    expect(screen.getByRole('table')).toBeInTheDocument()
   })
 
   it('pages through the list, and a tab change goes back to page 1', () => {

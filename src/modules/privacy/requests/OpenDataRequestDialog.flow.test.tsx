@@ -215,6 +215,47 @@ describe('opening a data request (spec 0078, AC-13)', () => {
     })
   })
 
+  it('the phone stops at 40 characters', () => {
+    renderButton()
+    const dialog = openDialog()
+    expect(within(dialog).getByLabelText('Their phone number')).toHaveAttribute('maxLength', '40')
+  })
+
+  it('a rider list that failed to load says so', () => {
+    mockUseGetAllCouriersQuery.mockReturnValue({ data: undefined, isError: true })
+    renderButton()
+    const dialog = openDialog()
+    expect(within(dialog).queryByRole('alert')).toBeNull()
+    fireEvent.change(within(dialog).getByLabelText('Who it is about'), { target: { value: 'RIDER' } })
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('The list could not be loaded. Close and try again.')
+  })
+
+  it('a restaurant list that failed to load says so, in Greek too', () => {
+    mockUseGetPartnersQuery.mockReturnValue({ data: undefined, isError: true })
+    renderButton('el')
+    fireEvent.click(screen.getByRole('button', { name: 'Νέο Αίτημα' }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText('Ποιον αφορά'), { target: { value: 'RESTAURANT' } })
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Η λίστα δεν φορτώθηκε. Κλείστε και δοκιμάστε ξανά.')
+  })
+
+  it('lists that loaded show no such line', () => {
+    renderButton()
+    const dialog = openDialog()
+    fireEvent.change(within(dialog).getByLabelText('Who it is about'), { target: { value: 'RIDER' } })
+    expect(within(dialog).queryByRole('alert')).toBeNull()
+    fireEvent.change(within(dialog).getByLabelText('Who it is about'), { target: { value: 'RESTAURANT' } })
+    expect(within(dialog).queryByRole('alert')).toBeNull()
+  })
+
+  it('cancelling gives focus back to New Request', async () => {
+    renderButton()
+    const dialog = openDialog()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'New Request' })).toHaveFocus())
+  })
+
   it.each([
     ['en', 'Write the whole phone number. A number from another country needs its country code.'],
     ['el', 'Γράψτε ολόκληρο τον αριθμό τηλεφώνου. Ένας αριθμός άλλης χώρας χρειάζεται τον κωδικό της χώρας.'],
