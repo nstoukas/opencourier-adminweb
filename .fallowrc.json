@@ -6,9 +6,11 @@
   ],
   // Fallow loses a method's caller when the object comes out of another function. It reads `get` here as unused, but
   // src/api/retentionRunApi.ts calls it: prepareAdminSdk(...).retentionRuns().get(). The same for DataRequestApi's
-  // methods, called from src/api/dataRequestApi.ts as prepareAdminSdk(...).dataRequests().list(...) and the rest.
+  // methods, called from src/api/dataRequestApi.ts as prepareAdminSdk(...).dataRequests().list(...) and the rest, and
+  // PrivacyNoticeApi's, called from src/api/privacyNoticeApi.ts as prepareAdminSdk(...).privacyNotices().list() (spec 0078).
   "ignoreFindings": [
     "src/backend-admin-sdk/src/apis/RetentionRunApi.ts",
-    "src/backend-admin-sdk/src/apis/DataRequestApi.ts"
+    "src/backend-admin-sdk/src/apis/DataRequestApi.ts",
+    "src/backend-admin-sdk/src/apis/PrivacyNoticeApi.ts"
   ]
 }
