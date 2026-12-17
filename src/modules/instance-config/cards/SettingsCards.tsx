@@ -1364,14 +1364,66 @@ export function PrivacyCard({ form, set, loaded }: CardProps) {
           onChange={(value) => set('livePositionRetentionMinutes', value)}
         />
       </div>
+      {/* Spec 0078 (AC-23): the co-op's details, which the privacy notices print through their markers. */}
+      <fieldset className="mt-6 space-y-4">
+        <legend className="text-base font-semibold">{t('settings.privacy.details.title')}</legend>
+        <p className="text-sm text-muted-foreground">{t('settings.privacy.details.description')}</p>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <Field>
+            <FieldLabel htmlFor="privacyControllerName">{labelOf(t, 'privacyControllerName')}</FieldLabel>
+            <Input
+              id="privacyControllerName"
+              autoComplete="off"
+              value={form.privacyControllerName}
+              disabled={!loaded}
+              onChange={(event) => set('privacyControllerName', event.target.value)}
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="privacyControllerAddress">{labelOf(t, 'privacyControllerAddress')}</FieldLabel>
+            <Input
+              id="privacyControllerAddress"
+              autoComplete="off"
+              value={form.privacyControllerAddress}
+              disabled={!loaded}
+              onChange={(event) => set('privacyControllerAddress', event.target.value)}
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="privacyEmail">{labelOf(t, 'privacyEmail')}</FieldLabel>
+            <Input
+              id="privacyEmail"
+              type="email"
+              autoComplete="off"
+              placeholder="privacy@example.coop"
+              value={form.privacyEmail}
+              disabled={!loaded}
+              onChange={(event) => set('privacyEmail', event.target.value)}
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="privacyPhone">{labelOf(t, 'privacyPhone')}</FieldLabel>
+            <Input
+              id="privacyPhone"
+              type="tel"
+              autoComplete="off"
+              placeholder="+30 24210 12345"
+              value={form.privacyPhone}
+              disabled={!loaded}
+              onChange={(event) => set('privacyPhone', event.target.value)}
+            />
+          </Field>
+        </div>
+      </fieldset>
     </SettingsSection>
   )
 }
 
-export type PublicPage = 'rules' | 'description' | 'terms-of-service' | 'privacy-policy'
+export type PublicPage = 'rules' | 'description' | 'terms-of-service'
 
-// The four public pages: where each text lives in `details`, and the keys of its name, where it shows
+// The three public pages: where each text lives in `details`, and the keys of its name, where it shows
 // and its editor's placeholder (translated when drawn). One table for the card and the page (row 87 review).
+// The old privacy policy text is gone: the three privacy notices on the Privacy page replaced it (spec 0078).
 export const PUBLIC_PAGES: {
   view: PublicPage
   key: string
@@ -1398,12 +1450,6 @@ export const PUBLIC_PAGES: {
     key: 'termsOfServiceContent',
     titleKey: 'settings.publicPages.termsOfService.title',
     placeholderKey: 'settings.publicPages.termsOfService.placeholder',
-  },
-  {
-    view: 'privacy-policy',
-    key: 'privacyPolicyContent',
-    titleKey: 'settings.publicPages.privacyPolicy.title',
-    placeholderKey: 'settings.publicPages.privacyPolicy.placeholder',
   },
 ]
 

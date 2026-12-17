@@ -97,6 +97,10 @@ export const settings: Translations['settings'] = {
     offerComparisonRetentionMonths: 'Διατήρηση σύγκρισης διανομέων στις προτάσεις (μήνες)',
     recordsRetentionYears: 'Διατήρηση αρχείων εργασίας (έτη)',
     livePositionRetentionMinutes: 'Διατήρηση θέσης διανομέα (λεπτά)',
+    privacyControllerName: 'Επωνυμία συνεταιρισμού',
+    privacyControllerAddress: 'Διεύθυνση συνεταιρισμού',
+    privacyEmail: 'Email για αιτήματα δεδομένων',
+    privacyPhone: 'Τηλέφωνο για αιτήματα δεδομένων',
     reviewAnswerDays: 'Ημέρες για απάντηση σε αίτημα επανεξέτασης',
     reviewCorrectionMaxCents: 'Μέγιστη διόρθωση αμοιβής σε επανεξέταση (λεπτά €)',
     boxUnitsSmall: 'Μονάδες κουτιού για μικρή παραγγελία',
@@ -398,6 +402,11 @@ export const settings: Translations['settings'] = {
       livePositionRetentionMinutes:
         'Μια θέση που το κινητό του διανομέα δεν ανανέωσε για τόσα λεπτά διαγράφεται. Ο διανομέας δεν παίρνει αυτόματες προτάσεις ώσπου το κινητό να στείλει ξανά θέση. Ακέραια λεπτά, 60 έως 1440.',
     },
+    details: {
+      title: 'Πού απευθύνονται όσοι ρωτούν για τα δεδομένα τους',
+      description:
+        'Οι ενημερώσεις απορρήτου τα τυπώνουν. Συμπληρώστε και τα τέσσερα πριν εγκρίνετε μια ενημέρωση. Μετά την έγκριση, κανένα δεν μπορεί να αδειάσει.',
+    },
   },
   presets: {
     greek: 'Ελληνικά',
@@ -424,10 +433,6 @@ export const settings: Translations['settings'] = {
     termsOfService: {
       title: 'Όροι χρήσης',
       placeholder: '# Όροι χρήσης\n\n## Συμφωνία\nΓράψτε το κείμενο σε markdown...',
-    },
-    privacyPolicy: {
-      title: 'Πολιτική απορρήτου',
-      placeholder: '# Πολιτική απορρήτου\n\nΓράψτε το κείμενο σε markdown...',
     },
   },
   publicPageEditor: {
@@ -559,6 +564,7 @@ export const settings: Translations['settings'] = {
     addressNotes:
       'Η νυχτερινή εργασία διαγράφει σημειώσεις διεύθυνσης με το νέο διάστημα από την επόμενη εκτέλεσή της, και οι διανομείς βλέπουν το νέο διάστημα στο «Πώς λειτουργούν οι σημειώσεις».',
     privacyPeriods: 'Τα νέα διαστήματα ισχύουν από την επόμενη φορά που τρέχει η εργασία διαγραφής.',
+    privacyDetails: 'Οι ενημερώσεις απορρήτου δείχνουν ήδη τα νέα στοιχεία.',
     stackAndAddOn: 'Δύο παραγγελίες μαζί και μία ακόμη παραγγελία σε δουλειά',
     addOn: 'Μία ακόμη παραγγελία σε δουλειά',
     stack: 'Δύο παραγγελίες μαζί',

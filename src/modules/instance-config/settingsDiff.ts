@@ -90,6 +90,12 @@ export type SettingsForm = {
   offerComparisonRetentionMonths: string
   recordsRetentionYears: string
   livePositionRetentionMinutes: string
+  // Spec 0078 (AC-23): the co-op's four details the privacy notices print, as typed ('' until a representative types
+  // them; refused by the backend while a notice is approved).
+  privacyControllerName: string
+  privacyControllerAddress: string
+  privacyEmail: string
+  privacyPhone: string
   // Review requests (spec 0038): the days a person has to answer, and the largest correction in cents.
   reviewAnswerDays: string
   reviewCorrectionMaxCents: string
@@ -122,7 +128,7 @@ export type SettingKey = keyof SettingsForm
 
 // How a setting is compared, shown, checked and sent.
 type Kind =
-  | 'text' // free text, compared and sent trimmed (name, a detail; townName)
+  | 'text' // free text, compared and sent trimmed (name, a detail; townName and the four privacy details)
   | 'url' // a link detail, compared trimmed and without a trailing slash
   | 'region' // the service area drawing, a detail
   | 'select' // one option of a list, sent as is
@@ -188,7 +194,7 @@ export const SETTINGS: SettingDefinition[] = [
   { key: 'restaurantHistoryDays', labelKey: 'settings.labels.restaurantHistoryDays', kind: 'number' },
   { key: 'sosLocationRetentionDays', labelKey: 'settings.labels.sosLocationRetentionDays', kind: 'number' },
   { key: 'dispatchPhoneNumber', labelKey: 'settings.labels.dispatchPhoneNumber', kind: 'phone' },
-  // Spec 0072 (AC-6): the only top level text setting; the other 'text' (name) is a detail.
+  // Spec 0072 (AC-6): a top level text setting, like the four privacy details below; the other 'text' (name) is a detail.
   { key: 'townName', labelKey: 'settings.labels.townName', kind: 'text' },
   // Chat (spec 0034).
   { key: 'chatQuickRepliesDispatch', labelKey: 'settings.labels.chatQuickRepliesDispatch', kind: 'presets' },
@@ -208,6 +214,11 @@ export const SETTINGS: SettingDefinition[] = [
   { key: 'offerComparisonRetentionMonths', labelKey: 'settings.labels.offerComparisonRetentionMonths', kind: 'number' },
   { key: 'recordsRetentionYears', labelKey: 'settings.labels.recordsRetentionYears', kind: 'number' },
   { key: 'livePositionRetentionMinutes', labelKey: 'settings.labels.livePositionRetentionMinutes', kind: 'number' },
+  // The co-op's details for the privacy notices (spec 0078, AC-23). The backend checks the email and the phone.
+  { key: 'privacyControllerName', labelKey: 'settings.labels.privacyControllerName', kind: 'text' },
+  { key: 'privacyControllerAddress', labelKey: 'settings.labels.privacyControllerAddress', kind: 'text' },
+  { key: 'privacyEmail', labelKey: 'settings.labels.privacyEmail', kind: 'text' },
+  { key: 'privacyPhone', labelKey: 'settings.labels.privacyPhone', kind: 'text' },
   // Review requests (spec 0038).
   { key: 'reviewAnswerDays', labelKey: 'settings.labels.reviewAnswerDays', kind: 'number' },
   { key: 'reviewCorrectionMaxCents', labelKey: 'settings.labels.reviewCorrectionMaxCents', kind: 'number' },
@@ -302,6 +313,10 @@ export const QUICK_REPLIES_MAX_ENTRIES = 8
 export const QUICK_REPLY_MAX_LENGTH = 100
 // The backend's TOWN_NAME_MAX_LENGTH (spec 0072, src/domains/config/town-name.ts).
 export const TOWN_NAME_MAX_LENGTH = 60
+
+// The backend's PRIVACY_DETAIL_MAX_LENGTH (spec 0078, src/domains/config/privacy-details.ts).
+const PRIVACY_DETAIL_MAX_LENGTH = 200
+const PRIVACY_DETAILS: SettingKey[] = ['privacyControllerName', 'privacyControllerAddress', 'privacyEmail', 'privacyPhone']
 // The backend's CUSTOMER_DETAILS_DAYS_PER_MONTH (spec 0078, AC-4, src/constants.ts): a month counts as its shortest.
 const CUSTOMER_DETAILS_DAYS_PER_MONTH = 28
 
@@ -481,6 +496,12 @@ export function blockers(
   // (Array.from, as the backend counts `[...text]`). The backend refuses longer with TOWN_NAME_TOO_LONG and has the last word.
   if (changed.has('townName') && Array.from(edited.townName.trim()).length > TOWN_NAME_MAX_LENGTH) {
     found.push(t('settings.blockers.textTooLong', { label: labelOf(t, 'townName'), max: TOWN_NAME_MAX_LENGTH }))
+  }
+  // Spec 0078 (AC-23): each privacy detail is at most 200 characters once trimmed; the backend has the last word.
+  for (const key of PRIVACY_DETAILS) {
+    if (changed.has(key) && Array.from(String(edited[key]).trim()).length > PRIVACY_DETAIL_MAX_LENGTH) {
+      found.push(t('settings.blockers.textTooLong', { label: labelOf(t, key), max: PRIVACY_DETAIL_MAX_LENGTH }))
+    }
   }
   // Spec 0041 (AC-8): the fee may not end above the ceiling. Checked when either changed, with the
   // values the save would leave in effect; the backend checks the same and has the last word.
@@ -690,6 +711,10 @@ export function formFromSettings(data: Record<string, any>): SettingsForm {
     offerComparisonRetentionMonths: text(data.offerComparisonRetentionMonths),
     recordsRetentionYears: text(data.recordsRetentionYears),
     livePositionRetentionMinutes: text(data.livePositionRetentionMinutes),
+    privacyControllerName: data.privacyControllerName ?? '',
+    privacyControllerAddress: data.privacyControllerAddress ?? '',
+    privacyEmail: data.privacyEmail ?? '',
+    privacyPhone: data.privacyPhone ?? '',
     reviewAnswerDays: text(data.reviewAnswerDays),
     reviewCorrectionMaxCents: text(data.reviewCorrectionMaxCents),
     boxUnitsSmall: text(data.boxUnitsSmall),
@@ -786,6 +811,9 @@ export function successMessage(t: TFunction, changes: PendingChange[]): string {
   }
   if (PRIVACY_PERIODS.some((key) => keys.has(key))) {
     parts.push(t('settings.success.privacyPeriods'))
+  }
+  if (PRIVACY_DETAILS.some((key) => keys.has(key))) {
+    parts.push(t('settings.success.privacyDetails'))
   }
   if (
     keys.has('stackingEnabled') ||
