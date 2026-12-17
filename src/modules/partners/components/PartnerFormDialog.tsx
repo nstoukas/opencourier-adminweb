@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { CheckCircle, Copy } from '@phosphor-icons/react'
 import {
   Alert,
@@ -100,8 +100,17 @@ export const PartnerFormDialog: React.FC<PartnerFormDialogProps> = ({
 
   const isLoading = isCreating || isUpdating
 
+  // Row 291 review: reset only when the dialog opens, or opens on another restaurant. The page reads the restaurant
+  // again after every save and every 30 s, each time as a new object; resetting on that wiped a new webhook secret
+  // before it could be copied, and reset the form under the admin's typing. A ref keeps a value between renders
+  // without causing one.
+  const resetFor = useRef<string | null>(null)
+
   useEffect(() => {
-    if (open) {
+    const key = open ? `${mode}:${partner?.id ?? ''}` : null
+    const isNewOpening = key !== null && key !== resetFor.current
+    resetFor.current = key
+    if (isNewOpening) {
       setValidationErrors([])
       setCreated(null)
       setCopyState('idle')

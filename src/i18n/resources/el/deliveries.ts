@@ -497,8 +497,8 @@ export const deliveries: Translations['deliveries'] = {
     title: 'Μηνύματα στο σύστημα του καταστήματος',
     loadFailed: 'Δεν φορτώθηκαν τα μηνύματα.',
     status: {
-      WAITING: 'Σε αναμονή',
-      DELIVERED: 'Παραδόθηκε',
+      WAITING: 'Περιμένει αποστολή',
+      DELIVERED: 'Ελήφθη',
       GIVEN_UP: 'Εγκαταλείφθηκε',
     },
     tries_one: '{{count}} προσπάθεια',

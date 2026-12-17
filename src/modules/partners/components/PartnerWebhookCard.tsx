@@ -33,6 +33,7 @@ import { useServerText } from '@/i18n/useServerText'
 import { useFormat, type Formats } from '@/i18n/useFormat'
 import { eventTypeLabel } from '@/utils/deliveryEventDisplay'
 import { shortId } from '@/utils/shortId'
+import { usePageVisible } from '@/hooks/usePageVisible'
 
 // The server lists at most this many given up messages (the newest); the count says how many there were.
 const GIVEN_UP_SHOWN_MAX = 100
@@ -41,8 +42,10 @@ const GIVEN_UP_SHOWN_MAX = 100
 function signingText(partner: PartnerAdminDto, t: TFunction, f: Formats): string {
   if (!partner.webhookUrl) return t('partners.webhook.noAddress')
   if (partner.webhookSigning === 'UNAVAILABLE') return t('partners.webhook.unavailable')
-  if (partner.webhookSigning === 'SIGNED' && partner.webhookSecretCreatedAt) {
-    return t('partners.webhook.signed', { date: f.dateTime(partner.webhookSecretCreatedAt) })
+  if (partner.webhookSigning === 'SIGNED') {
+    return partner.webhookSecretCreatedAt
+      ? t('partners.webhook.signed', { date: f.dateTime(partner.webhookSecretCreatedAt) })
+      : t('partners.webhook.signedNoDate')
   }
   return t('partners.webhook.unsigned')
 }
@@ -63,7 +66,13 @@ export function PartnerWebhookCard({ partner }: { partner: PartnerAdminDto }) {
   // Dates in the reader's language, on Athens time.
   const f = useFormat()
   // `currentData`: another restaurant's figures never show under this one's name while the new ones load.
-  const messagesQuery = useGetPartnerWebhookMessagesQuery({ id: partner.id })
+  // Read again every 30 s while the page is visible, like the rest of the page, so a message sent again or given
+  // up shows without a reload (row 291 review).
+  const pageVisible = usePageVisible()
+  const messagesQuery = useGetPartnerWebhookMessagesQuery(
+    { id: partner.id },
+    { pollingInterval: pageVisible ? 30_000 : 0 },
+  )
   const messages = messagesQuery.currentData
   const [createSecret, createState] = useCreatePartnerWebhookSecretMutation()
   const [resend, resendState] = useResendPartnerWebhookMessageMutation()
@@ -136,7 +145,7 @@ export function PartnerWebhookCard({ partner }: { partner: PartnerAdminDto }) {
         <CardTitle className="text-lg">{t('partners.webhook.title')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
-        <p data-testid="webhook-signing">{signingText(partner, t, f)}</p>
+        <p id={`webhook-signing-${partner.id}`} data-testid="webhook-signing">{signingText(partner, t, f)}</p>
         {partner.webhookPreviousSecretUntil ? (
           <p className="text-muted-foreground">
             {t('partners.webhook.previousUntil', { date: f.dateTime(partner.webhookPreviousSecretUntil) })}
@@ -164,6 +173,8 @@ export function PartnerWebhookCard({ partner }: { partner: PartnerAdminDto }) {
           type="button"
           variant="outline"
           disabled={!canMake || createState.isLoading}
+          // When the button is off, the card's first sentence says why; a screen reader reads it with the button.
+          aria-describedby={canMake ? undefined : `webhook-signing-${partner.id}`}
           onClick={onNewSecret}
         >
           {createState.isLoading && !open ? <Spinner className="mr-2" /> : null}
@@ -271,7 +282,18 @@ function GivenUpList({
                 {message.lastAnswer ? t('partners.webhook.lastAnswer', { answer: message.lastAnswer }) : null}
               </p>
             </div>
-            <Button type="button" variant="outline" size="sm" disabled={resending} onClick={() => onResend(message)}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={resending}
+              // Up to 100 buttons share the visible words, so each says which message it sends.
+              aria-label={t('partners.webhook.sendAgainLabel', {
+                sequence: message.sequence,
+                order: shortId(message.deliveryId),
+              })}
+              onClick={() => onResend(message)}
+            >
               {t('partners.webhook.sendAgain')}
             </Button>
           </li>

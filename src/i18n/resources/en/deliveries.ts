@@ -519,8 +519,8 @@ export const deliveries = {
     title: "Messages to the restaurant's system",
     loadFailed: 'Could not load the messages.',
     status: {
-      WAITING: 'Waiting',
-      DELIVERED: 'Delivered',
+      WAITING: 'Waiting to send',
+      DELIVERED: 'Received',
       GIVEN_UP: 'Given up',
     },
     tries_one: '{{count}} try',
