@@ -74,6 +74,35 @@ function collectConstants(sources: { file: string; ast: ts.SourceFile }[]): Map<
   return constants
 }
 
+// What a name means inside ONE file: the global constants, except for every name this file declares itself (a
+// parameter, a local const, a let). A name the file declares is read from the file, never from another file's const
+// of the same name: a parameter called KEY must not borrow the text of some other file's KEY, which could hide a key
+// that is not on the list. A name declared twice with different texts, or not holding one plain text, is unknown.
+function constantsForFile(ast: ts.SourceFile, global: Map<string, string>): Map<string, string> {
+  const own = new Map<string, string | null>()
+  const declare = (name: string, value: string | null) => {
+    own.set(name, own.has(name) && own.get(name) !== value ? null : value)
+  }
+  const declareBinding = (name: ts.BindingName) => {
+    if (ts.isIdentifier(name)) declare(name.text, null)
+    else name.elements.forEach((element) => !ts.isOmittedExpression(element) && declareBinding(element.name))
+  }
+  const visit = (node: ts.Node) => {
+    if (ts.isVariableDeclaration(node)) {
+      const isConst = ts.isVariableDeclarationList(node.parent) && (node.parent.flags & ts.NodeFlags.Const) !== 0
+      if (ts.isIdentifier(node.name) && isConst && node.initializer) {
+        const value = resolve(node.initializer, new Map())
+        declare(node.name.text, value.complete ? value.text : null)
+      } else declareBinding(node.name)
+    } else if (ts.isParameter(node)) declareBinding(node.name)
+    ts.forEachChild(node, visit)
+  }
+  visit(ast)
+  const merged = new Map(global)
+  own.forEach((value, name) => (value === null ? merged.delete(name) : merged.set(name, value)))
+  return merged
+}
+
 const STORAGES = /(^|\.)(localStorage|sessionStorage)$/
 
 // Every write in the given files: `x.setItem(key, ...)` on anything, `localStorage[key] = ...`,
@@ -84,10 +113,11 @@ function findStorageWrites(sources: { file: string; text: string }[]): Write[] {
     file,
     ast: ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS),
   }))
-  const constants = collectConstants(parsed)
+  const globalConstants = collectConstants(parsed)
   const writes: Write[] = []
 
   for (const { file, ast } of parsed) {
+    const constants = constantsForFile(ast, globalConstants)
     const add = (node: ts.Node, via: string, key: Resolved, prefix = '') => {
       const line = ast.getLineAndCharacterOfPosition(node.getStart(ast)).line + 1
       writes.push({ file, line, via, key: prefix + key.text, complete: key.complete })
@@ -240,6 +270,40 @@ describe('the browser storage and cookies this app writes (spec 0078, AC-26)', (
         ]),
       )
       expect(problems[0]).toContain('"from_elsewhere"')
+    })
+
+    it('resolves a key inside the writing file first: a parameter sharing a listed constant’s name hides nothing', () => {
+      const problems = unlistedWrites(
+        findStorageWrites([
+          { file: 'src/keys.ts', text: "export const KEY = 'sosAlertsEnabled'" },
+          { file: 'src/use.ts', text: 'export function remember(KEY: string) { localStorage.setItem(KEY, "1") }' },
+        ]),
+      )
+      expect(problems).toHaveLength(1)
+      expect(problems[0]).toContain('src/use.ts:1')
+      expect(problems[0]).toContain('cannot work out')
+    })
+
+    it('resolves a key inside the writing file first: a local const sharing another file’s listed name is read for what it says', () => {
+      const problems = unlistedWrites(
+        findStorageWrites([
+          { file: 'src/keys.ts', text: "export const KEY = 'sosAlertsEnabled'" },
+          { file: 'src/use.ts', text: "export function remember() {\n  const KEY = 'oc_new_key'\n  localStorage.setItem(KEY, '1')\n}" },
+        ]),
+      )
+      expect(problems).toHaveLength(1)
+      expect(problems[0]).toContain('"oc_new_key"')
+      expect(problems[0]).toContain('src/use.ts:3')
+    })
+
+    it('still follows an imported constant when the file declares no such name itself', () => {
+      const problems = unlistedWrites(
+        findStorageWrites([
+          { file: 'src/keys.ts', text: "export const KEY = 'sosAlertsEnabled'" },
+          { file: 'src/use.ts', text: "import { KEY } from './keys'\nlocalStorage.setItem(KEY, '1')" },
+        ]),
+      )
+      expect(problems).toEqual([])
     })
 
     it('fails for a cookie, written with = or +=, or by a header, that is not listed', () => {

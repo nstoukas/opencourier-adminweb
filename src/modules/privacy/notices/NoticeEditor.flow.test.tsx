@@ -6,6 +6,8 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { Provider } from 'react-redux'
 import { I18nextProvider } from 'react-i18next'
 import { makeStore } from '@/redux/store'
+import { api } from '@/api'
+import { Tags } from '@/api/utils/tags'
 import { setAccessToken } from '@/modules/auth/slices/authSlice'
 import { createI18n } from '@/i18n/createI18n'
 import { BackendAdminSdk } from '@/backend-admin-sdk/src/backend-admin-sdk'
@@ -99,20 +101,22 @@ const callsTo = (key: string) =>
     .filter(([url, init]) => `${init.method} ${String(url).replace('http://api.test/api/admin/v1/privacy-notices', '')}` === key)
     .map(([, init]) => (init.body ? JSON.parse(init.body as string) : undefined))
 
-function renderEditor(path: string, language: 'en' | 'el' = 'en') {
-  const store = makeStore()
+// `existingStore`: render again on a store that already holds an earlier answer (RTK Query's cache lives in the store).
+function renderEditor(path: string, language: 'en' | 'el' = 'en', existingStore?: ReturnType<typeof makeStore>) {
+  const store = existingStore ?? makeStore()
   store.dispatch(setAccessToken('admin-token'))
   mockPrepareAdminSdk.mockImplementation(
     (accessToken: string) =>
       new BackendAdminSdk({ basePath: 'http://api.test', accessToken: () => accessToken, fetchApi: mockFetch }),
   )
-  return render(
+  const rendered = render(
     <Provider store={store}>
       <I18nextProvider i18n={createI18n(language)}>
         <NoticeEditor path={path} />
       </I18nextProvider>
     </Provider>,
   )
+  return { ...rendered, store }
 }
 
 const greekBox = () => screen.getByLabelText('Greek (Markdown)') as HTMLTextAreaElement
@@ -196,12 +200,14 @@ describe('the privacy notice editor (spec 0078, AC-22, AC-23)', () => {
       expect(callsTo('PUT /RIDER/draft')[0]).toEqual({
         contentEl: 'Ελληνικό κείμενο',
         contentEn: 'English text, edited',
+        // The draft was never approved over anything, so the page started from no published version.
+        basedOnVersionId: null,
         updatedAt: '2026-12-01T08:00:00.000Z',
       })
       await waitFor(() => expect(mockToast).toHaveBeenCalled())
     })
 
-    it('sends no updatedAt when there was no draft yet', async () => {
+    it('sends no updatedAt (but the version it started from) when there was no draft yet', async () => {
       setNotice(emptyNotice('RIDER'))
       routes['PUT /RIDER/draft'] = () => reply(200, version({ contentEl: 'Νέο', contentEn: 'New' }))
       renderEditor('riders')
@@ -210,7 +216,7 @@ describe('the privacy notice editor (spec 0078, AC-22, AC-23)', () => {
       fireEvent.change(englishBox(), { target: { value: 'New' } })
       fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
       await waitFor(() => expect(callsTo('PUT /RIDER/draft')).toHaveLength(1))
-      expect(callsTo('PUT /RIDER/draft')[0]).toEqual({ contentEl: 'Νέο', contentEn: 'New' })
+      expect(callsTo('PUT /RIDER/draft')[0]).toEqual({ contentEl: 'Νέο', contentEn: 'New', basedOnVersionId: null })
     })
 
     it('keeps Approve off while there are unsaved changes, so only saved text is approved', async () => {
@@ -357,6 +363,185 @@ describe('the privacy notice editor (spec 0078, AC-22, AC-23)', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
         await screen.findByRole('alert')
         expect(screen.queryByRole('button', { name: /Load the latest/ })).toBeNull()
+      })
+    })
+
+    describe('the editor starts from the server’s answer, not from a cached one (review of slice 4)', () => {
+      it('with an older answer in the cache and a newer one coming, the boxes show the newer text', async () => {
+        setNotice({ ...emptyNotice('RIDER'), draft: version({ contentEl: 'ΠΑΛΙΟ', contentEn: 'OLD TEXT' }) })
+        const first = renderEditor('riders')
+        await loaded()
+        expect(englishBox().value).toBe('OLD TEXT')
+        first.unmount()
+
+        // A colleague saved a newer draft; the answer for the second visit is held back until the test lets it go.
+        setNotice({ ...emptyNotice('RIDER'), draft: version({ contentEl: 'ΝΕΟ', contentEn: 'NEWER TEXT', updatedAt: '2026-12-05T08:00:00.000Z' }) })
+        let release: () => void = () => undefined
+        const gate = new Promise<void>((resolve) => (release = resolve))
+        routes['GET '] = () => gate.then(() => reply(200, answer))
+        // Wait a moment so the cached answer is clearly older than the second visit.
+        await new Promise((resolve) => setTimeout(resolve, 20))
+        renderEditor('riders', 'en', first.store)
+
+        // While the fresh answer is on its way the old text must not be drawn into the boxes.
+        expect(await screen.findByText('Loading…')).toBeInTheDocument()
+        expect(screen.queryByLabelText('English (Markdown)')).toBeNull()
+        release()
+        await loaded()
+        expect(englishBox().value).toBe('NEWER TEXT')
+        expect(greekBox().value).toBe('ΝΕΟ')
+      })
+
+      it('text typed in the boxes survives a later background refetch', async () => {
+        const { store } = renderEditor('riders')
+        await loaded()
+        fireEvent.change(englishBox(), { target: { value: 'MY OWN EDIT' } })
+        setNotice({ ...emptyNotice('RIDER'), draft: version({ contentEn: 'SERVER NEWER', updatedAt: '2026-12-06T08:00:00.000Z' }) })
+        const before = mockFetch.mock.calls.length
+        // Ask RTK Query for the answer again, the way a save elsewhere on the page would.
+        await store.dispatch(api.util.invalidateTags([Tags.privacyNotices]))
+        await waitFor(() => expect(mockFetch.mock.calls.length).toBeGreaterThan(before))
+        await new Promise((resolve) => setTimeout(resolve, 20))
+        expect(englishBox().value).toBe('MY OWN EDIT')
+      })
+    })
+
+    describe('a save names the approved version the page started from (basedOnVersionId)', () => {
+      const saveEdit = async () => {
+        fireEvent.change(englishBox(), { target: { value: 'an edit' } })
+        fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
+        await waitFor(() => expect(callsTo('PUT /RIDER/draft').length).toBeGreaterThan(0))
+        return callsTo('PUT /RIDER/draft').slice(-1)[0]
+      }
+
+      it('sends the id of the published version the page opened on', async () => {
+        const old = approvedVersion({ id: 'v-published' })
+        setNotice({ ...emptyNotice('RIDER'), draft: version({ id: 'v-draft' }), published: old, versions: [old] })
+        routes['PUT /RIDER/draft'] = () => reply(200, version({ id: 'v-draft' }))
+        renderEditor('riders')
+        await loaded()
+        expect((await saveEdit()).basedOnVersionId).toBe('v-published')
+      })
+
+      it('sends it with no draft too (the case this field exists for)', async () => {
+        const old = approvedVersion({ id: 'v-published' })
+        setNotice({ ...emptyNotice('RIDER'), published: old, versions: [old] })
+        routes['PUT /RIDER/draft'] = () => reply(200, version({ id: 'v-new-draft' }))
+        renderEditor('riders')
+        await loaded()
+        const body = await saveEdit()
+        expect(body.basedOnVersionId).toBe('v-published')
+        expect(body).not.toHaveProperty('updatedAt')
+      })
+
+      it('sends null when nothing was ever approved', async () => {
+        routes['PUT /RIDER/draft'] = () => reply(200, version())
+        renderEditor('riders')
+        await loaded()
+        expect((await saveEdit()).basedOnVersionId).toBeNull()
+      })
+
+      it('after "Load the latest" sends the latest published id, not the one the page opened on', async () => {
+        const old = approvedVersion({ id: 'v-published' })
+        setNotice({ ...emptyNotice('RIDER'), draft: version({ id: 'v-draft' }), published: old, versions: [old] })
+        routes['PUT /RIDER/draft'] = () => refusal(409, 'NOTICE_CHANGED')
+        renderEditor('riders')
+        await loaded()
+        fireEvent.change(englishBox(), { target: { value: 'mine' } })
+        fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
+        await screen.findByRole('alert')
+        // A colleague approved a newer version meanwhile.
+        const newer = approvedVersion({ id: 'v-newer', contentEn: 'Colleague text' })
+        setNotice({ ...emptyNotice('RIDER'), published: newer, versions: [newer, old] })
+        fireEvent.click(screen.getByRole('button', { name: /Load the latest/ }))
+        await waitFor(() => expect(englishBox().value).toBe('Colleague text'))
+        routes['PUT /RIDER/draft'] = () => reply(200, version({ id: 'v-after' }))
+        expect((await saveEdit()).basedOnVersionId).toBe('v-newer')
+      })
+
+      it('after this page’s own approval sends the version just approved', async () => {
+        const old = approvedVersion({ id: 'v-published' })
+        setNotice({ ...emptyNotice('RIDER'), draft: version({ id: 'v-draft' }), published: old, versions: [old] })
+        routes['POST /RIDER/approve'] = () => reply(200, approvedVersion({ id: 'v-draft' }))
+        routes['PUT /RIDER/draft'] = () => reply(200, version({ id: 'v-next-draft' }))
+        renderEditor('riders')
+        await loaded()
+        fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
+        const dialog = await screen.findByRole('dialog')
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Approve' }))
+        await waitFor(() => expect(callsTo('POST /RIDER/approve')).toHaveLength(1))
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+        const body = await saveEdit()
+        expect(body.basedOnVersionId).toBe('v-draft')
+        expect(body).not.toHaveProperty('updatedAt')
+      })
+    })
+
+    describe('approving: a refusal because someone else changed the notice (409)', () => {
+      const approveRefused = async (status: number, code: string) => {
+        routes['POST /RIDER/approve'] = () => refusal(status, code)
+        renderEditor('riders')
+        await loaded()
+        fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
+        const dialog = await screen.findByRole('dialog')
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Approve' }))
+      }
+
+      it('closes the dialog, says why, and offers "Load the latest"', async () => {
+        await approveRefused(409, 'NOTICE_CHANGED')
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+        expect(screen.getByRole('alert')).toHaveTextContent('Someone else changed or approved this notice meanwhile.')
+        expect(screen.getByRole('button', { name: 'Load the latest (your changes here are dropped)' })).toBeInTheDocument()
+        expect(mockToast).not.toHaveBeenCalled()
+      })
+
+      it('"Load the latest" then starts again from what the server holds', async () => {
+        await approveRefused(409, 'NOTICE_CHANGED')
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+        setNotice({ ...emptyNotice('RIDER'), draft: version({ contentEn: 'THEIR TEXT', updatedAt: '2026-12-03T08:00:00.000Z' }) })
+        fireEvent.click(screen.getByRole('button', { name: /Load the latest/ }))
+        await waitFor(() => expect(englishBox().value).toBe('THEIR TEXT'))
+        expect(screen.queryByRole('alert')).toBeNull()
+      })
+
+      it('another error keeps the dialog open and offers no "Load the latest"', async () => {
+        await approveRefused(500, 'SOMETHING_ELSE')
+        const dialog = await screen.findByRole('dialog')
+        expect(await within(dialog).findByRole('alert')).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /Load the latest/ })).toBeNull()
+      })
+    })
+
+    describe('after a successful approval', () => {
+      it('puts focus on the status card, not on the body of the page', async () => {
+        routes['POST /RIDER/approve'] = () => reply(200, approvedVersion({ id: 'v-1' }))
+        renderEditor('riders')
+        await loaded()
+        fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
+        const dialog = await screen.findByRole('dialog')
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Approve' }))
+        await waitFor(() => expect(mockToast).toHaveBeenCalled())
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+        await waitFor(() => {
+          const focused = document.activeElement as HTMLElement
+          expect(focused).not.toBe(document.body)
+          expect(focused).toHaveAttribute('tabindex', '-1')
+          expect(focused).toHaveTextContent(/Approved|Not approved yet/)
+        })
+      })
+    })
+
+    describe('the preview says which Markdown is supported', () => {
+      it('in English', async () => {
+        renderEditor('riders')
+        await loaded()
+        expect(screen.getByText(/Use headings \(#\), paragraphs, lists \(-\), bold/)).toBeInTheDocument()
+      })
+
+      it('in Greek', async () => {
+        renderEditor('riders', 'el')
+        await screen.findByLabelText('Ελληνικά (Markdown)')
+        expect(screen.getByText(/Γράψτε με επικεφαλίδες \(#\)/)).toBeInTheDocument()
       })
     })
 
