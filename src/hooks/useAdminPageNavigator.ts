@@ -38,6 +38,9 @@ export enum EAdminRoutes {
   TIME_WORKED = '/time-worked',
   // What is erased on its own and whether it runs (spec 0078).
   PRIVACY = '/privacy',
+  // Spec 0078 (AC-13 to AC-20): people's requests about their data.
+  DATA_REQUESTS = '/data-requests',
+  DATA_REQUEST_DETAILS = '/data-requests/[requestId]',
 }
 
 export const Routes = Object.values(EAdminRoutes)

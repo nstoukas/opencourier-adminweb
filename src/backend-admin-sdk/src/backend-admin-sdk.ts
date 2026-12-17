@@ -1,5 +1,5 @@
 import { BaseAPI, Configuration, ConfigurationParameters } from './runtime'
-import { AdminLabelsApi, AuthApi, ChatApi, ComplaintApi, ConfigApi, CourierApi, CourierSettingsApi, DeliveriesApi, DispatchBoardApi, DispatchStopApi, LocationsApi, PartnerApi, PartnerChargeApi, RemovalRequestApi, ReviewRequestApi, SavedCustomersApi, CourierAccountApi, ShiftOfflineEventApi, AddressNoteApi, StatementApi, SplitRequestApi, RetentionRunApi, ShiftSlotApi, SosApi, TimeWorkedApi } from "./apis";
+import { AdminLabelsApi, AuthApi, ChatApi, ComplaintApi, ConfigApi, CourierApi, CourierSettingsApi, DeliveriesApi, DispatchBoardApi, DispatchStopApi, LocationsApi, PartnerApi, PartnerChargeApi, RemovalRequestApi, ReviewRequestApi, SavedCustomersApi, CourierAccountApi, ShiftOfflineEventApi, AddressNoteApi, StatementApi, SplitRequestApi, RetentionRunApi, DataRequestApi, ShiftSlotApi, SosApi, TimeWorkedApi } from "./apis";
 import { ApiError } from './errors'
 
 // The answers that are files, not JSON: their bytes must reach the caller untouched.
@@ -169,6 +169,11 @@ export class BackendAdminSdk {
   // How the jobs that erase personal data are doing (spec 0078).
   retentionRuns(): RetentionRunApi {
     return this.getOrCreateApi(RetentionRunApi)
+  }
+
+  // Spec 0078 (AC-13 to AC-20): people's requests about their data.
+  dataRequests(): DataRequestApi {
+    return this.getOrCreateApi(DataRequestApi)
   }
 
   savedCustomers(): SavedCustomersApi {

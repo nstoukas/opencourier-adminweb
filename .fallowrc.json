@@ -5,6 +5,10 @@
     "puppeteer-core" // webcheck.js in the workspace root drives headless Chrome with it
   ],
   // Fallow loses a method's caller when the object comes out of another function. It reads `get` here as unused, but
-  // src/api/retentionRunApi.ts calls it: prepareAdminSdk(...).retentionRuns().get()
-  "ignoreFindings": ["src/backend-admin-sdk/src/apis/RetentionRunApi.ts"]
+  // src/api/retentionRunApi.ts calls it: prepareAdminSdk(...).retentionRuns().get(). The same for DataRequestApi's
+  // methods, called from src/api/dataRequestApi.ts as prepareAdminSdk(...).dataRequests().list(...) and the rest.
+  "ignoreFindings": [
+    "src/backend-admin-sdk/src/apis/RetentionRunApi.ts",
+    "src/backend-admin-sdk/src/apis/DataRequestApi.ts"
+  ]
 }

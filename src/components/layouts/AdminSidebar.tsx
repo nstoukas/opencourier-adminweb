@@ -18,10 +18,11 @@ import { useAppDispatch } from '../../ui-shared-utils'
 // `import type` brings in only a type (erased at build time); Phosphor's `Icon` is the type of
 // any icon component, renamed so it is not mistaken for a component itself.
 import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
-import { ArrowsSplit, CalendarBlank, ChatCircle, Coins, GearSix, MapPin, Megaphone, Moped, NotePencil, Package, Scales, ShieldCheck, SignOut, Siren, Storefront, Timer, WarningCircle } from '@phosphor-icons/react'
+import { ArrowsSplit, CalendarBlank, ClipboardText, ChatCircle, Coins, GearSix, MapPin, Megaphone, Moped, NotePencil, Package, Scales, ShieldCheck, SignOut, Siren, Storefront, Timer, WarningCircle } from '@phosphor-icons/react'
 import { MessagesBadge } from '@/modules/chat/MessagesBadge'
 import { PrivacyBadge } from '@/modules/privacy/PrivacyBadge'
 import { ReviewsBadge } from '@/modules/reviews/ReviewsBadge'
+import { DataRequestsBadge } from '@/modules/privacy/requests/DataRequestsBadge'
 import { SplitRequestsBadge } from '@/modules/split-requests/SplitRequestsBadge'
 import { disconnectChatLive } from '@/modules/chat/chatLive'
 import Link from 'next/link'
@@ -79,6 +80,8 @@ const NAV_GROUPS: NavGroup[] = [
       // What is erased on its own, with a mark when an erasing job has stopped (spec 0078, AC-12). High in the
       // group, so the mark is on screen without scrolling the menu.
       { title: 'layout.nav.privacy', icon: ShieldCheck, href: EAdminRoutes.PRIVACY, badge: PrivacyBadge },
+      // People's requests about their data, counted while any is due within 7 days or overdue (spec 0078, AC-13).
+      { title: 'layout.nav.dataRequests', icon: ClipboardText, href: EAdminRoutes.DATA_REQUESTS, badge: DataRequestsBadge },
       // The co-op's weekly shift slots (spec 0026).
       { title: 'layout.nav.shiftSlots', icon: CalendarBlank, href: EAdminRoutes.SHIFT_SLOTS },
       // What each restaurant owes, billed by hand (spec 0036).

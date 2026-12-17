@@ -42,5 +42,6 @@ export const layout: Translations['layout'] = {
     addressNotes: 'Σημειώσεις διευθύνσεων',
     timeWorked: 'Χρόνος εργασίας',
     privacy: 'Απόρρητο',
+    dataRequests: 'Αιτήματα δεδομένων',
   },
 }

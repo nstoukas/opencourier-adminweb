@@ -39,5 +39,6 @@ export const layout = {
     addressNotes: 'Address notes',
     timeWorked: 'Time worked',
     privacy: 'Privacy',
+    dataRequests: 'Data requests',
   },
 }
