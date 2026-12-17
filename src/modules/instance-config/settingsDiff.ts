@@ -591,7 +591,8 @@ export function feeAboveCeiling(form: Pick<SettingsForm, 'feePercentageAmount' |
   return { fee: feeNumber, ceiling: ceilingNumber }
 }
 
-// The four public page links the backend keeps beside the URL (today's computedURLs).
+// The public page links the backend keeps beside the URL (today's computedURLs): three pages edited on Instance
+// configuration, and `/privacy-policy`, which since spec 0078 leads to the three privacy notices.
 export function publicPageUrls(link: string) {
   const base = sanitizeURL(link)
   return {

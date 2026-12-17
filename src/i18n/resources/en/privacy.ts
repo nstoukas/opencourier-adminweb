@@ -35,6 +35,7 @@ export const privacy = {
     nothingToApprove: 'No changes since the last approval.',
     preview: 'What readers see',
     previewLanguage: 'Language of the preview',
+    previewNote: 'Use headings (#), paragraphs, lists (-), bold (**…**) and links. The portal and the courier app show only these.',
     markersTitle: 'Markers',
     markersHelp: 'Write one in double braces, as below, and readers see its value now.',
     markerEmpty: 'Empty',

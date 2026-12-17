@@ -55,6 +55,8 @@ export interface PrivacyNoticeDraftAdminInput {
     contentEn: string;
     // The draft's updatedAt as the page read it; left out when the page had no draft.
     updatedAt?: string;
+    // The approved version the page's text started from, null when none was; a newer approval since answers 409.
+    basedOnVersionId?: string | null;
 }
 
 export interface PrivacyNoticeApproveAdminInput {

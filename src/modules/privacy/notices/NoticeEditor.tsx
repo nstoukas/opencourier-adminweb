@@ -49,6 +49,11 @@ export function NoticeEditor({ path }: { path: string }) {
   // A fresh answer each time the page opens: saving Instance configuration changes what the markers say.
   const query = useGetPrivacyNoticesQuery(undefined, { refetchOnMountOrArgChange: true, skip: !audience })
   const notice = query.data?.notices.find((candidate) => candidate.audience === audience)
+  // The moment this page opened. RTK Query shows its cached answer at once while the fresh one is on its way, and the
+  // boxes are filled only once (a refresh never overwrites what the admin typed). So the editor waits for an answer
+  // received after this moment, or it could start from text a colleague has since replaced (review of slice 4).
+  const [openedAt] = useState(() => Date.now())
+  const fresh = (query.fulfilledTimeStamp ?? 0) >= openedAt
 
   return (
     <div className="space-y-6">
@@ -59,7 +64,7 @@ export function NoticeEditor({ path }: { path: string }) {
         <p role="alert" className="text-sm text-destructive">
           {t('privacy.notices.noSuchNotice')}
         </p>
-      ) : !notice || !query.data ? (
+      ) : !notice || !query.data || !fresh ? (
         query.isError ? (
           <p role="alert" className="text-sm text-destructive">
             {errorText(query.error, t('privacy.notices.loadFailed'))}
@@ -103,6 +108,11 @@ function EditorBody({
   // The draft this page is editing: its id and `updatedAt` go back with a save or an approval, so a change made by
   // someone else meanwhile is refused instead of overwritten. Null when there is no draft yet.
   const [draft, setDraft] = useState(() => (notice.draft ? { id: notice.draft.id, updatedAt: notice.draft.updatedAt } : null))
+  // The approved version this page's text started from (null: none yet). It goes with every save, so the server can
+  // refuse a new draft built on text a colleague has approved over since this page read it (409).
+  const [basedOn, setBasedOn] = useState<string | null>(() => notice.published?.id ?? null)
+  // Where focus goes after an approval: the status line, which now says the notice is approved.
+  const statusCard = useRef<HTMLDivElement>(null)
   const [previewLanguage, setPreviewLanguage] = useState<Language>('el')
   const [problem, setProblem] = useState<string | null>(null)
   const [conflict, setConflict] = useState(false)
@@ -117,7 +127,7 @@ function EditorBody({
     try {
       const saved = await saveDraft({
         audience: notice.audience,
-        input: { ...texts, ...(draft ? { updatedAt: draft.updatedAt } : {}) },
+        input: { ...texts, basedOnVersionId: basedOn, ...(draft ? { updatedAt: draft.updatedAt } : {}) },
       }).unwrap()
       setDraft({ id: saved.id, updatedAt: saved.updatedAt })
       setSavedTexts({ contentEl: saved.contentEl, contentEn: saved.contentEn })
@@ -142,6 +152,7 @@ function EditorBody({
     setTexts(startingTexts(latest))
     setSavedTexts(startingTexts(latest))
     setDraft(latest.draft ? { id: latest.draft.id, updatedAt: latest.draft.updatedAt } : null)
+    setBasedOn(latest.published?.id ?? null)
     setProblem(null)
     setConflict(false)
   }
@@ -151,7 +162,7 @@ function EditorBody({
   return (
     <>
       <PageHeader title={t(`privacy.notices.editorTitle.${notice.audience}`)} />
-      <Card>
+      <Card ref={statusCard} tabIndex={-1} className="focus:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         <CardContent className="space-y-1 pt-6">
           <NoticeStatus notice={notice} />
         </CardContent>
@@ -238,8 +249,18 @@ function EditorBody({
           draft={draft}
           firstApproval={!notice.published}
           onDone={() => {
+            // The draft just approved is now what readers see, so it is what the next draft starts from.
+            setBasedOn(draft.id)
             setDraft(null)
             setApproving(false)
+            // Approve is disabled now (no draft), so focus goes to the status line instead of falling to the page.
+            requestAnimationFrame(() => statusCard.current?.focus())
+          }}
+          onConflict={(message) => {
+            // Someone else saved or approved meanwhile: the same way forward as a refused save.
+            setApproving(false)
+            setProblem(message)
+            setConflict(true)
           }}
           onClose={() => {
             setApproving(false)
@@ -326,6 +347,7 @@ function Preview({
             <p className="text-muted-foreground">{t('settings.publicPageEditor.empty')}</p>
           )}
         </div>
+        <p className="mt-2 text-sm text-muted-foreground">{t('privacy.notices.previewNote')}</p>
       </CardContent>
     </Card>
   )
@@ -424,12 +446,15 @@ function ApproveNoticeDialog({
   draft,
   firstApproval,
   onDone,
+  onConflict,
   onClose,
 }: {
   audience: PrivacyNoticeAudience
   draft: { id: string; updatedAt: string }
   firstApproval: boolean
   onDone: () => void
+  // A 409: the draft changed or was approved by someone else since this page read it.
+  onConflict: (message: string) => void
   onClose: () => void
 }) {
   const { t } = useTranslation()
@@ -446,9 +471,10 @@ function ApproveNoticeDialog({
       await approve({ audience, input: { draftId: draft.id, updatedAt: draft.updatedAt, showAgain } }).unwrap()
       toast({ description: t('privacy.notices.approvedToast') })
       onDone()
-      onClose()
     } catch (error) {
-      setProblem(errorText(error, t('privacy.notices.approveFailed')))
+      const message = errorText(error, t('privacy.notices.approveFailed'))
+      if ((error as { statusCode?: number } | null)?.statusCode === 409) onConflict(message)
+      else setProblem(message)
     }
   }
 
