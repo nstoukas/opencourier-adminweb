@@ -124,7 +124,8 @@ function EditorBody({
       toast({ description: t(notice.published ? 'privacy.notices.savedPrivate' : 'privacy.notices.savedDraft') })
     } catch (error) {
       setProblem(errorText(error, t('privacy.notices.saveFailed')))
-      setConflict((error as { status?: number } | null)?.status === 409)
+      // The SDK's ApiError carries the HTTP status as `statusCode` (as every other 409 check in adminweb reads it).
+      setConflict((error as { statusCode?: number } | null)?.statusCode === 409)
     }
   }
 

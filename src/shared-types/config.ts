@@ -133,6 +133,11 @@ export enum ConfigKey {
   OFFER_COMPARISON_RETENTION_MONTHS = 'offerComparisonRetentionMonths',
   RECORDS_RETENTION_YEARS = 'recordsRetentionYears',
   LIVE_POSITION_RETENTION_MINUTES = 'livePositionRetentionMinutes',
+  // Spec 0078 (AC-23): the co-op's own details, which the privacy notices print.
+  PRIVACY_CONTROLLER_NAME = 'privacyControllerName',
+  PRIVACY_CONTROLLER_ADDRESS = 'privacyControllerAddress',
+  PRIVACY_EMAIL = 'privacyEmail',
+  PRIVACY_PHONE = 'privacyPhone',
   // Spec 0078 (AC-9): not a setting, so no page shows it. The server's note of how far work records were ever deleted.
   RECORDS_ERASED_BEFORE = 'recordsErasedBefore',
 }
