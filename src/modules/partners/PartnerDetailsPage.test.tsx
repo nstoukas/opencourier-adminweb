@@ -61,12 +61,12 @@ jest.mock('../../api/partnersApi', () => ({
   useCreatePartnerApiKeyMutation: () => [jest.fn(), { isLoading: false, reset: jest.fn() }],
   useRemovePartnerApiKeyMutation: () => [jest.fn(), { isLoading: false }],
   // Spec 0079: the "Messages to its own system" card's three hooks.
-  useGetPartnerWebhookMessagesQuery: (arg: unknown) => mockUseGetPartnerWebhookMessagesQuery(arg),
+  useGetPartnerWebhookMessagesQuery: (arg: unknown, options: unknown) => mockUseGetPartnerWebhookMessagesQuery(arg, options),
   useCreatePartnerWebhookSecretMutation: () => [jest.fn(), { isLoading: false }],
   useResendPartnerWebhookMessageMutation: () => [jest.fn(), { isLoading: false }],
 }))
 // An implementation given to jest.fn survives jest.clearAllMocks, so every test of the page sees these figures.
-const mockUseGetPartnerWebhookMessagesQuery = jest.fn((_arg: unknown) => ({
+const mockUseGetPartnerWebhookMessagesQuery = jest.fn((_arg: unknown, _options?: unknown) => ({
   currentData: { lastDeliveredAt: new Date('2026-12-16T10:00:00Z'), waitingCount: 2, givenUpCount: 0, givenUp: [] },
   isLoading: false,
   isError: false,
@@ -681,8 +681,12 @@ describe('Restaurant page (spec 0024, AC-2 to AC-6)', () => {
       render(<PartnerDetailsPage />)
 
       expect(screen.getByRole('heading', { level: 3, name: 'Messages to its own system' })).toBeInTheDocument()
-      expect(mockUseGetPartnerWebhookMessagesQuery).toHaveBeenCalledWith({ id: 'partner-abc-123' })
-      expect(screen.getByTestId('webhook-figures')).toHaveTextContent('Last delivered')
+      // Read again every 30 s while the page is visible, like the rest of the page (row 291 review).
+      expect(mockUseGetPartnerWebhookMessagesQuery).toHaveBeenCalledWith(
+        { id: 'partner-abc-123' },
+        { pollingInterval: 30_000 }
+      )
+      expect(screen.getByTestId('webhook-figures')).toHaveTextContent('Last received by its system')
       expect(screen.getByTestId('webhook-figures')).toHaveTextContent('2 waiting.')
     })
   })

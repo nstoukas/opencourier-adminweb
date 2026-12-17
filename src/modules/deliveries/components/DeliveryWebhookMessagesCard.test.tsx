@@ -7,7 +7,7 @@ import { DeliveryWebhookMessagesCard } from './DeliveryWebhookMessagesCard'
 import type { PartnerWebhookMessageAdminDto } from '@/backend-admin-sdk'
 
 // Spec 0079, AC-12: an order's page lists that order's messages to its restaurant's own system, in sequence:
-// event, status (Waiting, Delivered, Given up), tries, last answer, delivered or given up time; nothing for an
+// event, status (Waiting to send, Received, Given up; row 291 review: "Delivered" read as the order's status), tries, last answer, delivered or given up time; nothing for an
 // order whose restaurant has no system.
 
 const mockUseQuery = jest.fn()
@@ -102,18 +102,31 @@ describe('DeliveryWebhookMessagesCard (spec 0079, AC-12)', () => {
     const items = rows()
     expect(items).toHaveLength(3)
     expect(items.map((item) => item.textContent?.match(/#\d+/)?.[0])).toEqual(['#1', '#2', '#3'])
-    expect(items[0]).toHaveTextContent('#1 Accepted · Delivered')
+    expect(items[0]).toHaveTextContent('#1 Accepted · Received')
     expect(items[1]).toHaveTextContent('#2 Picked up · Given up')
-    expect(items[2]).toHaveTextContent('#3 Dropped off · Waiting')
+    expect(items[2]).toHaveTextContent('#3 Dropped off · Waiting to send')
   })
 
   it('shows the delivered time on a delivered message and the given up time on a given up one', () => {
     renderCard()
     const [first, second, third] = rows()
-    expect(first).toHaveTextContent(`Delivered ${en(new Date('2026-12-17T10:00:31.000Z'))}`)
+    expect(first).toHaveTextContent(`Received ${en(new Date('2026-12-17T10:00:31.000Z'))}`)
     expect(second).toHaveTextContent(`Given up ${en(new Date('2026-12-17T10:20:00.000Z'))}`)
     // A waiting message has neither time.
-    expect(third?.querySelector('p')?.textContent).toBe('#3 Dropped off · Waiting')
+    expect(third?.querySelector('p')?.textContent).toBe('#3 Dropped off · Waiting to send')
+  })
+
+  // Row 291 review: "#9 Delivered · Delivered" read as the order's status, so a message is Received by the
+  // restaurant's system, or Waiting to send.
+  it('words the statuses Waiting to send, Received and Given up, in both languages', () => {
+    const statusOf = (item: HTMLElement) => item.querySelector('p span:not(.tabular-nums)')?.textContent
+    const { unmount } = renderCard()
+    expect(rows().map(statusOf)).toEqual(['Received', 'Given up', 'Waiting to send'])
+    unmount()
+
+    renderCard('el')
+    expect(rows().map(statusOf)).toEqual(['Ελήφθη', 'Εγκαταλείφθηκε', 'Περιμένει αποστολή'])
+    // The event Dropped off is "Παραδόθηκε" in Greek, so only the status words are checked here.
   })
 
   it('shows the tries and the last answer of each', () => {
@@ -161,10 +174,10 @@ describe('DeliveryWebhookMessagesCard (spec 0079, AC-12)', () => {
     renderCard('el')
     expect(screen.getByRole('heading', { name: 'Μηνύματα στο σύστημα του καταστήματος' })).toBeInTheDocument()
     const [first, second, third] = rows()
-    expect(first).toHaveTextContent('#1 Έγινε αποδοχή · Παραδόθηκε')
+    expect(first).toHaveTextContent('#1 Έγινε αποδοχή · Ελήφθη')
     expect(first).toHaveTextContent('2 προσπάθειες · τελευταία απάντηση HTTP 500')
     expect(second).toHaveTextContent('Εγκαταλείφθηκε')
-    expect(third).toHaveTextContent('Σε αναμονή')
+    expect(third).toHaveTextContent('Περιμένει αποστολή')
     expect(third).toHaveTextContent('0 προσπάθειες')
   })
 })

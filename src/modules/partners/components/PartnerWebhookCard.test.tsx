@@ -1,5 +1,5 @@
 import React from 'react'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within, cleanup } from '@testing-library/react'
 import { configureStore } from '@reduxjs/toolkit'
 import { Provider } from 'react-redux'
 import { I18nextProvider } from 'react-i18next'
@@ -44,6 +44,10 @@ jest.mock('../../../api', () => {
   }
 })
 
+// The card reads its messages every 30 s only while the page is visible (row 291 review), as the order card does.
+let mockPageVisible = true
+jest.mock('../../../hooks/usePageVisible', () => ({ usePageVisible: () => mockPageVisible }))
+
 const mockToast = jest.fn()
 jest.mock('../../../admin-web-components', () => {
   const actual = jest.requireActual('../../../admin-web-components')
@@ -64,6 +68,9 @@ const mockResend = jest.fn()
 const en = (date: Date) => formatDateTime(date, 'en')
 
 const SECRET = 'whsec_fresh_signing_secret_0079'
+
+// The accessible name of the first given up message's Send again (row 291 review: each button names its message).
+const SEND_AGAIN_2 = 'Send message #2 of order abc123 again'
 
 const basePartner: PartnerAdminDto = {
   id: 'partner-volos-1',
@@ -125,6 +132,7 @@ function renderCard(partner: PartnerAdminDto = basePartner, language: 'en' | 'el
 
 beforeEach(() => {
   jest.clearAllMocks()
+  mockPageVisible = true
   mockCreateSecret.mockReturnValue({
     unwrap: () =>
       Promise.resolve({ secret: SECRET, createdAt: new Date('2026-12-17T10:00:00.000Z'), previousValidUntil: null }),
@@ -139,7 +147,7 @@ beforeEach(() => {
 describe('PartnerWebhookCard: signing wording (AC-9, AC-11)', () => {
   it('asks for this restaurant\'s messages by its id', () => {
     renderCard()
-    expect(mockUseMessages).toHaveBeenCalledWith({ id: 'partner-volos-1' })
+    expect(mockUseMessages).toHaveBeenCalledWith({ id: 'partner-volos-1' }, { pollingInterval: 30_000 })
     expect(screen.getByRole('heading', { name: 'Messages to its own system' })).toBeInTheDocument()
   })
 
@@ -154,7 +162,7 @@ describe('PartnerWebhookCard: signing wording (AC-9, AC-11)', () => {
   it('UNSIGNED: says the messages are not signed', () => {
     renderCard({ ...basePartner, webhookSigning: 'UNSIGNED' })
     expect(screen.getByTestId('webhook-signing')).toHaveTextContent(
-      'Messages are not signed: this address was saved before secrets existed. Make a secret to sign them.'
+      'Messages are not signed. Make a secret to sign them.'
     )
   })
 
@@ -199,18 +207,18 @@ describe('PartnerWebhookCard: signing wording (AC-9, AC-11)', () => {
 })
 
 describe('PartnerWebhookCard: figures and given up messages (AC-11)', () => {
-  it('shows the last delivered time and how many wait', () => {
+  it('shows the last time its system received one and how many wait', () => {
     renderCard()
     const figures = screen.getByTestId('webhook-figures')
-    expect(figures).toHaveTextContent(`Last delivered ${en(new Date('2026-12-17T08:05:00.000Z'))}.`)
+    expect(figures).toHaveTextContent(`Last received by its system ${en(new Date('2026-12-17T08:05:00.000Z'))}.`)
     expect(figures).toHaveTextContent('3 waiting.')
   })
 
-  it('says none were delivered when there is no last delivered time, and 0 waiting', () => {
+  it('says none were received when there is no last delivered time, and 0 waiting', () => {
     givenMessages(messagesBlock({ lastDeliveredAt: null, waitingCount: 0 }))
     renderCard()
     const figures = screen.getByTestId('webhook-figures')
-    expect(figures).toHaveTextContent('None delivered in the last 7 days.')
+    expect(figures).toHaveTextContent('None received by its system in the last 7 days.')
     expect(figures).toHaveTextContent('0 waiting.')
   })
 
@@ -236,7 +244,8 @@ describe('PartnerWebhookCard: figures and given up messages (AC-11)', () => {
     expect(first).toHaveTextContent('#2 Accepted')
     expect(first).toHaveTextContent(`Given up ${en(new Date('2026-12-16T09:17:30.000Z'))}.`)
     expect(first).toHaveTextContent('Last answer: HTTP 500.')
-    expect(within(first).getByRole('button', { name: 'Send again' })).toBeEnabled()
+    expect(within(first).getByRole('button', { name: SEND_AGAIN_2 })).toBeEnabled()
+    expect(within(first).getByRole('button', { name: SEND_AGAIN_2 })).toHaveTextContent('Send again')
 
     const other = items[1] as HTMLElement
     expect(within(other).getByRole('link', { name: 'zzz999' })).toHaveAttribute(
@@ -245,7 +254,7 @@ describe('PartnerWebhookCard: figures and given up messages (AC-11)', () => {
     )
     expect(other).toHaveTextContent('#4 Picked up')
     expect(other).toHaveTextContent('Last answer: no answer in 5 s.')
-    expect(within(other).getByRole('button', { name: 'Send again' })).toBeInTheDocument()
+    expect(within(other).getByRole('button', { name: 'Send message #4 of order zzz999 again' })).toBeInTheDocument()
   })
 
   it('says none were given up when the count is 0, with no list and no Send again', () => {
@@ -253,7 +262,8 @@ describe('PartnerWebhookCard: figures and given up messages (AC-11)', () => {
     renderCard()
     expect(screen.getByText('None given up in the last 7 days.')).toBeInTheDocument()
     expect(screen.queryByTestId('webhook-given-up')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Send again' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Send message #/ })).toBeNull()
+    expect(screen.queryByText('Send again')).toBeNull()
   })
 
   it('with more than 100 given up, says the count and that the newest 100 are shown', () => {
@@ -294,7 +304,9 @@ describe('PartnerWebhookCard: figures and given up messages (AC-11)', () => {
     const item = within(screen.getByTestId('webhook-given-up')).getAllByRole('listitem')[0] as HTMLElement
     expect(item).toHaveTextContent('#2 Έγινε αποδοχή')
     expect(item).toHaveTextContent('Τελευταία απάντηση: HTTP 500.')
-    expect(within(item).getByRole('button', { name: 'Αποστολή ξανά' })).toBeInTheDocument()
+    expect(
+      within(item).getByRole('button', { name: 'Αποστολή ξανά του μηνύματος #2 της παραγγελίας abc123' })
+    ).toHaveTextContent('Αποστολή ξανά')
   })
 })
 
@@ -305,7 +317,7 @@ describe('PartnerWebhookCard: Send again (AC-13)', () => {
     renderCard()
 
     const items = within(screen.getByTestId('webhook-given-up')).getAllByRole('listitem')
-    fireEvent.click(within(items[1] as HTMLElement).getByRole('button', { name: 'Send again' }))
+    fireEvent.click(within(items[1] as HTMLElement).getByRole('button', { name: 'Send message #4 of order abc123 again' }))
 
     expect(mockResend).toHaveBeenCalledTimes(1)
     expect(mockResend).toHaveBeenCalledWith({ id: 'partner-volos-1', messageId: 'msg-2' })
@@ -319,7 +331,7 @@ describe('PartnerWebhookCard: Send again (AC-13)', () => {
     mockResend.mockReturnValue({ unwrap: () => Promise.reject({ statusCode, code, message: 'raw server text' }) })
     renderCard()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Send again' }))
+    fireEvent.click(screen.getByRole('button', { name: SEND_AGAIN_2 }))
 
     await waitFor(() => expect(mockToast).toHaveBeenCalledWith({ title: sentence, variant: 'destructive' }))
     expect(mockToast).toHaveBeenCalledTimes(1)
@@ -329,7 +341,7 @@ describe('PartnerWebhookCard: Send again (AC-13)', () => {
   it('an answer with no code of ours shows the card\'s own failure sentence', async () => {
     mockResend.mockReturnValue({ unwrap: () => Promise.reject({ status: 'FETCH_ERROR' }) })
     renderCard()
-    fireEvent.click(screen.getByRole('button', { name: 'Send again' }))
+    fireEvent.click(screen.getByRole('button', { name: SEND_AGAIN_2 }))
     await waitFor(() =>
       expect(mockToast).toHaveBeenCalledWith({ title: 'Could not send the message again.', variant: 'destructive' })
     )
@@ -338,7 +350,7 @@ describe('PartnerWebhookCard: Send again (AC-13)', () => {
   it('disables Send again while a resend runs', () => {
     mockUseResend.mockReturnValue([mockResend, { isLoading: true }])
     renderCard()
-    expect(screen.getByRole('button', { name: 'Send again' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: SEND_AGAIN_2 })).toBeDisabled()
   })
 })
 
@@ -466,6 +478,120 @@ describe('PartnerWebhookCard: New secret, shown once (AC-8, AC-9)', () => {
   })
 })
 
+// Row 291 review fixes (17 Dec): polling, a name for each Send again, why New secret is off, the signing sentence
+// without a guessed reason, and "received" in place of "delivered".
+describe('PartnerWebhookCard: row 291 review fixes', () => {
+  it('reads its messages again every 30 s while the page is visible, and does not poll while it is hidden', () => {
+    const { unmount } = renderCard()
+    expect(mockUseMessages).toHaveBeenLastCalledWith({ id: 'partner-volos-1' }, { pollingInterval: 30_000 })
+    unmount()
+
+    mockPageVisible = false
+    renderCard()
+    expect(mockUseMessages).toHaveBeenLastCalledWith({ id: 'partner-volos-1' }, { pollingInterval: 0 })
+  })
+
+  it('gives each Send again a name with its sequence and order, so two given up messages have two names', () => {
+    const second = givenUpMessage({ id: 'msg-2', deliveryId: 'delivery-cuid-00zzz999', sequence: 7 })
+    givenMessages(messagesBlock({ givenUpCount: 2, givenUp: [givenUpMessage(), second] }))
+    renderCard()
+
+    const buttons = within(screen.getByTestId('webhook-given-up')).getAllByRole('button')
+    expect(buttons).toHaveLength(2)
+    expect(buttons[0]).toHaveAccessibleName('Send message #2 of order abc123 again')
+    expect(buttons[1]).toHaveAccessibleName('Send message #7 of order zzz999 again')
+    // The words on screen stay short; only the name says which message.
+    expect(buttons[0]).toHaveTextContent('Send again')
+    expect(buttons[1]).toHaveTextContent('Send again')
+  })
+
+  it('names each Send again in Greek', () => {
+    const second = givenUpMessage({ id: 'msg-2', deliveryId: 'delivery-cuid-00zzz999', sequence: 7 })
+    givenMessages(messagesBlock({ givenUpCount: 2, givenUp: [givenUpMessage(), second] }))
+    renderCard(basePartner, 'el')
+
+    const buttons = within(screen.getByTestId('webhook-given-up')).getAllByRole('button')
+    expect(buttons[0]).toHaveAccessibleName('Αποστολή ξανά του μηνύματος #2 της παραγγελίας abc123')
+    expect(buttons[1]).toHaveAccessibleName('Αποστολή ξανά του μηνύματος #7 της παραγγελίας zzz999')
+  })
+
+  it.each([
+    [
+      'no address',
+      { webhookUrl: null, webhookSigning: null },
+      "No webhook address. Add one in Edit details to send status updates to the restaurant's own system.",
+    ],
+    [
+      'signing unavailable',
+      { webhookSigning: 'UNAVAILABLE' as const },
+      "Messages can't be signed: the server's WEBHOOK_SECRET_KEY is missing or wrong.",
+    ],
+  ])('a disabled New secret (%s) is described by the card\'s signing sentence', (_case, change, sentence) => {
+    renderCard({ ...basePartner, ...change })
+    const button = screen.getByRole('button', { name: 'New secret' })
+    expect(button).toBeDisabled()
+    expect(button).toHaveAttribute('aria-describedby', screen.getByTestId('webhook-signing').id)
+    expect(screen.getByTestId('webhook-signing').id).not.toBe('')
+    expect(button).toHaveAccessibleDescription(sentence)
+  })
+
+  it('an enabled New secret has no description pointing at the signing sentence', () => {
+    renderCard({ ...basePartner, webhookSigning: 'UNSIGNED' })
+    const button = screen.getByRole('button', { name: 'New secret' })
+    expect(button).toBeEnabled()
+    expect(button).not.toHaveAttribute('aria-describedby')
+
+    cleanup()
+    renderCard({ ...basePartner, webhookSigning: 'SIGNED', webhookSecretCreatedAt: new Date('2026-12-10T12:30:00Z') })
+    expect(screen.getByRole('button', { name: 'New secret' })).not.toHaveAttribute('aria-describedby')
+  })
+
+  it('UNSIGNED says only that messages are not signed and how to sign them, with no reason, in both languages', () => {
+    renderCard({ ...basePartner, webhookSigning: 'UNSIGNED' })
+    expect(screen.getByTestId('webhook-signing').textContent).toBe('Messages are not signed. Make a secret to sign them.')
+    cleanup()
+
+    renderCard({ ...basePartner, webhookSigning: 'UNSIGNED' }, 'el')
+    expect(screen.getByTestId('webhook-signing').textContent).toBe(
+      'Τα μηνύματα δεν υπογράφονται. Φτιάξτε ένα μυστικό για να υπογράφονται.'
+    )
+  })
+
+  it('SIGNED with no secret date says "Messages are signed.", never that they are not, in both languages', () => {
+    renderCard({ ...basePartner, webhookSigning: 'SIGNED', webhookSecretCreatedAt: null })
+    expect(screen.getByTestId('webhook-signing').textContent).toBe('Messages are signed.')
+    cleanup()
+
+    renderCard({ ...basePartner, webhookSigning: 'SIGNED', webhookSecretCreatedAt: null }, 'el')
+    expect(screen.getByTestId('webhook-signing').textContent).toBe('Τα μηνύματα υπογράφονται.')
+  })
+
+  it('says the last time its system received one, and that none were received, in Greek', () => {
+    const last = new Date('2026-12-17T08:05:00.000Z')
+    renderCard(basePartner, 'el')
+    expect(screen.getByTestId('webhook-figures')).toHaveTextContent(
+      `Τελευταία λήψη από το σύστημά του: ${formatDateTime(last, 'el')}.`
+    )
+    expect(screen.getByTestId('webhook-figures')).not.toHaveTextContent('παραδόθηκε')
+    cleanup()
+
+    givenMessages(messagesBlock({ lastDeliveredAt: null }))
+    renderCard(basePartner, 'el')
+    expect(screen.getByTestId('webhook-figures')).toHaveTextContent(
+      'Καμία λήψη από το σύστημά του τις τελευταίες 7 ημέρες.'
+    )
+  })
+
+  it('never says "delivered" about a message in English', () => {
+    renderCard()
+    expect(screen.getByTestId('webhook-figures').textContent).not.toMatch(/deliver/i)
+    cleanup()
+    givenMessages(messagesBlock({ lastDeliveredAt: null }))
+    renderCard()
+    expect(screen.getByTestId('webhook-figures').textContent).not.toMatch(/deliver/i)
+  })
+})
+
 // The real store: what reaches Redux, and what refreshes after Send again.
 function setupTestStore() {
   return configureStore({
@@ -532,7 +658,7 @@ describe('PartnerWebhookCard with a real Redux store (AC-8, AC-13)', () => {
         <PartnerWebhookCard partner={basePartner} />
       </Provider>
     )
-    fireEvent.click(await screen.findByRole('button', { name: 'Send again' }))
+    fireEvent.click(await screen.findByRole('button', { name: SEND_AGAIN_2 }))
 
     await waitFor(() => expect(sdkResend).toHaveBeenCalledWith({ id: 'partner-volos-1', messageId: 'msg-1' }))
     await waitFor(() => expect(sdkMessages).toHaveBeenCalledTimes(2))
