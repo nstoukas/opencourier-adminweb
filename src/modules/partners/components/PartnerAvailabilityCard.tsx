@@ -20,6 +20,7 @@ import {
   useEnablePartnerMutation,
   useGetPartnerAvailabilityChangesQuery,
 } from '@/api/partnersApi'
+import { errorCode } from '@/api/utils/errorCode'
 import type { PartnerAdminDto, PartnerAvailabilityChangeAdminDto } from '@/backend-admin-sdk'
 import { usePageVisible } from '@/hooks/usePageVisible'
 import { useTranslation } from 'react-i18next'
@@ -108,6 +109,11 @@ export function PartnerAvailabilityCard({ partner }: { partner: PartnerAdminDto 
       await enablePartner({ id: partner.id }).unwrap()
       toast({ title: t('partners.availability.enabledToast', { name: partner.name }) })
     } catch (err: any) {
+      // The page was older than the erase: ask for the email the server wants, instead of only saying so.
+      if (errorCode(err) === 'RESTAURANT_NEEDS_EMAIL') {
+        setAskingEmail(true)
+        return
+      }
       toast({ title: errorText(err, t('partners.availability.enableFailed')), variant: 'destructive' })
     }
   }
@@ -131,6 +137,9 @@ export function PartnerAvailabilityCard({ partner }: { partner: PartnerAdminDto 
         </p>
         {availability?.busyExtraMinutes ? (
           <p>{t('partners.availability.busyMode', { minutes: availability.busyExtraMinutes })}</p>
+        ) : null}
+        {!isErasedRestaurant(partner) && disabled && isLoginErased(partner) ? (
+          <p>{t('partners.availability.loginErased')}</p>
         ) : null}
         {isErasedRestaurant(partner) ? (
           // Nobody to bring back: the server refuses every change (spec 0078, AC-19).

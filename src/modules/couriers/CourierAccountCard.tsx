@@ -27,6 +27,7 @@ import {
   useGetCourierAccountQuery,
   useReactivateCourierMutation,
 } from '@/api/courierAccountApi'
+import { errorCode, isBadInput } from '@/api/utils/errorCode'
 import { useFormat } from '@/i18n/useFormat'
 import { useServerText } from '@/i18n/useServerText'
 import { compactEmergencyPhone, isValidEmail, isValidRiderPhone, phoneWithoutSpaces } from './courierAccountRules'
@@ -190,8 +191,7 @@ export function CourierAccountCard({ courier, name }: Props) {
         onClose={() => setDialog(null)}
         courierId={courier.id}
         name={name}
-        // Only an account that loaded and has no email lost it; one still loading asks for nothing, and the server says so.
-        needsEmail={dialog === 'reactivate' && account !== undefined && !account.email}
+        loginErased={account !== undefined && !account.email}
         returnFocusTo={actionRef}
       />
       {dialog === 'edit' && account ? (
@@ -214,7 +214,7 @@ function DeactivationDialog({
   onClose,
   courierId,
   name,
-  needsEmail,
+  loginErased,
   returnFocusTo,
 }: {
   mode: 'deactivate' | 'reactivate' | null
@@ -222,7 +222,7 @@ function DeactivationDialog({
   courierId: string
   name: string
   // Spec 0078 (AC-18), row 297: their login was erased at their request, so they come back only with a new email.
-  needsEmail: boolean
+  loginErased: boolean
   returnFocusTo: React.RefObject<HTMLElement>
 }) {
   const { t } = useTranslation()
@@ -232,25 +232,31 @@ function DeactivationDialog({
   const [reactivate, reactivateState] = useReactivateCourierMutation()
   const [reason, setReason] = useState('')
   const [email, setEmail] = useState('')
+  const [emailWrong, setEmailWrong] = useState(false)
+  // The server asked for an email though the account here had one, or had not loaded: then the box shows too.
+  const [serverAsked, setServerAsked] = useState(false)
+  const needsEmail = mode === 'reactivate' && (loginErased || serverAsked)
   // What the server threw, kept as it came: its words are worked out when drawn, in the current language.
   const [failure, setFailure] = useState<{ error: unknown } | null>(null)
   useEffect(() => {
     if (mode) {
       setReason('')
       setEmail('')
+      setEmailWrong(false)
+      setServerAsked(false)
       setFailure(null)
     }
   }, [mode])
   const busy = deactivateState.isLoading || reactivateState.isLoading
   const trimmed = reason.trim()
-  const emailProblem = needsEmail && email.trim() !== '' && !isValidEmail(email) ? t('couriers.add.emailProblem') : null
-  const canSubmit =
-    mode === 'reactivate' ? !needsEmail || isValidEmail(email) : trimmed.length > 0 && trimmed.length <= REASON_MAX
+  const canSubmit = mode === 'reactivate' || (trimmed.length > 0 && trimmed.length <= REASON_MAX)
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
     if (!mode || !canSubmit || busy) return
     setFailure(null)
+    setEmailWrong(needsEmail && !isValidEmail(email))
+    if (needsEmail && !isValidEmail(email)) return
     try {
       if (mode === 'deactivate') {
         await deactivate({ id: courierId, reason: trimmed }).unwrap()
@@ -265,6 +271,12 @@ function DeactivationDialog({
       }
       onClose()
     } catch (err: unknown) {
+      if (errorCode(err) === 'ACCOUNT_NEEDS_EMAIL') setServerAsked(true)
+      // The server's own check of an address is stricter than ours, and its answer has no sentence for a person.
+      else if (needsEmail && isBadInput(err)) {
+        setEmailWrong(true)
+        return
+      }
       setFailure({ error: err })
     }
   }
@@ -305,16 +317,19 @@ function DeactivationDialog({
                 autoComplete="off"
                 maxLength={255}
                 value={email}
-                aria-invalid={!!emailProblem}
+                aria-invalid={emailWrong}
                 aria-describedby="account-new-email-help"
                 onChange={(e) => setEmail(e.target.value)}
               />
-              <p
-                id="account-new-email-help"
-                className={emailProblem ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}
-              >
-                {emailProblem ?? t('couriers.account.newEmailHelp')}
-              </p>
+              {emailWrong ? (
+                <p id="account-new-email-help" role="alert" className="text-xs text-destructive">
+                  {t('partners.availability.newEmailProblem')}
+                </p>
+              ) : (
+                <p id="account-new-email-help" className="text-xs text-muted-foreground">
+                  {t('couriers.account.newEmailHelp')}
+                </p>
+              )}
             </div>
           ) : null}
           <div className="space-y-1 py-4">

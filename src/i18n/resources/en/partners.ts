@@ -181,9 +181,12 @@ export const partners = {
     erased: "This restaurant's details were erased. It can't be enabled or changed.",
     enableTitle: 'Enable {{name}}',
     enableDescription: 'Its login was erased when it asked for it. Give a new email to sign in with, then set a password with “{{setPassword}}”.',
-    newEmail: 'New login email',
+    newEmail: 'New sign-in email',
     newEmailProblem: 'Give a whole email address, like name@example.com.',
     enabledSetPassword: '{{name}} is enabled. Now set a password with “{{setPassword}}”.',
+    enabledOtherEmail:
+      '{{name}} is enabled, but not with this email. Look at its sign-in email on this page.',
+    loginErased: 'Its login was erased when it asked for it. Enable asks for a new email.',
     dialogTitle: 'Disable {{name}}',
     dialogDescription: 'It keeps its sign in but cannot place orders. The restaurant reads your reason.',
     reason: 'Reason',

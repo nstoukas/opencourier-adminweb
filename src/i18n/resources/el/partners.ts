@@ -178,6 +178,9 @@ export const partners: Translations['partners'] = {
     newEmail: 'Νέο email σύνδεσης',
     newEmailProblem: 'Γράψτε ολόκληρη τη διεύθυνση email, π.χ. name@example.com.',
     enabledSetPassword: 'Ενεργοποιήθηκε: {{name}}. Ορίστε τώρα κωδικό από το «{{setPassword}}».',
+    enabledOtherEmail:
+      'Ενεργοποιήθηκε: {{name}}, αλλά όχι με αυτό το email. Δείτε το email σύνδεσης στη σελίδα.',
+    loginErased: 'Τα στοιχεία σύνδεσης διαγράφηκαν όταν το ζήτησε. Η ενεργοποίηση ζητά νέο email.',
     dialogTitle: 'Απενεργοποίηση: {{name}}',
     dialogDescription:
       'Η σύνδεσή του μένει, αλλά δεν μπορεί να καταχωρίσει παραγγελίες. Το κατάστημα θα δει τον λόγο που γράφετε.',

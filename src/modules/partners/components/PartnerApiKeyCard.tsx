@@ -22,7 +22,7 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { useServerText } from '@/i18n/useServerText'
 import { useFormat, type Formats } from '@/i18n/useFormat'
-import { isErasedRestaurant } from '../partnerErasure'
+import { isErasedRestaurant, isLoginErased } from '../partnerErasure'
 
 // The translation key of the card's sentence for a restaurant with no sign in; the key buttons point
 // to it as their reason. A key, not words, so it reads in the admin's language (spec 0054).
@@ -171,8 +171,9 @@ export function PartnerApiKeyCard({ partner }: { partner: PartnerAdminDto }) {
         </p>
         <p className="text-muted-foreground">{t('partners.apiKey.explainer')}</p>
         <div className="flex flex-wrap gap-2">
-          {/* Row 297: the server refuses a new key once the restaurant's name was erased. Removing one still works. */}
-          {isErasedRestaurant(partner) ? null : (
+          {/* Row 297: no new key once its name was erased (the server refuses) or its login was (Enable clears it). Removing
+              one still works. */}
+          {isErasedRestaurant(partner) || isLoginErased(partner) ? null : (
             <Button
               ref={newButtonRef}
               type="button"

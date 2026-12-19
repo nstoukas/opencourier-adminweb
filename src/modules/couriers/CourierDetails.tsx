@@ -242,7 +242,8 @@ export function CourierDetails({ courierId }: { courierId: string }) {
             </CardContent>
           </Card>
           {/* Spec 0051 (AC-6): deactivate or reactivate, edit every detail, and the account history. */}
-          <CourierAccountCard courier={courier} name={name} />
+          {/* key: another rider's page starts the card afresh, so one rider's account never decides for the next. */}
+          <CourierAccountCard key={courier.id} courier={courier} name={name} />
           {/* Spec 0050 (AC-9): the rider's monthly statements, each download recorded. */}
           <CourierStatementsCard courierId={courier.id} />
         </div>

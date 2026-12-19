@@ -13,6 +13,7 @@ import {
   useToast,
 } from '@/admin-web-components'
 import { useEnablePartnerMutation } from '@/api/partnersApi'
+import { isBadInput } from '@/api/utils/errorCode'
 import type { PartnerAdminDto } from '@/backend-admin-sdk'
 import { useServerText } from '@/i18n/useServerText'
 import { isValidEmail } from '@/modules/couriers/courierAccountRules'
@@ -46,11 +47,19 @@ export function EnableWithEmailDialog({ partner, onClose, returnFocusTo }: Props
     }
     setError('')
     try {
-      await enablePartner({ id: partner.id, email: email.trim() }).unwrap()
-      toast({ title: t('partners.availability.enabledSetPassword', { name: partner.name, setPassword }) })
+      const enabled = await enablePartner({ id: partner.id, email: email.trim() }).unwrap()
+      // Another admin may have enabled it first, with another email: then this one was not saved, and the page says which.
+      const saved = enabled.email?.toLowerCase() === email.trim().toLowerCase()
+      toast({
+        title: saved
+          ? t('partners.availability.enabledSetPassword', { name: partner.name, setPassword })
+          : t('partners.availability.enabledOtherEmail', { name: partner.name }),
+        variant: saved ? undefined : 'destructive',
+      })
       onClose()
     } catch (err: unknown) {
-      setError(errorText(err, t('partners.availability.enableFailed')))
+      // The server's own check of an address is stricter than ours, and its answer has no sentence for a person.
+      setError(errorText(err, t(isBadInput(err) ? 'partners.availability.newEmailProblem' : 'partners.availability.enableFailed')))
     }
   }
 
