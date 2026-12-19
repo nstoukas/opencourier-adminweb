@@ -1,5 +1,7 @@
 import React from 'react'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, within } from '@testing-library/react'
+import { I18nextProvider } from 'react-i18next'
+import { createI18n } from '@/i18n/createI18n'
 import { CourierTimeWorkedCard } from './CourierTimeWorkedCard'
 import { useGetCourierTimeWorkedQuery } from '../../api/timeWorkedApi'
 import { athensToday } from '../dispatch-stop/dispatchStopDisplay'
@@ -1470,6 +1472,328 @@ describe('CourierTimeWorkedCard (spec 0040 AC-15; spec 0042 AC-1, AC-8, AC-15, A
 
       // Must not render as a range break ("Break ... to ...")
       expect(screen.queryByText(/Break .* to /)).toBeNull()
+    })
+  })
+
+  // --- Row 299: "Back to waiting" vs "Ended" vs "Reassigned" (spec 0042 AC-8, AC-15) ---
+  describe('row 299: Back to waiting and job endings (spec 0042 AC-8, AC-15)', () => {
+    // I18nextProvider gives each test an isolated English or Greek i18n instance without touching global state.
+    function renderInLanguage(language: 'en' | 'el') {
+      return render(
+        <I18nextProvider i18n={createI18n(language)}>
+          <CourierTimeWorkedCard courierId="courier-c1" />
+        </I18nextProvider>
+      )
+    }
+
+    function mockSingleDay(jobs: WorkedJobDto[], jobsInNoShift: WorkedJobDto[] = [], dayOverrides: Partial<WorkedDayDto> = {}) {
+      const shift = jobs.length > 0 ? [makeShift('2026-11-19T09:00:00.000Z', { jobs })] : []
+      mockUseGetCourierTimeWorkedQuery.mockReturnValue({
+        currentData: {
+          from: '2026-11-19',
+          to: '2026-11-19',
+          recordedFrom: '2026-11-01T00:00:00Z',
+          currencyCode: 'EUR',
+          days: [makeDay('2026-11-19', dayOverrides)],
+          weeks: [],
+          shifts: shift,
+          jobsInNoShift,
+        } as CourierTimeWorkedDto,
+        isLoading: false,
+        isFetching: false,
+      })
+    }
+
+    // Finds the rendered <li> row for a specific delivery link so assertions stay scoped to that job.
+    function rowForLink(name: string): HTMLElement {
+      const row = screen.getByRole('link', { name }).closest('li')
+      if (!row) throw new Error(`Expected job row <li> for link "${name}"`)
+      return row
+    }
+
+    it('shows "Back to waiting" for a job with endLabel ENDED and backToWaiting true, never "Ended" or "Reassigned"', () => {
+      const shiftJob = makeJob('del-btw-shift', {
+        pickupName: 'Volos Grill',
+        dropoffArea: 'Nea Ionia',
+        acceptedAt: '2026-11-19T10:00:00.000Z', // 12:00 Athens
+        endedAt: '2026-11-19T10:25:00.000Z', // 25 min
+        paidKm: 2.5,
+        deliveryMoneyCents: 800,
+        compensations: [
+          { id: 'comp-1', reason: 'WAITING', amountCents: 150, createdAt: '2026-11-19T10:30:00Z', addedLater: false },
+        ],
+        endLabel: 'ENDED',
+        backToWaiting: true,
+      })
+      const noShiftJob = makeJob('del-btw-noshift', {
+        pickupName: 'Port Cafe',
+        dropoffArea: 'Centre',
+        acceptedAt: '2026-11-19T10:30:00.000Z', // 12:30 Athens
+        endedAt: '2026-11-19T10:42:00.000Z', // 12 min
+        paidKm: 1.4,
+        deliveryMoneyCents: 0,
+        compensations: [],
+        endLabel: 'ENDED',
+        backToWaiting: true,
+      })
+
+      mockSingleDay([shiftJob], [noShiftJob])
+      renderInLanguage('en')
+
+      const shiftRow = rowForLink('Volos Grill → Nea Ionia')
+      expect(within(shiftRow).getByText('2.5 km · 25 min · Back to waiting')).toBeInTheDocument()
+      expect(within(shiftRow).queryByText(/Ended/i)).toBeNull()
+      expect(within(shiftRow).queryByText(/Reassigned/i)).toBeNull()
+      expect(within(shiftRow).getByText('€9.50')).toBeInTheDocument()
+
+      const noShiftRow = rowForLink('Port Cafe → Centre')
+      expect(
+        within(noShiftRow).getByText('1.4 km · 12 min · Back to waiting · not in a recorded shift')
+      ).toBeInTheDocument()
+      expect(within(noShiftRow).queryByText(/Ended/i)).toBeNull()
+      expect(within(noShiftRow).queryByText(/Reassigned/i)).toBeNull()
+      expect(within(noShiftRow).getByText('€0.00')).toBeInTheDocument()
+    })
+
+    it('shows «Ξανά σε αναμονή» in Greek for backToWaiting true, never «Τελείωσε» or «Ανατέθηκε αλλού»', () => {
+      const job = makeJob('del-btw-el', {
+        pickupName: 'Taverna Volos',
+        dropoffArea: 'Nea Ionia',
+        acceptedAt: '2026-11-19T10:00:00.000Z', // 12:00 Athens
+        endedAt: '2026-11-19T10:25:00.000Z', // 25 min
+        paidKm: 2.5,
+        deliveryMoneyCents: 800,
+        compensations: [
+          { id: 'comp-el', reason: 'WAITING', amountCents: 150, createdAt: '2026-11-19T10:30:00Z', addedLater: false },
+        ],
+        endLabel: 'ENDED',
+        backToWaiting: true,
+      })
+
+      mockSingleDay([job])
+      renderInLanguage('el')
+
+      const row = rowForLink('Taverna Volos → Nea Ionia')
+      expect(within(row).getByText('2,5 km · 25 λ. · Ξανά σε αναμονή')).toBeInTheDocument()
+      expect(within(row).queryByText(/Τελείωσε/)).toBeNull()
+      expect(within(row).queryByText(/Ανατέθηκε αλλού/)).toBeNull()
+      expect(within(row).queryByText(/Back to waiting/i)).toBeNull()
+      expect(within(row).queryByText(/Ended/i)).toBeNull()
+      expect(within(row).getByText('12:00')).toBeInTheDocument()
+      expect(within(row).getByText('9,50 €')).toBeInTheDocument()
+    })
+
+    it.each([
+      ['en' as const, '2.5 km · 25 min · Reassigned', /Back to waiting|Ended/i],
+      ['el' as const, '2,5 km · 25 λ. · Ανατέθηκε αλλού', /Ξανά σε αναμονή|Τελείωσε/],
+    ])('%s: shows Reassigned for a real reassign with no backToWaiting flag', (language, expectedParts, forbidden) => {
+      const noFlagJob = makeJob('del-reassigned-absent', {
+        pickupName: 'Real Reassign Absent',
+        dropoffArea: 'Syntagma',
+        endLabel: 'REASSIGNED',
+      })
+      const falseFlagJob = makeJob('del-reassigned-false', {
+        pickupName: 'Real Reassign False',
+        dropoffArea: 'Koukaki',
+        acceptedAt: '2026-11-19T10:30:00.000Z',
+        endedAt: '2026-11-19T10:55:00.000Z',
+        endLabel: 'REASSIGNED',
+        backToWaiting: false,
+      })
+
+      mockSingleDay([noFlagJob, falseFlagJob])
+      renderInLanguage(language)
+
+      for (const linkName of ['Real Reassign Absent → Syntagma', 'Real Reassign False → Koukaki']) {
+        const row = rowForLink(linkName)
+        expect(within(row).getByText(expectedParts)).toBeInTheDocument()
+        expect(within(row).queryByText(forbidden)).toBeNull()
+      }
+    })
+
+    it.each([
+      ['en' as const, '2.5 km · 25 min · Ended', /Back to waiting|Reassigned/i],
+      ['el' as const, '2,5 km · 25 λ. · Τελείωσε', /Ξανά σε αναμονή|Ανατέθηκε αλλού/],
+    ])(
+      '%s: shows Ended for endLabel ENDED when backToWaiting is false or missing (older server)',
+      (language, expectedParts, forbidden) => {
+        const endedFalse = makeJob('del-ended-false', {
+          pickupName: 'Ended False',
+          dropoffArea: 'Syntagma',
+          endLabel: 'ENDED',
+          backToWaiting: false,
+        })
+        // Older servers do not send the backToWaiting key at all.
+        const endedMissing = makeJob('del-ended-missing', {
+          pickupName: 'Ended Older Server',
+          dropoffArea: 'Koukaki',
+          acceptedAt: '2026-11-19T10:30:00.000Z',
+          endedAt: '2026-11-19T10:55:00.000Z',
+          endLabel: 'ENDED',
+        })
+        expect('backToWaiting' in endedMissing).toBe(false)
+
+        mockSingleDay([endedFalse, endedMissing])
+        renderInLanguage(language)
+
+        for (const linkName of ['Ended False → Syntagma', 'Ended Older Server → Koukaki']) {
+          const row = rowForLink(linkName)
+          expect(within(row).getByText(expectedParts)).toBeInTheDocument()
+          expect(within(row).queryByText(forbidden)).toBeNull()
+        }
+      }
+    )
+
+    it.each([
+      ['en' as const, '2.5 km · 25 min', '2.5 km · 25 min · not in a recorded shift'],
+      ['el' as const, '2,5 km · 25 λ.', '2,5 km · 25 λ. · εκτός καταγεγραμμένης βάρδιας'],
+    ])('%s: shows no ending for a delivered job (endLabel null)', (language, shiftParts, noShiftParts) => {
+      const deliveredAbsent = makeJob('del-done-absent', {
+        pickupName: 'Delivered Absent',
+        dropoffArea: 'Syntagma',
+        endLabel: null,
+      })
+      const deliveredFalse = makeJob('del-done-false', {
+        pickupName: 'Delivered False',
+        dropoffArea: 'Koukaki',
+        acceptedAt: '2026-11-19T10:30:00.000Z',
+        endedAt: '2026-11-19T10:55:00.000Z',
+        endLabel: null,
+        backToWaiting: false,
+      })
+      const deliveredNoShift = makeJob('del-done-noshift', {
+        pickupName: 'Delivered Out Of Shift',
+        dropoffArea: 'Pangrati',
+        acceptedAt: '2026-11-19T11:00:00.000Z',
+        endedAt: '2026-11-19T11:25:00.000Z',
+        endLabel: null,
+      })
+
+      mockSingleDay([deliveredAbsent, deliveredFalse], [deliveredNoShift])
+      renderInLanguage(language)
+
+      for (const linkName of ['Delivered Absent → Syntagma', 'Delivered False → Koukaki']) {
+        const row = rowForLink(linkName)
+        expect(within(row).getByText(shiftParts)).toBeInTheDocument()
+        expect(within(row).queryByText(/Back to waiting|Ended|Reassigned|Ξανά σε αναμονή|Τελείωσε|Ανατέθηκε|null|undefined/i)).toBeNull()
+      }
+
+      const noShiftRow = rowForLink('Delivered Out Of Shift → Pangrati')
+      expect(within(noShiftRow).getByText(noShiftParts)).toBeInTheDocument()
+      expect(
+        within(noShiftRow).queryByText(/Back to waiting|Ended|Reassigned|Ξανά σε αναμονή|Τελείωσε|Ανατέθηκε|null|undefined/i)
+      ).toBeNull()
+    })
+
+    it.each([
+      ['en' as const, '2.5 km · 25 min · FUTURE_END_CODE'],
+      ['el' as const, '2,5 km · 25 λ. · FUTURE_END_CODE'],
+    ])('%s: shows an unknown endLabel as its raw code and never "undefined"', (language, expectedParts) => {
+      const unknownJob = makeJob('del-unknown', {
+        pickupName: 'Future Server Place',
+        dropoffArea: 'Syntagma',
+        endLabel: 'FUTURE_END_CODE' as JobEndLabel,
+      })
+
+      mockSingleDay([unknownJob])
+      renderInLanguage(language)
+
+      const row = rowForLink('Future Server Place → Syntagma')
+      expect(within(row).getByText(expectedParts)).toBeInTheDocument()
+      expect(within(row).queryByText(/undefined/i)).toBeNull()
+      expect(within(row).queryByText(/Back to waiting|Ended|Ξανά σε αναμονή|Τελείωσε/i)).toBeNull()
+    })
+
+    it('draws accept time, km, minutes, money, and plain styling identically with and without backToWaiting, with no end time printed', () => {
+      const shared = {
+        acceptedAt: '2026-11-19T10:00:00.000Z', // 12:00 Athens
+        endedAt: '2026-11-19T10:37:00.000Z', // 12:37 Athens -> 37 min
+        paidKm: 4.3,
+        deliveryMoneyCents: 600,
+        compensations: [
+          { id: 'c-wait', reason: 'WAITING', amountCents: 250, createdAt: '2026-11-19T10:40:00Z', addedLater: false },
+        ],
+        endLabel: 'ENDED' as JobEndLabel,
+      }
+      const withFlag = makeJob('del-same-flag', {
+        ...shared,
+        pickupName: 'Same Figures Flag',
+        dropoffArea: 'Syntagma',
+        backToWaiting: true,
+      })
+      const withoutFlag = makeJob('del-same-plain', {
+        ...shared,
+        pickupName: 'Same Figures Plain',
+        dropoffArea: 'Koukaki',
+        backToWaiting: false,
+      })
+
+      mockSingleDay([withFlag, withoutFlag])
+      renderInLanguage('en')
+
+      const flagRow = rowForLink('Same Figures Flag → Syntagma')
+      const plainRow = rowForLink('Same Figures Plain → Koukaki')
+
+      // Both rows render the exact same accept time, km, minutes, and API money (€6.00 + €2.50 = €8.50),
+      // and neither prints the job's end time (12:37).
+      expect(within(flagRow).getByText('12:00')).toBeInTheDocument()
+      expect(within(plainRow).getByText('12:00')).toBeInTheDocument()
+      expect(within(flagRow).getByText('4.3 km · 37 min · Back to waiting')).toBeInTheDocument()
+      expect(within(plainRow).getByText('4.3 km · 37 min · Ended')).toBeInTheDocument()
+      expect(within(flagRow).getByText('€8.50')).toBeInTheDocument()
+      expect(within(plainRow).getByText('€8.50')).toBeInTheDocument()
+      expect(within(flagRow).queryByText(/12:37/)).toBeNull()
+      expect(within(plainRow).queryByText(/12:37/)).toBeNull()
+
+      // AC-15: plain text label, no colour/threshold/mark classes or state attributes distinguishing backToWaiting.
+      expect(flagRow.getAttribute('class')).toBe(plainRow.getAttribute('class'))
+      const flagChildren = Array.from(flagRow.querySelectorAll('*'))
+      const plainChildren = Array.from(plainRow.querySelectorAll('*'))
+      expect(flagChildren.map((el) => el.getAttribute('class'))).toEqual(
+        plainChildren.map((el) => el.getAttribute('class'))
+      )
+      for (const el of [flagRow, ...flagChildren]) {
+        expect(el.getAttribute('class') ?? '').not.toMatch(/destructive|danger|warning|success|text-red|text-amber|bg-red/i)
+        expect(el.getAttribute('aria-invalid')).toBeNull()
+        expect(el.getAttribute('data-state')).toBeNull()
+      }
+    })
+
+    it('still shows a €0 backToWaiting job on a day with no work or money', () => {
+      const zeroJob = makeJob('del-btw-zero', {
+        pickupName: 'Zero Wait Cafe',
+        dropoffArea: 'Syntagma',
+        acceptedAt: '2026-11-19T10:00:00.000Z',
+        endedAt: '2026-11-19T10:15:00.000Z',
+        paidKm: 1.2,
+        deliveryMoneyCents: 0,
+        compensations: [],
+        endLabel: 'ENDED',
+        backToWaiting: true,
+      })
+
+      mockSingleDay([], [zeroJob], {
+        workSeconds: 0,
+        jobSeconds: 0,
+        paidWaitSeconds: 0,
+        unpaidSeconds: 0,
+        moneyCents: 0,
+        unlinkedMoneyCents: 0,
+        noJobMoneyCents: 0,
+        centsPerHour: null,
+        activeCentsPerHour: null,
+        paidKm: 0,
+        centsPerPaidKm: null,
+        medianPickupWaitSeconds: null,
+        pickupWaitCount: 0,
+        dropOffCount: 0,
+      })
+      renderInLanguage('en')
+
+      expect(screen.queryByText('No time worked in these days.')).toBeNull()
+      const row = rowForLink('Zero Wait Cafe → Syntagma')
+      expect(within(row).getByText('1.2 km · 15 min · Back to waiting · not in a recorded shift')).toBeInTheDocument()
+      expect(within(row).getByText('€0.00')).toBeInTheDocument()
     })
   })
 })
