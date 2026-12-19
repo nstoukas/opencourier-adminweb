@@ -190,6 +190,8 @@ export function CourierAccountCard({ courier, name }: Props) {
         onClose={() => setDialog(null)}
         courierId={courier.id}
         name={name}
+        // Only an account that loaded and has no email lost it; one still loading asks for nothing, and the server says so.
+        needsEmail={dialog === 'reactivate' && account !== undefined && !account.email}
         returnFocusTo={actionRef}
       />
       {dialog === 'edit' && account ? (
@@ -212,12 +214,15 @@ function DeactivationDialog({
   onClose,
   courierId,
   name,
+  needsEmail,
   returnFocusTo,
 }: {
   mode: 'deactivate' | 'reactivate' | null
   onClose: () => void
   courierId: string
   name: string
+  // Spec 0078 (AC-18), row 297: their login was erased at their request, so they come back only with a new email.
+  needsEmail: boolean
   returnFocusTo: React.RefObject<HTMLElement>
 }) {
   const { t } = useTranslation()
@@ -226,17 +231,21 @@ function DeactivationDialog({
   const [deactivate, deactivateState] = useDeactivateCourierMutation()
   const [reactivate, reactivateState] = useReactivateCourierMutation()
   const [reason, setReason] = useState('')
+  const [email, setEmail] = useState('')
   // What the server threw, kept as it came: its words are worked out when drawn, in the current language.
   const [failure, setFailure] = useState<{ error: unknown } | null>(null)
   useEffect(() => {
     if (mode) {
       setReason('')
+      setEmail('')
       setFailure(null)
     }
   }, [mode])
   const busy = deactivateState.isLoading || reactivateState.isLoading
   const trimmed = reason.trim()
-  const canSubmit = mode === 'reactivate' || (trimmed.length > 0 && trimmed.length <= REASON_MAX)
+  const emailProblem = needsEmail && email.trim() !== '' && !isValidEmail(email) ? t('couriers.add.emailProblem') : null
+  const canSubmit =
+    mode === 'reactivate' ? !needsEmail || isValidEmail(email) : trimmed.length > 0 && trimmed.length <= REASON_MAX
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -247,7 +256,11 @@ function DeactivationDialog({
         await deactivate({ id: courierId, reason: trimmed }).unwrap()
         toast({ title: t('couriers.account.toastDeactivated', { name }) })
       } else {
-        await reactivate({ id: courierId, reason: trimmed || undefined }).unwrap()
+        await reactivate({
+          id: courierId,
+          reason: trimmed || undefined,
+          email: needsEmail ? email.trim() : undefined,
+        }).unwrap()
         toast({ title: t('couriers.account.toastReactivated', { name }) })
       }
       onClose()
@@ -274,7 +287,7 @@ function DeactivationDialog({
             </DialogTitle>
             <DialogDescription>
               {mode === 'reactivate'
-                ? t('couriers.account.reactivateDescription')
+                ? t(needsEmail ? 'couriers.account.reactivateNewLoginDescription' : 'couriers.account.reactivateDescription')
                 : t('couriers.account.deactivateDescription')}
             </DialogDescription>
           </DialogHeader>
@@ -282,6 +295,27 @@ function DeactivationDialog({
             <p role="alert" className="mt-3 text-sm font-medium text-destructive">
               {errorText(failure.error, t('couriers.account.saveFailed'))}
             </p>
+          ) : null}
+          {needsEmail ? (
+            <div className="space-y-1 pt-4">
+              <Label htmlFor="account-new-email">{t('couriers.account.newEmail')}</Label>
+              <Input
+                id="account-new-email"
+                type="email"
+                autoComplete="off"
+                maxLength={255}
+                value={email}
+                aria-invalid={!!emailProblem}
+                aria-describedby="account-new-email-help"
+                onChange={(e) => setEmail(e.target.value)}
+              />
+              <p
+                id="account-new-email-help"
+                className={emailProblem ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}
+              >
+                {emailProblem ?? t('couriers.account.newEmailHelp')}
+              </p>
+            </div>
           ) : null}
           <div className="space-y-1 py-4">
             <Label htmlFor="account-reason">

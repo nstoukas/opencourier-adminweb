@@ -97,6 +97,13 @@ export interface PartnerAdminDto {
      */
     apiKeyRemovedByResetAt?: Date | null;
     /**
+     * When the restaurant's name was erased for good (spec 0078, AC-19; row 297, hand edited). Optional for the same
+     * reason as the field above.
+     * @type {Date}
+     * @memberof PartnerAdminDto
+     */
+    personalErasedAt?: Date | null;
+    /**
      * 
      * @type {LocationAdminDto}
      * @memberof PartnerAdminDto
@@ -149,6 +156,7 @@ export function PartnerAdminDtoFromJSONTyped(json: any, ignoreDiscriminator: boo
         'email': !exists(json, 'email') ? null : json['email'],
         'apiKeyCreatedAt': !exists(json, 'apiKeyCreatedAt') || json['apiKeyCreatedAt'] === null ? null : new Date(json['apiKeyCreatedAt']),
         'apiKeyRemovedByResetAt': !exists(json, 'apiKeyRemovedByResetAt') || json['apiKeyRemovedByResetAt'] === null ? null : new Date(json['apiKeyRemovedByResetAt']),
+        'personalErasedAt': !exists(json, 'personalErasedAt') || json['personalErasedAt'] === null ? null : new Date(json['personalErasedAt']),
         'pickupAddress': !exists(json, 'pickupAddress') || json['pickupAddress'] === null ? null : LocationAdminDtoFromJSON(json['pickupAddress']),
         'createdAt': (new Date(json['createdAt'])),
         'updatedAt': (new Date(json['updatedAt'])),

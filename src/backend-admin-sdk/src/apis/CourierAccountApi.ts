@@ -3,7 +3,7 @@
 /**
  * Hand edited (spec 0051, row 108): rider account upkeep.
  * POST /api/admin/v1/courier/{id}/deactivate { reason } (409 holds a job, open SOS, an admin, already),
- * POST /{id}/reactivate { reason? } (409 not deactivated), GET /{id}/account (login email, deactivation,
+ * POST /{id}/reactivate { reason?, email? } (409 not deactivated; 400 when the login was erased and no email came), GET /{id}/account (login email, deactivation,
  * emergency contact), GET /{id}/account-changes (newest first). Edits go through CourierApi.updateCourier.
  */
 
@@ -53,9 +53,9 @@ export class CourierAccountApi extends runtime.BaseAPI {
         );
     }
 
-    async reactivate(id: string, reason?: string, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
+    async reactivate(id: string, reason?: string, email?: string, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
         await this.request(
-            { path: `${basePath}/${encodeURIComponent(id)}/reactivate`, method: 'POST', headers: await this.authHeaders(true), body: reason ? { reason } : {} },
+            { path: `${basePath}/${encodeURIComponent(id)}/reactivate`, method: 'POST', headers: await this.authHeaders(true), body: { ...(reason ? { reason } : {}), ...(email ? { email } : {}) } },
             initOverrides
         );
     }

@@ -301,8 +301,9 @@ export class PartnerApi extends runtime.BaseAPI {
         return PartnerAdminDtoFromJSON(await response.json());
     }
 
-    async enablePartner(requestParameters: { id: string }, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PartnerAdminDto> {
-        const response = await this.availabilityRequest(`/api/admin/v1/partner/${encodeURIComponent(requestParameters.id)}/enable`, 'POST', undefined, initOverrides);
+    // `email` only for a restaurant whose login was erased (spec 0078, row 297); without one no body is sent, as before.
+    async enablePartner(requestParameters: { id: string; email?: string }, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PartnerAdminDto> {
+        const response = await this.availabilityRequest(`/api/admin/v1/partner/${encodeURIComponent(requestParameters.id)}/enable`, 'POST', requestParameters.email ? { email: requestParameters.email } : undefined, initOverrides);
         return PartnerAdminDtoFromJSON(await response.json());
     }
 

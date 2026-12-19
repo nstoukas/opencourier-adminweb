@@ -52,11 +52,11 @@ export const courierAccountApi = baseApi.injectEndpoints({
       },
       invalidatesTags: ACCOUNT_TAGS,
     }),
-    reactivateCourier: build.mutation<null, { id: string; reason?: string }>({
-      queryFn: async ({ id, reason }, api) => {
+    reactivateCourier: build.mutation<null, { id: string; reason?: string; email?: string }>({
+      queryFn: async ({ id, reason, email }, api) => {
         try {
           const { accessToken } = (api.getState() as AppState).auth
-          await prepareAdminSdk(accessToken || '').courierAccount().reactivate(id, reason)
+          await prepareAdminSdk(accessToken || '').courierAccount().reactivate(id, reason, email)
           return { data: null }
         } catch (error) {
           return { error: handleBackendError(error, api) }

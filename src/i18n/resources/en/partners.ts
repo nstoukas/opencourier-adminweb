@@ -177,6 +177,13 @@ export const partners = {
     disableFailed: 'Could not disable this restaurant.',
     enabledToast: '{{name}} is enabled.',
     enableFailed: 'Could not enable this restaurant.',
+    // Spec 0078 (AC-19), row 297: a restaurant whose login, and later whose name, was erased at its request.
+    erased: "This restaurant's details were erased. It can't be enabled or changed.",
+    enableTitle: 'Enable {{name}}',
+    enableDescription: 'Its login was erased when it asked for it. Give a new email to sign in with, then set a password with “{{setPassword}}”.',
+    newEmail: 'New login email',
+    newEmailProblem: 'Give a whole email address, like name@example.com.',
+    enabledSetPassword: '{{name}} is enabled. Now set a password with “{{setPassword}}”.',
     dialogTitle: 'Disable {{name}}',
     dialogDescription: 'It keeps its sign in but cannot place orders. The restaurant reads your reason.',
     reason: 'Reason',

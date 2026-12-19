@@ -10,7 +10,16 @@ const USUAL_PREP_MAX = 90
 
 
 // Spec 0030 (AC-7): how this restaurant is doing, in figures about it and never about a rider.
-export function PartnerWaitRecordCard({ partnerId, partnerName }: { partnerId: string; partnerName: string }) {
+export function PartnerWaitRecordCard({
+  partnerId,
+  partnerName,
+  erased = false,
+}: {
+  partnerId: string
+  partnerName: string
+  // Its name was erased for good, so the server refuses the edit this card offers (row 297). The record still shows.
+  erased?: boolean
+}) {
   const { toast } = useToast()
   // useTranslation gives t, which looks a key up in the reader's language.
   const { t } = useTranslation()
@@ -28,7 +37,7 @@ export function PartnerWaitRecordCard({ partnerId, partnerName }: { partnerId: s
     value === null ? t('partners.waitRecord.notEnough') : render(value)
 
   const median = record?.medianPrepMinutes ?? null
-  const canAdopt = record !== undefined && median !== null && median >= 0 && median <= USUAL_PREP_MAX && median !== record.usualPrepMinutes
+  const canAdopt = !erased && record !== undefined && median !== null && median >= 0 && median <= USUAL_PREP_MAX && median !== record.usualPrepMinutes
 
   const handleAdopt = async () => {
     if (median === null) return
