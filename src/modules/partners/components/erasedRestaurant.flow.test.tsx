@@ -88,6 +88,8 @@ function erasedRefusal(message = 'RESTAURANT_ERASED (server fallback)') {
   })
 }
 
+// Row 297: the page now hides these buttons once it knows of an erase, so the 409 is met only by a page read before it:
+// the restaurant still has its email there, and no personalErasedAt.
 const erasedPartner = (overrides: Partial<PartnerAdminDto> = {}): PartnerAdminDto => ({
   id: 'p-1',
   name: 'Πρώην κατάστημα',
@@ -96,7 +98,7 @@ const erasedPartner = (overrides: Partial<PartnerAdminDto> = {}): PartnerAdminDt
   webhookUrl: null,
   usualPrepMinutes: 15,
   userId: 'u-1',
-  email: null,
+  email: 'taverna@volos.gr',
   apiKeyCreatedAt: null,
   pickupAddress: {
     id: 'loc-1',

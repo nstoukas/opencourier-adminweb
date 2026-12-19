@@ -147,6 +147,10 @@ describe('a rider whose personal data was erased (spec 0078, AC-11)', () => {
     })
     open(rider({ deactivatedAt: LEFT_AT }), language)
     fireEvent.click(screen.getByRole('button', { name: ACTS[language][0] }))
+    // Their login went with the first erase, so the window asks for a new email before it sends anything (row 297).
+    fireEvent.change(screen.getByLabelText(language === 'en' ? 'New login email' : 'Νέο email σύνδεσης'), {
+      target: { value: 'nikos.new@coop.gr' },
+    })
     fireEvent.submit(screen.getByRole('dialog').querySelector('form') as HTMLFormElement)
     expect(await screen.findByText(sentence)).toBeInTheDocument()
   })

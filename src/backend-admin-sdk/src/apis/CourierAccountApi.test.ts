@@ -79,6 +79,19 @@ describe('CourierAccountApi (spec 0051)', () => {
     expect(sentBody(init)).toEqual({})
   })
 
+  // Row 297 (spec 0078, AC-18): the new email of a rider whose login was erased. Only what was given is sent.
+  it.each([
+    ['both', 'Came back', 'nikos.new@coop.gr', { reason: 'Came back', email: 'nikos.new@coop.gr' }],
+    ['the email alone', undefined, 'nikos.new@coop.gr', { email: 'nikos.new@coop.gr' }],
+    ['the reason alone, with an empty email', 'Came back', '', { reason: 'Came back' }],
+  ] as const)('reactivate with %s', async (_name, reason, email, expected) => {
+    mockFetch.mockResolvedValueOnce(createMockResponse({ id: 'rider-1' }, 201))
+
+    await api.reactivate('rider-1', reason, email)
+
+    expect(sentBody(lastCall().init)).toEqual(expected)
+  })
+
   it('account: GET /api/admin/v1/courier/{id}/account with the bearer token and no body, answered as sent', async () => {
     const account: CourierAccountAdminDto = {
       email: 'nikos@coop.gr',

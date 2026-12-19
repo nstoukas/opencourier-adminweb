@@ -141,8 +141,33 @@ describe('PartnerApi availability routes (spec 0029, AC-5 and AC-9)', () => {
     expect(calledInit.method).toBe('POST')
     expect(calledInit.headers['Authorization']).toBe('Bearer test-admin-token')
     expect(calledInit.headers['Content-Type']).toBeUndefined()
+    expect(calledInit.body).toBeUndefined()
     expect(result.availability?.acceptingOrders).toBe(true)
     expect(result.availability?.disabledAt).toBeNull()
+  })
+
+  // Row 297 (spec 0078, AC-19): only a restaurant whose login was erased is enabled with a body, the new email.
+  it('enablePartner with an email sends { email } as JSON', async () => {
+    mockFetch.mockResolvedValueOnce(createMockResponse({ ...samplePartnerResponse, email: 'info@taverna.gr' }))
+
+    const result = await api.enablePartner({ id: 'partner-99', email: 'info@taverna.gr' })
+
+    const [calledUrl, calledInit] = mockFetch.mock.calls[0]
+    expect(calledUrl).toBe('http://localhost:3000/api/admin/v1/partner/partner-99/enable')
+    expect(calledInit.method).toBe('POST')
+    expect(calledInit.headers['Content-Type']).toBe('application/json')
+    expect(JSON.parse(calledInit.body)).toEqual({ email: 'info@taverna.gr' })
+    expect(result.email).toBe('info@taverna.gr')
+  })
+
+  it.each([undefined, ''])('enablePartner with the email %p sends no body', async (email) => {
+    mockFetch.mockResolvedValueOnce(createMockResponse(samplePartnerResponse))
+
+    await api.enablePartner({ id: 'partner-99', email })
+
+    const [, calledInit] = mockFetch.mock.calls[0]
+    expect(calledInit.body).toBeUndefined()
+    expect(calledInit.headers['Content-Type']).toBeUndefined()
   })
 
   it('getPartnerAvailabilityChanges calls GET /api/admin/v1/partner/:id/availability-changes and parses change list', async () => {

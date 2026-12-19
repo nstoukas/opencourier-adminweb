@@ -101,11 +101,23 @@ describe('courierAccountApi (spec 0051)', () => {
     const store = setupTestStore()
 
     await store.dispatch(courierAccountApi.endpoints.reactivateCourier.initiate({ id: 'rider-1' }))
-    expect(sdk.reactivate).toHaveBeenLastCalledWith('rider-1', undefined)
+    expect(sdk.reactivate).toHaveBeenLastCalledWith('rider-1', undefined, undefined)
 
     await store.dispatch(courierAccountApi.endpoints.reactivateCourier.initiate({ id: 'rider-1', reason: 'Came back' }))
-    expect(sdk.reactivate).toHaveBeenLastCalledWith('rider-1', 'Came back')
+    expect(sdk.reactivate).toHaveBeenLastCalledWith('rider-1', 'Came back', undefined)
     expect(sdk.deactivate).not.toHaveBeenCalled()
+  })
+
+  // Row 297 (spec 0078, AC-18): a rider whose login was erased comes back with a new email.
+  it('reactivateCourier passes a new login email on, with and without a reason', async () => {
+    const store = setupTestStore()
+    const { reactivateCourier } = courierAccountApi.endpoints
+
+    await store.dispatch(reactivateCourier.initiate({ id: 'rider-1', reason: 'Came back', email: 'nikos.new@coop.gr' }))
+    expect(sdk.reactivate).toHaveBeenLastCalledWith('rider-1', 'Came back', 'nikos.new@coop.gr')
+
+    await store.dispatch(reactivateCourier.initiate({ id: 'rider-1', email: 'nikos.new@coop.gr' }))
+    expect(sdk.reactivate).toHaveBeenLastCalledWith('rider-1', undefined, 'nikos.new@coop.gr')
   })
 
   it('editCourierDetails sends the input through the existing PATCH, unchanged', async () => {

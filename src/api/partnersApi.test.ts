@@ -207,6 +207,16 @@ describe('partnersApi availability endpoints (spec 0029, AC-5 and AC-9)', () => 
     expect(result.data.availability?.acceptingOrders).toBe(true)
   })
 
+  // Row 297 (spec 0078, AC-19): a restaurant whose login was erased comes back with a new email.
+  it('enablePartner endpoint passes a new login email on to the SDK', async () => {
+    const store = setupTestStore()
+
+    await store.dispatch(partnersApi.endpoints.enablePartner.initiate({ id: 'partner-1', email: 'info@taverna.gr' }))
+
+    expect(mockEnablePartner).toHaveBeenCalledTimes(1)
+    expect(mockEnablePartner).toHaveBeenCalledWith({ id: 'partner-1', email: 'info@taverna.gr' })
+  })
+
   it('enablePartner endpoint catches error and returns formatted error object', async () => {
     mockEnablePartner.mockRejectedValue(new Error('Not found'))
     const store = setupTestStore()
