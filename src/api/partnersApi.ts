@@ -163,7 +163,8 @@ export const partnersApi = baseApi.injectEndpoints({
           }
         }
       },
-      invalidatesTags: [Tags.partners],
+      // Row 296: enabling also closes a data request of the restaurant's that still waited.
+      invalidatesTags: [Tags.partners, Tags.dataRequests],
     }),
     // Spec 0030: one restaurant's wait record over a period.
     getPartnerWaitRecord: build.query<PartnerWaitRecordAdminDto, { id: string; days: number }>({

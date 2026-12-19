@@ -62,7 +62,8 @@ export const courierAccountApi = baseApi.injectEndpoints({
           return { error: handleBackendError(error, api) }
         }
       },
-      invalidatesTags: ACCOUNT_TAGS,
+      // Row 296: coming back also closes a data request of the rider's that still waited.
+      invalidatesTags: [...ACCOUNT_TAGS, Tags.dataRequests],
     }),
     // AC-4: names, phone, login email and emergency contact, through the existing PATCH.
     editCourierDetails: build.mutation<null, { id: string; input: CourierUpdateAdminInput }>({

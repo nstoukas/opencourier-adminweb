@@ -171,7 +171,7 @@ export const privacy = {
         later: 'Deliveries are erased on their own once they end.',
         stillPossible: 'A copy and corrections are still possible.',
       },
-      alreadyErased: 'The name was already erased, on {{date}}.',
+      nameErased: 'The name was erased on {{date}}.',
       cameBack: 'They came back since, so this request erases nothing more.',
       records: '{{erased}} records erased, {{waiting}} still waiting.',
       // The numbers an act recorded, by what they count.
@@ -211,6 +211,8 @@ export const privacy = {
           RIDER: 'Their chat, the address notes and comments they wrote, their login, and the values in their account changes go now. Name, phone, pay and hours stay until the record period ends.',
           RESTAURANT: 'Its saved customers, chat, login, API key, webhook address and phone go now. Name, address, deliveries and bills stay until the record period ends.',
         },
+        // In place of the lines above once the name itself has gone (row 296): they say that it stays.
+        explainNameGone: 'The name has gone. This erases whatever is left.',
         notErasure: 'This request does not ask to erase.',
         button: 'Erase Their Data',
         dialogTitle: 'Erase this person’s data?',

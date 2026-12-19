@@ -123,9 +123,9 @@ function RequestBody({ details }: { details: DataRequestDetailsAdminDto }) {
                   : null}
               </p>
             )}
-            {/* Row 296: this person asked again after their name had already gone. */}
+            {/* Row 296: the name is gone for good, before this request or years after it. */}
             {request.subjectErasedAt ? (
-              <p>{t('privacy.requests.details.alreadyErased', { date: athensDayTime(request.subjectErasedAt) })}</p>
+              <p>{t('privacy.requests.details.nameErased', { date: athensDayTime(request.subjectErasedAt) })}</p>
             ) : null}
             {cameBack(details) ? <p>{t('privacy.requests.details.cameBack')}</p> : null}
             <p className="text-muted-foreground">
@@ -327,7 +327,11 @@ function EraseCard({ details }: { details: DataRequestDetailsAdminDto }) {
           <p className="text-muted-foreground">{t('privacy.requests.details.erase.notErasure')}</p>
         ) : (
           <>
-            <p>{t(`privacy.requests.details.erase.explain.${request.subjectKind}`, { defaultValue: '' })}</p>
+            <p>
+              {request.subjectErasedAt
+                ? t('privacy.requests.details.erase.explainNameGone')
+                : t(`privacy.requests.details.erase.explain.${request.subjectKind}`, { defaultValue: '' })}
+            </p>
             <Button
               type="button"
               ref={opener}
