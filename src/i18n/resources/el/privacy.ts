@@ -174,6 +174,7 @@ export const privacy: Translations['privacy'] = {
         later: 'Οι παραδόσεις διαγράφονται μόνες τους όταν τελειώσουν.',
         stillPossible: 'Αντίγραφο και διορθώσεις γίνονται κανονικά.',
       },
+      alreadyErased: 'Το όνομα έχει ήδη διαγραφεί, στις {{date}}.',
       records: '{{erased}} εγγραφές διαγράφηκαν, {{waiting}} περιμένουν ακόμη.',
       counts: {
         rows_one: '{{count}} γραμμή',

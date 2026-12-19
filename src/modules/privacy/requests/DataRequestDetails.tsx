@@ -115,6 +115,10 @@ function RequestBody({ details }: { details: DataRequestDetailsAdminDto }) {
                   : null}
               </p>
             )}
+            {/* Row 296: this person asked again after their name had already gone. */}
+            {request.subjectErasedAt ? (
+              <p>{t('privacy.requests.details.alreadyErased', { date: athensDayTime(request.subjectErasedAt) })}</p>
+            ) : null}
             <p className="text-muted-foreground">
               {t('privacy.requests.details.records', { erased: details.records.erased, waiting: details.records.waiting })}
             </p>

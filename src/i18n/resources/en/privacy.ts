@@ -171,6 +171,7 @@ export const privacy = {
         later: 'Deliveries are erased on their own once they end.',
         stillPossible: 'A copy and corrections are still possible.',
       },
+      alreadyErased: 'The name was already erased, on {{date}}.',
       records: '{{erased}} records erased, {{waiting}} still waiting.',
       // The numbers an act recorded, by what they count.
       counts: {
