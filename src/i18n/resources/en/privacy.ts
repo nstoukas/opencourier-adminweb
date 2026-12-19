@@ -172,6 +172,7 @@ export const privacy = {
         stillPossible: 'A copy and corrections are still possible.',
       },
       alreadyErased: 'The name was already erased, on {{date}}.',
+      cameBack: 'They came back since, so this request erases nothing more.',
       records: '{{erased}} records erased, {{waiting}} still waiting.',
       // The numbers an act recorded, by what they count.
       counts: {

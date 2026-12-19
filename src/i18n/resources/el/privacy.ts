@@ -175,6 +175,7 @@ export const privacy: Translations['privacy'] = {
         stillPossible: 'Αντίγραφο και διορθώσεις γίνονται κανονικά.',
       },
       alreadyErased: 'Το όνομα έχει ήδη διαγραφεί, στις {{date}}.',
+      cameBack: 'Επέστρεψε από τότε, οπότε αυτό το αίτημα δεν διαγράφει τίποτα άλλο.',
       records: '{{erased}} εγγραφές διαγράφηκαν, {{waiting}} περιμένουν ακόμη.',
       counts: {
         rows_one: '{{count}} γραμμή',
