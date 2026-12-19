@@ -681,3 +681,335 @@ describe('loading (spec 0078)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('This request could not be loaded. Try again in a moment.')
   })
 })
+
+describe('erased name and person who came back (row 296, spec 0078 AC-19 and AC-20)', () => {
+  // 22:30 UTC on 11 June is already 01:30 on 12 June in Europe/Athens (UTC+3 in summer),
+  // so asserting the literal Athens date pins the timezone as well as the wording.
+  const ERASED_AT_UTC = '2026-06-11T22:30:00.000Z'
+  const ERASED_AT_ATHENS = '12/06/2026 01:30'
+
+  const NAME_ERASED = {
+    en: `The name was erased on ${ERASED_AT_ATHENS}.`,
+    el: `Το όνομα διαγράφηκε στις ${ERASED_AT_ATHENS}.`,
+  } as const
+
+  const CAME_BACK = {
+    en: 'They came back since, so this request erases nothing more.',
+    el: 'Επέστρεψε στο μεταξύ, οπότε αυτό το αίτημα δεν διαγράφει τίποτα άλλο.',
+  } as const
+
+  const EXPLAIN_NAME_GONE = {
+    en: 'The name has gone. This erases whatever is left.',
+    el: 'Το όνομα έχει διαγραφεί. Εδώ διαγράφεται ό,τι έχει μείνει.',
+  } as const
+
+  const EXPLAIN_STAYS = {
+    en: {
+      RIDER: 'Name, phone, pay and hours stay until the record period ends.',
+      RESTAURANT: 'Name, address, deliveries and bills stay until the record period ends.',
+    },
+    el: {
+      RIDER: 'Όνομα, τηλέφωνο, αμοιβή και ώρες μένουν ως το τέλος της περιόδου αρχείων.',
+      RESTAURANT: 'Όνομα, διεύθυνση, παραδόσεις και λογαριασμοί μένουν ως το τέλος της περιόδου αρχείων.',
+    },
+  } as const
+
+  const riderFields = (overrides: Partial<DataRequestAdminDto> = {}): Partial<DataRequestAdminDto> => ({
+    subjectKind: 'RIDER',
+    phone: null,
+    courierId: 'c-1',
+    subjectName: 'Πρώην διανομέας',
+    ...overrides,
+  })
+
+  const restaurantFields = (overrides: Partial<DataRequestAdminDto> = {}): Partial<DataRequestAdminDto> => ({
+    subjectKind: 'RESTAURANT',
+    phone: null,
+    partnerId: 'p-1',
+    subjectName: 'Πρώην κατάστημα',
+    ...overrides,
+  })
+
+  const subjectFields = (kind: 'RIDER' | 'RESTAURANT', overrides: Partial<DataRequestAdminDto> = {}) =>
+    kind === 'RIDER' ? riderFields(overrides) : restaurantFields(overrides)
+
+  describe('(a) shows when the name was erased, in Athens time, in English and Greek', () => {
+    it.each([
+      ['RIDER', 'OPEN', 'en'],
+      ['RIDER', 'OPEN', 'el'],
+      ['RIDER', 'CLOSED', 'en'],
+      ['RIDER', 'CLOSED', 'el'],
+      ['RESTAURANT', 'OPEN', 'en'],
+      ['RESTAURANT', 'OPEN', 'el'],
+      ['RESTAURANT', 'CLOSED', 'en'],
+      ['RESTAURANT', 'CLOSED', 'el'],
+    ] as const)('%s %s request in %s shows the erased date on the next day in Athens', async (kind, status, language) => {
+      state = details(
+        subjectFields(kind, {
+          status,
+          outcome: status === 'CLOSED' ? 'PARTLY_DONE' : null,
+          closedAt: status === 'CLOSED' ? '2026-01-10T10:00:00.000Z' : null,
+          closedBy: status === 'CLOSED' ? 'Admin One' : null,
+          subjectErasedAt: ERASED_AT_UTC,
+        }),
+        { records: { erased: status === 'CLOSED' ? 1 : 0, waiting: 0 } }
+      )
+      renderPage(language)
+
+      expect(await screen.findByText(NAME_ERASED[language])).toBeInTheDocument()
+      // Never shows the "came back" sentence alongside the erased date.
+      expect(screen.queryByText(CAME_BACK[language])).toBeNull()
+    })
+  })
+
+  describe('(b) shows no erased-name line when subjectErasedAt is null, missing, or for a customer', () => {
+    it.each([
+      ['rider with subjectErasedAt null', riderFields({ subjectErasedAt: null })],
+      ['restaurant with subjectErasedAt null', restaurantFields({ subjectErasedAt: null })],
+      ['rider from an older server (no subjectErasedAt field)', riderFields()],
+      ['restaurant from an older server (no subjectErasedAt field)', restaurantFields()],
+      ['customer with subjectErasedAt null', { subjectKind: 'CUSTOMER', subjectErasedAt: null }],
+      ['customer from an older server (no subjectErasedAt field)', { subjectKind: 'CUSTOMER' }],
+    ] as const)('omits the erased-name line for a %s', async (_label, overrides) => {
+      state = details(overrides)
+      renderPage('en')
+      await loaded()
+
+      expect(screen.queryByText(/The name was erased on/)).toBeNull()
+      expect(screen.queryByText(/Το όνομα διαγράφηκε στις/)).toBeNull()
+    })
+  })
+
+  describe('(c) shows the came-back line only when all conditions hold, and never both sentences', () => {
+    it.each([
+      ['RIDER', 'WITHDRAWN', 'en'],
+      ['RIDER', 'WITHDRAWN', 'el'],
+      ['RIDER', 'PARTLY_DONE', 'en'],
+      ['RIDER', 'PARTLY_DONE', 'el'],
+      ['RESTAURANT', 'WITHDRAWN', 'en'],
+      ['RESTAURANT', 'WITHDRAWN', 'el'],
+      ['RESTAURANT', 'PARTLY_DONE', 'en'],
+      ['RESTAURANT', 'PARTLY_DONE', 'el'],
+    ] as const)('%s (%s) in %s shows cameBack and not nameErased', async (kind, outcome, language) => {
+      state = details(
+        subjectFields(kind, {
+          status: 'CLOSED',
+          outcome,
+          closedAt: '2026-12-10T10:00:00.000Z',
+          closedBy: 'Admin One',
+          subjectErasedAt: null,
+        }),
+        { records: { erased: 1, waiting: 0 } }
+      )
+      renderPage(language)
+
+      expect(await screen.findByText(CAME_BACK[language])).toBeInTheDocument()
+      expect(screen.queryByText(/The name was erased on|Το όνομα διαγράφηκε στις/)).toBeNull()
+    })
+
+    // Each case changes exactly one condition from the positive cameBack state:
+    // closed WITHDRAWN rider/restaurant with subjectErasedAt: null and records: { erased: 1, waiting: 0 }.
+    it.each([
+      [
+        'a record is still waiting (erased 1, waiting 1)',
+        riderFields({ status: 'CLOSED', outcome: 'PARTLY_DONE', subjectErasedAt: null }),
+        { erased: 1, waiting: 1 },
+      ],
+      [
+        'only a waiting record exists (erased 0, waiting 1)',
+        restaurantFields({ status: 'CLOSED', outcome: 'PARTLY_DONE', subjectErasedAt: null }),
+        { erased: 0, waiting: 1 },
+      ],
+      [
+        'no erase ran on this request (erased 0, waiting 0)',
+        riderFields({ status: 'CLOSED', outcome: 'WITHDRAWN', subjectErasedAt: null }),
+        { erased: 0, waiting: 0 },
+      ],
+      [
+        'a customer has everything erased (subjectKind is CUSTOMER)',
+        { subjectKind: 'CUSTOMER', phone: null, status: 'CLOSED', outcome: 'DONE', subjectErasedAt: null },
+        { erased: 1, waiting: 0 },
+      ],
+      [
+        'the server sends no subjectErasedAt field at all (older server, rider)',
+        riderFields({ status: 'CLOSED', outcome: 'WITHDRAWN' }),
+        { erased: 1, waiting: 0 },
+      ],
+      [
+        'the server sends no subjectErasedAt field at all (older server, restaurant)',
+        restaurantFields({ status: 'CLOSED', outcome: 'WITHDRAWN' }),
+        { erased: 1, waiting: 0 },
+      ],
+    ] as const)('does not show cameBack when %s', async (_label, reqOverrides, records) => {
+      state = details(reqOverrides, { records })
+      renderPage('en')
+      await screen.findByText(`${records.erased} records erased, ${records.waiting} still waiting.`)
+
+      expect(screen.queryByText(CAME_BACK.en)).toBeNull()
+      expect(screen.queryByText(/The name was erased on/)).toBeNull()
+    })
+
+    it.each([
+      ['RIDER', 'en'],
+      ['RIDER', 'el'],
+      ['RESTAURANT', 'en'],
+      ['RESTAURANT', 'el'],
+    ] as const)(
+      '%s in %s: when the name is gone (subjectErasedAt set) with erased 1 and waiting 0, shows only nameErased and never cameBack',
+      async (kind, language) => {
+        state = details(
+          subjectFields(kind, {
+            status: 'CLOSED',
+            outcome: 'WITHDRAWN',
+            subjectErasedAt: ERASED_AT_UTC,
+          }),
+          { records: { erased: 1, waiting: 0 } }
+        )
+        renderPage(language)
+
+        expect(await screen.findByText(NAME_ERASED[language])).toBeInTheDocument()
+        expect(screen.queryByText(CAME_BACK[language])).toBeNull()
+      }
+    )
+  })
+
+  describe('(d) Erase card explanation when the name has gone vs when it is still there', () => {
+    it.each([
+      ['RIDER', 'en'],
+      ['RIDER', 'el'],
+      ['RESTAURANT', 'en'],
+      ['RESTAURANT', 'el'],
+    ] as const)(
+      '%s in %s: shows explainNameGone when subjectErasedAt is set, and never says the name stays',
+      async (kind, language) => {
+        state = details(
+          subjectFields(kind, {
+            kind: 'ERASURE',
+            status: 'OPEN',
+            identityConfirmedAt: CONFIRMED_AT,
+            subjectErasedAt: ERASED_AT_UTC,
+          })
+        )
+        renderPage(language)
+
+        expect(await screen.findByText(EXPLAIN_NAME_GONE[language])).toBeInTheDocument()
+        expect(screen.queryByText(new RegExp(EXPLAIN_STAYS[language][kind]))).toBeNull()
+      }
+    )
+
+    it.each([
+      ['RIDER', 'en', null],
+      ['RIDER', 'el', null],
+      ['RESTAURANT', 'en', null],
+      ['RESTAURANT', 'el', null],
+      ['RIDER', 'en', undefined],
+      ['RESTAURANT', 'en', undefined],
+    ] as const)(
+      '%s in %s (subjectErasedAt=%s): says what stays as before, and does not show explainNameGone',
+      async (kind, language, subjectErasedAt) => {
+        const overrides =
+          subjectErasedAt === undefined
+            ? subjectFields(kind, { kind: 'ERASURE', status: 'OPEN', identityConfirmedAt: CONFIRMED_AT })
+            : subjectFields(kind, { kind: 'ERASURE', status: 'OPEN', identityConfirmedAt: CONFIRMED_AT, subjectErasedAt })
+        state = details(overrides)
+        renderPage(language)
+
+        expect(await screen.findByText(new RegExp(EXPLAIN_STAYS[language][kind]))).toBeInTheDocument()
+        expect(screen.queryByText(EXPLAIN_NAME_GONE[language])).toBeNull()
+      }
+    )
+  })
+
+  describe('(g) a request for a person whose name had already gone still offers identity, erase and close', () => {
+    it.each(['RIDER', 'RESTAURANT'] as const)(
+      '%s: admin can confirm identity, erase whatever is left, and close the request as Done',
+      async (kind) => {
+        state = details(
+          subjectFields(kind, {
+            kind: 'ERASURE',
+            status: 'OPEN',
+            identityConfirmedAt: null,
+            subjectErasedAt: ERASED_AT_UTC,
+          }),
+          { records: { erased: 0, waiting: 0 } }
+        )
+        routes['POST /dr-1/erase'] = () => {
+          state = { ...state, records: { erased: 1, waiting: 0 } }
+          return reply(201, { erased: 1, waiting: 0 })
+        }
+        routes['POST /dr-1/close'] = () => {
+          state = {
+            ...state,
+            request: {
+              ...state.request,
+              status: 'CLOSED',
+              outcome: 'DONE',
+              closedAt: '2026-12-19T10:00:00.000Z',
+              closedBy: 'Admin One',
+            },
+          }
+          return reply(201, state.request)
+        }
+
+        renderPage('en')
+
+        // 1. Name erased date shows immediately, and both identity and close are offered.
+        expect(await screen.findByText(NAME_ERASED.en)).toBeInTheDocument()
+        const confirmBtn = screen.getByRole('button', { name: 'I Checked Who Is Asking' })
+        expect(confirmBtn).toBeEnabled()
+        expect(screen.getByRole('button', { name: 'Close Request' })).toBeEnabled()
+
+        // 2. Confirm identity -> Erase card appears with explainNameGone and enabled button.
+        fireEvent.click(confirmBtn)
+        const eraseBtn = await screen.findByRole('button', { name: 'Erase Their Data' })
+        expect(eraseBtn).toBeEnabled()
+        expect(screen.getByText(EXPLAIN_NAME_GONE.en)).toBeInTheDocument()
+
+        // 3. Erase whatever is left.
+        fireEvent.click(eraseBtn)
+        const eraseDialog = screen.getByRole('alertdialog')
+        fireEvent.change(within(eraseDialog).getByLabelText(/to confirm/), { target: { value: 'erase' } })
+        fireEvent.click(within(eraseDialog).getByRole('button', { name: 'Erase' }))
+        expect(
+          await screen.findByText('1 records erased. 0 wait until their delivery or case ends.')
+        ).toBeInTheDocument()
+        await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+        expect(firstCallTo('POST /dr-1/erase').body).toEqual({ confirm: true })
+
+        // 4. Close the request as Done (default outcome since nothing waits).
+        fireEvent.click(screen.getByRole('button', { name: 'Close Request' }))
+        const closeDialog = screen.getByRole('alertdialog')
+        expect(within(closeDialog).getByLabelText('How it ended')).toHaveValue('DONE')
+        fireEvent.click(within(closeDialog).getByRole('button', { name: 'Close' }))
+
+        await waitFor(() => expect(callsTo('POST /dr-1/close')).toHaveLength(1))
+        expect(firstCallTo('POST /dr-1/close').body).toEqual({ outcome: 'DONE' })
+        // Once closed, the erased date stays and cameBack still never appears.
+        expect(await screen.findByText(NAME_ERASED.en)).toBeInTheDocument()
+        expect(screen.queryByText(CAME_BACK.en)).toBeNull()
+        expect(screen.queryByRole('button', { name: 'Erase Their Data' })).toBeNull()
+      }
+    )
+
+    it('when another admin closes the request before erase runs, the 409 DATA_REQUEST_CLOSED refusal shows and keeps the dialog open', async () => {
+      state = details(
+        riderFields({
+          kind: 'ERASURE',
+          status: 'OPEN',
+          identityConfirmedAt: CONFIRMED_AT,
+          subjectErasedAt: ERASED_AT_UTC,
+        })
+      )
+      routes['POST /dr-1/erase'] = () => refusal(409, 'DATA_REQUEST_CLOSED')
+      renderPage('en')
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Erase Their Data' }))
+      const dialog = screen.getByRole('alertdialog')
+      fireEvent.change(within(dialog).getByLabelText(/to confirm/), { target: { value: 'erase' } })
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Erase' }))
+
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent('This request is closed.')
+      expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+    })
+  })
+})

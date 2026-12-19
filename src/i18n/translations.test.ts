@@ -831,3 +831,36 @@ describe('Row 269: EMERGENCY_PHONE_NOT_INTERNATIONAL is copied word for word', (
     expect(thrown).toBe(en.server.error.EMERGENCY_PHONE_NOT_INTERNATIONAL)
   })
 })
+
+// Row 296 (spec 0078, AC-19): a restaurant whose personal data was erased cannot be enabled, edited, or given a new
+// password or API key (409 RESTAURANT_ERASED). Adminweb words it from its own copy, which must match the backend word
+// for word in both languages.
+describe('Row 296: RESTAURANT_ERASED is copied word for word', () => {
+  const ENGLISH = "This restaurant's details were erased, so it can't be enabled or changed. Create a new one."
+  const GREEK = 'Τα στοιχεία του καταστήματος διαγράφηκαν, οπότε δεν ενεργοποιείται ούτε αλλάζει. Φτιάξτε νέο.'
+
+  it('adminweb has RESTAURANT_ERASED in English and in Greek', () => {
+    expect(en.server.error.RESTAURANT_ERASED).toBe(ENGLISH)
+    expect(el.server.error.RESTAURANT_ERASED).toBe(GREEK)
+  })
+
+  const backendPaths = getBackendPaths()
+  if (backendPaths.shouldSkip) {
+    warnBackendAbsentOnce(backendPaths.backendDir, 'row 296 RESTAURANT_ERASED sentence check')
+  }
+  const itBackend = backendPaths.shouldSkip ? it.skip : it
+
+  itBackend("the English and the Greek are the backend's own, word for word", () => {
+    const backendEn = loadBackendSharedFile<{ en: { server: { error: Record<string, unknown> } } }>(
+      backendPaths.backendEnPath,
+    )
+    const backendEl = loadBackendSharedFile<{ el: { server: { error: Record<string, unknown> } } }>(
+      backendPaths.backendElPath,
+    )
+
+    expect(backendEn.en.server.error.RESTAURANT_ERASED).toBe(ENGLISH)
+    expect(backendEl.el.server.error.RESTAURANT_ERASED).toBe(GREEK)
+    expect(en.server.error.RESTAURANT_ERASED).toBe(backendEn.en.server.error.RESTAURANT_ERASED)
+    expect(el.server.error.RESTAURANT_ERASED).toBe(backendEl.el.server.error.RESTAURANT_ERASED)
+  })
+})
