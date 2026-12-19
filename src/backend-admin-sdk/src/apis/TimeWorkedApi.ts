@@ -47,6 +47,9 @@ export interface WorkedJobDto {
     pickupWaitSeconds: number | null;
     cancelledAfterPickup: boolean;
     endLabel: JobEndLabel | null;
+    // Row 299: a dispatch stop or a long wait put the order back to waiting; endLabel is then ENDED. Absent from an older
+    // server.
+    backToWaiting?: boolean;
 }
 
 // Spec 0042 (AC-8): how a job ended when not in this rider's drop off.

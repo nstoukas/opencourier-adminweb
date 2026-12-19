@@ -101,7 +101,8 @@ function JobRow({ job, currencyCode, inNoShift }: { job: WorkedJobDto; currencyC
   const parts = [
     job.paidKm === null ? t('common.dash') : formatKm(job.paidKm, f.language),
     t('timeWorked.duration.minutes', { minutes: jobMinutes(job) }),
-    ...(job.endLabel ? [endLabel(job.endLabel, t)] : []),
+    // Row 299: an order put back to waiting has words of its own; nobody else need have taken it.
+    ...(job.backToWaiting ? [t('timeWorked.end.BACK_TO_WAITING')] : job.endLabel ? [endLabel(job.endLabel, t)] : []),
     ...(inNoShift ? [t('timeWorked.card.notInShift')] : []),
   ]
   return (
