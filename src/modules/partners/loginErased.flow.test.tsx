@@ -44,6 +44,11 @@ const WORDS = {
     setPassword: 'Set New Password',
     newKey: 'New API key',
     removeKey: 'Remove key',
+    newSecret: 'New secret',
+    webhookTitle: 'Messages to its own system',
+    webhookNoAddress:
+      "No webhook address. Add one in Edit details to send status updates to the restaurant's own system.",
+    webhookWaiting: '2 waiting.',
     message: 'Message',
     adopt: 'Use 25 min as the usual prep time',
     loginErased: 'Its login was erased when it asked for it. Enable asks for a new email.',
@@ -68,6 +73,11 @@ const WORDS = {
     setPassword: 'Νέος κωδικός πρόσβασης',
     newKey: 'Νέο κλειδί API',
     removeKey: 'Αφαίρεση κλειδιού',
+    newSecret: 'Νέο μυστικό',
+    webhookTitle: 'Μηνύματα στο δικό του σύστημα',
+    webhookNoAddress:
+      'Δεν υπάρχει διεύθυνση webhook. Προσθέστε μία στην Επεξεργασία στοιχείων για να στέλνονται οι αλλαγές στο σύστημα του καταστήματος.',
+    webhookWaiting: '2 σε αναμονή.',
     message: 'Μήνυμα',
     adopt: 'Να γίνουν 25 λεπτά ο συνηθισμένος χρόνος προετοιμασίας',
     loginErased: 'Τα στοιχεία σύνδεσης διαγράφηκαν όταν το ζήτησε. Η ενεργοποίηση ζητά νέο email.',
@@ -190,10 +200,29 @@ beforeEach(() => {
         stored = { ...stored, apiKeyCreatedAt: null }
         return Promise.resolve(reply(204))
       }
+      if (route === 'POST /api/admin/v1/partner/p-1/webhook-secret') {
+        return Promise.resolve(
+          ok({
+            secret: 'whsec_flow_test_secret',
+            createdAt: '2026-12-22T00:00:00.000Z',
+            previousValidUntil: null,
+          })
+        )
+      }
       return Promise.reject(new Error(`Unexpected request: ${route}`))
     }
     if (route === 'GET /api/admin/v1/partner/p-1') return Promise.resolve(ok(stored))
     if (route === 'GET /api/admin/v1/partner/p-1/availability-changes') return Promise.resolve(ok([]))
+    if (route === 'GET /api/admin/v1/partner/p-1/webhook-messages') {
+      return Promise.resolve(
+        ok({
+          lastDeliveredAt: null,
+          waitingCount: 2,
+          givenUpCount: 0,
+          givenUp: [],
+        })
+      )
+    }
     if (route === 'GET /api/admin/v1/partner/p-1/wait-record') {
       return Promise.resolve(
         ok({
@@ -231,6 +260,8 @@ async function openPage(language: Language = 'en') {
   await screen.findByRole('heading', { level: 1, name: stored.name })
   // The wait record comes in its own request: wait for its figure, so "no adopt button" is never just "not loaded yet".
   await waitFor(() => expect(screen.getByTestId('wait-record').querySelector('dl')).not.toBeNull())
+  // The webhook card also loads in its own request: wait for its figures so the whole card has settled.
+  await screen.findByTestId('webhook-figures')
 }
 
 const button = (name: string) => screen.getByRole('button', { name })
@@ -478,11 +509,16 @@ describe('What the page offers once something was erased (row 297, AC-19)', () =
       words.edit,
       words.setPassword,
       words.newKey,
+      words.newSecret,
       words.message,
       words.adopt,
     ]) {
       noButton(name)
     }
+    // The webhook card itself, its first sentence and its figures stay even though New secret is gone (spec 0079 AC-8).
+    expect(screen.getByRole('heading', { name: words.webhookTitle })).toBeInTheDocument()
+    expect(screen.getByTestId('webhook-signing')).toHaveTextContent(words.webhookNoAddress)
+    expect(screen.getByTestId('webhook-figures')).toHaveTextContent(words.webhookWaiting)
 
     fireEvent.click(button(words.removeKey))
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: words.removeKey }))
@@ -495,7 +531,14 @@ describe('What the page offers once something was erased (row 297, AC-19)', () =
     stored = restaurant({ name: ERASED_NAME, email: 'admin@coop.gr', personalErasedAt: '2026-12-10T02:40:00.000Z' })
     await openPage()
     expect(screen.getByText(WORDS.en.nameErased)).toBeInTheDocument()
-    for (const name of [WORDS.en.enable, WORDS.en.edit, WORDS.en.setPassword, WORDS.en.newKey, WORDS.en.message]) {
+    for (const name of [
+      WORDS.en.enable,
+      WORDS.en.edit,
+      WORDS.en.setPassword,
+      WORDS.en.newKey,
+      WORDS.en.newSecret,
+      WORDS.en.message,
+    ]) {
       noButton(name)
     }
   })
@@ -506,6 +549,7 @@ describe('What the page offers once something was erased (row 297, AC-19)', () =
     expect(screen.queryByText(WORDS.en.nameErased)).toBeNull()
     expect(button(WORDS.en.enable)).toBeEnabled()
     expect(button(WORDS.en.edit)).toBeEnabled()
+    expect(button(WORDS.en.newSecret)).toBeInTheDocument()
   })
 
   it.each(LANGUAGES)('%s: with only its login erased, no password or key, Message is off and says why, Edit stays', async (language) => {
@@ -520,6 +564,28 @@ describe('What the page offers once something was erased (row 297, AC-19)', () =
     expect(button(words.edit)).toBeEnabled()
     expect(button(words.adopt)).toBeEnabled()
     expect(button(words.enable)).toBeEnabled()
+    // The server still allows a new webhook secret when only the login was erased (spec 0079 AC-8).
+    expect(button(words.newSecret)).toBeInTheDocument()
+  })
+
+  it.each(LANGUAGES)(
+    '%s: with a webhook address, New secret stays enabled for a disabled restaurant and one whose login alone was erased',
+    async (language) => {
+      const words = WORDS[language]
+      stored = loginErased({ webhookUrl: 'https://taverna.example/hook', webhookSigning: 'UNSIGNED' })
+      await openPage(language)
+
+      expect(button(words.newSecret)).toBeEnabled()
+      fireEvent.click(button(words.newSecret))
+      expect(await screen.findByDisplayValue('whsec_flow_test_secret')).toBeInTheDocument()
+      expect(writes.map((write) => write.route)).toEqual(['POST /api/admin/v1/partner/p-1/webhook-secret'])
+    }
+  )
+
+  it('for a disabled restaurant that still has its login and a webhook address, New secret stays enabled', async () => {
+    stored = restaurant({ webhookUrl: 'https://taverna.example/hook', webhookSigning: 'UNSIGNED' })
+    await openPage()
+    expect(button(WORDS.en.newSecret)).toBeEnabled()
   })
 
   it.each(LANGUAGES)('%s: an older server that sends no personalErasedAt leaves everything as it was', async (language) => {
@@ -539,6 +605,7 @@ describe('What the page offers once something was erased (row 297, AC-19)', () =
     ]) {
       expect(button(name)).toBeEnabled()
     }
+    expect(button(words.newSecret)).toBeInTheDocument()
     expect(screen.queryByText(words.nameErased)).toBeNull()
     expect(screen.queryByText(words.loginErased)).toBeNull()
   })

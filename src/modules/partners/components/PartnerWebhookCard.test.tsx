@@ -666,3 +666,176 @@ describe('PartnerWebhookCard with a real Redux store (AC-8, AC-13)', () => {
     expect(screen.getByTestId('webhook-figures')).toHaveTextContent('4 waiting.')
   })
 })
+
+// Spec 0079 AC-8 and spec 0078 AC-19: a restaurant whose name was erased gets no new secret, so the card offers no
+// New secret button while keeping the card, its first sentence and its figures. Any other restaurant keeps the button.
+describe('PartnerWebhookCard: erased restaurant (AC-8, spec 0078 AC-19)', () => {
+  const ERASED_AT = new Date('2026-12-10T02:40:00.000Z')
+
+  it.each([
+    [
+      'en' as const,
+      'Messages to its own system',
+      "No webhook address. Add one in Edit details to send status updates to the restaurant's own system.",
+      '3 waiting.',
+      'New secret',
+    ],
+    [
+      'el' as const,
+      'Μηνύματα στο δικό του σύστημα',
+      'Δεν υπάρχει διεύθυνση webhook. Προσθέστε μία στην Επεξεργασία στοιχείων για να στέλνονται οι αλλαγές στο σύστημα του καταστήματος.',
+      '3 σε αναμονή.',
+      'Νέο μυστικό',
+    ],
+  ])(
+    '%s: with its name erased (personalErasedAt set), offers no New secret button, and keeps the card, first sentence and figures',
+    (language, heading, noAddress, waiting, buttonName) => {
+      renderCard(
+        {
+          ...basePartner,
+          name: 'Πρώην κατάστημα',
+          email: null,
+          webhookUrl: null,
+          webhookSigning: null,
+          personalErasedAt: ERASED_AT,
+        },
+        language
+      )
+
+      expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument()
+      expect(screen.getByTestId('webhook-signing')).toHaveTextContent(noAddress)
+      expect(screen.getByTestId('webhook-figures')).toHaveTextContent(waiting)
+      expect(screen.queryByRole('button', { name: buttonName })).toBeNull()
+    }
+  )
+
+  it('with personalErasedAt set, offers no New secret button even if it still has an email and webhook address', () => {
+    // Shared admin logins keep their email after erasure; personalErasedAt alone decides whether the name was erased.
+    renderCard({
+      ...basePartner,
+      name: 'Πρώην κατάστημα',
+      email: 'admin@coop.gr',
+      webhookUrl: 'https://nosh.example/hook',
+      webhookSigning: 'UNSIGNED',
+      personalErasedAt: ERASED_AT,
+    })
+
+    expect(screen.getByRole('heading', { name: 'Messages to its own system' })).toBeInTheDocument()
+    expect(screen.getByTestId('webhook-signing')).toHaveTextContent(
+      'Messages are not signed. Make a secret to sign them.'
+    )
+    expect(screen.getByTestId('webhook-figures')).toHaveTextContent('3 waiting.')
+    expect(screen.queryByRole('button', { name: 'New secret' })).toBeNull()
+  })
+
+  it.each([
+    ['en' as const, 'New secret'],
+    ['el' as const, 'Νέο μυστικό'],
+  ])(
+    '%s: with only its login erased (email null, personalErasedAt null), keeps the New secret button and it still works',
+    async (language, buttonName) => {
+      renderCard(
+        {
+          ...basePartner,
+          userId: 'user-volos-1',
+          email: null,
+          personalErasedAt: null,
+          webhookUrl: 'https://nosh.example/hook',
+          webhookSigning: 'UNSIGNED',
+        },
+        language
+      )
+
+      const button = screen.getByRole('button', { name: buttonName })
+      expect(button).toBeEnabled()
+      fireEvent.click(button)
+      expect(mockCreateSecret).toHaveBeenCalledWith({ id: 'partner-volos-1' })
+      expect(await screen.findByDisplayValue(SECRET)).toBeInTheDocument()
+    }
+  )
+
+  it('with only its login erased and no webhook address, still shows New secret (disabled as before)', () => {
+    renderCard({
+      ...basePartner,
+      userId: 'user-volos-1',
+      email: null,
+      personalErasedAt: null,
+      webhookUrl: null,
+      webhookSigning: null,
+    })
+
+    expect(screen.getByRole('button', { name: 'New secret' })).toBeDisabled()
+  })
+
+  it('for a disabled restaurant whose name was not erased, keeps New secret and it still works', async () => {
+    renderCard({
+      ...basePartner,
+      personalErasedAt: null,
+      webhookUrl: 'https://nosh.example/hook',
+      webhookSigning: 'UNSIGNED',
+      availability: {
+        busyExtraMinutes: null,
+        pausedUntil: null,
+        disabledAt: new Date('2026-12-01T09:00:00.000Z'),
+        disabledReason: 'Closed for renovation',
+        acceptingOrders: false,
+        notAcceptingReason: 'The co-op has disabled this restaurant.',
+        notAcceptingCode: null,
+        notAcceptingParams: null,
+      },
+    })
+
+    const button = screen.getByRole('button', { name: 'New secret' })
+    expect(button).toBeEnabled()
+    fireEvent.click(button)
+    expect(mockCreateSecret).toHaveBeenCalledWith({ id: 'partner-volos-1' })
+    expect(await screen.findByDisplayValue(SECRET)).toBeInTheDocument()
+  })
+
+  it('with no login at all, or only the erased placeholder name without personalErasedAt, keeps New secret', () => {
+    const { unmount } = renderCard({
+      ...basePartner,
+      userId: null,
+      email: null,
+      personalErasedAt: null,
+    })
+    expect(screen.getByRole('button', { name: 'New secret' })).toBeEnabled()
+    unmount()
+
+    // Anyone could type «Πρώην κατάστημα»; only personalErasedAt marks an erased restaurant.
+    renderCard({
+      ...basePartner,
+      name: 'Πρώην κατάστημα',
+      personalErasedAt: undefined,
+    })
+    expect(screen.getByRole('button', { name: 'New secret' })).toBeEnabled()
+  })
+
+  it.each([
+    [
+      'en' as const,
+      'New secret',
+      "This restaurant's details were erased, so it can't be enabled or changed. Create a new one.",
+    ],
+    [
+      'el' as const,
+      'Νέο μυστικό',
+      'Τα στοιχεία του καταστήματος διαγράφηκαν, οπότε δεν ενεργοποιείται ούτε αλλάζει. Φτιάξτε νέο.',
+    ],
+  ])(
+    '%s: a stale page that gets 409 RESTAURANT_ERASED shows the translated error, opens no secret panel, and resets the request',
+    async (language, buttonName, sentence) => {
+      mockCreateSecret.mockReturnValue({
+        unwrap: () => Promise.reject({ statusCode: 409, code: 'RESTAURANT_ERASED', message: 'raw server text' }),
+        reset: mockCreateReset,
+      })
+      renderCard({ ...basePartner, webhookSigning: 'UNSIGNED', personalErasedAt: null }, language)
+
+      fireEvent.click(screen.getByRole('button', { name: buttonName }))
+
+      await waitFor(() => expect(mockToast).toHaveBeenCalledWith({ title: sentence, variant: 'destructive' }))
+      expect(mockCreateReset).toHaveBeenCalledTimes(1)
+      expect(screen.queryByRole('dialog')).toBeNull()
+    }
+  )
+})
