@@ -16,18 +16,18 @@ export { memberSince } from '@/utils/memberSince'
 
 // Whether a rider who left has had their personal data erased (spec 0078, AC-11). Only the server's date says so, never
 // the name «Πρώην διανομέας» that replaces theirs: anyone could type that one (decision 46.54).
-export function isErasedRider(courier: Pick<CourierAdminDto, 'personalErasedAt'>): boolean {
-  return !!courier.personalErasedAt
+export function isErasedRider(courier: Pick<CourierAdminDto, 'personalErasedAt'> | undefined): boolean {
+  return !!courier?.personalErasedAt
 }
 
 // Whether a rider who left has had their login erased at their request (row 300), so nobody can sign in until Reactivate
-// gives them a new email. `undefined` is an account that is still loading or failed to load: never read as "erased".
-// The page asks for the rider again every 30 s but not for the account, so a rider who is back wins over an old account.
+// gives them a new email. `undefined` is a rider or an account that is still loading or failed to load: never "erased".
+// The page asks for both again every 30 s, but not in the same instant: a rider who is back wins over an old account.
 export function isRiderLoginErased(
-  courier: Pick<CourierAdminDto, 'deactivatedAt'>,
+  courier: Pick<CourierAdminDto, 'deactivatedAt'> | undefined,
   account: Pick<CourierAccountAdminDto, 'email'> | undefined
 ): boolean {
-  return !!courier.deactivatedAt && account !== undefined && !account.email
+  return !!courier?.deactivatedAt && account !== undefined && !account.email
 }
 
 // The rider's full name, or "Courier" when both parts are empty.

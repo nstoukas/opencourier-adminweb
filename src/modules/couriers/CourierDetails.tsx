@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useGetCourierAccountQuery } from '@/api/courierAccountApi'
 import { useGetCourierQuery } from '@/api/couriersApi'
@@ -76,8 +76,18 @@ export function CourierDetails({ courierId }: { courierId: string }) {
   // while the next one loads, so going back between two riders would flash the wrong name).
   const courier = courierQuery.currentData
   // The account card below reads the same answer (RTK Query asks the server once for both). `currentData` again, so one
-  // rider's erased login never hides the next rider's buttons.
-  const accountQuery = useGetCourierAccountQuery({ id: courierId }, { skip: !courier })
+  // rider's erased login never hides the next rider's buttons. Asked again like the rider, since an erase made by another
+  // admin, or in another tab, tells this page nothing.
+  const accountQuery = useGetCourierAccountQuery({ id: courierId }, { skip: !courier, pollingInterval })
+  // Spec 0078 (AC-11): years after they left, the name, phone and login are gone: nobody to call, write to or sign in.
+  const erased = isErasedRider(courier)
+  // Row 300: their login was erased at their request, so nobody can sign in until Reactivate gives them a new email.
+  const loginErased = isRiderLoginErased(courier, accountQuery.currentData)
+  // A password window opened before the page knew closes with its button. useEffect runs after the page is drawn; it sets
+  // the state, not only what shows, or the window would open again by itself once the rider is back.
+  useEffect(() => {
+    if (erased || loginErased) setPasswordDialogOpen(false)
+  }, [erased, loginErased])
   // The two delivery lists wait for the courier, so a wrong id asks for nothing more.
   const nowQuery = useGetDeliveriesQuery(
     { courierId, state: 'active', page: 1, perPage: DELIVERIES_PER_CARD },
@@ -108,10 +118,6 @@ export function CourierDetails({ courierId }: { courierId: string }) {
 
   const name = courierName(courier, t)
   const firstName = courier.firstName.trim()
-  // Spec 0078 (AC-11): years after they left, the name, phone and login are gone: nobody to call, write to or sign in.
-  const erased = isErasedRider(courier)
-  // Row 300: their login was erased at their request, so nobody can sign in until Reactivate gives them a new email.
-  const loginErased = isRiderLoginErased(courier, accountQuery.currentData)
 
   return (
     <>
