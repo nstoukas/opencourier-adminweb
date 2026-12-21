@@ -2,7 +2,7 @@
 // for in the Reactivate window. The real card, Redux store, courierAccountApi and hand edited SDK run here; only fetch is
 // replaced, by a small server that answers in the shapes ResponseFormatMiddleware sends.
 import React from 'react'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act as reactAct, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { I18nextProvider } from 'react-i18next'
 import { makeStore } from '@/redux/store'
@@ -229,17 +229,82 @@ describe('Reactivate for a rider whose login was erased (row 297, AC-18)', () =>
     }
   )
 
-  it.each(LANGUAGES)('%s: a taken email is said in words, and what was typed stays', async (language) => {
-    const words = WORDS[language]
-    answerReactivate = () => refusal(409, 'COURIER_EMAIL_TAKEN', 'server sentence')
-    const dialog = await openWindow(language)
-    fill(words.emailBox, 'maria@coop.gr')
-    confirm(words.reactivate)
+  it.each(LANGUAGES)(
+    '%s: a taken email marks the box, says so once as its description, keeps what was typed and hides the generic failure',
+    async (language) => {
+      const words = WORDS[language]
+      answerReactivate = () => refusal(409, 'COURIER_EMAIL_TAKEN', 'server sentence')
+      const dialog = await openWindow(language)
+      fill(words.emailBox, 'maria@coop.gr')
+      confirm(words.reactivate)
 
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent(words.taken)
-    expect(emailBox(language)).toHaveValue('maria@coop.gr')
-    expect(document.body).not.toHaveTextContent('COURIER_EMAIL_TAKEN')
-  })
+      const alerts = await within(dialog).findAllByRole('alert')
+      expect(alerts).toHaveLength(1)
+      expect(alerts[0]).toHaveTextContent(words.taken)
+      expect(emailBox(language)).toHaveAttribute('aria-invalid', 'true')
+      expect(emailBox(language)).toHaveAccessibleDescription(words.taken)
+      expect(emailBox(language)).toHaveValue('maria@coop.gr')
+      expect(dialog).not.toHaveTextContent(words.saveFailed)
+      expect(document.body).not.toHaveTextContent('COURIER_EMAIL_TAKEN')
+    }
+  )
+
+  it.each(LANGUAGES)(
+    '%s: a server failure not about the address (500) does not mark the email box',
+    async (language) => {
+      const words = WORDS[language]
+      answerReactivate = () => refusal(500, 'ERROR', 'Internal server error')
+      const dialog = await openWindow(language)
+      fill(words.emailBox, 'nikos.new@coop.gr')
+      confirm(words.reactivate)
+
+      const alerts = await within(dialog).findAllByRole('alert')
+      expect(alerts).toHaveLength(1)
+      expect(alerts[0]).toHaveTextContent('Internal server error')
+      expect(emailBox(language)).toHaveAttribute('aria-invalid', 'false')
+      expect(emailBox(language)).toHaveAccessibleDescription(words.emailHelp)
+      expect(emailBox(language)).toHaveValue('nikos.new@coop.gr')
+      expect(dialog).not.toHaveTextContent(words.wrongEmail)
+    }
+  )
+
+  it.each(LANGUAGES)(
+    '%s: after a taken email, sending a good email clears the mark and reactivates the rider',
+    async (language) => {
+      const words = WORDS[language]
+      answerReactivate = () => refusal(409, 'COURIER_EMAIL_TAKEN', 'server sentence')
+      const dialog = await openWindow(language)
+      fill(words.emailBox, 'maria@coop.gr')
+      confirm(words.reactivate)
+
+      await within(dialog).findByRole('alert')
+      expect(emailBox(language)).toHaveAttribute('aria-invalid', 'true')
+      expect(emailBox(language)).toHaveAccessibleDescription(words.taken)
+
+      // Hold the second answer briefly so we can verify the box mark clears before the dialog closes.
+      let finishSecond: () => void = () => undefined
+      const secondReply = new Promise<void>((resolve) => {
+        finishSecond = resolve
+      })
+      answerReactivate = (id, body) => secondReply.then(() => reactivateAsTheServerDoes(id, body))
+
+      fill(words.emailBox, 'nikos.new@coop.gr')
+      confirm(words.reactivate)
+
+      await waitFor(() => expect(writes).toHaveLength(2))
+      expect(emailBox(language)).toHaveAttribute('aria-invalid', 'false')
+      expect(emailBox(language)).toHaveAccessibleDescription(words.emailHelp)
+      expect(within(dialog).queryByRole('alert')).toBeNull()
+
+      reactAct(() => finishSecond())
+      expect(await screen.findByText(words.done)).toBeInTheDocument()
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      expect(writes.map((write) => write.body)).toEqual([
+        { email: 'maria@coop.gr' },
+        { email: 'nikos.new@coop.gr' },
+      ])
+    }
+  )
 
   it.each(LANGUAGES)(
     "%s: an address only the server's stricter check refuses reads as a wrong address, not as a failure",
