@@ -31,7 +31,7 @@ import { errorCode, isBadInput } from '@/api/utils/errorCode'
 import { useFormat } from '@/i18n/useFormat'
 import { useServerText } from '@/i18n/useServerText'
 import { compactEmergencyPhone, isValidEmail, isValidRiderPhone, phoneWithoutSpaces } from './courierAccountRules'
-import { isErasedRider } from './courierDisplay'
+import { isErasedRider, isRiderLoginErased } from './courierDisplay'
 import { adminLabel } from '@/utils/adminLabel'
 
 // Spec 0051 (row 108, AC-6): a rider's account. The login email and the emergency contact, Deactivate or
@@ -113,6 +113,7 @@ export function CourierAccountCard({ courier, name }: Props) {
   const deactivated = Boolean(courier.deactivatedAt ?? account?.deactivatedAt)
   const changes = changesQuery.data ?? []
   const erased = isErasedRider(courier)
+  const loginErased = isRiderLoginErased(courier, account)
   const emergencyContact = [account?.emergencyContactName, account?.emergencyContactPhone].filter(Boolean).join(', ')
 
   return (
@@ -147,10 +148,9 @@ export function CourierAccountCard({ courier, name }: Props) {
             ]}
           />
         )}
-        {erased ? (
-          // Nobody to bring back, and an edit would write a name where one was erased.
-          <p>{t('couriers.account.erased')}</p>
-        ) : (
+        <ErasedNote erased={erased} loginErased={loginErased} />
+        {/* Once the name was erased there is nobody to bring back, and an edit would write a name where one was erased. */}
+        {erased ? null : (
           <div className="flex flex-wrap gap-2">
             <Button ref={editRef} type="button" variant="outline" disabled={!account} onClick={() => setDialog('edit')}>
               {t('couriers.account.editDetails')}
@@ -191,7 +191,7 @@ export function CourierAccountCard({ courier, name }: Props) {
         onClose={() => setDialog(null)}
         courierId={courier.id}
         name={name}
-        loginErased={account !== undefined && !account.email}
+        loginErased={loginErased}
         returnFocusTo={actionRef}
       />
       {dialog === 'edit' && account ? (
@@ -206,6 +206,19 @@ export function CourierAccountCard({ courier, name }: Props) {
       ) : null}
     </Card>
   )
+}
+
+// What was erased of a rider who left: everything (spec 0078, AC-11), or only their login (row 300). Nothing otherwise.
+function ErasedNote({ erased, loginErased }: { erased: boolean; loginErased: boolean }) {
+  const { t } = useTranslation()
+  if (erased) return <p>{t('couriers.account.erased')}</p>
+  return loginErased ? <p>{t('couriers.account.loginErased')}</p> : null
+}
+
+// Whether a refused Reactivate is about the address typed: another login has it, or the server's own check of an address,
+// stricter than ours, refused it.
+function isAboutTheEmail(error: unknown): boolean {
+  return errorCode(error) === 'COURIER_EMAIL_TAKEN' || isBadInput(error)
 }
 
 // AC-1, AC-3: the confirm names the effects. A deactivation needs a reason (cross check 1).
@@ -232,7 +245,9 @@ function DeactivationDialog({
   const [reactivate, reactivateState] = useReactivateCourierMutation()
   const [reason, setReason] = useState('')
   const [email, setEmail] = useState('')
-  const [emailWrong, setEmailWrong] = useState(false)
+  // Why the address in the box can't be used, or null. `error` is what the server threw, kept as it came like `failure`
+  // below; undefined when it is only not an address.
+  const [emailProblem, setEmailProblem] = useState<{ error?: unknown } | null>(null)
   // The server asked for an email though the account here had one, or had not loaded: then the box shows too.
   const [serverAsked, setServerAsked] = useState(false)
   const needsEmail = mode === 'reactivate' && (loginErased || serverAsked)
@@ -242,7 +257,7 @@ function DeactivationDialog({
     if (mode) {
       setReason('')
       setEmail('')
-      setEmailWrong(false)
+      setEmailProblem(null)
       setServerAsked(false)
       setFailure(null)
     }
@@ -255,8 +270,9 @@ function DeactivationDialog({
     event.preventDefault()
     if (!mode || !canSubmit || busy) return
     setFailure(null)
-    setEmailWrong(needsEmail && !isValidEmail(email))
-    if (needsEmail && !isValidEmail(email)) return
+    const notAnAddress = needsEmail && !isValidEmail(email)
+    setEmailProblem(notAnAddress ? {} : null)
+    if (notAnAddress) return
     try {
       if (mode === 'deactivate') {
         await deactivate({ id: courierId, reason: trimmed }).unwrap()
@@ -272,9 +288,9 @@ function DeactivationDialog({
       onClose()
     } catch (err: unknown) {
       if (errorCode(err) === 'ACCOUNT_NEEDS_EMAIL') setServerAsked(true)
-      // The server's own check of an address is stricter than ours, and its answer has no sentence for a person.
-      else if (needsEmail && isBadInput(err)) {
-        setEmailWrong(true)
+      // Said at the box, not above the form.
+      else if (needsEmail && isAboutTheEmail(err)) {
+        setEmailProblem({ error: err })
         return
       }
       setFailure({ error: err })
@@ -317,13 +333,13 @@ function DeactivationDialog({
                 autoComplete="off"
                 maxLength={255}
                 value={email}
-                aria-invalid={emailWrong}
+                aria-invalid={emailProblem !== null}
                 aria-describedby="account-new-email-help"
                 onChange={(e) => setEmail(e.target.value)}
               />
-              {emailWrong ? (
+              {emailProblem ? (
                 <p id="account-new-email-help" role="alert" className="text-xs text-destructive">
-                  {t('partners.availability.newEmailProblem')}
+                  {errorText(emailProblem.error, t('partners.availability.newEmailProblem'))}
                 </p>
               ) : (
                 <p id="account-new-email-help" className="text-xs text-muted-foreground">

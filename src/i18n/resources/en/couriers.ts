@@ -100,6 +100,8 @@ export const couriers = {
     noneGiven: 'None given',
     // Spec 0078 (AC-11): years after the rider left.
     erased: "This rider's personal data was erased. The account cannot be reactivated.",
+    // Row 300: only the login is gone, so they can still come back.
+    loginErased: 'Their login was erased when they asked for it. Reactivate asks for a new email.',
     editDetails: 'Edit details',
     reactivate: 'Reactivate',
     deactivate: 'Deactivate',

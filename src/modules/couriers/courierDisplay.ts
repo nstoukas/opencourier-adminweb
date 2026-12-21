@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import type { CourierAdminDto } from '@/backend-admin-sdk'
+import type { CourierAccountAdminDto, CourierAdminDto } from '@/backend-admin-sdk'
 
 // How a rider takes offers, in words (spec 0012). NONE reads "Not set". A setting added on the
 // server later has no words here yet, so it shows as sent rather than as "undefined".
@@ -18,6 +18,16 @@ export { memberSince } from '@/utils/memberSince'
 // the name «Πρώην διανομέας» that replaces theirs: anyone could type that one (decision 46.54).
 export function isErasedRider(courier: Pick<CourierAdminDto, 'personalErasedAt'>): boolean {
   return !!courier.personalErasedAt
+}
+
+// Whether a rider who left has had their login erased at their request (row 300), so nobody can sign in until Reactivate
+// gives them a new email. `undefined` is an account that is still loading or failed to load: never read as "erased".
+// The page asks for the rider again every 30 s but not for the account, so a rider who is back wins over an old account.
+export function isRiderLoginErased(
+  courier: Pick<CourierAdminDto, 'deactivatedAt'>,
+  account: Pick<CourierAccountAdminDto, 'email'> | undefined
+): boolean {
+  return !!courier.deactivatedAt && account !== undefined && !account.email
 }
 
 // The rider's full name, or "Courier" when both parts are empty.

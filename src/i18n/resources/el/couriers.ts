@@ -100,6 +100,8 @@ export const couriers: Translations['couriers'] = {
     emergencyContact: 'Επαφή έκτακτης ανάγκης',
     noneGiven: 'Δεν δόθηκε',
     erased: 'Τα προσωπικά δεδομένα του διανομέα διαγράφηκαν. Ο λογαριασμός δεν ενεργοποιείται ξανά.',
+    // Row 300: only the login is gone, so they can still come back.
+    loginErased: 'Τα στοιχεία σύνδεσης διαγράφηκαν όταν το ζήτησε. Η επανενεργοποίηση ζητά νέο email.',
     editDetails: 'Επεξεργασία στοιχείων',
     reactivate: 'Επανενεργοποίηση',
     deactivate: 'Απενεργοποίηση',

@@ -10,6 +10,8 @@ import { focusComposerOnOpen } from './composerFocus'
 // The reason a restaurant with no sign in has no Message button to press (AC-15). A translation key
 // (spec 0054): the button looks it up in the reader's language when it draws, so pass it as it is.
 export const NO_LOGIN_REASON = 'chat.messageButton.noLogin'
+// The same for a rider whose login was erased at their request (row 300).
+export const RIDER_LOGIN_ERASED_REASON = 'chat.messageButton.riderLoginErased'
 
 // Spec 0034 (chat), AC-15: on a courier's or a restaurant's page, opens their thread ready to write,
 // making it first if it does not exist yet.
