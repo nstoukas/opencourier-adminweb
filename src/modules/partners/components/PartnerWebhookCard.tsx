@@ -25,6 +25,7 @@ import type {
   PartnerWebhookMessageAdminDto,
   PartnerWebhookMessagesAdminDto,
 } from '@/backend-admin-sdk'
+import { isErasedRestaurant } from '../partnerErasure'
 import { ApiKeyShownOnce } from './ApiKeyShownOnce'
 import { useTranslation } from 'react-i18next'
 // TFunction is the type of t, so a plain helper can take it as a parameter.
@@ -168,18 +169,21 @@ export function PartnerWebhookCard({ partner }: { partner: PartnerAdminDto }) {
         )}
 
         <p className="text-muted-foreground">{t('partners.webhook.explainer')}</p>
-        <Button
-          ref={newButtonRef}
-          type="button"
-          variant="outline"
-          disabled={!canMake || createState.isLoading}
-          // When the button is off, the card's first sentence says why; a screen reader reads it with the button.
-          aria-describedby={canMake ? undefined : `webhook-signing-${partner.id}`}
-          onClick={onNewSecret}
-        >
-          {createState.isLoading && !open ? <Spinner className="mr-2" /> : null}
-          {t('partners.webhook.newSecret')}
-        </Button>
+        {/* No new secret once its name was erased: the server refuses it (row 296), as it does a new API key. */}
+        {isErasedRestaurant(partner) ? null : (
+          <Button
+            ref={newButtonRef}
+            type="button"
+            variant="outline"
+            disabled={!canMake || createState.isLoading}
+            // When the button is off, the card's first sentence says why; a screen reader reads it with the button.
+            aria-describedby={canMake ? undefined : `webhook-signing-${partner.id}`}
+            onClick={onNewSecret}
+          >
+            {createState.isLoading && !open ? <Spinner className="mr-2" /> : null}
+            {t('partners.webhook.newSecret')}
+          </Button>
+        )}
       </CardContent>
 
       <Dialog
