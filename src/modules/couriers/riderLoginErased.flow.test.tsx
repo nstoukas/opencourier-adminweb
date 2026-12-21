@@ -2,7 +2,7 @@
 // the reason, and explains in the Account card that Reactivate asks for a new email. The real pages, Redux store, API
 // slice and hand edited SDK run here; only fetch is replaced.
 import React from 'react'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act as reactAct, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { I18nextProvider } from 'react-i18next'
 import { makeStore } from '@/redux/store'
@@ -132,11 +132,13 @@ type AccountRead = 'answered' | 'failed' | 'pending'
 let riders: Record<string, Record<string, unknown>>
 let accounts: Record<string, Record<string, unknown>>
 let accountReads: Record<string, AccountRead>
+let accountHolders: Record<string, Promise<void> | undefined>
 let partner: Record<string, unknown>
 let getPaths: string[]
 let onErase: () => void
 
 const countGets = (path: string) => getPaths.filter((p) => p === path).length
+const nonGetRequests = () => mockFetch.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method !== 'GET')
 
 // jsdom has no Response, and the SDK makes one to unwrap `result`.
 const globals = globalThis as any
@@ -165,6 +167,7 @@ beforeEach(() => {
     'r-1': 'answered',
     'r-2': 'answered',
   }
+  accountHolders = {}
   partner = partnerJson()
   getPaths = []
   onErase = () => undefined
@@ -184,10 +187,19 @@ beforeEach(() => {
       const [, id = '', act = ''] = courierMatch
       if (act === '') return Promise.resolve(ok(riders[id]))
       if (act === 'account') {
-        const read = accountReads[id] ?? 'answered'
-        if (read === 'pending') return new Promise(() => undefined)
-        if (read === 'failed') return Promise.resolve(refusal(500, 'ERROR', 'Internal server error'))
-        return Promise.resolve(ok(accounts[id]))
+        const answerAccount = () => {
+          const read = accountReads[id] ?? 'answered'
+          if (read === 'pending') return new Promise(() => undefined)
+          if (read === 'failed') return Promise.resolve(refusal(500, 'ERROR', 'Internal server error'))
+          return Promise.resolve(ok(accounts[id]))
+        }
+        // Tests can hold one account answer in flight and release it once a dialog is open.
+        const hold = accountHolders[id]
+        if (hold) {
+          delete accountHolders[id]
+          return hold.then(answerAccount)
+        }
+        return answerAccount()
       }
       if (act === 'account-changes') return Promise.resolve(ok([]))
     }
@@ -479,5 +491,253 @@ describe('After an erase, open rider and restaurant pages ask the server again (
     expect(screen.queryByRole('button', { name: WORDS.en.message })).toBeNull()
     expect(screen.getByText(WORDS.en.personalErased)).toBeInTheDocument()
     expect(screen.queryByText(WORDS.en.loginErased)).toBeNull()
+  })
+})
+
+describe('Polling and open Change password window (row 300 review fixes)', () => {
+  function setTabVisible(visible: boolean) {
+    Object.defineProperty(document, 'visibilityState', { value: visible ? 'visible' : 'hidden', configurable: true })
+    Object.defineProperty(document, 'hidden', { value: !visible, configurable: true })
+    reactAct(() => {
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+  }
+
+  // Lets already-started fetches resolve without firing the 30 s poll timer.
+  const flush = () => reactAct(async () => void (await jest.advanceTimersByTimeAsync(50)))
+  // Advances one 30 s poll interval and lets the refetched answers land.
+  const advance30s = () => reactAct(async () => void (await jest.advanceTimersByTimeAsync(30_000)))
+
+  function openPasswordDialog() {
+    fireEvent.click(screen.getByRole('button', { name: WORDS.en.changePassword }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByRole('heading', { name: WORDS.en.changePassword })).toBeInTheDocument()
+    return dialog
+  }
+
+  beforeEach(() => {
+    jest.useFakeTimers()
+  })
+
+  afterEach(() => {
+    setTabVisible(true)
+    jest.useRealTimers()
+  })
+
+  it('an erase made in another tab reaches an open rider page on the next 30 s poll with no reload', async () => {
+    riders['r-1'] = riderJson('r-1', { deactivatedAt: LEFT_AT })
+    accounts['r-1'] = accountJson({ email: 'nikos@coop.gr', deactivatedAt: LEFT_AT })
+
+    wrap(<CourierDetails courierId="r-1" />, 'en')
+    await flush()
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Nikos Pappas' })).toBeInTheDocument()
+    expect(screen.getByText('nikos@coop.gr')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: WORDS.en.changePassword })).toBeEnabled()
+    expect(screen.getByRole('button', { name: WORDS.en.message })).toBeEnabled()
+    expect(countGets('/api/admin/v1/courier/r-1/account')).toBe(1)
+
+    // Another admin erases the rider's login elsewhere; this tab runs no mutation.
+    accounts['r-1'] = accountJson({ email: null, deactivatedAt: LEFT_AT })
+
+    await advance30s()
+
+    expect(countGets('/api/admin/v1/courier/r-1/account')).toBe(2)
+    expect(screen.queryByRole('button', { name: WORDS.en.changePassword })).toBeNull()
+    const messageButton = screen.getByRole('button', { name: WORDS.en.message })
+    expect(messageButton).toBeDisabled()
+    expect(messageButton).toHaveAccessibleDescription(WORDS.en.riderLoginErased)
+    expect(screen.getByText(WORDS.en.riderLoginErased)).toBeVisible()
+    expect(screen.getByText(WORDS.en.loginErased)).toBeInTheDocument()
+  })
+
+  it('does not poll the rider or account while the browser tab is hidden, and resumes when visible again', async () => {
+    riders['r-1'] = riderJson('r-1', { deactivatedAt: LEFT_AT })
+    accounts['r-1'] = accountJson({ email: 'nikos@coop.gr', deactivatedAt: LEFT_AT })
+
+    wrap(<CourierDetails courierId="r-1" />, 'en')
+    await flush()
+
+    expect(countGets('/api/admin/v1/courier/r-1')).toBe(1)
+    expect(countGets('/api/admin/v1/courier/r-1/account')).toBe(1)
+
+    setTabVisible(false)
+    accounts['r-1'] = accountJson({ email: null, deactivatedAt: LEFT_AT })
+
+    await advance30s()
+    await advance30s()
+
+    expect(countGets('/api/admin/v1/courier/r-1')).toBe(1)
+    expect(countGets('/api/admin/v1/courier/r-1/account')).toBe(1)
+    expect(screen.getByRole('button', { name: WORDS.en.changePassword })).toBeEnabled()
+
+    // Returning to the tab turns the 30 s poll back on and picks up the erase.
+    setTabVisible(true)
+    await advance30s()
+
+    expect(countGets('/api/admin/v1/courier/r-1')).toBe(2)
+    expect(countGets('/api/admin/v1/courier/r-1/account')).toBe(2)
+    expect(screen.queryByRole('button', { name: WORDS.en.changePassword })).toBeNull()
+    expect(screen.getByRole('button', { name: WORDS.en.message })).toBeDisabled()
+  })
+
+  it('closes an open Change password window when a loading account arrives with no email, and sends nothing', async () => {
+    riders['r-1'] = riderJson('r-1', { deactivatedAt: LEFT_AT })
+    accounts['r-1'] = accountJson({ email: null, deactivatedAt: LEFT_AT })
+
+    let releaseAccount: () => void = () => undefined
+    accountHolders['r-1'] = new Promise<void>((resolve) => {
+      releaseAccount = resolve
+    })
+
+    wrap(<CourierDetails courierId="r-1" />, 'en')
+    await flush()
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Nikos Pappas' })).toBeInTheDocument()
+    expect(countGets('/api/admin/v1/courier/r-1/account')).toBe(1)
+
+    // The admin opens Change password while the account answer is still on its way.
+    const dialog = openPasswordDialog()
+    fireEvent.change(within(dialog).getByLabelText('New password'), { target: { value: 'new-pass-123' } })
+    fireEvent.change(within(dialog).getByLabelText('New password again'), { target: { value: 'new-pass-123' } })
+
+    reactAct(() => releaseAccount())
+    await flush()
+
+    // Wait for the account answer to draw before checking the window closed.
+    expect(screen.getByText(WORDS.en.loginErased)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: WORDS.en.changePassword })).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(nonGetRequests()).toEqual([])
+  })
+
+  it('keeps an open Change password window when a loading account fails to load', async () => {
+    riders['r-1'] = riderJson('r-1', { deactivatedAt: LEFT_AT })
+    accountReads['r-1'] = 'failed'
+
+    let releaseAccount: () => void = () => undefined
+    accountHolders['r-1'] = new Promise<void>((resolve) => {
+      releaseAccount = resolve
+    })
+
+    wrap(<CourierDetails courierId="r-1" />, 'en')
+    await flush()
+
+    const dialog = openPasswordDialog()
+    fireEvent.change(within(dialog).getByLabelText('New password'), { target: { value: 'keep-me-123' } })
+
+    reactAct(() => releaseAccount())
+    await flush()
+
+    expect(screen.getByText(WORDS.en.accountLoadFailed)).toBeInTheDocument()
+    const stillOpen = screen.getByRole('dialog')
+    expect(within(stillOpen).getByLabelText('New password')).toHaveValue('keep-me-123')
+  })
+
+  it('closes an open Change password window when the login is erased on the next 30 s poll, and sends nothing', async () => {
+    riders['r-1'] = riderJson('r-1', { deactivatedAt: LEFT_AT })
+    accounts['r-1'] = accountJson({ email: 'nikos@coop.gr', deactivatedAt: LEFT_AT })
+
+    wrap(<CourierDetails courierId="r-1" />, 'en')
+    await flush()
+    expect(screen.getByText('nikos@coop.gr')).toBeInTheDocument()
+
+    const dialog = openPasswordDialog()
+    fireEvent.change(within(dialog).getByLabelText('New password'), { target: { value: 'new-pass-123' } })
+    fireEvent.change(within(dialog).getByLabelText('New password again'), { target: { value: 'new-pass-123' } })
+
+    accounts['r-1'] = accountJson({ email: null, deactivatedAt: LEFT_AT })
+    await advance30s()
+
+    expect(countGets('/api/admin/v1/courier/r-1/account')).toBe(2)
+    expect(screen.getByText(WORDS.en.loginErased)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: WORDS.en.changePassword })).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(nonGetRequests()).toEqual([])
+  })
+
+  it("closes an open Change password window when the rider's personal data is erased while it is open", async () => {
+    riders['r-1'] = riderJson('r-1', { deactivatedAt: LEFT_AT, personalErasedAt: null })
+    accounts['r-1'] = accountJson({ email: 'nikos@coop.gr', deactivatedAt: LEFT_AT })
+
+    wrap(<CourierDetails courierId="r-1" />, 'en')
+    await flush()
+    expect(screen.getByText('nikos@coop.gr')).toBeInTheDocument()
+
+    openPasswordDialog()
+
+    // Personal data is erased on the server; the rider poll lands before the account poll does, so loginErased is still
+    // false and personalErasedAt alone must close the window.
+    riders['r-1'] = riderJson('r-1', {
+      firstName: 'Πρώην',
+      lastName: 'διανομέας',
+      phoneNumber: null,
+      deactivatedAt: LEFT_AT,
+      personalErasedAt: ERASED_AT,
+    })
+    accountReads['r-1'] = 'pending'
+
+    await advance30s()
+
+    expect(countGets('/api/admin/v1/courier/r-1')).toBe(2)
+    expect(screen.getByText(WORDS.en.personalErased)).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('heading', { level: 1, name: 'Πρώην διανομέας' })).toBeInTheDocument()
+    expect(nonGetRequests()).toEqual([])
+  })
+
+  it('does not reopen the Change password window by itself when the rider comes back after it was closed', async () => {
+    riders['r-1'] = riderJson('r-1', { deactivatedAt: LEFT_AT })
+    accounts['r-1'] = accountJson({ email: 'nikos@coop.gr', deactivatedAt: LEFT_AT })
+
+    wrap(<CourierDetails courierId="r-1" />, 'en')
+    await flush()
+    expect(screen.getByText('nikos@coop.gr')).toBeInTheDocument()
+
+    // 1. Open the window first.
+    openPasswordDialog()
+
+    // 2. Login is erased elsewhere: next poll closes the window and hides the button.
+    accounts['r-1'] = accountJson({ email: null, deactivatedAt: LEFT_AT })
+    await advance30s()
+
+    expect(countGets('/api/admin/v1/courier/r-1/account')).toBe(2)
+    expect(screen.getByText(WORDS.en.loginErased)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: WORDS.en.changePassword })).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    // 3. Rider is reactivated elsewhere with a new email: next poll brings the button back, never the window.
+    riders['r-1'] = riderJson('r-1', { deactivatedAt: null, personalErasedAt: null })
+    accounts['r-1'] = accountJson({ email: 'nikos.new@coop.gr', deactivatedAt: null })
+    await advance30s()
+
+    expect(countGets('/api/admin/v1/courier/r-1')).toBe(3)
+    expect(countGets('/api/admin/v1/courier/r-1/account')).toBe(3)
+    expect(screen.getByText('nikos.new@coop.gr')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('button', { name: WORDS.en.changePassword })).toBeEnabled()
+  })
+
+  it('keeps an open Change password window and what was typed across 30 s polls for a rider with a login', async () => {
+    riders['r-1'] = riderJson('r-1', { deactivatedAt: null, status: 'OFFLINE' })
+    accounts['r-1'] = accountJson({ email: 'nikos@coop.gr', deactivatedAt: null })
+
+    wrap(<CourierDetails courierId="r-1" />, 'en')
+    await flush()
+    expect(screen.getByText('nikos@coop.gr')).toBeInTheDocument()
+
+    const dialog = openPasswordDialog()
+    fireEvent.change(within(dialog).getByLabelText('New password'), { target: { value: 'typed-pass-99' } })
+    fireEvent.change(within(dialog).getByLabelText('New password again'), { target: { value: 'typed-pass-99' } })
+
+    // Rider status changes on the server so the 30 s poll really updates the page while the window is open.
+    riders['r-1'] = riderJson('r-1', { deactivatedAt: null, status: 'ONLINE' })
+    await advance30s()
+
+    expect(countGets('/api/admin/v1/courier/r-1')).toBe(2)
+    expect(countGets('/api/admin/v1/courier/r-1/account')).toBe(2)
+    const stillOpen = screen.getByRole('dialog')
+    expect(within(stillOpen).getByLabelText('New password')).toHaveValue('typed-pass-99')
+    expect(within(stillOpen).getByLabelText('New password again')).toHaveValue('typed-pass-99')
   })
 })

@@ -632,14 +632,20 @@ describe('Courier details page (CourierDetails) (spec 0012, AC-2 to AC-6)', () =
   })
 
   describe('Polling intervals and tab visibility (spec 0012, row 89 review fixes)', () => {
-    it('polls every 30 s on courier query and both delivery queries while tab is visible', () => {
+    it('polls every 30 s on courier, account and both delivery queries while tab is visible', () => {
       mockUsePageVisible.mockReturnValue(true)
-    mockUseRotateCourierPasswordMutation.mockReturnValue([jest.fn(), { isLoading: false }])
+      mockUseRotateCourierPasswordMutation.mockReturnValue([jest.fn(), { isLoading: false }])
 
       render(<CourierDetails courierId="c1" />)
 
       // Courier query polls at 30 s (30000 ms)
       expect(mockUseGetCourierQuery).toHaveBeenCalledWith(
+        { id: 'c1' },
+        { skip: false, pollingInterval: 30000 }
+      )
+
+      // Account query polls at 30 s (30000 ms) so an erase in another tab reaches this page
+      expect(mockUseGetCourierAccountQuery).toHaveBeenCalledWith(
         { id: 'c1' },
         { skip: false, pollingInterval: 30000 }
       )
@@ -656,13 +662,19 @@ describe('Courier details page (CourierDetails) (spec 0012, AC-2 to AC-6)', () =
       expect(recentCall?.[1]).toEqual({ skip: false, pollingInterval: 30000 })
     })
 
-    it('disables polling (pollingInterval: 0) on courier query and both delivery queries while tab is hidden', () => {
+    it('disables polling (pollingInterval: 0) on courier, account and both delivery queries while tab is hidden', () => {
       mockUsePageVisible.mockReturnValue(false)
 
       render(<CourierDetails courierId="c1" />)
 
       // Courier query pollingInterval is 0 when tab is hidden
       expect(mockUseGetCourierQuery).toHaveBeenCalledWith(
+        { id: 'c1' },
+        { skip: false, pollingInterval: 0 }
+      )
+
+      // Account query pollingInterval is 0 when tab is hidden
+      expect(mockUseGetCourierAccountQuery).toHaveBeenCalledWith(
         { id: 'c1' },
         { skip: false, pollingInterval: 0 }
       )
@@ -758,10 +770,10 @@ describe('Courier details page (CourierDetails) (spec 0012, AC-2 to AC-6)', () =
       const { unmount } = render(<CourierDetails courierId="c1" />)
 
       expect(screen.queryByRole('heading', { name: 'Account' })).not.toBeInTheDocument()
-      // The page calls the account hook with { skip: true } while there is no rider, so nothing is asked of the server.
+      // The page calls the account hook with skip: true while there is no rider, so nothing is asked of the server.
       expect(mockUseGetCourierAccountQuery).toHaveBeenCalled()
       for (const call of mockUseGetCourierAccountQuery.mock.calls) {
-        expect(call[1]).toEqual({ skip: true })
+        expect(call[1]).toEqual({ skip: true, pollingInterval: 30000 })
       }
       unmount()
 
@@ -773,7 +785,7 @@ describe('Courier details page (CourierDetails) (spec 0012, AC-2 to AC-6)', () =
       expect(screen.queryByRole('heading', { name: 'Account' })).not.toBeInTheDocument()
       expect(mockUseGetCourierAccountQuery).toHaveBeenCalled()
       for (const call of mockUseGetCourierAccountQuery.mock.calls) {
-        expect(call[1]).toEqual({ skip: true })
+        expect(call[1]).toEqual({ skip: true, pollingInterval: 30000 })
       }
     })
   })

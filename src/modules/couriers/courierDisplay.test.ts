@@ -1,4 +1,4 @@
-import { courierName, deliverySettingLabel, isRiderLoginErased, memberSince } from './courierDisplay'
+import { courierName, deliverySettingLabel, isErasedRider, isRiderLoginErased, memberSince } from './courierDisplay'
 import { createI18n } from '@/i18n/createI18n'
 
 const t = createI18n('en').t
@@ -57,6 +57,21 @@ describe('courierDisplay helpers (spec 0012, AC-1, AC-2, cross-check precisions)
     })
   })
 
+  describe('isErasedRider', () => {
+    it('is true when personalErasedAt is set', () => {
+      expect(isErasedRider({ personalErasedAt: new Date('2026-12-10T02:40:00.000Z') })).toBe(true)
+    })
+
+    it('is false when personalErasedAt is null or undefined', () => {
+      expect(isErasedRider({ personalErasedAt: null })).toBe(false)
+      expect(isErasedRider({ personalErasedAt: undefined })).toBe(false)
+    })
+
+    it('is false when the rider has not loaded or could not be loaded (undefined)', () => {
+      expect(isErasedRider(undefined)).toBe(false)
+    })
+  })
+
   describe('isRiderLoginErased (row 300)', () => {
     const leftAt = new Date('2026-12-01T09:00:00.000Z')
 
@@ -67,6 +82,13 @@ describe('courierDisplay helpers (spec 0012, AC-1, AC-2, cross-check precisions)
 
     it('is false when the rider left but still has an email', () => {
       expect(isRiderLoginErased({ deactivatedAt: leftAt }, { email: 'nikos@coop.gr' })).toBe(false)
+    })
+
+    it('is false while the rider has not loaded or could not be loaded (undefined)', () => {
+      expect(isRiderLoginErased(undefined, { email: null })).toBe(false)
+      expect(isRiderLoginErased(undefined, { email: '' })).toBe(false)
+      expect(isRiderLoginErased(undefined, { email: 'nikos@coop.gr' })).toBe(false)
+      expect(isRiderLoginErased(undefined, undefined)).toBe(false)
     })
 
     it('is false while the account has not loaded or failed to load (undefined)', () => {
