@@ -15,6 +15,7 @@ import { PartnerAvailabilityCard } from './PartnerAvailabilityCard'
 import { PartnerFormDialog } from './PartnerFormDialog'
 import { RotateCredentialsDialog } from './RotateCredentialsDialog'
 import { PartnerApiKeyCard } from './PartnerApiKeyCard'
+import { PartnerWebhookCard } from './PartnerWebhookCard'
 
 const mockFetch = jest.fn()
 
@@ -155,10 +156,13 @@ beforeEach(() => {
   toast({ title: '' }).dismiss()
   routes = {
     'GET /api/admin/v1/partner/p-1/availability-changes': () => jsonReply(200, []),
+    'GET /api/admin/v1/partner/p-1/webhook-messages': () =>
+      jsonReply(200, { lastDeliveredAt: null, waitingCount: 0, givenUpCount: 0, givenUp: [] }),
     'POST /api/admin/v1/partner/p-1/enable': () => erasedRefusal(),
     'PATCH /api/admin/v1/partner/p-1': () => erasedRefusal(),
     'POST /api/admin/v1/partner/p-1/rotate-password': () => erasedRefusal(),
     'POST /api/admin/v1/partner/p-1/api-key': () => erasedRefusal(),
+    'POST /api/admin/v1/partner/p-1/webhook-secret': () => erasedRefusal(),
   }
   mockFetch.mockImplementation((url: string, init: RequestInit) => {
     const pathname = new URL(url).pathname
@@ -294,5 +298,83 @@ describe('409 RESTAURANT_ERASED in the admin’s language, never the raw code (r
         expect(document.body).not.toHaveTextContent('RESTAURANT_ERASED')
       }
     )
+  })
+
+  describe('New secret (PartnerWebhookCard, spec 0079 AC-8)', () => {
+    it.each([
+      ['en', 'New secret'],
+      ['el', 'Νέο μυστικό'],
+    ] as const)(
+      '%s (no secret yet): shows the translated sentence in a toast and never the raw code',
+      async (language, newSecretLabel) => {
+        renderWithStore(
+          <PartnerWebhookCard
+            partner={erasedPartner({
+              webhookUrl: 'https://taverna.example/hook',
+              webhookSigning: 'UNSIGNED',
+              webhookSecretCreatedAt: null,
+            })}
+          />,
+          language
+        )
+        expect(screen.queryByText(EXPECTED[language])).toBeNull()
+
+        fireEvent.click(screen.getByRole('button', { name: newSecretLabel }))
+
+        expect(await screen.findByText(EXPECTED[language])).toBeInTheDocument()
+        expect(screen.queryByRole('dialog')).toBeNull()
+        expect(document.body).not.toHaveTextContent('RESTAURANT_ERASED')
+      }
+    )
+
+    it.each([
+      ['en', 'New secret', 'Make a new secret'],
+      ['el', 'Νέο μυστικό', 'Νέο μυστικό'],
+    ] as const)(
+      '%s (replacing an existing secret of a signed restaurant): shows the translated sentence inside the dialog alert and never the raw code',
+      async (language, newSecretLabel, confirmLabel) => {
+        renderWithStore(
+          <PartnerWebhookCard
+            partner={erasedPartner({
+              webhookUrl: 'https://taverna.example/hook',
+              webhookSigning: 'SIGNED',
+              webhookSecretCreatedAt: new Date('2025-01-01T10:00:00.000Z'),
+            })}
+          />,
+          language
+        )
+        expect(screen.queryByText(EXPECTED[language])).toBeNull()
+
+        fireEvent.click(screen.getByRole('button', { name: newSecretLabel }))
+        const dialog = screen.getByRole('dialog')
+        fireEvent.click(within(dialog).getByRole('button', { name: confirmLabel }))
+
+        expect(await within(dialog).findByRole('alert')).toHaveTextContent(EXPECTED[language])
+        expect(within(dialog).queryByRole('textbox')).toBeNull()
+        expect(document.body).not.toHaveTextContent('RESTAURANT_ERASED')
+      }
+    )
+
+    it('in Greek, shows the Greek sentence even when the server sends the real English message', async () => {
+      routes['POST /api/admin/v1/partner/p-1/webhook-secret'] = () => erasedRefusal(EXPECTED.en)
+      renderWithStore(
+        <PartnerWebhookCard
+          partner={erasedPartner({
+            webhookUrl: 'https://taverna.example/hook',
+            webhookSigning: 'SIGNED',
+            webhookSecretCreatedAt: new Date('2025-01-01T10:00:00.000Z'),
+          })}
+        />,
+        'el'
+      )
+
+      fireEvent.click(screen.getByRole('button', { name: 'Νέο μυστικό' }))
+      const dialog = screen.getByRole('dialog')
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Νέο μυστικό' }))
+
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent(EXPECTED.el)
+      expect(document.body).not.toHaveTextContent(EXPECTED.en)
+      expect(document.body).not.toHaveTextContent('RESTAURANT_ERASED')
+    })
   })
 })

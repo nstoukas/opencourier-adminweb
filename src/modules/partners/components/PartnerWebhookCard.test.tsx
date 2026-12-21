@@ -204,6 +204,37 @@ describe('PartnerWebhookCard: signing wording (AC-9, AC-11)', () => {
     renderCard({ ...basePartner, webhookSigning: 'SIGNED', webhookSecretCreatedAt: new Date('2026-12-17T10:00:00Z') })
     expect(screen.queryByText(/previous secret still signs/)).toBeNull()
   })
+
+  it.each([
+    ['en' as const, /previous secret still signs/i],
+    ['el' as const, /προηγούμενο μυστικό υπογράφει/i],
+  ])(
+    '%s: UNAVAILABLE with a previous secret still inside its 24 hours does NOT say the previous secret still signs (AC-9)',
+    (language, previousPattern) => {
+      renderCard(
+        {
+          ...basePartner,
+          webhookSigning: 'UNAVAILABLE',
+          webhookSecretCreatedAt: new Date('2026-12-17T10:00:00.000Z'),
+          webhookPreviousSecretUntil: new Date('2026-12-18T10:00:00.000Z'),
+        },
+        language
+      )
+      expect(screen.queryByText(previousPattern)).toBeNull()
+    }
+  )
+
+  it.each([
+    ['UNSIGNED', { webhookSigning: 'UNSIGNED' as const }],
+    ['no address', { webhookUrl: null, webhookSigning: null }],
+  ])('%s with a previous secret date does not say the previous secret still signs', (_label, change) => {
+    renderCard({
+      ...basePartner,
+      ...change,
+      webhookPreviousSecretUntil: new Date('2026-12-18T10:00:00.000Z'),
+    })
+    expect(screen.queryByText(/previous secret still signs/i)).toBeNull()
+  })
 })
 
 describe('PartnerWebhookCard: figures and given up messages (AC-11)', () => {
@@ -352,6 +383,30 @@ describe('PartnerWebhookCard: Send again (AC-13)', () => {
     renderCard()
     expect(screen.getByRole('button', { name: SEND_AGAIN_2 })).toBeDisabled()
   })
+
+  it.each([
+    ['en' as const, 'Last answer: no address.', 'Send again'],
+    ['el' as const, 'Τελευταία απάντηση: no address.', 'Αποστολή ξανά'],
+  ])(
+    '%s: with no webhook address, lists given up messages with no Send again button (AC-6, AC-11)',
+    (language, expectedAnswer, sendAgainText) => {
+      givenMessages(messagesBlock({ givenUpCount: 1, givenUp: [givenUpMessage({ lastAnswer: 'no address' })] }))
+      renderCard({ ...basePartner, webhookUrl: null, webhookSigning: null }, language)
+
+      const list = screen.getByTestId('webhook-given-up')
+      const items = within(list).getAllByRole('listitem')
+      expect(items).toHaveLength(1)
+      expect(items[0]).toHaveTextContent(expectedAnswer)
+      expect(within(list).queryAllByRole('button')).toHaveLength(0)
+      expect(screen.queryByText(sendAgainText)).toBeNull()
+    }
+  )
+
+  it('with a webhook address, given up messages keep their Send again button', () => {
+    renderCard({ ...basePartner, webhookUrl: 'https://nosh.example/hook', webhookSigning: 'SIGNED' })
+    const list = screen.getByTestId('webhook-given-up')
+    expect(within(list).getByRole('button', { name: SEND_AGAIN_2 })).toBeEnabled()
+  })
 })
 
 describe('PartnerWebhookCard: New secret, shown once (AC-8, AC-9)', () => {
@@ -397,6 +452,48 @@ describe('PartnerWebhookCard: New secret, shown once (AC-8, AC-9)', () => {
       else delete (navigator as any).clipboard
     }
   })
+
+  it.each([
+    [
+      'en' as const,
+      'New secret',
+      'New signing secret',
+      'Copy',
+      'Could not copy. Select the text instead.',
+      /\bkey\b/i,
+    ],
+    [
+      'el' as const,
+      'Νέο μυστικό',
+      'Νέο μυστικό υπογραφής',
+      'Αντιγραφή',
+      'Η αντιγραφή απέτυχε. Επιλέξτε το κείμενο με το χέρι.',
+      /κλειδί/i,
+    ],
+  ])(
+    '%s: when copying the secret fails, tells the admin to select the text, never the key',
+    async (language, newSecretLabel, heading, copyLabel, expected, forbidden) => {
+      const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: jest.fn().mockRejectedValue(new Error('Permission denied')) },
+        configurable: true,
+        writable: true,
+      })
+      try {
+        renderCard({ ...basePartner, webhookSigning: 'UNSIGNED' }, language)
+        fireEvent.click(screen.getByRole('button', { name: newSecretLabel }))
+        await screen.findByRole('heading', { name: heading })
+
+        fireEvent.click(screen.getByRole('button', { name: copyLabel }))
+
+        await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(expected))
+        expect(screen.getByRole('status').textContent).not.toMatch(forbidden)
+      } finally {
+        if (original) Object.defineProperty(navigator, 'clipboard', original)
+        else delete (navigator as any).clipboard
+      }
+    }
+  )
 
   it('SIGNED: asks for confirmation first, makes nothing on Cancel, and makes one on confirm', async () => {
     renderCard({ ...basePartner, webhookSigning: 'SIGNED', webhookSecretCreatedAt: new Date('2026-12-01T10:00:00Z') })
@@ -676,20 +773,22 @@ describe('PartnerWebhookCard: erased restaurant (AC-8, spec 0078 AC-19)', () => 
     [
       'en' as const,
       'Messages to its own system',
-      "No webhook address. Add one in Edit details to send status updates to the restaurant's own system.",
+      'No webhook address.',
+      /Edit details/i,
       '3 waiting.',
       'New secret',
     ],
     [
       'el' as const,
       'Μηνύματα στο δικό του σύστημα',
-      'Δεν υπάρχει διεύθυνση webhook. Προσθέστε μία στην Επεξεργασία στοιχείων για να στέλνονται οι αλλαγές στο σύστημα του καταστήματος.',
+      'Δεν υπάρχει διεύθυνση webhook.',
+      /Επεξεργασία στοιχείων/i,
       '3 σε αναμονή.',
       'Νέο μυστικό',
     ],
   ])(
-    '%s: with its name erased (personalErasedAt set), offers no New secret button, and keeps the card, first sentence and figures',
-    (language, heading, noAddress, waiting, buttonName) => {
+    '%s: with its name erased (personalErasedAt set), says only no webhook address, offers no New secret or Send again, and keeps the card and figures',
+    (language, heading, noAddressErased, editDetailsPattern, waiting, buttonName) => {
       renderCard(
         {
           ...basePartner,
@@ -703,9 +802,39 @@ describe('PartnerWebhookCard: erased restaurant (AC-8, spec 0078 AC-19)', () => 
       )
 
       expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument()
-      expect(screen.getByTestId('webhook-signing')).toHaveTextContent(noAddress)
+      const signing = screen.getByTestId('webhook-signing')
+      expect(signing.textContent).toBe(noAddressErased)
+      expect(signing.textContent).not.toMatch(editDetailsPattern)
       expect(screen.getByTestId('webhook-figures')).toHaveTextContent(waiting)
       expect(screen.queryByRole('button', { name: buttonName })).toBeNull()
+      // Given up messages stay listed, without a Send again button.
+      const list = screen.getByTestId('webhook-given-up')
+      expect(within(list).getAllByRole('listitem')).toHaveLength(1)
+      expect(within(list).queryAllByRole('button')).toHaveLength(0)
+    }
+  )
+
+  it.each([
+    [
+      'en' as const,
+      "No webhook address. Add one in Edit details to send status updates to the restaurant's own system.",
+    ],
+    [
+      'el' as const,
+      'Δεν υπάρχει διεύθυνση webhook. Προσθέστε μία στην Επεξεργασία στοιχείων για να στέλνονται οι αλλαγές στο σύστημα του καταστήματος.',
+    ],
+  ])(
+    '%s: a non-erased restaurant with no address (including login-only erased) keeps the longer Edit details sentence',
+    (language, longSentence) => {
+      const { unmount } = renderCard({ ...basePartner, webhookUrl: null, webhookSigning: null, personalErasedAt: null }, language)
+      expect(screen.getByTestId('webhook-signing').textContent).toBe(longSentence)
+      unmount()
+
+      renderCard(
+        { ...basePartner, email: null, webhookUrl: null, webhookSigning: null, personalErasedAt: null },
+        language
+      )
+      expect(screen.getByTestId('webhook-signing').textContent).toBe(longSentence)
     }
   )
 

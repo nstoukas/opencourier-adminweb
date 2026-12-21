@@ -1,5 +1,7 @@
 import React from 'react'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { I18nextProvider } from 'react-i18next'
+import { createI18n } from '@/i18n/createI18n'
 import { ApiKeyShownOnce } from './ApiKeyShownOnce'
 
 // Spec 0037 (AC-13): ApiKeyShownOnce panel
@@ -105,5 +107,43 @@ describe('ApiKeyShownOnce (spec 0037, AC-13)', () => {
     fireEvent.click(doneBtn)
 
     expect(onDoneMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('in Greek, copying an API key still says key when copying fails', async () => {
+    const writeText = jest.fn().mockRejectedValue(new Error('Permission denied'))
+    setClipboard({ writeText })
+
+    render(
+      <I18nextProvider i18n={createI18n('el')}>
+        <ApiKeyShownOnce apiKey="ock_my_api_key_456" onDone={jest.fn()} />
+      </I18nextProvider>
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Αντιγραφή' }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent('Η αντιγραφή απέτυχε. Επιλέξτε το κλειδί με το χέρι.')
+    })
+  })
+
+  it('uses a custom copyFailed sentence when passed (as webhook secret panels do)', async () => {
+    const writeText = jest.fn().mockRejectedValue(new Error('Permission denied'))
+    setClipboard({ writeText })
+
+    render(
+      <ApiKeyShownOnce
+        apiKey="whsec_test_123"
+        copyFailed="Could not copy. Select the text instead."
+        onDone={jest.fn()}
+      />
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /^copy$/i }))
+
+    await waitFor(() => {
+      const status = screen.getByRole('status')
+      expect(status).toHaveTextContent('Could not copy. Select the text instead.')
+      expect(status.textContent).not.toMatch(/\bkey\b/i)
+    })
   })
 })

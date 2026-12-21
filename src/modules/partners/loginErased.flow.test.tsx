@@ -48,6 +48,7 @@ const WORDS = {
     webhookTitle: 'Messages to its own system',
     webhookNoAddress:
       "No webhook address. Add one in Edit details to send status updates to the restaurant's own system.",
+    webhookNoAddressErased: 'No webhook address.',
     webhookWaiting: '2 waiting.',
     message: 'Message',
     adopt: 'Use 25 min as the usual prep time',
@@ -77,6 +78,7 @@ const WORDS = {
     webhookTitle: 'Μηνύματα στο δικό του σύστημα',
     webhookNoAddress:
       'Δεν υπάρχει διεύθυνση webhook. Προσθέστε μία στην Επεξεργασία στοιχείων για να στέλνονται οι αλλαγές στο σύστημα του καταστήματος.',
+    webhookNoAddressErased: 'Δεν υπάρχει διεύθυνση webhook.',
     webhookWaiting: '2 σε αναμονή.',
     message: 'Μήνυμα',
     adopt: 'Να γίνουν 25 λεπτά ο συνηθισμένος χρόνος προετοιμασίας',
@@ -515,9 +517,10 @@ describe('What the page offers once something was erased (row 297, AC-19)', () =
     ]) {
       noButton(name)
     }
-    // The webhook card itself, its first sentence and its figures stay even though New secret is gone (spec 0079 AC-8).
+    // The webhook card itself, its first sentence (with no Edit details hint) and its figures stay even though New secret is gone (spec 0079 AC-8, AC-11).
     expect(screen.getByRole('heading', { name: words.webhookTitle })).toBeInTheDocument()
-    expect(screen.getByTestId('webhook-signing')).toHaveTextContent(words.webhookNoAddress)
+    expect(screen.getByTestId('webhook-signing').textContent).toBe(words.webhookNoAddressErased)
+    expect(screen.getByTestId('webhook-signing').textContent).not.toMatch(/Edit details|Επεξεργασία στοιχείων/i)
     expect(screen.getByTestId('webhook-figures')).toHaveTextContent(words.webhookWaiting)
 
     fireEvent.click(button(words.removeKey))
@@ -564,8 +567,9 @@ describe('What the page offers once something was erased (row 297, AC-19)', () =
     expect(button(words.edit)).toBeEnabled()
     expect(button(words.adopt)).toBeEnabled()
     expect(button(words.enable)).toBeEnabled()
-    // The server still allows a new webhook secret when only the login was erased (spec 0079 AC-8).
+    // The server still allows a new webhook secret when only the login was erased (spec 0079 AC-8), and Edit details stays.
     expect(button(words.newSecret)).toBeInTheDocument()
+    expect(screen.getByTestId('webhook-signing').textContent).toBe(words.webhookNoAddress)
   })
 
   it.each(LANGUAGES)(

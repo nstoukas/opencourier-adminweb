@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { configureStore } from '@reduxjs/toolkit'
 import { Provider } from 'react-redux'
 import { I18nextProvider } from 'react-i18next'
@@ -41,11 +41,27 @@ jest.mock('@radix-ui/react-select', () => {
 })
 
 const mockToast = jest.fn()
+// Pass-through spy on Dialog's onOpenChange while keeping the real Radix Dialog, so a test can tell apart
+// holdOpen (stopping Escape / outside click before Radix calls onOpenChange) from the onOpenChange guard itself.
+const mockDialogOnOpenChange = jest.fn()
+let latestDialogOnOpenChange: ((next: boolean) => void) | undefined
 jest.mock('../../../admin-web-components', () => {
   const actual = jest.requireActual('../../../admin-web-components')
   return {
     ...actual,
     useToast: () => ({ toast: mockToast }),
+    Dialog: ({ onOpenChange, ...props }: any) => {
+      latestDialogOnOpenChange = onOpenChange
+      return (
+        <actual.Dialog
+          {...props}
+          onOpenChange={(next: boolean) => {
+            mockDialogOnOpenChange(next)
+            onOpenChange?.(next)
+          }}
+        />
+      )
+    },
   }
 })
 
@@ -128,6 +144,7 @@ function saveAddress() {
 
 beforeEach(() => {
   jest.clearAllMocks()
+  latestDialogOnOpenChange = undefined
   mockUseCreatePartnerMutation.mockReturnValue([jest.fn(), { isLoading: false }])
   mockUseUpdatePartnerMutation.mockReturnValue([mockUpdate, { isLoading: false }])
 })
@@ -458,4 +475,328 @@ describe('PartnerFormDialog with a real Redux store: the page\'s refetch after t
 
     expectSecretShown()
   })
+})
+
+// A deferred promise lets a test inspect the dialog while a real RTK Query save is in flight (`isLoading === true`).
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  let reject!: (reason?: unknown) => void
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
+}
+
+function makeStore() {
+  return configureStore({
+    reducer: {
+      [partnersApi.reducerPath]: partnersApi.reducer,
+      [authSlice.name]: authSlice.reducer,
+    },
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware({ serializableCheck: false, immutableCheck: false }).concat(partnersApi.middleware),
+    preloadedState: { auth: { accessToken: 'admin-token' } },
+  })
+}
+
+function CreateHarness({ onOpenChangeSpy }: { onOpenChangeSpy?: (open: boolean) => void }) {
+  const [open, setOpen] = useState(true)
+  return (
+    <div>
+      <button type="button" onClick={() => setOpen(true)}>
+        Add Restaurant
+      </button>
+      <PartnerFormDialog
+        open={open}
+        onOpenChange={(next) => {
+          onOpenChangeSpy?.(next)
+          setOpen(next)
+        }}
+        mode="create"
+      />
+    </div>
+  )
+}
+
+function submitCreateForm() {
+  fireEvent.change(screen.getByLabelText(/restaurant name/i), { target: { value: 'Souvlaki tou Nikou' } })
+  fireEvent.change(screen.getByLabelText(/sign-in email/i), { target: { value: 'nikou@volos.test' } })
+  fireEvent.change(screen.getByLabelText(/password/i), { target: { value: 'securepassword123' } })
+  fireEvent.click(screen.getByRole('button', { name: /add restaurant/i }))
+}
+
+// Radix's DismissableLayer attaches its outside-pointerdown listener after a 0 ms timeout.
+const waitForOutsideListener = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+
+describe('PartnerFormDialog: cannot close while a save is under way (spec 0079, AC-8; 22 Dec review)', () => {
+  it.each([
+    ['Cancel', () => fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))],
+    ['corner X', () => fireEvent.click(screen.getByRole('button', { name: /close/i }))],
+    ['Escape', () => fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape', code: 'Escape' })],
+  ])('edit: before a save, %s closes the dialog as before', async (_way, closeDialog) => {
+    const onOpenChangeSpy = jest.fn()
+    render(<EditHarness onOpenChangeSpy={onOpenChangeSpy} />)
+
+    closeDialog()
+
+    expect(onOpenChangeSpy).toHaveBeenCalledWith(false)
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it.each([
+    ['Cancel', () => fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))],
+    ['corner X', () => fireEvent.click(screen.getByRole('button', { name: /close/i }))],
+    ['Escape', () => fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape', code: 'Escape' })],
+  ])('create: before a save, %s closes the dialog as before', async (_way, closeDialog) => {
+    const onOpenChangeSpy = jest.fn()
+    render(<CreateHarness onOpenChangeSpy={onOpenChangeSpy} />)
+
+    closeDialog()
+
+    expect(onOpenChangeSpy).toHaveBeenCalledWith(false)
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('edit: while saving, Cancel is off, corner X is gone, Escape/outside/onOpenChange do nothing, then the new secret shows', async () => {
+    const pending = deferred<PartnerAdminDto>()
+    const sdkUpdate = jest.fn().mockReturnValue(pending.promise)
+    mockPrepareAdminSdk.mockReturnValue({ partners: () => ({ updatePartner: sdkUpdate }) })
+    mockUseUpdatePartnerMutation.mockImplementation(actualPartnersApi.useUpdatePartnerMutation)
+
+    const onOpenChangeSpy = jest.fn()
+    render(
+      <Provider store={makeStore()}>
+        <EditHarness onOpenChangeSpy={onOpenChangeSpy} />
+      </Provider>
+    )
+    await waitForOutsideListener()
+
+    saveAddress()
+    await waitFor(() => expect(sdkUpdate).toHaveBeenCalledTimes(1))
+
+    // Cancel is off and clicking it does nothing.
+    const cancel = screen.getByRole('button', { name: 'Cancel' })
+    expect(cancel).toBeDisabled()
+    fireEvent.click(cancel)
+
+    // No corner X while saving.
+    expect(screen.queryByRole('button', { name: /close/i })).toBeNull()
+
+    // Escape and a click outside are stopped before Radix calls Dialog's onOpenChange.
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape', code: 'Escape' })
+    fireEvent.pointerDown(document.body)
+    expect(mockDialogOnOpenChange).not.toHaveBeenCalled()
+
+    // Even if Dialog itself asks to close while saving, the onOpenChange guard refuses.
+    act(() => {
+      latestDialogOnOpenChange?.(false)
+    })
+    expect(onOpenChangeSpy).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+
+    // When the answer arrives with a new webhook secret, it is shown and not lost.
+    act(() => {
+      pending.resolve({ ...refetched(), newWebhookSecret: SECRET })
+    })
+    expect(await screen.findByRole('heading', { name: 'New signing secret' })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'New signing secret' })).toHaveValue(SECRET)
+    expect(onOpenChangeSpy).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    expect(onOpenChangeSpy).toHaveBeenCalledWith(false)
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('edit: when an in-flight save brings no new webhook secret, the dialog closes as before', async () => {
+    const pending = deferred<PartnerAdminDto>()
+    const sdkUpdate = jest.fn().mockReturnValue(pending.promise)
+    mockPrepareAdminSdk.mockReturnValue({ partners: () => ({ updatePartner: sdkUpdate }) })
+    mockUseUpdatePartnerMutation.mockImplementation(actualPartnersApi.useUpdatePartnerMutation)
+
+    const onOpenChangeSpy = jest.fn()
+    render(
+      <Provider store={makeStore()}>
+        <EditHarness onOpenChangeSpy={onOpenChangeSpy} />
+      </Provider>
+    )
+
+    saveAddress()
+    await waitFor(() => expect(sdkUpdate).toHaveBeenCalledTimes(1))
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: /close/i })).toBeNull()
+
+    act(() => {
+      pending.resolve(refetched())
+    })
+    await waitFor(() => expect(onOpenChangeSpy).toHaveBeenCalledWith(false))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it.each([
+    ['Cancel', () => fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))],
+    ['corner X', () => fireEvent.click(screen.getByRole('button', { name: /close/i }))],
+    ['Escape', () => fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape', code: 'Escape' })],
+  ])('edit: when a save fails, the dialog stays open and %s closes it again', async (_way, closeDialog) => {
+    const pending = deferred<PartnerAdminDto>()
+    const sdkUpdate = jest.fn().mockReturnValue(pending.promise)
+    mockPrepareAdminSdk.mockReturnValue({ partners: () => ({ updatePartner: sdkUpdate }) })
+    mockUseUpdatePartnerMutation.mockImplementation(actualPartnersApi.useUpdatePartnerMutation)
+
+    const onOpenChangeSpy = jest.fn()
+    render(
+      <Provider store={makeStore()}>
+        <EditHarness onOpenChangeSpy={onOpenChangeSpy} />
+      </Provider>
+    )
+
+    saveAddress()
+    await waitFor(() => expect(sdkUpdate).toHaveBeenCalledTimes(1))
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+
+    act(() => {
+      pending.reject({ statusCode: 422, code: 'WEBHOOK_ADDRESS_INVALID', message: 'raw' })
+    })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled())
+    expect(screen.getByRole('button', { name: /close/i })).toBeInTheDocument()
+    expect(onOpenChangeSpy).not.toHaveBeenCalled()
+
+    closeDialog()
+    expect(onOpenChangeSpy).toHaveBeenCalledWith(false)
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('create: while saving, Cancel is off, corner X is gone, Escape/outside/onOpenChange do nothing, then Restaurant Added shows', async () => {
+    const pending = deferred<PartnerAdminDto>()
+    const sdkCreate = jest.fn().mockReturnValue(pending.promise)
+    mockPrepareAdminSdk.mockReturnValue({ partners: () => ({ createPartner: sdkCreate }) })
+    mockUseCreatePartnerMutation.mockImplementation(actualPartnersApi.useCreatePartnerMutation)
+
+    const onOpenChangeSpy = jest.fn()
+    render(
+      <Provider store={makeStore()}>
+        <CreateHarness onOpenChangeSpy={onOpenChangeSpy} />
+      </Provider>
+    )
+    await waitForOutsideListener()
+
+    submitCreateForm()
+    await waitFor(() => expect(sdkCreate).toHaveBeenCalledTimes(1))
+
+    // Cancel is off and clicking it does nothing.
+    const cancel = screen.getByRole('button', { name: 'Cancel' })
+    expect(cancel).toBeDisabled()
+    fireEvent.click(cancel)
+
+    // No corner X while saving.
+    expect(screen.queryByRole('button', { name: /close/i })).toBeNull()
+
+    // Escape and a click outside are stopped before Radix calls Dialog's onOpenChange.
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape', code: 'Escape' })
+    fireEvent.pointerDown(document.body)
+    expect(mockDialogOnOpenChange).not.toHaveBeenCalled()
+
+    // Even if Dialog itself asks to close while saving, the onOpenChange guard refuses.
+    act(() => {
+      latestDialogOnOpenChange?.(false)
+    })
+    expect(onOpenChangeSpy).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+
+    act(() => {
+      pending.resolve(partner)
+    })
+    expect(await screen.findByRole('heading', { name: 'Restaurant Added' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    expect(onOpenChangeSpy).toHaveBeenCalledWith(false)
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('create: when a save fails, the dialog stays open and can be closed again', async () => {
+    const pending = deferred<PartnerAdminDto>()
+    const sdkCreate = jest.fn().mockReturnValue(pending.promise)
+    mockPrepareAdminSdk.mockReturnValue({ partners: () => ({ createPartner: sdkCreate }) })
+    mockUseCreatePartnerMutation.mockImplementation(actualPartnersApi.useCreatePartnerMutation)
+
+    const onOpenChangeSpy = jest.fn()
+    render(
+      <Provider store={makeStore()}>
+        <CreateHarness onOpenChangeSpy={onOpenChangeSpy} />
+      </Provider>
+    )
+
+    submitCreateForm()
+    await waitFor(() => expect(sdkCreate).toHaveBeenCalledTimes(1))
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+
+    act(() => {
+      pending.reject({ statusCode: 400, message: 'Email already used' })
+    })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled())
+    expect(screen.getByRole('button', { name: /close/i })).toBeInTheDocument()
+    expect(onOpenChangeSpy).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(onOpenChangeSpy).toHaveBeenCalledWith(false)
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+})
+
+describe('PartnerFormDialog: copy failure wording on a webhook secret (22 Dec review)', () => {
+  const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+
+  afterEach(() => {
+    if (originalClipboard) Object.defineProperty(navigator, 'clipboard', originalClipboard)
+    else delete (navigator as any).clipboard
+  })
+
+  it.each([
+    [
+      'en' as const,
+      'Webhook URL',
+      'Save Changes',
+      'New signing secret',
+      'Copy',
+      'Could not copy. Select the text instead.',
+      /\bkey\b/i,
+    ],
+    [
+      'el' as const,
+      'URL webhook',
+      'Αποθήκευση αλλαγών',
+      'Νέο μυστικό υπογραφής',
+      'Αντιγραφή',
+      'Η αντιγραφή απέτυχε. Επιλέξτε το κείμενο με το χέρι.',
+      /κλειδί/i,
+    ],
+  ])(
+    '%s: when copying fails, tells the admin to select the text, never the key',
+    async (language, urlLabel, saveLabel, heading, copyLabel, expected, forbidden) => {
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: jest.fn().mockRejectedValue(new Error('Permission denied')) },
+        configurable: true,
+        writable: true,
+      })
+      answerWith({ newWebhookSecret: SECRET })
+      render(
+        language === 'en' ? (
+          <EditHarness />
+        ) : (
+          <I18nextProvider i18n={createI18n('el')}>
+            <EditHarness />
+          </I18nextProvider>
+        )
+      )
+
+      fireEvent.change(screen.getByLabelText(urlLabel), { target: { value: 'https://nikou.example/hook' } })
+      fireEvent.click(screen.getByRole('button', { name: saveLabel }))
+      await screen.findByRole('heading', { name: heading })
+
+      fireEvent.click(screen.getByRole('button', { name: copyLabel }))
+
+      await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(expected))
+      expect(screen.getByRole('status').textContent).not.toMatch(forbidden)
+    }
+  )
 })
