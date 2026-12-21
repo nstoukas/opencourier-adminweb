@@ -41,6 +41,8 @@ export enum EAdminRoutes {
   // Spec 0078 (AC-13 to AC-20): people's requests about their data.
   DATA_REQUESTS = '/data-requests',
   DATA_REQUEST_DETAILS = '/data-requests/[requestId]',
+  // Spec 0078 (AC-21 to AC-23): one privacy notice's editor; [audience] is riders, restaurants or customers.
+  PRIVACY_NOTICE = '/privacy/notices/[audience]',
 }
 
 export const Routes = Object.values(EAdminRoutes)

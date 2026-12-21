@@ -32,6 +32,7 @@ export const timeWorked: Translations['timeWorked'] = {
     REMOVED: 'Αφαιρέθηκε',
     HANDED_BACK: 'Επιστράφηκε',
     REASSIGNED: 'Ανατέθηκε αλλού',
+    BACK_TO_WAITING: 'Ξανά σε αναμονή',
     FAILED: 'Απέτυχε',
     ENDED: 'Τελείωσε',
     IN_PROGRESS: 'Σε εξέλιξη',

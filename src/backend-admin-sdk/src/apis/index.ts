@@ -26,3 +26,4 @@ export * from './TimeWorkedApi';
 export * from './AdminLabelsApi';
 export * from './RetentionRunApi';
 export * from './DataRequestApi';
+export * from './PrivacyNoticeApi';

@@ -335,6 +335,11 @@ export interface InstanceConfigSettingsDto {
   offerComparisonRetentionMonths?: number | null;
   recordsRetentionYears?: number | null;
   livePositionRetentionMinutes?: number | null;
+  // Spec 0078 (AC-23): the co-op's four details the privacy notices print; '' until typed. Hand edited.
+  privacyControllerName?: string | null;
+  privacyControllerAddress?: string | null;
+  privacyEmail?: string | null;
+  privacyPhone?: string | null;
   // Two orders at once (spec 0048, row 80): the switch, SHORTAGE_ONLY or WHENEVER_FITS, and the delay limit.
   stackingEnabled?: boolean | null;
   twoOrderPolicy?: string | null;
@@ -595,6 +600,10 @@ export function InstanceConfigSettingsDtoFromJSONTyped(
     offerComparisonRetentionMonths: !exists(json, "offerComparisonRetentionMonths") ? null : json["offerComparisonRetentionMonths"],
     recordsRetentionYears: !exists(json, "recordsRetentionYears") ? null : json["recordsRetentionYears"],
     livePositionRetentionMinutes: !exists(json, "livePositionRetentionMinutes") ? null : json["livePositionRetentionMinutes"],
+    privacyControllerName: !exists(json, "privacyControllerName") ? null : json["privacyControllerName"],
+    privacyControllerAddress: !exists(json, "privacyControllerAddress") ? null : json["privacyControllerAddress"],
+    privacyEmail: !exists(json, "privacyEmail") ? null : json["privacyEmail"],
+    privacyPhone: !exists(json, "privacyPhone") ? null : json["privacyPhone"],
     stackingEnabled: !exists(json, "stackingEnabled") ? null : json["stackingEnabled"],
     twoOrderPolicy: !exists(json, "twoOrderPolicy") ? null : json["twoOrderPolicy"],
     twoOrderDelayLimitMinutes: !exists(json, "twoOrderDelayLimitMinutes") ? null : json["twoOrderDelayLimitMinutes"],
@@ -691,6 +700,10 @@ export function InstanceConfigSettingsDtoToJSON(
     offerComparisonRetentionMonths: value.offerComparisonRetentionMonths,
     recordsRetentionYears: value.recordsRetentionYears,
     livePositionRetentionMinutes: value.livePositionRetentionMinutes,
+    privacyControllerName: value.privacyControllerName,
+    privacyControllerAddress: value.privacyControllerAddress,
+    privacyEmail: value.privacyEmail,
+    privacyPhone: value.privacyPhone,
     stackingEnabled: value.stackingEnabled,
     twoOrderPolicy: value.twoOrderPolicy,
     twoOrderDelayLimitMinutes: value.twoOrderDelayLimitMinutes,

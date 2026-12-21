@@ -20,6 +20,7 @@ import {
   useEnablePartnerMutation,
   useGetPartnerAvailabilityChangesQuery,
 } from '@/api/partnersApi'
+import { errorCode } from '@/api/utils/errorCode'
 import type { PartnerAdminDto, PartnerAvailabilityChangeAdminDto } from '@/backend-admin-sdk'
 import { usePageVisible } from '@/hooks/usePageVisible'
 import { useTranslation } from 'react-i18next'
@@ -28,6 +29,8 @@ import type { TFunction } from 'i18next'
 import { useServerText } from '@/i18n/useServerText'
 import { useFormat, type Formats } from '@/i18n/useFormat'
 import { adminLabel } from '@/utils/adminLabel'
+import { isErasedRestaurant, isLoginErased } from '../partnerErasure'
+import { EnableWithEmailDialog } from './EnableWithEmailDialog'
 
 const REASON_MAX = 200
 // The history is read again as the card's own state is, while the tab is visible.
@@ -70,6 +73,9 @@ export function PartnerAvailabilityCard({ partner }: { partner: PartnerAdminDto 
   // Words, not a key: the error shows only inside the modal dialog, where the language switch cannot be reached.
   const [error, setError] = useState('')
   const disableButtonRef = useRef<HTMLButtonElement>(null)
+  // Row 297: the dialog that asks for a new login email, for a restaurant whose login was erased.
+  const [askingEmail, setAskingEmail] = useState(false)
+  const enableButtonRef = useRef<HTMLButtonElement>(null)
   const [disablePartner, disableState] = useDisablePartnerMutation()
   const [enablePartner, enableState] = useEnablePartnerMutation()
   // 0 while the tab is in the background: RTK Query does not poll at 0.
@@ -103,6 +109,11 @@ export function PartnerAvailabilityCard({ partner }: { partner: PartnerAdminDto 
       await enablePartner({ id: partner.id }).unwrap()
       toast({ title: t('partners.availability.enabledToast', { name: partner.name }) })
     } catch (err: any) {
+      // The page was older than the erase: ask for the email the server wants, instead of only saying so.
+      if (errorCode(err) === 'RESTAURANT_NEEDS_EMAIL') {
+        setAskingEmail(true)
+        return
+      }
       toast({ title: errorText(err, t('partners.availability.enableFailed')), variant: 'destructive' })
     }
   }
@@ -127,8 +138,20 @@ export function PartnerAvailabilityCard({ partner }: { partner: PartnerAdminDto 
         {availability?.busyExtraMinutes ? (
           <p>{t('partners.availability.busyMode', { minutes: availability.busyExtraMinutes })}</p>
         ) : null}
-        {disabled ? (
-          <Button type="button" variant="outline" disabled={enableState.isLoading} onClick={handleEnable}>
+        {!isErasedRestaurant(partner) && disabled && isLoginErased(partner) ? (
+          <p>{t('partners.availability.loginErased')}</p>
+        ) : null}
+        {isErasedRestaurant(partner) ? (
+          // Nobody to bring back: the server refuses every change (spec 0078, AC-19).
+          <p>{t('partners.availability.erased')}</p>
+        ) : disabled ? (
+          <Button
+            ref={enableButtonRef}
+            type="button"
+            variant="outline"
+            disabled={enableState.isLoading}
+            onClick={isLoginErased(partner) ? () => setAskingEmail(true) : handleEnable}
+          >
             {t('partners.availability.enable')}
           </Button>
         ) : (
@@ -172,6 +195,10 @@ export function PartnerAvailabilityCard({ partner }: { partner: PartnerAdminDto 
           )}
         </div>
       </CardContent>
+
+      {askingEmail ? (
+        <EnableWithEmailDialog partner={partner} onClose={() => setAskingEmail(false)} returnFocusTo={enableButtonRef} />
+      ) : null}
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent

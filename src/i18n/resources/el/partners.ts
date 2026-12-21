@@ -172,6 +172,15 @@ export const partners: Translations['partners'] = {
     disableFailed: 'Το κατάστημα δεν απενεργοποιήθηκε.',
     enabledToast: 'Το κατάστημα {{name}} ενεργοποιήθηκε.',
     enableFailed: 'Το κατάστημα δεν ενεργοποιήθηκε.',
+    erased: 'Τα στοιχεία του καταστήματος διαγράφηκαν. Δεν ενεργοποιείται ούτε αλλάζει.',
+    enableTitle: 'Ενεργοποίηση: {{name}}',
+    enableDescription: 'Τα στοιχεία σύνδεσης διαγράφηκαν όταν το ζήτησε. Δώστε νέο email για τη σύνδεση και μετά ορίστε κωδικό από το «{{setPassword}}».',
+    newEmail: 'Νέο email σύνδεσης',
+    newEmailProblem: 'Γράψτε ολόκληρη τη διεύθυνση email, π.χ. name@example.com.',
+    enabledSetPassword: 'Ενεργοποιήθηκε: {{name}}. Ορίστε τώρα κωδικό από το «{{setPassword}}».',
+    enabledOtherEmail:
+      'Ενεργοποιήθηκε: {{name}}, αλλά όχι με αυτό το email. Δείτε το email σύνδεσης στη σελίδα.',
+    loginErased: 'Τα στοιχεία σύνδεσης διαγράφηκαν όταν το ζήτησε. Η ενεργοποίηση ζητά νέο email.',
     dialogTitle: 'Απενεργοποίηση: {{name}}',
     dialogDescription:
       'Η σύνδεσή του μένει, αλλά δεν μπορεί να καταχωρίσει παραγγελίες. Το κατάστημα θα δει τον λόγο που γράφετε.',

@@ -77,6 +77,14 @@ export function DataRequestDetails({ requestId }: { requestId: string }) {
   )
 }
 
+// Row 296: their erase ran, nothing waits any more, and yet their name is still there: only a return does that. `=== null`
+// because a server from before this row sends no such field.
+function cameBack({ request, records }: DataRequestDetailsAdminDto): boolean {
+  return (
+    request.subjectKind !== 'CUSTOMER' && request.subjectErasedAt === null && records.erased > 0 && records.waiting === 0
+  )
+}
+
 function RequestBody({ details }: { details: DataRequestDetailsAdminDto }) {
   const { t } = useTranslation()
   const { request } = details
@@ -115,6 +123,11 @@ function RequestBody({ details }: { details: DataRequestDetailsAdminDto }) {
                   : null}
               </p>
             )}
+            {/* Row 296: the name is gone for good, before this request or years after it. */}
+            {request.subjectErasedAt ? (
+              <p>{t('privacy.requests.details.nameErased', { date: athensDayTime(request.subjectErasedAt) })}</p>
+            ) : null}
+            {cameBack(details) ? <p>{t('privacy.requests.details.cameBack')}</p> : null}
             <p className="text-muted-foreground">
               {t('privacy.requests.details.records', { erased: details.records.erased, waiting: details.records.waiting })}
             </p>
@@ -314,7 +327,11 @@ function EraseCard({ details }: { details: DataRequestDetailsAdminDto }) {
           <p className="text-muted-foreground">{t('privacy.requests.details.erase.notErasure')}</p>
         ) : (
           <>
-            <p>{t(`privacy.requests.details.erase.explain.${request.subjectKind}`, { defaultValue: '' })}</p>
+            <p>
+              {request.subjectErasedAt
+                ? t('privacy.requests.details.erase.explainNameGone')
+                : t(`privacy.requests.details.erase.explain.${request.subjectKind}`, { defaultValue: '' })}
+            </p>
             <Button
               type="button"
               ref={opener}

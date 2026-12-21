@@ -86,7 +86,8 @@ const dataRequestApi = baseApi.injectEndpoints({
           return { error: handleBackendError(error, api) }
         }
       },
-      invalidatesTags: [Tags.dataRequests],
+      // Row 300: an erase can take a rider's or a restaurant's login, and their own page decides its buttons by it.
+      invalidatesTags: [Tags.dataRequests, Tags.couriers, Tags.courierAccount, Tags.partners],
     }),
     closeDataRequest: build.mutation<
       DataRequestAdminDto,

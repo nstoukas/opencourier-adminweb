@@ -1739,7 +1739,7 @@ describe('SettingsCards components (row 87 review fixes)', () => {
   // Fix 9: PublicPagesCard
   // ---------------------------------------------------------------------------
   describe('PublicPagesCard (fix 9)', () => {
-    it('renders all four public pages and clicking Edit triggers onEdit with the view', () => {
+    it('renders the three public pages (the privacy policy is gone, spec 0078) and clicking Edit triggers onEdit with the view', () => {
       const mockOnEdit = jest.fn()
       render(<PublicPagesCard onEdit={mockOnEdit} />)
 
@@ -1750,7 +1750,9 @@ describe('SettingsCards components (row 87 review fixes)', () => {
         expect(mockOnEdit).toHaveBeenCalledWith(page.view)
       })
 
-      expect(mockOnEdit).toHaveBeenCalledTimes(4)
+      expect(PUBLIC_PAGES).toHaveLength(3)
+      expect(mockOnEdit).toHaveBeenCalledTimes(3)
+      expect(screen.queryByRole('button', { name: /Edit Privacy policy/i })).toBeNull()
     })
   })
 

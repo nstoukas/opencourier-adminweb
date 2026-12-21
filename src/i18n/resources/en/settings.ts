@@ -100,6 +100,11 @@ export const settings = {
     offerComparisonRetentionMonths: 'Offer comparisons kept for (months)',
     recordsRetentionYears: 'Work records kept for (years)',
     livePositionRetentionMinutes: "Rider's live position kept for (minutes)",
+    // The co-op's details for the privacy notices (spec 0078, AC-23).
+    privacyControllerName: "Co-op's name",
+    privacyControllerAddress: "Co-op's address",
+    privacyEmail: 'Email for data requests',
+    privacyPhone: 'Phone for data requests',
     reviewAnswerDays: 'Days to answer a review request',
     reviewCorrectionMaxCents: 'Largest review pay correction (cents)',
     boxUnitsSmall: 'Box units a Small order takes',
@@ -410,6 +415,12 @@ export const settings = {
       livePositionRetentionMinutes:
         "A position the rider's phone has not refreshed for this many minutes is erased. The rider gets no automatic offers until the phone reports again. Whole minutes, 60 to 1440.",
     },
+    // Spec 0078 (AC-23): the four details the privacy notices print.
+    details: {
+      title: 'Who people contact about their data',
+      description:
+        'The privacy notices print these. Fill in all four before approving a notice. Once a notice is approved, none of them can be emptied.',
+    },
   },
   // A chat preset list, edited as pairs (spec 0054, AC-7).
   presets: {
@@ -437,10 +448,6 @@ export const settings = {
     termsOfService: {
       title: 'Terms of service',
       placeholder: '# Terms of Service\n\n## Agreement\nWrite your content in markdown...',
-    },
-    privacyPolicy: {
-      title: 'Privacy policy',
-      placeholder: '# Privacy Policy\n\nWrite your content in markdown...',
     },
   },
   // The editor for one public page (PublicPageEditor.tsx).
@@ -580,6 +587,7 @@ export const settings = {
     addressNotes:
       'The nightly job deletes address notes under the new period from its next run, and riders see the new period in How notes work.',
     privacyPeriods: 'The new periods apply from the next time the erasing job runs.',
+    privacyDetails: 'The privacy notices show the new details now.',
     stackAndAddOn: 'Two orders together and one more order on a job',
     addOn: 'One more order on a job',
     stack: 'Two orders together',

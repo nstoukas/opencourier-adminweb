@@ -100,6 +100,8 @@ export const couriers = {
     noneGiven: 'None given',
     // Spec 0078 (AC-11): years after the rider left.
     erased: "This rider's personal data was erased. The account cannot be reactivated.",
+    // Row 300: only the login is gone, so they can still come back.
+    loginErased: 'Their login was erased when they asked for it. Reactivate asks for a new email.',
     editDetails: 'Edit details',
     reactivate: 'Reactivate',
     deactivate: 'Deactivate',
@@ -131,11 +133,17 @@ export const couriers = {
     deactivateTitle: 'Deactivate {{name}}',
     reactivateDescription:
       'They keep their login and history and start Offline. Their password is cleared: they set a new one with Forgot password, or you set one with Change password. Their emergency contact and app settings do not come back.',
+    // Row 297: for a rider whose login was erased at their request.
+    reactivateNewLoginDescription:
+      'They keep their history and start Offline. Their login was erased when they asked for it: they sign in with the new email below and set a password with Forgot password, or you set one with Change password. Their emergency contact and app settings do not come back.',
     deactivateDescription:
       'They are signed out on every phone and set Offline, and can no longer sign in or get offers. Their shift bookings that have not ended are dropped. Their emergency contact, app settings and last position are erased at once, for good. Their deliveries, pay and records stay. A rider who holds a job or has an open SOS cannot be deactivated.',
     reason: 'Reason',
     reasonOptional: 'Reason (optional)',
     reasonHelp: 'Up to {{max}} characters. The rider sees it in their account history.',
+    // Spec 0078 (AC-18), row 297: their login was erased at their request.
+    newEmail: 'New login email',
+    newEmailHelp: 'What they will sign in with.',
     editSaved: 'Details saved.',
     editFailed: 'The details could not be saved. Please try again.',
     editDescription: 'Every change is recorded, and the rider sees it in their account history.',

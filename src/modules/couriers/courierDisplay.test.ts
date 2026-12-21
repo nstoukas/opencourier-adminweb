@@ -1,4 +1,4 @@
-import { courierName, deliverySettingLabel, memberSince } from './courierDisplay'
+import { courierName, deliverySettingLabel, isErasedRider, isRiderLoginErased, memberSince } from './courierDisplay'
 import { createI18n } from '@/i18n/createI18n'
 
 const t = createI18n('en').t
@@ -54,6 +54,56 @@ describe('courierDisplay helpers (spec 0012, AC-1, AC-2, cross-check precisions)
     it('falls back to "Courier" when both parts are empty or whitespace', () => {
       expect(courierName({ firstName: '', lastName: '' }, t)).toBe('Courier')
       expect(courierName({ firstName: '   ', lastName: '  ' }, t)).toBe('Courier')
+    })
+  })
+
+  describe('isErasedRider', () => {
+    it('is true when personalErasedAt is set', () => {
+      expect(isErasedRider({ personalErasedAt: new Date('2026-12-10T02:40:00.000Z') })).toBe(true)
+    })
+
+    it('is false when personalErasedAt is null or undefined', () => {
+      expect(isErasedRider({ personalErasedAt: null })).toBe(false)
+      expect(isErasedRider({ personalErasedAt: undefined })).toBe(false)
+    })
+
+    it('is false when the rider has not loaded or could not be loaded (undefined)', () => {
+      expect(isErasedRider(undefined)).toBe(false)
+    })
+  })
+
+  describe('isRiderLoginErased (row 300)', () => {
+    const leftAt = new Date('2026-12-01T09:00:00.000Z')
+
+    it('is true only when the rider left and their loaded account has no email', () => {
+      expect(isRiderLoginErased({ deactivatedAt: leftAt }, { email: null })).toBe(true)
+      expect(isRiderLoginErased({ deactivatedAt: leftAt }, { email: '' })).toBe(true)
+    })
+
+    it('is false when the rider left but still has an email', () => {
+      expect(isRiderLoginErased({ deactivatedAt: leftAt }, { email: 'nikos@coop.gr' })).toBe(false)
+    })
+
+    it('is false while the rider has not loaded or could not be loaded (undefined)', () => {
+      expect(isRiderLoginErased(undefined, { email: null })).toBe(false)
+      expect(isRiderLoginErased(undefined, { email: '' })).toBe(false)
+      expect(isRiderLoginErased(undefined, { email: 'nikos@coop.gr' })).toBe(false)
+      expect(isRiderLoginErased(undefined, undefined)).toBe(false)
+    })
+
+    it('is false while the account has not loaded or failed to load (undefined)', () => {
+      expect(isRiderLoginErased({ deactivatedAt: leftAt }, undefined)).toBe(false)
+      expect(isRiderLoginErased({ deactivatedAt: null }, undefined)).toBe(false)
+      expect(isRiderLoginErased({ deactivatedAt: undefined }, undefined)).toBe(false)
+    })
+
+    it('is false when the rider is active (no deactivatedAt), even if an old account answer has no email', () => {
+      expect(isRiderLoginErased({ deactivatedAt: null }, { email: null })).toBe(false)
+      expect(isRiderLoginErased({ deactivatedAt: null }, { email: '' })).toBe(false)
+      expect(isRiderLoginErased({ deactivatedAt: null }, { email: 'nikos@coop.gr' })).toBe(false)
+      expect(isRiderLoginErased({ deactivatedAt: undefined }, { email: null })).toBe(false)
+      expect(isRiderLoginErased({ deactivatedAt: undefined }, { email: '' })).toBe(false)
+      expect(isRiderLoginErased({ deactivatedAt: undefined }, { email: 'nikos@coop.gr' })).toBe(false)
     })
   })
 })

@@ -85,6 +85,19 @@ describe('PartnerAdminDto (spec 0037)', () => {
     })
   })
 
+  // Row 297 (spec 0078, AC-19): when its name was erased for good. An older server does not send the field.
+  describe('personalErasedAt (row 297)', () => {
+    it('is read as a Date when the server sends one', () => {
+      const dto = PartnerAdminDtoFromJSON({ ...baseJson, personalErasedAt: '2026-12-10T02:40:00.000Z' })
+      expect(dto.personalErasedAt).toEqual(new Date('2026-12-10T02:40:00.000Z'))
+    })
+
+    it('is null when the server sends null, or nothing', () => {
+      expect(PartnerAdminDtoFromJSON({ ...baseJson, personalErasedAt: null }).personalErasedAt).toBeNull()
+      expect(PartnerAdminDtoFromJSON(baseJson).personalErasedAt).toBeNull()
+    })
+  })
+
   describe('PartnerAdminDtoToJSON', () => {
     it('serializes apiKeyCreatedAt to ISO string when Date', () => {
       const dto: PartnerAdminDto = {

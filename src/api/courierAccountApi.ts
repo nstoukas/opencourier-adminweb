@@ -52,17 +52,18 @@ export const courierAccountApi = baseApi.injectEndpoints({
       },
       invalidatesTags: ACCOUNT_TAGS,
     }),
-    reactivateCourier: build.mutation<null, { id: string; reason?: string }>({
-      queryFn: async ({ id, reason }, api) => {
+    reactivateCourier: build.mutation<null, { id: string; reason?: string; email?: string }>({
+      queryFn: async ({ id, reason, email }, api) => {
         try {
           const { accessToken } = (api.getState() as AppState).auth
-          await prepareAdminSdk(accessToken || '').courierAccount().reactivate(id, reason)
+          await prepareAdminSdk(accessToken || '').courierAccount().reactivate(id, reason, email)
           return { data: null }
         } catch (error) {
           return { error: handleBackendError(error, api) }
         }
       },
-      invalidatesTags: ACCOUNT_TAGS,
+      // Row 296: coming back also closes a data request of the rider's that still waited.
+      invalidatesTags: [...ACCOUNT_TAGS, Tags.dataRequests],
     }),
     // AC-4: names, phone, login email and emergency contact, through the existing PATCH.
     editCourierDetails: build.mutation<null, { id: string; input: CourierUpdateAdminInput }>({

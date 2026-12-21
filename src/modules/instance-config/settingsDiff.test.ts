@@ -130,6 +130,11 @@ describe('settingsDiff unit tests (spec 0010)', () => {
     offerComparisonRetentionMonths: '24',
     recordsRetentionYears: '5',
     livePositionRetentionMinutes: '60',
+    // Spec 0078 (AC-23): the co-op's four details the privacy notices print.
+    privacyControllerName: 'Volos Couriers Co-op',
+    privacyControllerAddress: 'Ermou 1, Volos',
+    privacyEmail: 'privacy@volos.courier.coop',
+    privacyPhone: '+30 24210 12345',
     reviewAnswerDays: '14',
     reviewCorrectionMaxCents: '5000',
     boxUnitsSmall: '30',
@@ -2930,6 +2935,80 @@ describe('settingsDiff unit tests (spec 0010)', () => {
       } as any
       const serializedZero = InstanceConfigSettingsDtoToJSON(dtoZero)
       expect(serializedZero.stackPairBlockMinutes).toBe(0)
+    })
+  })
+  describe('the co-op details for the privacy notices (spec 0078, AC-23)', () => {
+    const KEYS = ['privacyControllerName', 'privacyControllerAddress', 'privacyEmail', 'privacyPhone'] as const
+
+    it('reads the four details from the saved settings, and an empty box when one is missing', () => {
+      const form = formFromSettings({
+        privacyControllerName: 'Volos Couriers Co-op',
+        privacyControllerAddress: 'Ermou 1, Volos',
+        privacyEmail: 'privacy@volos.courier.coop',
+      })
+      expect(form.privacyControllerName).toBe('Volos Couriers Co-op')
+      expect(form.privacyControllerAddress).toBe('Ermou 1, Volos')
+      expect(form.privacyEmail).toBe('privacy@volos.courier.coop')
+      expect(form.privacyPhone).toBe('')
+      // An empty instance has all four empty, never undefined.
+      for (const key of KEYS) expect(formFromSettings({})[key]).toBe('')
+    })
+
+    it('starts with all four empty in the empty form', () => {
+      for (const key of KEYS) expect(EMPTY_FORM[key]).toBe('')
+    })
+
+    it.each(KEYS)('%s is a change when it is edited, and not when it is unchanged', (key) => {
+      expect(pendingChanges(baseSavedForm, { ...baseSavedForm })).toEqual([])
+      const changes = pendingChanges(baseSavedForm, { ...baseSavedForm, [key]: 'changed' })
+      expect(changes.map((change) => change.key)).toEqual([key])
+    })
+
+    it('ignores spaces around a detail when comparing', () => {
+      expect(pendingChanges(baseSavedForm, { ...baseSavedForm, privacyEmail: '  privacy@volos.courier.coop ' })).toEqual([])
+    })
+
+    it('sends only the changed detail, trimmed, as a top level setting', () => {
+      const edited = { ...baseSavedForm, privacyPhone: ' +30 24210 99999 ' }
+      const changes = pendingChanges(baseSavedForm, edited)
+      expect(savePayload(changes, edited, {})).toEqual({ privacyPhone: '+30 24210 99999' })
+    })
+
+    it('sends an emptied detail as an empty string, so the server can refuse it while a notice is approved', () => {
+      const edited = { ...baseSavedForm, privacyEmail: '' }
+      const changes = pendingChanges(baseSavedForm, edited)
+      expect(savePayload(changes, edited, {})).toEqual({ privacyEmail: '' })
+    })
+
+    it('does not count a detail as part of the instance "details" object', () => {
+      const edited = { ...baseSavedForm, privacyControllerName: 'New name' }
+      const payload = savePayload(pendingChanges(baseSavedForm, edited), edited, {})
+      expect(payload).not.toHaveProperty('details')
+    })
+
+    it.each(KEYS)('%s: 200 characters pass, 201 are refused by name', (key) => {
+      const ok = { ...baseSavedForm, [key]: 'x'.repeat(200) }
+      expect(blockers(pendingChanges(baseSavedForm, ok), ok, baseSavedForm)).toEqual([])
+      const tooLong = { ...baseSavedForm, [key]: 'x'.repeat(201) }
+      const found = blockers(pendingChanges(baseSavedForm, tooLong), tooLong, baseSavedForm)
+      expect(found).toHaveLength(1)
+      expect(found[0]).toContain('200')
+      expect(found[0]).toContain(labelOf(key))
+    })
+
+    it('counts a character, not a UTF-16 unit: 200 Greek letters pass', () => {
+      const edited = { ...baseSavedForm, privacyControllerName: 'Σ'.repeat(200) }
+      expect(blockers(pendingChanges(baseSavedForm, edited), edited, baseSavedForm)).toEqual([])
+    })
+
+    it('says the notices show the new details now after a change', () => {
+      const edited = { ...baseSavedForm, privacyEmail: 'other@volos.courier.coop' }
+      expect(successMessage(pendingChanges(baseSavedForm, edited))).toContain('The privacy notices show the new details now.')
+    })
+
+    it('has a label for each of the four', () => {
+      expect(SETTINGS.map((setting) => setting.key)).toEqual(expect.arrayContaining([...KEYS]))
+      expect(labelOf('privacyEmail')).toBe('Email for data requests')
     })
   })
 })

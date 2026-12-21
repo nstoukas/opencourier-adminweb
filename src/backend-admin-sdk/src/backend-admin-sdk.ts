@@ -1,5 +1,5 @@
 import { BaseAPI, Configuration, ConfigurationParameters } from './runtime'
-import { AdminLabelsApi, AuthApi, ChatApi, ComplaintApi, ConfigApi, CourierApi, CourierSettingsApi, DeliveriesApi, DispatchBoardApi, DispatchStopApi, LocationsApi, PartnerApi, PartnerChargeApi, RemovalRequestApi, ReviewRequestApi, SavedCustomersApi, CourierAccountApi, ShiftOfflineEventApi, AddressNoteApi, StatementApi, SplitRequestApi, RetentionRunApi, DataRequestApi, ShiftSlotApi, SosApi, TimeWorkedApi } from "./apis";
+import { AdminLabelsApi, AuthApi, ChatApi, ComplaintApi, ConfigApi, CourierApi, CourierSettingsApi, DeliveriesApi, DispatchBoardApi, DispatchStopApi, LocationsApi, PartnerApi, PartnerChargeApi, RemovalRequestApi, ReviewRequestApi, SavedCustomersApi, CourierAccountApi, ShiftOfflineEventApi, AddressNoteApi, StatementApi, SplitRequestApi, RetentionRunApi, DataRequestApi, PrivacyNoticeApi, ShiftSlotApi, SosApi, TimeWorkedApi } from "./apis";
 import { ApiError } from './errors'
 
 // The answers that are files, not JSON: their bytes must reach the caller untouched.
@@ -174,6 +174,11 @@ export class BackendAdminSdk {
   // Spec 0078 (AC-13 to AC-20): people's requests about their data.
   dataRequests(): DataRequestApi {
     return this.getOrCreateApi(DataRequestApi)
+  }
+
+  // Spec 0078 (AC-21 to AC-23): the three privacy notices.
+  privacyNotices(): PrivacyNoticeApi {
+    return this.getOrCreateApi(PrivacyNoticeApi)
   }
 
   savedCustomers(): SavedCustomersApi {

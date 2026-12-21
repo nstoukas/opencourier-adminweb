@@ -153,12 +153,12 @@ export const partnersApi = baseApi.injectEndpoints({
       },
       invalidatesTags: [Tags.partners],
     }),
-    enablePartner: build.mutation<PartnerAdminDto, { id: string }>({
-      queryFn: async ({ id }, api) => {
+    enablePartner: build.mutation<PartnerAdminDto, { id: string; email?: string }>({
+      queryFn: async ({ id, email }, api) => {
         try {
           const { accessToken } = (api.getState() as AppState).auth
           const sdk = prepareAdminSdk(accessToken || '')
-          const data = await sdk.partners().enablePartner({ id })
+          const data = await sdk.partners().enablePartner({ id, email })
           return { data }
         } catch (error) {
           return {
@@ -166,7 +166,8 @@ export const partnersApi = baseApi.injectEndpoints({
           }
         }
       },
-      invalidatesTags: [Tags.partners],
+      // Row 296: enabling also closes a data request of the restaurant's that still waited.
+      invalidatesTags: [Tags.partners, Tags.dataRequests],
     }),
     // Spec 0030: one restaurant's wait record over a period.
     getPartnerWaitRecord: build.query<PartnerWaitRecordAdminDto, { id: string; days: number }>({

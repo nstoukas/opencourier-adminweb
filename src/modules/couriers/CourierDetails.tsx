@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useGetCourierAccountQuery } from '@/api/courierAccountApi'
 import { useGetCourierQuery } from '@/api/couriersApi'
 import { useGetDeliveriesQuery } from '@/api/deliveriesApi'
 import { PageHeader } from '@/components/layouts/PageHeader'
@@ -9,9 +10,9 @@ import { useFormat } from '@/i18n/useFormat'
 import { Key, PhoneCall } from '@phosphor-icons/react'
 import { Breadcrumb, Button, Card, CardContent, CardHeader, CardTitle, DetailList, StatusBadge } from '@/admin-web-components'
 import { DeliveryRow } from '@/modules/deliveries/components/DeliveryRow'
-import { courierName, deliverySettingLabel, isErasedRider } from './courierDisplay'
+import { courierName, deliverySettingLabel, isErasedRider, isRiderLoginErased } from './courierDisplay'
 import { RotateCourierPasswordDialog } from './RotateCourierPasswordDialog'
-import { MessageButton } from '@/modules/chat/MessageButton'
+import { MessageButton, RIDER_LOGIN_ERASED_REASON } from '@/modules/chat/MessageButton'
 import { CourierTimeWorkedCard } from '@/modules/time-worked/CourierTimeWorkedCard'
 import { CourierAccountCard } from './CourierAccountCard'
 import { CourierStatementsCard } from './CourierStatementsCard'
@@ -74,6 +75,19 @@ export function CourierDetails({ courierId }: { courierId: string }) {
   // `currentData` is the answer for THIS id only (`data` would keep the previous rider's record
   // while the next one loads, so going back between two riders would flash the wrong name).
   const courier = courierQuery.currentData
+  // The account card below reads the same answer (RTK Query asks the server once for both). `currentData` again, so one
+  // rider's erased login never hides the next rider's buttons. Asked again like the rider, since an erase made by another
+  // admin, or in another tab, tells this page nothing.
+  const accountQuery = useGetCourierAccountQuery({ id: courierId }, { skip: !courier, pollingInterval })
+  // Spec 0078 (AC-11): years after they left, the name, phone and login are gone: nobody to call, write to or sign in.
+  const erased = isErasedRider(courier)
+  // Row 300: their login was erased at their request, so nobody can sign in until Reactivate gives them a new email.
+  const loginErased = isRiderLoginErased(courier, accountQuery.currentData)
+  // A password window opened before the page knew closes with its button. useEffect runs after the page is drawn; it sets
+  // the state, not only what shows, or the window would open again by itself once the rider is back.
+  useEffect(() => {
+    if (erased || loginErased) setPasswordDialogOpen(false)
+  }, [erased, loginErased])
   // The two delivery lists wait for the courier, so a wrong id asks for nothing more.
   const nowQuery = useGetDeliveriesQuery(
     { courierId, state: 'active', page: 1, perPage: DELIVERIES_PER_CARD },
@@ -104,8 +118,6 @@ export function CourierDetails({ courierId }: { courierId: string }) {
 
   const name = courierName(courier, t)
   const firstName = courier.firstName.trim()
-  // Spec 0078 (AC-11): years after they left, the name, phone and login are gone: nobody to call, write to or sign in.
-  const erased = isErasedRider(courier)
 
   return (
     <>
@@ -124,12 +136,20 @@ export function CourierDetails({ courierId }: { courierId: string }) {
         action={
           erased ? undefined : (
             <div className="flex flex-wrap items-center gap-2">
-              {/* Their chat thread with dispatch (spec 0034, AC-15). */}
-              <MessageButton party={{ courierId: courier.id }} name={name} />
-              <Button ref={passwordButtonRef} type="button" variant="outline" onClick={() => setPasswordDialogOpen(true)}>
-                <Key aria-hidden="true" className="mr-2 h-4 w-4" />
-                {t('couriers.rotate.title')}
-              </Button>
+              {/* Their chat thread with dispatch (spec 0034, AC-15). With no login they could never read it, so the
+                  button is off and says why. */}
+              <MessageButton
+                party={{ courierId: courier.id }}
+                name={name}
+                disabledReason={loginErased ? RIDER_LOGIN_ERASED_REASON : undefined}
+              />
+              {/* A password set before the new email would be cleared when Reactivate saves that email. */}
+              {loginErased ? null : (
+                <Button ref={passwordButtonRef} type="button" variant="outline" onClick={() => setPasswordDialogOpen(true)}>
+                  <Key aria-hidden="true" className="mr-2 h-4 w-4" />
+                  {t('couriers.rotate.title')}
+                </Button>
+              )}
               {courier.phoneNumber ? (
                 // A plain link styled as the design system's default button: the phone dials it.
                 <a
@@ -242,7 +262,8 @@ export function CourierDetails({ courierId }: { courierId: string }) {
             </CardContent>
           </Card>
           {/* Spec 0051 (AC-6): deactivate or reactivate, edit every detail, and the account history. */}
-          <CourierAccountCard courier={courier} name={name} />
+          {/* key: another rider's page starts the card afresh, so one rider's account never decides for the next. */}
+          <CourierAccountCard key={courier.id} courier={courier} name={name} />
           {/* Spec 0050 (AC-9): the rider's monthly statements, each download recorded. */}
           <CourierStatementsCard courierId={courier.id} />
         </div>

@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { Button, Label } from '@/admin-web-components'
 
 // `node` is pulled out so react-markdown's AST node is never spread onto the DOM element.
-const MARKDOWN_COMPONENTS = {
+// Also used by the privacy notice preview (spec 0078), so both look the same.
+export const MARKDOWN_COMPONENTS = {
   ul: ({ node: _node, ...props }: any) => <ul className="ml-4 list-inside list-disc" {...props} />,
   ol: ({ node: _node, ...props }: any) => <ol className="ml-4 list-inside list-decimal" {...props} />,
   li: ({ node: _node, ...props }: any) => <li className="mb-1" {...props} />,

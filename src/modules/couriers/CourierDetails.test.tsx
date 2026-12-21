@@ -71,7 +71,8 @@ jest.mock('../../api/timeWorkedApi', () => ({
 const mockUseGetCourierAccountQuery = jest.fn()
 const mockUseGetCourierAccountChangesQuery = jest.fn()
 jest.mock('../../api/courierAccountApi', () => ({
-  useGetCourierAccountQuery: (args: any) => mockUseGetCourierAccountQuery(args),
+  // Pass all arguments through so tests can inspect the second { skip } option.
+  useGetCourierAccountQuery: (...args: any[]) => mockUseGetCourierAccountQuery(...args),
   useGetCourierAccountChangesQuery: (args: any) => mockUseGetCourierAccountChangesQuery(args),
   useDeactivateCourierMutation: () => [jest.fn(), { isLoading: false }],
   useReactivateCourierMutation: () => [jest.fn(), { isLoading: false }],
@@ -115,8 +116,15 @@ describe('Courier details page (CourierDetails) (spec 0012, AC-2 to AC-6)', () =
 
     mockUsePageVisible.mockReturnValue(true)
     mockUseRotateCourierPasswordMutation.mockReturnValue([jest.fn(), { isLoading: false }])
+    const defaultAccount = {
+      email: 'nikos@coop.gr',
+      deactivatedAt: null,
+      emergencyContactName: null,
+      emergencyContactPhone: null,
+    }
     mockUseGetCourierAccountQuery.mockReturnValue({
-      data: { email: 'nikos@coop.gr', deactivatedAt: null, emergencyContactName: null, emergencyContactPhone: null },
+      data: defaultAccount,
+      currentData: defaultAccount,
       isError: false,
     })
     mockUseGetCourierAccountChangesQuery.mockReturnValue({ data: [], isError: false })
@@ -624,14 +632,20 @@ describe('Courier details page (CourierDetails) (spec 0012, AC-2 to AC-6)', () =
   })
 
   describe('Polling intervals and tab visibility (spec 0012, row 89 review fixes)', () => {
-    it('polls every 30 s on courier query and both delivery queries while tab is visible', () => {
+    it('polls every 30 s on courier, account and both delivery queries while tab is visible', () => {
       mockUsePageVisible.mockReturnValue(true)
-    mockUseRotateCourierPasswordMutation.mockReturnValue([jest.fn(), { isLoading: false }])
+      mockUseRotateCourierPasswordMutation.mockReturnValue([jest.fn(), { isLoading: false }])
 
       render(<CourierDetails courierId="c1" />)
 
       // Courier query polls at 30 s (30000 ms)
       expect(mockUseGetCourierQuery).toHaveBeenCalledWith(
+        { id: 'c1' },
+        { skip: false, pollingInterval: 30000 }
+      )
+
+      // Account query polls at 30 s (30000 ms) so an erase in another tab reaches this page
+      expect(mockUseGetCourierAccountQuery).toHaveBeenCalledWith(
         { id: 'c1' },
         { skip: false, pollingInterval: 30000 }
       )
@@ -648,13 +662,19 @@ describe('Courier details page (CourierDetails) (spec 0012, AC-2 to AC-6)', () =
       expect(recentCall?.[1]).toEqual({ skip: false, pollingInterval: 30000 })
     })
 
-    it('disables polling (pollingInterval: 0) on courier query and both delivery queries while tab is hidden', () => {
+    it('disables polling (pollingInterval: 0) on courier, account and both delivery queries while tab is hidden', () => {
       mockUsePageVisible.mockReturnValue(false)
 
       render(<CourierDetails courierId="c1" />)
 
       // Courier query pollingInterval is 0 when tab is hidden
       expect(mockUseGetCourierQuery).toHaveBeenCalledWith(
+        { id: 'c1' },
+        { skip: false, pollingInterval: 0 }
+      )
+
+      // Account query pollingInterval is 0 when tab is hidden
+      expect(mockUseGetCourierAccountQuery).toHaveBeenCalledWith(
         { id: 'c1' },
         { skip: false, pollingInterval: 0 }
       )
@@ -747,10 +767,26 @@ describe('Courier details page (CourierDetails) (spec 0012, AC-2 to AC-6)', () =
     it('shows no Account card while the rider is loading or could not be loaded', () => {
       mockUseGetCourierQuery.mockReturnValue({ currentData: undefined, isLoading: true, isError: false })
 
+      const { unmount } = render(<CourierDetails courierId="c1" />)
+
+      expect(screen.queryByRole('heading', { name: 'Account' })).not.toBeInTheDocument()
+      // The page calls the account hook with skip: true while there is no rider, so nothing is asked of the server.
+      expect(mockUseGetCourierAccountQuery).toHaveBeenCalled()
+      for (const call of mockUseGetCourierAccountQuery.mock.calls) {
+        expect(call[1]).toEqual({ skip: true, pollingInterval: 30000 })
+      }
+      unmount()
+
+      mockUseGetCourierAccountQuery.mockClear()
+      mockUseGetCourierQuery.mockReturnValue({ currentData: undefined, isLoading: false, isError: true })
+
       render(<CourierDetails courierId="c1" />)
 
       expect(screen.queryByRole('heading', { name: 'Account' })).not.toBeInTheDocument()
-      expect(mockUseGetCourierAccountQuery).not.toHaveBeenCalled()
+      expect(mockUseGetCourierAccountQuery).toHaveBeenCalled()
+      for (const call of mockUseGetCourierAccountQuery.mock.calls) {
+        expect(call[1]).toEqual({ skip: true, pollingInterval: 30000 })
+      }
     })
   })
 

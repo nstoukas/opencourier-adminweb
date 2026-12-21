@@ -31,9 +31,13 @@ const causeLabel = (cause: string, t: TFunction) => {
   const key = (CAUSE_KEYS as Partial<Record<string, string>>)[cause]
   return key ? t(key) : cause
 }
-const endLabel = (label: string, t: TFunction) => {
-  const key = (END_KEYS as Partial<Record<string, string>>)[label]
-  return key ? t(key) : label
+// How a job ended, or null for one this rider delivered.
+const endText = (job: Pick<WorkedJobDto, 'endLabel' | 'backToWaiting'>, t: TFunction): string | null => {
+  // Row 299: first, because the server sends ENDED with it, for apps that do not know this one.
+  if (job.backToWaiting) return t('timeWorked.end.BACK_TO_WAITING')
+  if (job.endLabel === null) return null
+  const key = (END_KEYS as Partial<Record<string, string>>)[job.endLabel]
+  return key ? t(key) : job.endLabel
 }
 
 function Split({ job, wait, unpaid }: { job: number; wait: number; unpaid: number }) {
@@ -97,11 +101,12 @@ function JobRow({ job, currencyCode, inNoShift }: { job: WorkedJobDto; currencyC
   const { t } = useTranslation()
   const f = useFormat()
   const money = job.compensations.reduce((sum, c) => sum + c.amountCents, job.deliveryMoneyCents)
+  const ending = endText(job, t)
   // The parts after the destination, joined with " · ": distance, minutes, how it ended, out of shift.
   const parts = [
     job.paidKm === null ? t('common.dash') : formatKm(job.paidKm, f.language),
     t('timeWorked.duration.minutes', { minutes: jobMinutes(job) }),
-    ...(job.endLabel ? [endLabel(job.endLabel, t)] : []),
+    ...(ending ? [ending] : []),
     ...(inNoShift ? [t('timeWorked.card.notInShift')] : []),
   ]
   return (

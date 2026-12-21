@@ -27,6 +27,8 @@ export interface DataRequestAdminDto {
     partnerId: string | null;
     // The rider's name or the restaurant's; null for a customer.
     subjectName: string | null;
+    // When the rider's or restaurant's name was erased for good; null while it has not been (row 296).
+    subjectErasedAt?: string | null;
     receivedAt: string;
     dueAt: string;
     identityConfirmedAt: string | null;

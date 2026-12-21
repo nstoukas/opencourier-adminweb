@@ -192,6 +192,19 @@ const MIRRORS: Mirror[] = [
     read: union('ComplaintFinding'),
     backend: { prismaEnum: 'EnumComplaintFinding' },
   },
+  // Privacy notices (spec 0078, slice 4): who a notice is written for. Three notices, one per audience.
+  {
+    name: 'NOTICE_AUDIENCES',
+    file: 'modules/privacy/notices/noticeText.ts',
+    read: list('NOTICE_AUDIENCES'),
+    backend: { prismaEnum: 'EnumPrivacyNoticeAudience' },
+  },
+  {
+    name: 'PrivacyNoticeAudience (SDK)',
+    file: 'backend-admin-sdk/src/apis/PrivacyNoticeApi.ts',
+    read: union('PrivacyNoticeAudience'),
+    backend: { prismaEnum: 'EnumPrivacyNoticeAudience' },
+  },
   // Review answers (spec 0038).
   {
     name: 'REVIEW_OUTCOMES',

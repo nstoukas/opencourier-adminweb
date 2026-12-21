@@ -1011,13 +1011,14 @@ describe('InstanceConfigurationPage (Co-op settings redesign, spec 0010, row 87)
         title: 'Terms of service',
         savedText: '# Terms of Service\nFair terms.',
       },
-      {
-        view: 'privacy-policy',
-        key: 'privacyPolicyContent',
-        title: 'Privacy policy',
-        savedText: '# Privacy Policy\nData is protected.',
-      },
+      // Spec 0078 (AC-23): the old privacy policy page is gone; the three privacy notices replaced it.
     ] as const
+
+    it('has no Privacy policy page card any more (spec 0078, AC-23)', () => {
+      render(<InstanceConfigurationPage />)
+      expect(screen.queryByRole('button', { name: /Edit Privacy policy/i })).toBeNull()
+      expect(screen.queryByText('Privacy policy')).toBeNull()
+    })
 
     describe.each(PUBLIC_PAGES_TO_TEST)(
       'public page editor and save: $title ($view -> $key) (fix 9)',

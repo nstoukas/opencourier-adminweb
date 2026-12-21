@@ -33,6 +33,8 @@ export const timeWorked = {
     REMOVED: 'Removed',
     HANDED_BACK: 'Handed back',
     REASSIGNED: 'Reassigned',
+    // Row 299: a dispatch stop or a long wait put the order back to waiting.
+    BACK_TO_WAITING: 'Back to waiting',
     FAILED: 'Failed',
     ENDED: 'Ended',
     IN_PROGRESS: 'In progress',

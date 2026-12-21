@@ -1,5 +1,9 @@
+import React from 'react'
 import { configureStore } from '@reduxjs/toolkit'
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { Provider } from 'react-redux'
 import { courierAccountApi } from './courierAccountApi'
+import { useGetDataRequestQuery, useGetDataRequestsQuery } from './dataRequestApi'
 import { prepareAdminSdk } from '.'
 import { authSlice } from '@/modules/auth/slices/authSlice'
 import { ApiError, BackendAdminSdk } from '../backend-admin-sdk'
@@ -97,11 +101,23 @@ describe('courierAccountApi (spec 0051)', () => {
     const store = setupTestStore()
 
     await store.dispatch(courierAccountApi.endpoints.reactivateCourier.initiate({ id: 'rider-1' }))
-    expect(sdk.reactivate).toHaveBeenLastCalledWith('rider-1', undefined)
+    expect(sdk.reactivate).toHaveBeenLastCalledWith('rider-1', undefined, undefined)
 
     await store.dispatch(courierAccountApi.endpoints.reactivateCourier.initiate({ id: 'rider-1', reason: 'Came back' }))
-    expect(sdk.reactivate).toHaveBeenLastCalledWith('rider-1', 'Came back')
+    expect(sdk.reactivate).toHaveBeenLastCalledWith('rider-1', 'Came back', undefined)
     expect(sdk.deactivate).not.toHaveBeenCalled()
+  })
+
+  // Row 297 (spec 0078, AC-18): a rider whose login was erased comes back with a new email.
+  it('reactivateCourier passes a new login email on, with and without a reason', async () => {
+    const store = setupTestStore()
+    const { reactivateCourier } = courierAccountApi.endpoints
+
+    await store.dispatch(reactivateCourier.initiate({ id: 'rider-1', reason: 'Came back', email: 'nikos.new@coop.gr' }))
+    expect(sdk.reactivate).toHaveBeenLastCalledWith('rider-1', 'Came back', 'nikos.new@coop.gr')
+
+    await store.dispatch(reactivateCourier.initiate({ id: 'rider-1', email: 'nikos.new@coop.gr' }))
+    expect(sdk.reactivate).toHaveBeenLastCalledWith('rider-1', undefined, 'nikos.new@coop.gr')
   })
 
   it('editCourierDetails sends the input through the existing PATCH, unchanged', async () => {
@@ -229,5 +245,59 @@ describe('editCourierDetails: the emergency phone refusal through the real SDK (
     expect(result.error.statusCode).toBe(400)
     expect(serverErrorText(createI18n('en'), result.error)).toBe(ENGLISH)
     expect(serverErrorText(createI18n('el'), result.error)).toBe(GREEK)
+  })
+})
+
+// Row 296 (spec 0078, AC-19): reactivating a rider closes any open data request for them as withdrawn, so the data
+// requests list and an open request's page must load again after reactivateCourier succeeds.
+describe('courierAccountApi reactivateCourier refreshes data requests (row 296, AC-19)', () => {
+  let mockReactivate: jest.Mock
+  let mockListRequests: jest.Mock
+  let mockRequestDetails: jest.Mock
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    mockReactivate = jest.fn().mockResolvedValue(undefined)
+    mockListRequests = jest.fn().mockResolvedValue({ data: [], total: 0, page: 1, perPage: 20 })
+    mockRequestDetails = jest.fn().mockResolvedValue({
+      request: { id: 'dr-1', status: 'OPEN' },
+      actions: [],
+      matches: null,
+      blocked: [],
+      records: { erased: 0, waiting: 1 },
+    })
+    mockPrepareAdminSdk.mockReturnValue({
+      courierAccount: () => ({ reactivate: mockReactivate }),
+      dataRequests: () => ({ list: mockListRequests, details: mockRequestDetails }),
+    })
+  })
+
+  it('reloads both the data requests list and an open request page after reactivateCourier succeeds', async () => {
+    const store = setupTestStore()
+    const wrapper = ({ children }: { children: React.ReactNode }) => React.createElement(Provider, { store, children })
+
+    const listSub = renderHook(() => useGetDataRequestsQuery({ status: 'OPEN', page: 1, perPage: 20 }), { wrapper })
+    const detailSub = renderHook(() => useGetDataRequestQuery({ id: 'dr-1' }), { wrapper })
+
+    await waitFor(() => {
+      expect(mockListRequests).toHaveBeenCalledTimes(1)
+      expect(mockRequestDetails).toHaveBeenCalledTimes(1)
+    })
+
+    let result: any
+    await act(async () => {
+      result = await store.dispatch(
+        courierAccountApi.endpoints.reactivateCourier.initiate({ id: 'rider-1', reason: 'Came back' })
+      )
+    })
+    expect(result.error).toBeUndefined()
+
+    await waitFor(() => {
+      expect(mockListRequests).toHaveBeenCalledTimes(2)
+      expect(mockRequestDetails).toHaveBeenCalledTimes(2)
+    })
+
+    listSub.unmount()
+    detailSub.unmount()
   })
 })

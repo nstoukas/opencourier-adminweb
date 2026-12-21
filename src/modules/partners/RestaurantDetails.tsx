@@ -33,6 +33,7 @@ import { PartnerApiKeyCard } from './components/PartnerApiKeyCard'
 import { PartnerWebhookCard } from './components/PartnerWebhookCard'
 import { PartnerUnbilledLine } from '@/modules/charges/PartnerUnbilledLine'
 import { PartnerCustomersCard } from './components/PartnerCustomersCard'
+import { isErasedRestaurant, isLoginErased } from './partnerErasure'
 
 // Leaflet needs `window`, so the map loads only in the browser.
 const PickupPinMap = dynamic(() => import('./components/PickupPinMap'), {
@@ -110,6 +111,10 @@ export function RestaurantDetails({ partnerId }: { partnerId: string }) {
   }
 
   const pickup = partner.pickupAddress
+  // Row 297: once its name was erased the server refuses every change, so the page offers none.
+  const erased = isErasedRestaurant(partner)
+  // Its login was erased at its request: nobody can sign in until Enable gives it a new email.
+  const loginErased = isLoginErased(partner)
   // The server's own count of the restaurant's deliveries that have not ended (AC-3).
   // `currentData`, as for the restaurant: only this restaurant's answer, never the previous one's.
   const liveCount = liveQuery.currentData?.pagination?.totalItems
@@ -138,19 +143,26 @@ export function RestaurantDetails({ partnerId }: { partnerId: string }) {
             </Button>
             {/* Its chat thread with dispatch (spec 0034, AC-15). With no sign in it could never read a
                 reply, so the button is off and says why. */}
-            <MessageButton
-              party={{ partnerId: partner.id }}
-              name={partner.name}
-              disabledReason={partner.userId ? undefined : NO_LOGIN_REASON}
-            />
-            <Button ref={passwordButtonRef} type="button" variant="outline" onClick={openPasswordDialog}>
-              <Key aria-hidden="true" className="mr-2 h-4 w-4" />
-              {t('partners.details.setNewPassword')}
-            </Button>
-            <Button ref={editButtonRef} type="button" onClick={() => setEditDialogOpen(true)}>
-              <PencilSimple aria-hidden="true" className="mr-2 h-4 w-4" />
-              {t('partners.details.editDetails')}
-            </Button>
+            {erased ? null : (
+              <>
+                <MessageButton
+                  party={{ partnerId: partner.id }}
+                  name={partner.name}
+                  disabledReason={partner.userId && !loginErased ? undefined : NO_LOGIN_REASON}
+                />
+                {/* A password before the email would be cleared when the email is given. */}
+                {loginErased ? null : (
+                  <Button ref={passwordButtonRef} type="button" variant="outline" onClick={openPasswordDialog}>
+                    <Key aria-hidden="true" className="mr-2 h-4 w-4" />
+                    {t('partners.details.setNewPassword')}
+                  </Button>
+                )}
+                <Button ref={editButtonRef} type="button" onClick={() => setEditDialogOpen(true)}>
+                  <PencilSimple aria-hidden="true" className="mr-2 h-4 w-4" />
+                  {t('partners.details.editDetails')}
+                </Button>
+              </>
+            )}
           </>
         }
       />
@@ -177,7 +189,7 @@ export function RestaurantDetails({ partnerId }: { partnerId: string }) {
         {/* Busy mode, pause, disable, and who changed them (spec 0029). */}
         <PartnerAvailabilityCard partner={partner} />
         {/* How long riders wait, how often it runs late, and the real prep time (spec 0030). */}
-        <PartnerWaitRecordCard partnerId={partner.id} partnerName={partner.name} />
+        <PartnerWaitRecordCard partnerId={partner.id} partnerName={partner.name} erased={erased} />
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <Card className="min-w-0">

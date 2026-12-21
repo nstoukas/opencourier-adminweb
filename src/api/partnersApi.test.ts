@@ -1,4 +1,7 @@
+import React from 'react'
 import { configureStore } from '@reduxjs/toolkit'
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { Provider } from 'react-redux'
 import {
   partnersApi,
   useDisablePartnerMutation,
@@ -9,8 +12,10 @@ import {
   useRemovePartnerApiKeyMutation,
   useRotatePartnerPasswordMutation,
 } from './partnersApi'
+import { useGetDataRequestQuery, useGetDataRequestsQuery } from './dataRequestApi'
 import { prepareAdminSdk } from '.'
 import { authSlice } from '@/modules/auth/slices/authSlice'
+import { ApiError } from '../backend-admin-sdk'
 import type {
   PartnerAdminDto,
   PartnerAvailabilityChangeAdminDto,
@@ -200,6 +205,16 @@ describe('partnersApi availability endpoints (spec 0029, AC-5 and AC-9)', () => 
     expect(mockEnablePartner).toHaveBeenCalledTimes(1)
     expect(mockEnablePartner).toHaveBeenCalledWith({ id: 'partner-1' })
     expect(result.data.availability?.acceptingOrders).toBe(true)
+  })
+
+  // Row 297 (spec 0078, AC-19): a restaurant whose login was erased comes back with a new email.
+  it('enablePartner endpoint passes a new login email on to the SDK', async () => {
+    const store = setupTestStore()
+
+    await store.dispatch(partnersApi.endpoints.enablePartner.initiate({ id: 'partner-1', email: 'info@taverna.gr' }))
+
+    expect(mockEnablePartner).toHaveBeenCalledTimes(1)
+    expect(mockEnablePartner).toHaveBeenCalledWith({ id: 'partner-1', email: 'info@taverna.gr' })
   })
 
   it('enablePartner endpoint catches error and returns formatted error object', async () => {
@@ -488,5 +503,90 @@ describe('partnersApi API key and password rotation endpoints (spec 0037)', () =
 
       sub.unsubscribe()
     })
+  })
+})
+
+// Row 296 (spec 0078, AC-19): enabling a restaurant closes any open data request for it as withdrawn, so the data
+// requests list and an open request's page must load again after enablePartner succeeds.
+describe('partnersApi enablePartner refreshes data requests (row 296, AC-19)', () => {
+  let mockEnablePartner: jest.Mock
+  let mockListRequests: jest.Mock
+  let mockRequestDetails: jest.Mock
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    mockEnablePartner = jest.fn().mockResolvedValue({ id: 'partner-1' })
+    mockListRequests = jest.fn().mockResolvedValue({ data: [], total: 0, page: 1, perPage: 20 })
+    mockRequestDetails = jest.fn().mockResolvedValue({
+      request: { id: 'dr-1', status: 'OPEN' },
+      actions: [],
+      matches: null,
+      blocked: [],
+      records: { erased: 0, waiting: 1 },
+    })
+    mockPrepareAdminSdk.mockReturnValue({
+      partners: () => ({ enablePartner: mockEnablePartner }),
+      dataRequests: () => ({ list: mockListRequests, details: mockRequestDetails }),
+    })
+  })
+
+  it('reloads both the data requests list and an open request page after enablePartner succeeds', async () => {
+    const store = setupTestStore()
+    const wrapper = ({ children }: { children: React.ReactNode }) => React.createElement(Provider, { store, children })
+
+    // Subscribe to the data requests list and an open request page, as mounted views do.
+    const listSub = renderHook(() => useGetDataRequestsQuery({ status: 'OPEN', page: 1, perPage: 20 }), { wrapper })
+    const detailSub = renderHook(() => useGetDataRequestQuery({ id: 'dr-1' }), { wrapper })
+
+    await waitFor(() => {
+      expect(mockListRequests).toHaveBeenCalledTimes(1)
+      expect(mockRequestDetails).toHaveBeenCalledTimes(1)
+    })
+
+    let result: any
+    await act(async () => {
+      result = await store.dispatch(partnersApi.endpoints.enablePartner.initiate({ id: 'partner-1' }))
+    })
+    expect(result.error).toBeUndefined()
+
+    await waitFor(() => {
+      expect(mockListRequests).toHaveBeenCalledTimes(2)
+      expect(mockRequestDetails).toHaveBeenCalledTimes(2)
+    })
+
+    listSub.unmount()
+    detailSub.unmount()
+  })
+
+  it('returns the 409 RESTAURANT_ERASED error when enablePartner is refused (no refetch required)', async () => {
+    mockEnablePartner.mockRejectedValue(
+      new ApiError(
+        'RESTAURANT_ERASED' as any,
+        "This restaurant's details were erased, so it can't be enabled or changed. Create a new one.",
+        409
+      )
+    )
+    const store = setupTestStore()
+    const wrapper = ({ children }: { children: React.ReactNode }) => React.createElement(Provider, { store, children })
+
+    const listSub = renderHook(() => useGetDataRequestsQuery({ status: 'OPEN', page: 1, perPage: 20 }), { wrapper })
+    const detailSub = renderHook(() => useGetDataRequestQuery({ id: 'dr-1' }), { wrapper })
+
+    await waitFor(() => {
+      expect(mockListRequests).toHaveBeenCalledTimes(1)
+      expect(mockRequestDetails).toHaveBeenCalledTimes(1)
+    })
+
+    let result: any
+    await act(async () => {
+      result = await store.dispatch(partnersApi.endpoints.enablePartner.initiate({ id: 'partner-1' }))
+    })
+    expect(result.data).toBeUndefined()
+    expect(result.error).toBeInstanceOf(ApiError)
+    expect(result.error.statusCode).toBe(409)
+    expect(result.error.code).toBe('RESTAURANT_ERASED')
+
+    listSub.unmount()
+    detailSub.unmount()
   })
 })
