@@ -41,7 +41,10 @@ const GIVEN_UP_SHOWN_MAX = 100
 
 // Spec 0079 (AC-9, AC-11): the card's first sentence, whether messages are signed and since when.
 function signingText(partner: PartnerAdminDto, t: TFunction, f: Formats): string {
-  if (!partner.webhookUrl) return t('partners.webhook.noAddress')
+  // An erased restaurant has no Edit details to add one in.
+  if (!partner.webhookUrl) {
+    return t(isErasedRestaurant(partner) ? 'partners.webhook.noAddressErased' : 'partners.webhook.noAddress')
+  }
   if (partner.webhookSigning === 'UNAVAILABLE') return t('partners.webhook.unavailable')
   if (partner.webhookSigning === 'SIGNED') {
     return partner.webhookSecretCreatedAt
@@ -147,7 +150,8 @@ export function PartnerWebhookCard({ partner }: { partner: PartnerAdminDto }) {
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         <p id={`webhook-signing-${partner.id}`} data-testid="webhook-signing">{signingText(partner, t, f)}</p>
-        {partner.webhookPreviousSecretUntil ? (
+        {/* Only while messages are signed: with the server's key missing, no secret signs anything (AC-9). */}
+        {partner.webhookSigning === 'SIGNED' && partner.webhookPreviousSecretUntil ? (
           <p className="text-muted-foreground">
             {t('partners.webhook.previousUntil', { date: f.dateTime(partner.webhookPreviousSecretUntil) })}
           </p>
@@ -164,6 +168,8 @@ export function PartnerWebhookCard({ partner }: { partner: PartnerAdminDto }) {
               messages={messages}
               onResend={(message) => void onResend(message)}
               resending={resendState.isLoading}
+              // With no address the server would give the message up again at once (AC-6).
+              canResend={Boolean(partner.webhookUrl)}
             />
           </>
         )}
@@ -227,6 +233,7 @@ export function PartnerWebhookCard({ partner }: { partner: PartnerAdminDto }) {
                 apiKey={shownSecret}
                 label={t('partners.webhook.secretLabel')}
                 warning={t('partners.webhook.secretWarning')}
+                copyFailed={t('partners.form.copyFailed')}
                 onDone={() => setOpen(false)}
               />
             ) : null
@@ -247,15 +254,18 @@ export function PartnerWebhookCard({ partner }: { partner: PartnerAdminDto }) {
   )
 }
 
-// AC-11, AC-13: the messages given up in the last 7 days (the newest 100), each with Send again.
+// AC-11, AC-13: the messages given up in the last 7 days (the newest 100), each with Send again while the restaurant
+// has an address.
 function GivenUpList({
   messages,
   onResend,
   resending,
+  canResend,
 }: {
   messages: PartnerWebhookMessagesAdminDto
   onResend: (message: PartnerWebhookMessageAdminDto) => void
   resending: boolean
+  canResend: boolean
 }) {
   const { t } = useTranslation()
   const f = useFormat()
@@ -286,20 +296,22 @@ function GivenUpList({
                 {message.lastAnswer ? t('partners.webhook.lastAnswer', { answer: message.lastAnswer }) : null}
               </p>
             </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={resending}
-              // Up to 100 buttons share the visible words, so each says which message it sends.
-              aria-label={t('partners.webhook.sendAgainLabel', {
-                sequence: message.sequence,
-                order: shortId(message.deliveryId),
-              })}
-              onClick={() => onResend(message)}
-            >
-              {t('partners.webhook.sendAgain')}
-            </Button>
+            {canResend ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={resending}
+                // Up to 100 buttons share the visible words, so each says which message it sends.
+                aria-label={t('partners.webhook.sendAgainLabel', {
+                  sequence: message.sequence,
+                  order: shortId(message.deliveryId),
+                })}
+                onClick={() => onResend(message)}
+              >
+                {t('partners.webhook.sendAgain')}
+              </Button>
+            ) : null}
           </li>
         ))}
       </ul>

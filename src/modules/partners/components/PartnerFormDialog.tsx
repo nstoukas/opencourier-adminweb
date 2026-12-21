@@ -223,21 +223,22 @@ export const PartnerFormDialog: React.FC<PartnerFormDialogProps> = ({
     step: newSecret ? 'secret' : created ? 'added' : mode,
     name: partner?.name || t('partners.form.thisRestaurant'),
   })
-  // The Restaurant Added panel and a new webhook secret are shown once: only their Done closes the dialog.
-  const holdOpen = created !== null || newSecret !== null
+  // The Restaurant Added panel and a new webhook secret are shown once: only their Done closes the dialog. Nor does it
+  // close during a save: the answer may bring that one time secret, and a closed dialog would lose it (agy's review).
+  const holdOpen = isLoading || created !== null || newSecret !== null
 
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        // While a new webhook secret shows, only Done closes the dialog (spec 0079, AC-8).
-        if (!next && newSecret) return
+        // While it saves, or a new webhook secret shows, nothing here closes the dialog (spec 0079, AC-8).
+        if (!next && (isLoading || newSecret)) return
         onOpenChange(next)
       }}
     >
       <DialogContent
         className="sm:max-w-xl max-h-[90vh] overflow-y-auto"
-        hideCloseButton={newSecret !== null}
+        hideCloseButton={isLoading || newSecret !== null}
         // The Restaurant Added panel is the only time the password is shown, so only Done closes
         // it: Escape and a click outside do nothing there (spec 0024, AC-8).
         onEscapeKeyDown={(event) => {
@@ -278,6 +279,7 @@ export const PartnerFormDialog: React.FC<PartnerFormDialogProps> = ({
             apiKey={newSecret}
             label={t('partners.webhook.secretLabel')}
             warning={t('partners.webhook.secretWarning')}
+            copyFailed={t('partners.form.copyFailed')}
             onDone={() => onOpenChange(false)}
           />
         ) : created ? (
@@ -387,7 +389,7 @@ export const PartnerFormDialog: React.FC<PartnerFormDialogProps> = ({
               />
 
               <DialogFooter className="pt-2">
-                <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+                <Button type="button" variant="ghost" disabled={isLoading} onClick={() => onOpenChange(false)}>
                   {t('common.cancel')}
                 </Button>
                 <Button type="submit" disabled={isLoading}>
@@ -475,7 +477,7 @@ export const PartnerFormDialog: React.FC<PartnerFormDialogProps> = ({
               <PickupAddressFields form={updateForm} />
 
               <DialogFooter className="pt-2">
-                <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+                <Button type="button" variant="ghost" disabled={isLoading} onClick={() => onOpenChange(false)}>
                   {t('common.cancel')}
                 </Button>
                 <Button type="submit" disabled={isLoading}>

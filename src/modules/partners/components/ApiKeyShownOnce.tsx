@@ -5,17 +5,19 @@ import { useTranslation } from 'react-i18next'
 
 // A restaurant's new API key, shown once (spec 0037, AC-13). The server keeps only its hash, so this
 // panel is the one chance to copy it: the dialog around it lets only Done close it. Spec 0079 shows a
-// webhook signing secret with it too, passing its own label and warning.
+// webhook signing secret with it too, passing its own words.
 export function ApiKeyShownOnce({
   apiKey,
   onDone,
   label,
   warning,
+  copyFailed,
 }: {
   apiKey: string
   onDone: () => void
   label?: string
   warning?: string
+  copyFailed?: string
 }) {
   // useTranslation gives t, which looks a key up in the reader's language.
   const { t } = useTranslation()
@@ -55,7 +57,7 @@ export function ApiKeyShownOnce({
           appears together with its text is often not read out). */}
       <p className={copyState === 'failed' ? 'text-sm text-destructive' : 'sr-only'} role="status">
         {copyState === 'failed'
-          ? t('partners.keyShownOnce.copyFailed')
+          ? (copyFailed ?? t('partners.keyShownOnce.copyFailed'))
           : copyState === 'copied'
             ? t('partners.keyShownOnce.copiedStatus')
             : ''}

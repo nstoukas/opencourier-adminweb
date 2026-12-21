@@ -283,6 +283,7 @@ export const partners = {
   webhook: {
     title: 'Messages to its own system',
     noAddress: 'No webhook address. Add one in Edit details to send status updates to the restaurant\'s own system.',
+    noAddressErased: 'No webhook address.',
     signed: 'Messages are signed. Secret made {{date}}.',
     signedNoDate: 'Messages are signed.',
     unsigned: 'Messages are not signed. Make a secret to sign them.',
