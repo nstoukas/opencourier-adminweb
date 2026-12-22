@@ -66,7 +66,7 @@ export function FileComplaintCard({ deliveryId }: { deliveryId: string }) {
   return (
     <Card data-testid="file-complaint">
       <CardHeader className="pb-3">
-        <CardTitle className="text-lg">{t('complaints.file.title')}</CardTitle>
+        <CardTitle>{t('complaints.file.title')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         {!open ? (

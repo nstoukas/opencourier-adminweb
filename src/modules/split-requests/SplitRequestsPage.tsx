@@ -5,6 +5,8 @@ import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import {
   Button,
+  Input,
+  NativeSelect,
   Table,
   TableBody,
   TableCell,
@@ -137,8 +139,8 @@ function SplitRequestRow({ request }: { request: SplitRequestAdminDto }) {
             {legs.map((leg, index) => (
               <label key={index} className="flex items-center gap-2 text-sm">
                 {t('splitRequests.box', { number: index + 1 })}
-                <select
-                  className="rounded border px-1 py-0.5"
+                <NativeSelect
+                  className="h-8 w-auto px-2"
                   value={leg.boxSize}
                   onChange={(event) =>
                     setLegs(legs.map((item, i) => (i === index ? { boxSize: event.target.value as SplitBoxSize } : item)))
@@ -149,7 +151,7 @@ function SplitRequestRow({ request }: { request: SplitRequestAdminDto }) {
                       {sizeWord(t, size)}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               </label>
             ))}
             <div className="flex gap-2">
@@ -203,9 +205,9 @@ function SplitRequestRow({ request }: { request: SplitRequestAdminDto }) {
             <label className="block text-xs text-muted-foreground" htmlFor={`note-${request.id}`}>
               {t('splitRequests.noteLabel')}
             </label>
-            <input
+            <Input
               id={`note-${request.id}`}
-              className="w-full rounded border px-2 py-1 text-sm"
+              className="h-8"
               maxLength={300}
               value={note}
               onChange={(event) => setNote(event.target.value)}

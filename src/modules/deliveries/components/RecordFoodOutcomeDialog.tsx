@@ -11,6 +11,7 @@ import {
   DialogTrigger,
   Input,
   Label,
+  Textarea,
   useToast,
 } from '@/admin-web-components'
 import type { DeliveryAdminDto } from '@/backend-admin-sdk'
@@ -179,14 +180,14 @@ export const RecordFoodOutcomeDialog: React.FC<{ delivery: DeliveryAdminDto; rid
         ) : null}
         <div className="space-y-1">
           <Label htmlFor="food-note">{t('deliveries.foodDialog.note')}</Label>
-          <textarea
+          <Textarea
             id="food-note"
             value={note}
             maxLength={NOTE_MAX}
             required
             aria-describedby="food-note-hint"
             onChange={(event) => setNote(event.target.value)}
-            className="h-20 w-full resize-none rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="h-20 resize-none"
           />
           <p id="food-note-hint" className="text-xs text-muted-foreground">
             {t('deliveries.foodDialog.noteHint')}

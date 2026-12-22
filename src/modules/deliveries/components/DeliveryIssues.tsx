@@ -34,7 +34,7 @@ export function DeliveryIssues({ deliveryId }: DeliveryIssuesProps) {
   return (
     <Card className="mt-4">
       <CardHeader className="pb-3">
-        <CardTitle className="text-lg">{t('deliveries.issues.title')}</CardTitle>
+        <CardTitle>{t('deliveries.issues.title')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         {isLoading ? (

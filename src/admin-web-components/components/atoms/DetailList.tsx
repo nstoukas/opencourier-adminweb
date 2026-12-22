@@ -24,7 +24,7 @@ function isEmpty(value: React.ReactNode) {
 
 /**
  * Label and value pairs for the facts of one delivery, restaurant or courier
- * (opencourier-design-system, components/DetailList). Labels muted, values in ink, two
+ * (design-system-new, DetailList in components.css). Labels muted, values in ink, two
  * columns with 11rem labels from 480px wide and stacked below that. An empty value shows an
  * em dash, never "N/A" or "null".
  */

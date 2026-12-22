@@ -12,6 +12,7 @@ import {
   DialogTrigger,
   Input,
   Label,
+  Textarea,
   useToast,
 } from '@/admin-web-components'
 import type { DeliveryAdminDto } from '@/backend-admin-sdk'
@@ -121,13 +122,13 @@ export const FinishForRiderDialog: React.FC<{ delivery: DeliveryAdminDto; show: 
         ) : null}
         <div className="space-y-1">
           <Label htmlFor="finish-reason">{t('deliveries.finishDialog.reason')}</Label>
-          <textarea
+          <Textarea
             id="finish-reason"
             value={reason}
             maxLength={REASON_MAX}
             required
             onChange={(event) => setReason(event.target.value)}
-            className="h-20 w-full resize-none rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="h-20 resize-none"
           />
         </div>
         <div className="space-y-1">

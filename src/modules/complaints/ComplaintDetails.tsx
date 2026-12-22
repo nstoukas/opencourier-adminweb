@@ -310,7 +310,7 @@ export function ComplaintDetails({ complaintId }: { complaintId: string }) {
         <div className="flex min-w-0 flex-col gap-6">
           <Card data-testid="complaint-text">
             <CardHeader className="pb-3">
-              <CardTitle className="text-lg">{t('complaints.details.complaint')}</CardTitle>
+              <CardTitle>{t('complaints.details.complaint')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4 text-sm">
               <p className="whitespace-pre-wrap break-words">{caseText(complaint.text, erasedAt, t)}</p>
@@ -322,7 +322,7 @@ export function ComplaintDetails({ complaintId }: { complaintId: string }) {
           {aboutRider ? (
             <Card data-testid="complaint-reply">
               <CardHeader className="pb-3">
-                <CardTitle className="text-lg">{t('complaints.details.reply')}</CardTitle>
+                <CardTitle>{t('complaints.details.reply')}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3 text-sm">
                 {riderReply !== null ? (
@@ -373,7 +373,7 @@ export function ComplaintDetails({ complaintId }: { complaintId: string }) {
 
           <Card data-testid="complaint-decision">
             <CardHeader className="pb-3">
-              <CardTitle className="text-lg">{t('complaints.details.decision')}</CardTitle>
+              <CardTitle>{t('complaints.details.decision')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4 text-sm">
               {complaint.status === 'DECIDED' ? (
@@ -474,7 +474,7 @@ export function ComplaintDetails({ complaintId }: { complaintId: string }) {
         <div className="flex min-w-0 flex-col gap-6">
           <Card>
             <CardHeader className="pb-3">
-              <CardTitle className="text-lg">{t('complaints.details.details')}</CardTitle>
+              <CardTitle>{t('complaints.details.details')}</CardTitle>
             </CardHeader>
             <CardContent className="text-sm">
               <DetailList

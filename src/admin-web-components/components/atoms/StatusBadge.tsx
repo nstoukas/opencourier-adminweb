@@ -17,7 +17,7 @@ type StatusEntry = { label: string; variant: NonNullable<BadgeProps['variant']> 
 // `Record<EnumDeliveryStatus, StatusEntry>` means "an object with exactly one key per enum
 // value". If the backend gains a status and src/shared-types gets it, this line stops
 // compiling until the new status has a label here.
-// The looks are the design system's (opencourier-design-system, components/StatusBadge).
+// The looks are the design system's (design-system-new, DESIGN.md).
 // The words come from the label maps in src/shared-types, the one place a status is named,
 // so the badge, the event timeline and the status page never call a status two things.
 const DELIVERY_STATUSES: Record<EnumDeliveryStatus, StatusEntry> = {
@@ -39,17 +39,6 @@ const COURIER_STATUSES: Record<EnumCourierStatus, StatusEntry> = {
   ONLINE: { label: COURIER_STATUS_TO_HUMAN.ONLINE, variant: 'success' },
   LAST_CALL: { label: COURIER_STATUS_TO_HUMAN.LAST_CALL, variant: 'warning' },
   OFFLINE: { label: COURIER_STATUS_TO_HUMAN.OFFLINE, variant: 'outline' },
-}
-
-// Badge's solid variants fade on hover (`hover:bg-primary/80` and so on), which suits a badge
-// you can click. A status badge is never clickable, so it must not react to the pointer.
-// cn() runs tailwind-merge, which drops Badge's hover class when a later class sets the same
-// thing, so each line below puts the hover ground back to the badge's normal ground.
-// `Partial<Record<...>>` means "some of the variant names, not necessarily all".
-const NO_HOVER: Partial<Record<StatusEntry['variant'], string>> = {
-  default: 'hover:bg-primary',
-  secondary: 'hover:bg-secondary',
-  destructive: 'hover:bg-destructive',
 }
 
 const COURIER_DOT: Record<EnumCourierStatus, string> = {
@@ -104,7 +93,7 @@ function StatusBadge({ status, kind = 'delivery', className }: StatusBadgeProps)
     // inside a narrow table cell.
     <Badge
       variant={entry.variant}
-      className={cn('shrink-0 gap-1.5 whitespace-nowrap', NO_HOVER[entry.variant], className)}
+      className={cn('shrink-0 gap-1.5 whitespace-nowrap', className)}
       data-status={status}
     >
       {kind === 'courier' && <span aria-hidden="true" className={cn('size-1.5 rounded-full', dot)} />}

@@ -143,7 +143,7 @@ export const PartnerCustomersCard: React.FC<PartnerCustomersCardProps> = ({ part
   return (
     <Card>
       <CardHeader className="space-y-3">
-        <CardTitle className="text-lg">
+        <CardTitle>
           {total !== null ? t('partners.customers.titleWithCount', { total }) : t('partners.customers.title')}
         </CardTitle>
         <div className="relative max-w-sm">

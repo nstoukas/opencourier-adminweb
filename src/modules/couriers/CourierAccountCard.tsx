@@ -119,7 +119,7 @@ export function CourierAccountCard({ courier, name }: Props) {
   return (
     <Card>
       <CardHeader className="pb-3">
-        <CardTitle className="text-lg">{t('couriers.account.title')}</CardTitle>
+        <CardTitle>{t('couriers.account.title')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4 text-sm">
         {accountQuery.isError ? (

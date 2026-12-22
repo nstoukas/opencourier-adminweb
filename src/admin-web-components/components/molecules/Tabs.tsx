@@ -27,7 +27,8 @@ const TabsTrigger = React.forwardRef<
     ref={ref}
     style={{ minBlockSize: 36 }}
     className={cn(
-      'min-w-fit bg-background rounded-md py-0 px-[10px] m-0 whitespace-nowrap relative hover:bg-gray-50 after:hidden after:m-0  after:content-empty after:h-1 after:left-[10px] after:w-[calc(100%-20px)] after:absolute after:-bottom-[1px] data-[state=active]:after:block  data-[state=active]:after:bg-gray-950 first:-ml-[10px]',
+      // The design's line tabs. `after:` draws an extra box inside the tab: the ink line under the open one.
+      'relative m-0 inline-flex min-w-fit items-center justify-center whitespace-nowrap rounded-md border border-transparent px-[10px] py-0 text-sm font-medium text-muted-foreground transition first:-ml-[11px] hover:text-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:text-foreground after:absolute after:-bottom-0.5 after:left-[10px] after:hidden after:h-0.5 after:w-[calc(100%-20px)] after:bg-foreground after:content-empty data-[state=active]:after:block',
       className
     )}
     {...props}

@@ -1,6 +1,6 @@
 import ReactMarkdown from 'react-markdown'
 import { useTranslation } from 'react-i18next'
-import { Button, Label } from '@/admin-web-components'
+import { Button, Label, Textarea } from '@/admin-web-components'
 
 // `node` is pulled out so react-markdown's AST node is never spread onto the DOM element.
 // Also used by the privacy notice preview (spec 0078), so both look the same.
@@ -45,11 +45,11 @@ export function PublicPageEditor({ title, value, placeholder, isSaving, onChange
           <Label htmlFor="public-page-content" className="mb-2 block">
             {t('settings.publicPageEditor.content')}
           </Label>
-          <textarea
+          <Textarea
             id="public-page-content"
             value={value}
             onChange={(event) => onChange(event.target.value)}
-            className="h-96 w-full resize-none rounded-md border border-input bg-background px-4 py-3 font-mono text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="h-96 resize-none bg-background px-4 py-3 font-mono"
             placeholder={placeholder}
           />
           <p className="mt-2 text-xs text-muted-foreground">

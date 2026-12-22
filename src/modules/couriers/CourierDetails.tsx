@@ -154,7 +154,7 @@ export function CourierDetails({ courierId }: { courierId: string }) {
                 // A plain link styled as the design system's default button: the phone dials it.
                 <a
                   href={`tel:${courier.phoneNumber}`}
-                  className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="inline-flex h-9 items-center gap-2 rounded-md border border-transparent bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 active:scale-[.98] focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 >
                   <PhoneCall aria-hidden="true" className="h-4 w-4" />
                   {firstName ? t('couriers.details.callNamed', { name: firstName }) : t('couriers.details.call')}
@@ -182,7 +182,7 @@ export function CourierDetails({ courierId }: { courierId: string }) {
         <div className="flex min-w-0 flex-col gap-6">
           <Card>
             <CardHeader className="pb-3">
-              <CardTitle className="text-lg">{t('couriers.details.rightNow')}</CardTitle>
+              <CardTitle>{t('couriers.details.rightNow')}</CardTitle>
             </CardHeader>
             <CardContent className="text-sm">
               {nowQuery.isLoading ? (
@@ -213,7 +213,7 @@ export function CourierDetails({ courierId }: { courierId: string }) {
 
           <Card>
             <CardHeader className="pb-3">
-              <CardTitle className="text-lg">{t('couriers.details.recent')}</CardTitle>
+              <CardTitle>{t('couriers.details.recent')}</CardTitle>
             </CardHeader>
             <CardContent className="text-sm">
               {recentQuery.isLoading ? (
@@ -248,7 +248,7 @@ export function CourierDetails({ courierId }: { courierId: string }) {
         <div className="flex min-w-0 flex-col gap-6">
           <Card>
             <CardHeader className="pb-3">
-              <CardTitle className="text-lg">{t('couriers.details.setup')}</CardTitle>
+              <CardTitle>{t('couriers.details.setup')}</CardTitle>
             </CardHeader>
             <CardContent className="text-sm">
               <DetailList

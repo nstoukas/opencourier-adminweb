@@ -52,7 +52,7 @@ export function PartnerWaitRecordCard({
   return (
     <Card className="min-w-0" data-testid="wait-record">
       <CardHeader className="pb-3">
-        <CardTitle className="text-lg">{t('partners.waitRecord.title')}</CardTitle>
+        <CardTitle>{t('partners.waitRecord.title')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         <div className="flex gap-2">

@@ -95,7 +95,7 @@ export function ShiftSlotsPage() {
             return (
               <Card key={weekday}>
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-lg">{dayName}</CardTitle>
+                  <CardTitle>{dayName}</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <ul>

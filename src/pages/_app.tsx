@@ -6,6 +6,8 @@ import {
 	Toaster,
 	TooltipProvider,
 } from '../admin-web-components';
+// The design's colours and radius: a generated copy, never edited here (spec 0082).
+import '../admin-web-components/styles/theme.css';
 import '../admin-web-components/styles/globals.css';
 import dayjs from 'dayjs'
 import enLocale from 'dayjs/locale/en'

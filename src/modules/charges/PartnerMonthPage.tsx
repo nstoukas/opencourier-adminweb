@@ -141,7 +141,7 @@ export function PartnerMonthPage() {
 
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-lg">{t('charges.partnerMonth.lines')}</CardTitle>
+              <CardTitle>{t('charges.partnerMonth.lines')}</CardTitle>
             </CardHeader>
             <CardContent>
               {data.charges.length === 0 ? (
@@ -192,7 +192,7 @@ export function PartnerMonthPage() {
 
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-lg">
+              <CardTitle>
                 {/* tabIndex -1: focus can be put here by code, but Tab never stops on it. */}
                 <span ref={billsHeadingRef} tabIndex={-1} className="outline-none">
                   {t('charges.partnerMonth.bills')}

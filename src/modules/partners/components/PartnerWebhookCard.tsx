@@ -146,7 +146,7 @@ export function PartnerWebhookCard({ partner }: { partner: PartnerAdminDto }) {
   return (
     <Card className="min-w-0">
       <CardHeader className="pb-3">
-        <CardTitle className="text-lg">{t('partners.webhook.title')}</CardTitle>
+        <CardTitle>{t('partners.webhook.title')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         <p id={`webhook-signing-${partner.id}`} data-testid="webhook-signing">{signingText(partner, t, f)}</p>

@@ -195,7 +195,7 @@ export function DispatchPage() {
             <AttentionList rows={data.attention} more={data.attentionMore} nowMs={nowMs} />
             <Card>
               <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0 pb-3">
-                <CardTitle className="text-lg">{t('dispatch.map.title')}</CardTitle>
+                <CardTitle>{t('dispatch.map.title')}</CardTitle>
                 <ul className="flex items-center gap-3 text-xs text-muted-foreground" aria-label={t('dispatch.map.legendLabel')}>
                   {LEGEND.map((item) => (
                     <li key={item.label} className="flex items-center gap-1">

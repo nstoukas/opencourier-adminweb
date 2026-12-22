@@ -19,7 +19,7 @@ export const WaitChargesCard: React.FC<{ delivery: DeliveryAdminDto }> = ({ deli
   return (
     <Card>
       <CardHeader className="pb-3">
-        <CardTitle className="text-lg">{t('deliveries.waitCharges.title')}</CardTitle>
+        <CardTitle>{t('deliveries.waitCharges.title')}</CardTitle>
       </CardHeader>
       <CardContent className="text-sm">
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">

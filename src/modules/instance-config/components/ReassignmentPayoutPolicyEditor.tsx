@@ -147,7 +147,7 @@ export function ReassignmentPayoutPolicyEditor({
           {errors.map((error) => {
             const words = showMessage(error, t)
             return (
-              <li key={words} className="text-red-500 text-sm">
+              <li key={words} className="text-destructive text-sm">
                 {words}
               </li>
             )

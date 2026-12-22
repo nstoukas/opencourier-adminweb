@@ -24,7 +24,7 @@ export function DeliveryWebhookMessagesCard({ deliveryId }: { deliveryId: string
     return (
       <Card className="min-w-0">
         <CardHeader className="pb-3">
-          <CardTitle className="text-lg">{t('deliveries.webhook.title')}</CardTitle>
+          <CardTitle>{t('deliveries.webhook.title')}</CardTitle>
         </CardHeader>
         <CardContent className="text-sm text-destructive">{t('deliveries.webhook.loadFailed')}</CardContent>
       </Card>
@@ -35,7 +35,7 @@ export function DeliveryWebhookMessagesCard({ deliveryId }: { deliveryId: string
   return (
     <Card className="min-w-0">
       <CardHeader className="pb-3">
-        <CardTitle className="text-lg">{t('deliveries.webhook.title')}</CardTitle>
+        <CardTitle>{t('deliveries.webhook.title')}</CardTitle>
       </CardHeader>
       <CardContent className="text-sm">
         <ol className="divide-y" data-testid="delivery-webhook-messages">

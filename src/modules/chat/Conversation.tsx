@@ -429,7 +429,8 @@ function Composer({ thread, onSend }: { thread: ChatThreadAdminDto; onSend: (tex
           ))}
         </div>
       ) : null}
-      <div className="rounded-md border focus-within:ring-2 focus-within:ring-ring">
+      {/* The box around the text and the Send button is the field: `focus-within:` applies while anything inside has the focus. */}
+      <div className="rounded-md border border-input shadow-sm transition focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
         <label htmlFor="chat-message" className="sr-only">
           {t('chat.composer.messageTo', { name: thread.name })}
         </label>
@@ -442,7 +443,7 @@ function Composer({ thread, onSend }: { thread: ChatThreadAdminDto; onSend: (tex
           placeholder={t('chat.composer.placeholder', { name: firstName })}
           maxLength={CHAT_MESSAGE_MAX_LENGTH}
           rows={3}
-          className="resize-none border-0 focus-visible:ring-0 focus-visible:ring-offset-0"
+          className="resize-none border-0 shadow-none focus-visible:ring-0"
         />
         <div className="flex items-center justify-between gap-2 px-3 pb-3">
           <span className="text-xs text-muted-foreground">{t('chat.composer.hint')}</span>

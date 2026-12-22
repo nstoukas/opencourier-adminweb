@@ -10,6 +10,7 @@ import {
   DialogTitle,
   DialogTrigger,
   Label,
+  Textarea,
   useToast,
 } from '@/admin-web-components'
 import type { DeliveryAdminDto } from '@/backend-admin-sdk'
@@ -120,9 +121,9 @@ export const CancelDeliveryDialog: React.FC<{ delivery: DeliveryAdminDto }> = ({
         </fieldset>
         <div className="space-y-1">
           <Label htmlFor="cancel-reason">{t('deliveries.cancelDialog.reason')}</Label>
-          <textarea
+          <Textarea
             id="cancel-reason"
-            className="h-20 w-full resize-none rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="h-20 resize-none"
             maxLength={CANCEL_REASON_MAX_LENGTH}
             value={reason}
             disabled={isLoading}

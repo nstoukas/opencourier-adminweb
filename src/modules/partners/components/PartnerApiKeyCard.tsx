@@ -163,7 +163,7 @@ export function PartnerApiKeyCard({ partner }: { partner: PartnerAdminDto }) {
   return (
     <Card className="min-w-0">
       <CardHeader className="pb-3">
-        <CardTitle className="text-lg">{t('partners.apiKey.title')}</CardTitle>
+        <CardTitle>{t('partners.apiKey.title')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         <p id={reasonId} data-testid="api-key-state">

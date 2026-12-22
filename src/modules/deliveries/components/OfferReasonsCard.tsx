@@ -243,7 +243,7 @@ export function OfferReasonsCard({
   return (
     <Card>
       <CardHeader className="pb-3">
-        <CardTitle className="text-lg">
+        <CardTitle>
           {t("deliveries.offerReasons.title")}
         </CardTitle>
       </CardHeader>

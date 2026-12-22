@@ -44,7 +44,7 @@ export function ShiftOfflineEventsCard() {
   return (
     <Card className="mt-6">
       <CardHeader className="pb-2">
-        <CardTitle className="text-lg">{t('shiftSlots.offline.title')}</CardTitle>
+        <CardTitle>{t('shiftSlots.offline.title')}</CardTitle>
         <p className="text-sm text-muted-foreground">{t('shiftSlots.offline.description')}</p>
       </CardHeader>
       <CardContent>

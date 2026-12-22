@@ -295,7 +295,7 @@ export function CourierTimeWorkedCard({
   return (
     <Card>
       <CardHeader className="pb-3">
-        <CardTitle className="text-lg">{t('timeWorked.page.title')}</CardTitle>
+        <CardTitle>{t('timeWorked.page.title')}</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-3 text-sm">
         <p className="text-muted-foreground">{t('timeWorked.card.intro')}</p>

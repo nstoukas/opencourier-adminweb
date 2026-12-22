@@ -10,6 +10,7 @@ import {
   DialogTitle,
   DialogTrigger,
   Label,
+  Textarea,
   useToast,
 } from '@/admin-web-components'
 import type { DeliveryAdminDto } from '@/backend-admin-sdk'
@@ -178,12 +179,12 @@ export const WithdrawOfferDialog: React.FC<{
         ) : null}
         <div className="space-y-1">
           <Label htmlFor="withdraw-reason">{t('deliveries.withdrawDialog.reason')}</Label>
-          <textarea
+          <Textarea
             id="withdraw-reason"
             value={reason}
             maxLength={REASON_MAX}
             onChange={(event) => setReason(event.target.value)}
-            className="h-20 w-full resize-none rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="h-20 resize-none"
           />
         </div>
         {failure ? (

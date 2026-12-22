@@ -120,7 +120,7 @@ function PriceBreakdownCard({ delivery }: { delivery: DeliveryAdminDto }) {
   return (
     <Card>
       <CardHeader className="pb-3">
-        <CardTitle className="text-lg">{t('deliveries.price.title')}</CardTitle>
+        <CardTitle>{t('deliveries.price.title')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         <DetailList
@@ -190,7 +190,7 @@ function OfferCard({ delivery, now }: { delivery: DeliveryAdminDto; now: Date })
   return (
     <Card>
       <CardHeader className="pb-3">
-        <CardTitle className="text-lg">{t('deliveries.offerCard.title')}</CardTitle>
+        <CardTitle>{t('deliveries.offerCard.title')}</CardTitle>
       </CardHeader>
       <CardContent>
         <DetailList items={items} />
@@ -208,7 +208,7 @@ function FactsCard({ title, items }: { title: string; items: DetailListItem[] })
   return (
     <Card>
       <CardHeader className="pb-3">
-        <CardTitle className="text-lg">{title}</CardTitle>
+        <CardTitle>{title}</CardTitle>
       </CardHeader>
       <CardContent className="text-sm">
         <DetailList items={items} />
@@ -452,7 +452,7 @@ export function DeliveryDetails(props: DeliveryDetailsProps) {
           />
           <Card>
             <CardHeader className="pb-3">
-              <CardTitle className="text-lg">{t('deliveries.details.order')}</CardTitle>
+              <CardTitle>{t('deliveries.details.order')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4 text-sm">
               <DetailList

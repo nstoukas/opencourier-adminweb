@@ -121,7 +121,7 @@ export function PartnerAvailabilityCard({ partner }: { partner: PartnerAdminDto 
   return (
     <Card className="min-w-0">
       <CardHeader className="pb-3">
-        <CardTitle className="text-lg">{t('partners.availability.title')}</CardTitle>
+        <CardTitle>{t('partners.availability.title')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         <p data-testid="availability-state">

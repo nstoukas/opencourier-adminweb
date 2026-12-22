@@ -178,7 +178,7 @@ export function AttentionList({ rows, more, nowMs }: Props) {
   return (
     <Card>
       <CardHeader className="pb-3">
-        <CardTitle className="text-lg">{t('dispatch.attention.title', { number: rows.length + more })}</CardTitle>
+        <CardTitle>{t('dispatch.attention.title', { number: rows.length + more })}</CardTitle>
       </CardHeader>
       <CardContent>
         {rows.length === 0 ? (

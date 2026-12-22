@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { MagnifyingGlass } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
-import { Input } from '@/admin-web-components'
+import { Input, NativeSelect } from '@/admin-web-components'
 import type { DeliveriesApiGetDeliveriesRequest } from '@/backend-admin-sdk'
 import { useDebouncedValue } from '@/ui-shared-utils'
 import type { RestaurantOption } from '../utils/restaurantNames'
@@ -65,7 +65,7 @@ export function DeliveriesListFilters({
     // segmented control breaking its own buttons over two or three lines, as it did at 820 px.
     <div className="mb-4 flex flex-wrap items-center gap-3">
       {/* A segmented control: plain buttons, the pressed one marked with aria-pressed. */}
-      <div role="group" aria-label={t('deliveries.filters.show')} className="inline-flex max-w-full flex-wrap rounded-md border border-input p-0.5">
+      <div role="group" aria-label={t('deliveries.filters.show')} className="inline-flex max-w-full flex-wrap rounded-md border border-border-strong p-0.5">
         {DELIVERY_LIST_STATES.map((option) => {
           const pressed = option.value === state
           return (
@@ -74,7 +74,7 @@ export function DeliveriesListFilters({
               type="button"
               aria-pressed={pressed}
               onClick={() => onStateChange(option.value)}
-              className={`rounded px-3 py-1.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              className={`rounded border border-transparent px-3 py-1 text-sm font-medium focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 ${
                 pressed ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent hover:text-foreground'
               }`}
             >
@@ -85,11 +85,11 @@ export function DeliveriesListFilters({
       </div>
       {onPartnerChange ? (
         // A plain select: one control, keyboard and screen reader friendly as it is.
-        <select
+        <NativeSelect
           aria-label={t('deliveries.filters.restaurant')}
           value={partnerId}
           onChange={(event) => onPartnerChange(event.target.value)}
-          className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm md:w-56"
+          className="md:w-56"
         >
           <option value="">{t('deliveries.filters.allRestaurants')}</option>
           {restaurants.map((restaurant) => (
@@ -101,7 +101,7 @@ export function DeliveriesListFilters({
           {partnerId && !restaurants.some((restaurant) => restaurant.id === partnerId) ? (
             <option value={partnerId}>{partnerId}</option>
           ) : null}
-        </select>
+        </NativeSelect>
       ) : null}
       <div className="relative w-full md:ml-auto md:w-80">
         <MagnifyingGlass

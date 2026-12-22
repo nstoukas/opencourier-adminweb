@@ -15,6 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
   Label,
+  Textarea,
   useToast,
 } from '@/admin-web-components'
 import type {
@@ -293,13 +294,13 @@ function LanguageBox({
       <Label htmlFor={id} className="mb-2 block">
         {label}
       </Label>
-      <textarea
+      <Textarea
         id={id}
         lang={lang}
         value={value}
         disabled={disabled}
         onChange={(event) => onChange(event.target.value)}
-        className="h-[32rem] w-full resize-y rounded-md border border-input bg-background px-4 py-3 font-mono text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="h-[32rem] resize-y bg-background px-4 py-3 font-mono"
       />
       <p className="mt-2 text-xs text-muted-foreground">{t('settings.publicPageEditor.hint')}</p>
     </div>

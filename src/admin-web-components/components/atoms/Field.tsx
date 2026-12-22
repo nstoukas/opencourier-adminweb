@@ -9,15 +9,15 @@ import { Label } from './Label'
  * added in row 92; FieldDescription, FieldSet and FieldError come when a screen first needs them.
  */
 
-// A vertical stack of Fields, 24px apart.
+// A vertical stack of Fields, 28px apart.
 function FieldGroup({ className, ...props }: React.ComponentProps<'div'>) {
-  return <div data-slot="field-group" className={cn('flex w-full flex-col gap-6', className)} {...props} />
+  return <div data-slot="field-group" className={cn('flex w-full flex-col gap-7', className)} {...props} />
 }
 
 // `React.ComponentProps<'div'>` means "every prop a plain <div> accepts", so a Field takes
 // className, id and data attributes without listing them one by one.
 function Field({ className, ...props }: React.ComponentProps<'div'>) {
-  return <div role="group" data-slot="field" className={cn('flex w-full flex-col gap-2', className)} {...props} />
+  return <div role="group" data-slot="field" className={cn('flex w-full flex-col gap-3', className)} {...props} />
 }
 
 function FieldLabel({ className, ...props }: React.ComponentProps<typeof Label>) {

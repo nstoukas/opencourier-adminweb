@@ -47,7 +47,7 @@ export function DeliveryRemovalRequests({ deliveryId }: { deliveryId: string }) 
   return (
     <Card className="mt-4">
       <CardHeader className="pb-3">
-        <CardTitle className="text-lg">{t('deliveries.removal.title')}</CardTitle>
+        <CardTitle>{t('deliveries.removal.title')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         {isError ? (

@@ -9,6 +9,7 @@ import {
   DialogTitle,
   Input,
   Label,
+  NativeSelect,
   Spinner,
   useToast,
 } from '@/admin-web-components'
@@ -30,9 +31,6 @@ type Props = {
 
 // Row 263: the backend's limit on the written reason (DISPATCH_STOP_REASON_TEXT_MAX).
 const REASON_TEXT_MAX = 140
-
-const SELECT_CLASS =
-  'h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
 // Stop dispatch now (until a time, or until restarted) or schedule a stop, in Athens time.
 export function StopDispatchDialog({ open, onOpenChange, mode, returnFocusTo }: Props) {
@@ -144,9 +142,8 @@ export function StopDispatchDialog({ open, onOpenChange, mode, returnFocusTo }: 
           <div className="space-y-3 py-4">
             <div className="space-y-1">
               <Label htmlFor="stop-reason">{t('dispatchStop.dialog.reason')}</Label>
-              <select
+              <NativeSelect
                 id="stop-reason"
-                className={SELECT_CLASS}
                 value={reason}
                 onChange={(e) => setReason(e.target.value as DispatchStopReason)}
               >
@@ -155,7 +152,7 @@ export function StopDispatchDialog({ open, onOpenChange, mode, returnFocusTo }: 
                     {reasonLabel(t, value)}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
 
             {/* Row 263: riders and restaurants read these words with the stop, so "Other" says what it is. */}

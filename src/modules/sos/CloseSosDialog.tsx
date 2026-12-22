@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
   Label,
+  NativeSelect,
   Spinner,
   Textarea,
   useToast,
@@ -31,9 +32,6 @@ type Props = {
   // The button that opened the dialog; focus goes back to it on close (adminweb AGENTS.md).
   returnFocusTo: React.RefObject<HTMLElement>
 }
-
-const SELECT_CLASS =
-  'h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
 // Spec 0022 (AC-10): an admin closes an SOS with what happened and an optional note. The close
 // records who and when; if the SOS was still active, the rider's phone stops sharing and the rider
@@ -114,9 +112,8 @@ export function CloseSosDialog({
           <div className="space-y-3 py-4">
             <div className="space-y-1">
               <Label htmlFor="sos-outcome">{t('sos.close.whatHappened')}</Label>
-              <select
+              <NativeSelect
                 id="sos-outcome"
-                className={SELECT_CLASS}
                 value={outcome}
                 onChange={(e) => setOutcome(e.target.value as SosOutcome | '')}
               >
@@ -128,7 +125,7 @@ export function CloseSosDialog({
                     {outcomeLabel(value, t)}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
             <div className="space-y-1">
               <Label htmlFor="sos-note">{t('sos.close.note')}</Label>

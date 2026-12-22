@@ -97,7 +97,7 @@ export function StackedOrderCard(props: Props) {
   return (
     <Card data-testid="stacked-order">
       <CardHeader className="pb-3">
-        <CardTitle className="text-lg">
+        <CardTitle>
           {addOn
             ? t("deliveries.offerReasons.oneMore")
             : joined

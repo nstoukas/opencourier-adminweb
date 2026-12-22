@@ -27,7 +27,7 @@ export function OrderLegsCard({ deliveryId, legCount, legs, missingLegNumbers }:
   return (
     <Card data-testid="order-legs">
       <CardHeader className="pb-3">
-        <CardTitle className="text-lg">{t("deliveries.legs.title", { count: legCount })}</CardTitle>
+        <CardTitle>{t("deliveries.legs.title", { count: legCount })}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-2 text-sm">
         <ul className="space-y-2">

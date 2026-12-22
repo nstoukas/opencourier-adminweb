@@ -56,7 +56,7 @@ export function DeliveryEventTimeline({ deliveryId, courierNameById, restaurant 
   return (
     <Card className="mt-4">
       <CardHeader className="pb-3">
-        <CardTitle className="text-lg">{t('deliveries.timeline.title')}</CardTitle>
+        <CardTitle>{t('deliveries.timeline.title')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4 text-sm">
         {isLoading ? (

@@ -52,7 +52,7 @@ export function ProductReportsCard({ deliveryId, canAdd = true }: { deliveryId: 
   return (
     <Card className="mt-4" data-testid="product-reports">
       <CardHeader className="pb-3">
-        <CardTitle className="text-lg">{t('productReports.card.title')}</CardTitle>
+        <CardTitle>{t('productReports.card.title')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         {reportsQuery.isError ? <div className="text-destructive">{t('productReports.card.loadFailed')}</div> : null}

@@ -200,7 +200,7 @@ export default function Map({
   return (
     <div className={`${width} space-y-1`}>
       <div
-        className={`${height} w-full rounded-lg overflow-hidden border border-gray-300 relative z-0`}
+        className={`${height} w-full rounded-lg overflow-hidden border relative z-0`}
       >
         <MapContainer
           // Volos until the co-op's map knows its area; then the area's centre when no region is drawn (spec 0077, AC-4).

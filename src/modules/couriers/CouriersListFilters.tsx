@@ -60,7 +60,7 @@ export function CouriersListFilters({ status, onStatusChange, onSearchChange }: 
       <div
         role="group"
         aria-label={t('couriers.filters.show')}
-        className="inline-flex max-w-full flex-wrap rounded-md border border-input p-0.5"
+        className="inline-flex max-w-full flex-wrap rounded-md border border-border-strong p-0.5"
       >
         {COURIER_LIST_STATUSES.map((option) => {
           const pressed = option.value === status
@@ -70,7 +70,7 @@ export function CouriersListFilters({ status, onStatusChange, onSearchChange }: 
               type="button"
               aria-pressed={pressed}
               onClick={() => onStatusChange(option.value)}
-              className={`rounded px-3 py-1.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              className={`rounded border border-transparent px-3 py-1 text-sm font-medium focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 ${
                 pressed
                   ? 'bg-primary text-primary-foreground'
                   : 'text-muted-foreground hover:bg-accent hover:text-foreground'

@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Button, Card, CardContent, CardHeader, CardTitle, Label } from '@/admin-web-components'
+import { Button, Card, CardContent, CardHeader, CardTitle, Label, NativeSelect } from '@/admin-web-components'
 import type { StatementFormat, StatementLang } from '@/backend-admin-sdk'
 import { downloadStatement, refreshCourierStatements, useGetCourierStatementsQuery } from '@/api/statementApi'
 import useAppSelector from '@/hooks/useAppSelector'
@@ -58,7 +58,7 @@ export function CourierStatementsCard({ courierId }: { courierId: string }) {
   return (
     <Card>
       <CardHeader className="pb-3">
-        <CardTitle className="text-lg">{t('couriers.statements.title')}</CardTitle>
+        <CardTitle>{t('couriers.statements.title')}</CardTitle>
         <p className="text-sm text-muted-foreground">{t('couriers.statements.description')}</p>
       </CardHeader>
       <CardContent className="space-y-4 text-sm">
@@ -70,9 +70,9 @@ export function CourierStatementsCard({ courierId }: { courierId: string }) {
           <div className="flex flex-wrap items-end gap-3">
             <div className="space-y-1">
               <Label htmlFor="statement-month">{t('couriers.statements.month')}</Label>
-              <select
+              <NativeSelect
                 id="statement-month"
-                className="block h-9 rounded-md border border-input bg-background px-2"
+                className="block w-auto"
                 value={chosen}
                 onChange={(e) => setMonth(e.target.value)}
               >
@@ -81,19 +81,19 @@ export function CourierStatementsCard({ courierId }: { courierId: string }) {
                     {value}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
             <div className="space-y-1">
               <Label htmlFor="statement-lang">{t('couriers.statements.language')}</Label>
-              <select
+              <NativeSelect
                 id="statement-lang"
-                className="block h-9 rounded-md border border-input bg-background px-2"
+                className="block w-auto"
                 value={lang}
                 onChange={(e) => setLang(e.target.value === 'en' ? 'en' : 'el')}
               >
                 <option value="el">{t('couriers.statements.greek')}</option>
                 <option value="en">{t('couriers.statements.english')}</option>
-              </select>
+              </NativeSelect>
             </div>
             <Button type="button" variant="outline" disabled={!chosen || busy !== null} onClick={() => void download('pdf')}>
               {busy === 'pdf' ? t('couriers.statements.downloading') : 'PDF'}

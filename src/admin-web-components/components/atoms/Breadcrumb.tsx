@@ -12,7 +12,7 @@ export function Breadcrumb({ steps, className }: { steps: BreadcrumbStep[]; clas
   const { t } = useTranslation()
   return (
     <nav aria-label={t('components.breadcrumb.label')} className={cn('mb-2 text-sm text-muted-foreground', className)}>
-      <ol className="flex flex-wrap items-center gap-1.5">
+      <ol className="flex flex-wrap items-center gap-1.5 sm:gap-2.5">
         {steps.map((step, index) => {
           const last = index === steps.length - 1
           return (
@@ -32,7 +32,7 @@ export function Breadcrumb({ steps, className }: { steps: BreadcrumbStep[]; clas
                       step.onClick()
                     }
                   }}
-                  className="hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="rounded-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 >
                   {step.label}
                 </a>
