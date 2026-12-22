@@ -382,7 +382,12 @@ export function DeliveryDetails(props: DeliveryDetailsProps) {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="flex min-w-0 flex-col gap-6">
           <OfferCard delivery={delivery} now={now} />
-          <CancellationCard delivery={delivery} />
+          {/* Spec 0081 (AC-12): events that could not be read are not passed, so the card names nobody. */}
+          <CancellationCard
+            delivery={delivery}
+            events={eventsFailed ? undefined : events}
+            courierNameById={courierNameById}
+          />
           <WaitChargesCard delivery={delivery} />
           <DeliveryIssues deliveryId={delivery.id} />
           <DeliveryRemovalRequests deliveryId={delivery.id} />

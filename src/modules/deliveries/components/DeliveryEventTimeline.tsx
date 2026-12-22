@@ -72,6 +72,9 @@ export function DeliveryEventTimeline({ deliveryId, courierNameById, restaurant 
               // A step a rider sent late from a dead spot (spec 0011, AC-4): shown at the time it
               // happened, with when it arrived under it.
               const late = lateStepOf(event)
+              // Spec 0081 (AC-15): an admin writes down an earlier moment (cancelled food, a finish for the rider), so
+              // the gap is when they recorded it, not a step that arrived late.
+              const recordedByAdmin = event.actor === 'ADMIN'
               // The same day on Athens time, where the times are shown.
               const sameDay = late !== null && f.date(late.occurredAt) === f.date(late.arrivedAt)
               // "Not applied" only for the backend's no transition path (decision 20.13), which is
@@ -105,8 +108,11 @@ export function DeliveryEventTimeline({ deliveryId, courierNameById, restaurant 
                     <span className="text-right text-xs text-muted-foreground">
                       {f.dateTime(late ? late.occurredAt : event.createdAt)}
                       {late && (
-                        <span data-testid="late-step" className="block text-warning-foreground">
-                          {t('deliveries.timeline.arrived', {
+                        <span
+                          data-testid="late-step"
+                          className={recordedByAdmin ? 'block' : 'block text-warning-foreground'}
+                        >
+                          {t(recordedByAdmin ? 'deliveries.timeline.recorded' : 'deliveries.timeline.arrived', {
                             time: sameDay ? f.time(late.arrivedAt) : f.dateTime(late.arrivedAt),
                             count: late.minutesLater,
                           })}

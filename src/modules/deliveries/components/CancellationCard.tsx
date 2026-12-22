@@ -1,15 +1,18 @@
 import React from 'react'
 import { useTranslation } from 'react-i18next'
 import { Card, CardContent, CardHeader, CardTitle } from '@/admin-web-components'
-import type { DeliveryAdminDto } from '@/backend-admin-sdk'
+import type { DeliveryAdminDto, DeliveryEventAdminDto } from '@/backend-admin-sdk'
 import { useFormat } from '@/i18n/useFormat'
 import { statusText } from '@/utils/deliveryEventDisplay'
 import { optionalDateTime } from '../utils/optionalDate'
+import { foodRecordLines, riderNameOf } from '../utils/foodOutcome'
+import { RecordFoodOutcomeDialog } from './RecordFoodOutcomeDialog'
 import {
   cancelledByText,
   chargeLines,
   foodOutcomeText,
   paymentLines,
+  PICKED_UP_STATUSES,
   wasAcceptedWhenCancelled,
 } from '../utils/cancellationDisplay'
 
@@ -17,7 +20,13 @@ import {
 // pay is the "Courier paid for cancellation" event in the timeline, with its amount and policy.
 // Row 253: with a backend that sends them, every payment and charge on the delivery is listed, one line each, so money
 // that moved before the cancel (a reassign's award, a split leg's charge) never reads as "None".
-export const CancellationCard: React.FC<{ delivery: DeliveryAdminDto }> = ({ delivery }) => {
+// Spec 0081: after a pickup the food line also says who recorded the outcome and when (`events` are the ones the page
+// loaded for its timeline, left out when they could not be read), and an admin can record it for the rider.
+export const CancellationCard: React.FC<{
+  delivery: DeliveryAdminDto
+  events?: DeliveryEventAdminDto[]
+  courierNameById?: Map<string, string>
+}> = ({ delivery, events, courierNameById }) => {
   // useTranslation gives t, which looks a key up in the reader's language. Hooks come before the
   // early return: React needs the same hooks in the same order on every render.
   const { t } = useTranslation()
@@ -25,6 +34,7 @@ export const CancellationCard: React.FC<{ delivery: DeliveryAdminDto }> = ({ del
   const f = useFormat()
   if (!delivery.cancelledAt) return null
 
+  const afterPickup = !!delivery.cancelledFromStatus && PICKED_UP_STATUSES.includes(delivery.cancelledFromStatus)
   const accepted = wasAcceptedWhenCancelled(delivery.cancelledFromStatus)
   const charge = delivery.partnerCharge
   const none = [t('deliveries.cancellation.none')]
@@ -53,7 +63,10 @@ export const CancellationCard: React.FC<{ delivery: DeliveryAdminDto }> = ({ del
     ...moneyRows,
     {
       label: t('deliveries.cancellation.food.label'),
-      lines: [foodOutcomeText(delivery.cancelledFromStatus, delivery.foodOutcome, t)],
+      lines: [
+        foodOutcomeText(delivery.cancelledFromStatus, delivery.foodOutcome, t),
+        ...(afterPickup ? foodRecordLines(delivery, events, t, f) : []),
+      ],
     },
   ]
 
@@ -75,6 +88,9 @@ export const CancellationCard: React.FC<{ delivery: DeliveryAdminDto }> = ({ del
             </React.Fragment>
           ))}
         </dl>
+        {afterPickup ? (
+          <RecordFoodOutcomeDialog delivery={delivery} riderName={riderNameOf(delivery, courierNameById)} />
+        ) : null}
       </CardContent>
     </Card>
   )

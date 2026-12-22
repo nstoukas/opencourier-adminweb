@@ -93,6 +93,20 @@ export interface DeliveriesApiFinishForRiderRequest {
     deliveryFinishForRiderAdminInput: DeliveryFinishForRiderAdminInput;
 }
 
+// Hand edited (spec 0081): the body of POST /api/admin/v1/deliveries/{id}/food-outcome. `happenedAt` is an ISO date time
+// with Z or an offset, sent only with a first RETURNED. `replaces` is sent only to correct a NOT_RETURNED to RETURNED.
+export interface DeliveryFoodOutcomeAdminInput {
+    outcome: 'RETURNED' | 'NOT_RETURNED';
+    note: string;
+    happenedAt?: string;
+    replaces?: 'NOT_RETURNED';
+}
+
+export interface DeliveriesApiRecordFoodOutcomeRequest {
+    id: string;
+    deliveryFoodOutcomeAdminInput: DeliveryFoodOutcomeAdminInput;
+}
+
 // Hand edited (spec 0058): the body of POST /api/admin/v1/deliveries/{id}/withdraw-offer. The offer the admin saw:
 // its rider and its offer time (ISO, or null for an old untimed offer), and an optional reason.
 export interface DeliveryWithdrawOfferAdminInput {
@@ -434,6 +448,49 @@ export class DeliveriesApi extends runtime.BaseAPI {
      */
     async finishForRider(requestParameters: DeliveriesApiFinishForRiderRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<DeliveryAdminDto> {
         const response = await this.finishForRiderRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Hand edited (spec 0081): an admin records, for the rider, what happened to food cancelled after pickup.
+     */
+    async recordFoodOutcomeRaw(requestParameters: DeliveriesApiRecordFoodOutcomeRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<DeliveryAdminDto>> {
+        if (requestParameters.id === null || requestParameters.id === undefined) {
+            throw new runtime.RequiredError('id', 'Required parameter requestParameters.id was null or undefined when calling recordFoodOutcome.');
+        }
+
+        if (requestParameters.deliveryFoodOutcomeAdminInput === null || requestParameters.deliveryFoodOutcomeAdminInput === undefined) {
+            throw new runtime.RequiredError('deliveryFoodOutcomeAdminInput', 'Required parameter requestParameters.deliveryFoodOutcomeAdminInput was null or undefined when calling recordFoodOutcome.');
+        }
+
+        const queryParameters: any = {};
+        const headerParameters: runtime.HTTPHeaders = {};
+        headerParameters['Content-Type'] = 'application/json';
+
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("bearer", []);
+
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        const response = await this.request({
+            path: `/api/admin/v1/deliveries/{id}/food-outcome`.replace(`{${"id"}}`, encodeURIComponent(String(requestParameters.id))),
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: { ...requestParameters.deliveryFoodOutcomeAdminInput },
+        }, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => DeliveryAdminDtoFromJSON(jsonValue));
+    }
+
+    /**
+     * Hand edited (spec 0081): an admin records, for the rider, what happened to food cancelled after pickup.
+     */
+    async recordFoodOutcome(requestParameters: DeliveriesApiRecordFoodOutcomeRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<DeliveryAdminDto> {
+        const response = await this.recordFoodOutcomeRaw(requestParameters, initOverrides);
         return await response.value();
     }
 

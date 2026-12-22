@@ -321,6 +321,36 @@ export const deliveriesApi = baseApi.injectEndpoints({
       // The finish can set the rider Offline, so the riders' pages are read again too.
       invalidatesTags: [Tags.deliveries, Tags.deliveryEvents, Tags.couriers],
     }),
+    /** Spec 0081: an admin records, for the rider, what happened to food cancelled after pickup (opencourier-backend
+     *  POST /api/admin/v1/deliveries/:id/food-outcome). Returned pays the rider's trip back. `happenedAt` goes only
+     *  with a first RETURNED, `replaces` only with a correction. A refusal comes back with its code (FOOD_*). */
+    recordFoodOutcome: build.mutation<
+      DeliveryAdminDto,
+      { deliveryId: string; outcome: 'RETURNED' | 'NOT_RETURNED'; note: string; happenedAt?: string; replaces?: 'NOT_RETURNED' }
+    >({
+      queryFn: async ({ deliveryId, outcome, note, happenedAt, replaces }, api) => {
+        try {
+          const { accessToken } = (api.getState() as AppState).auth
+          const sdk = prepareAdminSdk(accessToken || '')
+          const data = await sdk.deliveries().recordFoodOutcome({
+            id: deliveryId,
+            deliveryFoodOutcomeAdminInput: {
+              outcome,
+              note,
+              ...(happenedAt ? { happenedAt } : {}),
+              ...(replaces ? { replaces } : {}),
+            },
+          })
+          return { data }
+        } catch (error) {
+          return {
+            error: handleBackendError(error, api),
+          }
+        }
+      },
+      // RTK Query reads these again after a refusal too, so the page shows the answer that won (AC-11).
+      invalidatesTags: [Tags.deliveries, Tags.deliveryEvents],
+    }),
   }),
 })
 
@@ -341,5 +371,6 @@ export const {
   useMarkDeliveryIssueHandledMutation,
   useReassignDeliveryMutation,
   useFinishForRiderMutation,
+  useRecordFoodOutcomeMutation,
   useWithdrawOfferMutation,
 } = deliveriesApi
