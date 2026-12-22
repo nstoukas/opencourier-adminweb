@@ -341,7 +341,10 @@ export function ComplaintDetails({ complaintId }: { complaintId: string }) {
                     </p>
                   </>
                 ) : (
-                  <p className="text-muted-foreground">{t('complaints.details.waitingForReply')}</p>
+                  // Row 326: a complaint withdrawn before the rider answered is closed, so it waits for nothing.
+                  <p className="text-muted-foreground">
+                    {awaitingReply ? t('complaints.details.waitingForReply') : t('complaints.details.noReply')}
+                  </p>
                 )}
                 {awaitingReply && complaint.aboutCourierDeactivated ? (
                   <TextForm
