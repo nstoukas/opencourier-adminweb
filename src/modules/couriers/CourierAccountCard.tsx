@@ -200,6 +200,7 @@ export function CourierAccountCard({ courier, name }: Props) {
           email={account.email ?? ''}
           emergencyContactName={account.emergencyContactName ?? ''}
           emergencyContactPhone={account.emergencyContactPhone ?? ''}
+          loginErased={loginErased}
           onClose={() => setDialog(null)}
           returnFocusTo={editRef}
         />
@@ -384,6 +385,7 @@ function EditDetailsDialog({
   email,
   emergencyContactName,
   emergencyContactPhone,
+  loginErased,
   onClose,
   returnFocusTo,
 }: {
@@ -391,6 +393,8 @@ function EditDetailsDialog({
   email: string
   emergencyContactName: string
   emergencyContactPhone: string
+  // Row 301: their login was erased at their request, so a new email comes only from Reactivate and has no box here.
+  loginErased: boolean
   onClose: () => void
   returnFocusTo: React.RefObject<HTMLElement>
 }) {
@@ -412,11 +416,13 @@ function EditDetailsDialog({
   const [failure, setFailure] = useState<{ error: unknown } | null>(null)
   const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm((current) => ({ ...current, [key]: e.target.value }))
-  const emailChanged = form.email.trim().toLowerCase() !== email.trim().toLowerCase()
   // Row 264 review: only a box the admin changed is checked, compacted and sent. A saved value nobody touched
   // (an emergency phone kept from before the stricter rule, a phone saved with spaces) is never refused, never
   // rewritten and never recorded in the rider's history as an admin's edit, and it never locks Save.
-  const changed = (key: keyof typeof form) => form[key] !== opened[key]
+  // Row 301: with the login erased the email box is not there, even if it went while the dialog was open, so whatever
+  // was typed in it is neither sent nor allowed to lock Save.
+  const changed = (key: keyof typeof form) => form[key] !== opened[key] && !(key === 'email' && loginErased)
+  const emailChanged = changed('email') && form.email.trim().toLowerCase() !== email.trim().toLowerCase()
   const emergencyPhone = compactEmergencyPhone(form.emergencyContactPhone)
   // The same checks as Add rider, so an edit cannot save what an add would refuse. The phone may be emptied (the
   // backend clears it); the emergency phone follows the rule the rider's own screen has (row 227).
@@ -501,7 +507,13 @@ function EditDetailsDialog({
             {field('firstName', t('couriers.field.firstName'))}
             {field('lastName', t('couriers.field.lastName'))}
             {field('phoneNumber', t('couriers.field.phoneNumber'), 'tel')}
-            {field('email', t('couriers.field.email'), 'email')}
+            {loginErased ? (
+              <p role="note" className="rounded-md border border-border bg-muted p-3 text-xs">
+                {t('couriers.account.loginErased')}
+              </p>
+            ) : (
+              field('email', t('couriers.field.email'), 'email')
+            )}
             {emailChanged ? (
               <p role="note" className="rounded-md border border-border bg-muted p-3 text-xs">
                 {t('couriers.account.emailNote')}
