@@ -858,4 +858,190 @@ describe('ComplaintDetails (spec 0052, AC-1, AC-5, AC-6, AC-7, AC-10; cross chec
       })
     })
   })
+
+  // Row 326: a complaint withdrawn (or otherwise closed) before the rider answered has no reply and is no
+  // longer waiting. Both English and Greek are rendered through the real language files via createI18n.
+  describe('Reply card when waiting vs closed without a reply (row 326)', () => {
+    const renderIn = (language: 'en' | 'el') =>
+      render(
+        <I18nextProvider i18n={createI18n(language)}>
+          <ComplaintDetails complaintId="cmp-201" />
+        </I18nextProvider>
+      )
+
+    const showComplaint = (complaint: ComplaintAdminDto) =>
+      mockUseGetComplaintQuery.mockReturnValue({ currentData: complaint, isError: false })
+
+    const withdrawnWithoutReply: ComplaintAdminDto = {
+      ...baseComplaintAboutRider,
+      status: 'WITHDRAWN',
+      riderReply: null,
+      repliedAt: null,
+      withdrawnReason: 'Filed on the wrong delivery by mistake.',
+      withdrawnAt: '2026-11-20T14:00:00Z',
+      withdrawnBy: 'Admin Giorgos',
+    }
+
+    const textsByLanguage = {
+      en: {
+        waitingForReply:
+          "Waiting for the rider's reply. The rider was told in the app; nothing can be decided before the reply, and there is no deadline. You can still withdraw the complaint.",
+        noReply: 'The rider did not reply.',
+        withdrawPrompt: /You can still withdraw/i,
+        waitingFragment: /Waiting for the rider's reply/i,
+        withdrawButton: 'Withdraw…',
+        replyFromApp: /From the rider, in the app/,
+        textErased: '(text erased)',
+        replyForRiderLabel: 'Enter the reply for the rider',
+      },
+      el: {
+        waitingForReply:
+          'Αναμένεται η απάντηση του διανομέα. Ενημερώθηκε στην εφαρμογή· τίποτα δεν αποφασίζεται πριν απαντήσει, και δεν υπάρχει προθεσμία. Μπορείτε πάντα να αποσύρετε το παράπονο.',
+        noReply: 'Ο διανομέας δεν απάντησε.',
+        withdrawPrompt: /Μπορείτε πάντα να αποσύρετε/,
+        waitingFragment: /Αναμένεται (?:η )?απάντηση του διανομέα/,
+        withdrawButton: 'Απόσυρση…',
+        replyFromApp: /Από τον διανομέα, στην εφαρμογή/,
+        textErased: '(το κείμενο διαγράφηκε)',
+        replyForRiderLabel: 'Καταχώριση απάντησης για τον διανομέα',
+      },
+    } as const
+
+    it.each(['en', 'el'] as const)(
+      '(%s) says it waits and offers withdrawal while status is AWAITING_REPLY',
+      (language) => {
+        const text = textsByLanguage[language]
+        showComplaint({ ...baseComplaintAboutRider, status: 'AWAITING_REPLY', riderReply: null, repliedAt: null })
+        renderIn(language)
+
+        const replyCard = screen.getByTestId('complaint-reply')
+        expect(within(replyCard).getByText(text.waitingForReply)).toBeInTheDocument()
+        expect(within(replyCard).getByText(text.withdrawPrompt)).toBeInTheDocument()
+        expect(within(replyCard).queryByText(text.noReply)).toBeNull()
+
+        // The decision card also offers withdrawal while the complaint is still open and waiting.
+        const decisionCard = screen.getByTestId('complaint-decision')
+        expect(within(decisionCard).getByRole('button', { name: text.withdrawButton })).toBeInTheDocument()
+      }
+    )
+
+    it.each(['en', 'el'] as const)(
+      '(%s) a WITHDRAWN complaint with no reply says the rider did not reply and nowhere says it waits or can be withdrawn',
+      (language) => {
+        const text = textsByLanguage[language]
+        showComplaint(withdrawnWithoutReply)
+        renderIn(language)
+
+        const replyCard = screen.getByTestId('complaint-reply')
+        expect(within(replyCard).getByText(text.noReply)).toBeInTheDocument()
+        expect(within(replyCard).queryByText(text.waitingForReply)).toBeNull()
+        expect(within(replyCard).queryByText(text.withdrawPrompt)).toBeNull()
+
+        // Nowhere on the whole page should it claim to be waiting for a reply or offer to withdraw it.
+        expect(screen.queryByText(text.waitingForReply)).toBeNull()
+        expect(screen.queryByText(text.waitingFragment)).toBeNull()
+        expect(screen.queryByText(text.withdrawPrompt)).toBeNull()
+        expect(screen.queryByRole('button', { name: text.withdrawButton })).toBeNull()
+      }
+    )
+
+    it.each(['en', 'el'] as const)(
+      '(%s) a WITHDRAWN complaint about a deactivated rider with no reply still says the rider did not reply and hides the phone-reply form',
+      (language) => {
+        const text = textsByLanguage[language]
+        showComplaint({ ...withdrawnWithoutReply, aboutCourierDeactivated: true })
+        renderIn(language)
+
+        const replyCard = screen.getByTestId('complaint-reply')
+        expect(within(replyCard).getByText(text.noReply)).toBeInTheDocument()
+        expect(within(replyCard).queryByText(text.waitingFragment)).toBeNull()
+        expect(within(replyCard).queryByLabelText(text.replyForRiderLabel)).toBeNull()
+      }
+    )
+
+    it.each(['en', 'el'] as const)(
+      '(%s) a DECIDED complaint with no reply says the rider did not reply and nowhere says it waits or offers withdrawal',
+      (language) => {
+        const text = textsByLanguage[language]
+        showComplaint({
+          ...baseComplaintAboutRider,
+          status: 'DECIDED',
+          riderReply: null,
+          repliedAt: null,
+          finding: 'NO_FAULT',
+          outcome: null,
+          decidedAt: '2026-11-20T15:00:00Z',
+          decidedBy: 'Admin Maria',
+        })
+        renderIn(language)
+
+        const replyCard = screen.getByTestId('complaint-reply')
+        expect(within(replyCard).getByText(text.noReply)).toBeInTheDocument()
+        expect(screen.queryByText(text.waitingFragment)).toBeNull()
+        expect(screen.queryByText(text.withdrawPrompt)).toBeNull()
+        expect(screen.queryByRole('button', { name: text.withdrawButton })).toBeNull()
+      }
+    )
+
+    it.each(['en', 'el'] as const)(
+      '(%s) a WITHDRAWN complaint where the rider already replied still shows that reply, not "did not reply"',
+      (language) => {
+        const text = textsByLanguage[language]
+        showComplaint({
+          ...withdrawnWithoutReply,
+          riderReply: 'The bag was already wet when I picked it up.',
+          repliedAt: '2026-11-20T13:15:00Z',
+        })
+        renderIn(language)
+
+        const replyCard = screen.getByTestId('complaint-reply')
+        expect(within(replyCard).getByText('The bag was already wet when I picked it up.')).toBeInTheDocument()
+        expect(within(replyCard).getByText(text.replyFromApp)).toBeInTheDocument()
+        expect(within(replyCard).queryByText(text.noReply)).toBeNull()
+        expect(within(replyCard).queryByText(text.waitingFragment)).toBeNull()
+        expect(screen.queryByRole('button', { name: text.withdrawButton })).toBeNull()
+      }
+    )
+
+    it.each(['en', 'el'] as const)(
+      '(%s) an erased reply (textErasedAt with repliedAt set) says the text was erased, never "did not reply"',
+      (language) => {
+        const text = textsByLanguage[language]
+        // After retention erasure, riderReply is null while repliedAt records that a reply existed.
+        showComplaint({
+          ...withdrawnWithoutReply,
+          riderReply: null,
+          repliedAt: '2026-11-20T13:15:00Z',
+          textErasedAt: '2027-01-01T00:00:00Z',
+        })
+        renderIn(language)
+
+        const replyCard = screen.getByTestId('complaint-reply')
+        expect(within(replyCard).getByText(text.textErased)).toBeInTheDocument()
+        expect(within(replyCard).getByText(text.replyFromApp)).toBeInTheDocument()
+        expect(within(replyCard).queryByText(text.noReply)).toBeNull()
+        expect(within(replyCard).queryByText(text.waitingFragment)).toBeNull()
+      }
+    )
+
+    it.each(['en', 'el'] as const)(
+      '(%s) a WITHDRAWN complaint erased after never receiving a reply (repliedAt null) still says "did not reply", not "(text erased)"',
+      (language) => {
+        const text = textsByLanguage[language]
+        // No reply was ever written, so erasure must not invent "(text erased)" in the reply card.
+        showComplaint({
+          ...withdrawnWithoutReply,
+          riderReply: null,
+          repliedAt: null,
+          textErasedAt: '2027-01-01T00:00:00Z',
+        })
+        renderIn(language)
+
+        const replyCard = screen.getByTestId('complaint-reply')
+        expect(within(replyCard).getByText(text.noReply)).toBeInTheDocument()
+        expect(within(replyCard).queryByText(text.textErased)).toBeNull()
+        expect(within(replyCard).queryByText(text.waitingFragment)).toBeNull()
+      }
+    )
+  })
 })
