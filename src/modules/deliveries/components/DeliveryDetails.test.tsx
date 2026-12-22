@@ -14,6 +14,7 @@ import {
   useReassignDeliveryMutation,
   useAssignDeliveryToCourierMutation,
   useFinishForRiderMutation,
+  useRecordFoodOutcomeMutation,
   useWithdrawOfferMutation,
   useGetDeliveryEventsQuery,
   useGetDeliveryIssuesQuery,
@@ -117,6 +118,7 @@ jest.mock('../../../api/deliveriesApi', () => ({
   useReassignDeliveryMutation: jest.fn(),
   useAssignDeliveryToCourierMutation: jest.fn(),
   useFinishForRiderMutation: jest.fn(),
+  useRecordFoodOutcomeMutation: jest.fn(),
   useWithdrawOfferMutation: jest.fn(),
   useLazyGetDeliveryQuery: jest.fn(() => [jest.fn(), { isFetching: false }]),
   useGetDeliveryEventsQuery: jest.fn(),
@@ -185,6 +187,7 @@ const mockUseSubmitDeliveryEventMutation = useSubmitDeliveryEventMutation as jes
 const mockUseReassignDeliveryMutation = useReassignDeliveryMutation as jest.Mock
 const mockUseAssignDeliveryToCourierMutation = useAssignDeliveryToCourierMutation as jest.Mock
 const mockUseFinishForRiderMutation = useFinishForRiderMutation as jest.Mock
+const mockUseRecordFoodOutcomeMutation = useRecordFoodOutcomeMutation as jest.Mock
 const mockUseWithdrawOfferMutation = useWithdrawOfferMutation as jest.Mock
 const mockUseGetDeliveryEventsQuery = useGetDeliveryEventsQuery as jest.Mock
 const mockUseGetDeliveryIssuesQuery = useGetDeliveryIssuesQuery as jest.Mock
@@ -262,6 +265,7 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
     mockUseReassignDeliveryMutation.mockReturnValue([jest.fn(), { isLoading: false }])
     mockUseAssignDeliveryToCourierMutation.mockReturnValue([jest.fn(), { isLoading: false }])
     mockUseFinishForRiderMutation.mockReturnValue([jest.fn(), { isLoading: false }])
+    mockUseRecordFoodOutcomeMutation.mockReturnValue([jest.fn(), { isLoading: false }])
     mockUseWithdrawOfferMutation.mockReturnValue([jest.fn(), { isLoading: false }])
     const defaultEvents = [
       {
@@ -3021,6 +3025,76 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
     it.each(['en', 'el'] as const)('a name of only spaces shows the dash, not a blank (%s)', (language) => {
       renderWith({ dropoffName: '   ' }, language)
       expect(valuesOf(LABELS[language].customer)).toEqual(['—'])
+    })
+  })
+
+  describe('cancelled food outcome wiring on DeliveryDetails (spec 0081, AC-11, AC-12)', () => {
+    const cancelledAfterPickup = {
+      ...sampleEurDelivery,
+      status: EnumDeliveryStatus.CANCELED,
+      courierId: 'c-deactivated',
+      cancelledAt: new Date('2026-12-22T10:00:00.000Z'),
+      cancelledBy: 'CUSTOMER',
+      cancelledFromStatus: 'PICKED_UP',
+      foodOutcome: null,
+    } as unknown as DeliveryAdminDto
+
+    it('shows "Record what happened" even when customer details were erased, and names the rider from courierNameById', async () => {
+      mockUseGetDeliveryQuery.mockReturnValue({
+        data: { ...cancelledAfterPickup, customerErasedAt: new Date('2026-12-23T00:00:00.000Z') },
+        isLoading: false,
+      })
+      mockUseGetAllCouriersQuery.mockReturnValue({
+        data: [{ id: 'c-deactivated', firstName: 'Eleni', lastName: 'K.', deactivatedAt: new Date('2026-12-23T00:00:00Z') }],
+        isLoading: false,
+      })
+
+      render(<DeliveryDetails deliveryId="d100" />)
+      const button = screen.getByRole('button', { name: 'Record what happened' })
+      expect(button).toBeInTheDocument()
+
+      fireEvent.click(button)
+      expect(await screen.findByText('You record it for Eleni K..')).toBeInTheDocument()
+    })
+
+    it('passes events to CancellationCard when loaded, and omits them when the events query fails so nobody is named', () => {
+      const recordedAt = new Date('2026-12-22T12:15:00.000Z')
+      const foodEvent = {
+        id: 'ev-food-1',
+        type: 'FOOD_RETURNED',
+        actor: 'ADMIN',
+        eventSource: 'OPENCOURIER',
+        oldStatus: 'CANCELED',
+        newStatus: 'CANCELED',
+        transitionSuccessful: true,
+        message: 'Admin marked the food returned: Phone died',
+        createdAt: recordedAt,
+      }
+
+      mockUseGetDeliveryQuery.mockReturnValue({
+        data: { ...cancelledAfterPickup, foodOutcome: 'RETURNED', foodOutcomeAt: recordedAt },
+        isLoading: false,
+      })
+      mockUseGetDeliveryEventsQuery.mockReturnValue({
+        data: [foodEvent],
+        currentData: [foodEvent],
+        isLoading: false,
+        isError: false,
+      })
+
+      const { rerender } = render(<DeliveryDetails deliveryId="d100" />)
+      expect(screen.getByText(/Recorded by dispatch,/)).toBeInTheDocument()
+
+      // When events failed to load (even if stale currentData sits around), the card must not name anyone.
+      mockUseGetDeliveryEventsQuery.mockReturnValue({
+        data: [foodEvent],
+        currentData: [foodEvent],
+        isLoading: false,
+        isError: true,
+      })
+      rerender(<DeliveryDetails deliveryId="d100" />)
+      expect(screen.queryByText(/Recorded by dispatch,/)).toBeNull()
+      expect(screen.getByText(/^Recorded /)).toBeInTheDocument()
     })
   })
 })

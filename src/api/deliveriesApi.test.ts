@@ -12,6 +12,7 @@ import {
   useAssignDeliveryToCourierMutation,
   useReassignDeliveryMutation,
   useFinishForRiderMutation,
+  useRecordFoodOutcomeMutation,
   useWithdrawOfferMutation,
   useLazyGetDeliveryQuery,
 } from './deliveriesApi'
@@ -19,6 +20,7 @@ import { prepareAdminSdk } from '.'
 import { Tags } from './utils/tags'
 import { authSlice } from '@/modules/auth/slices/authSlice'
 import { ApiError } from '../backend-admin-sdk'
+import { BackendAdminSdk } from '../backend-admin-sdk/src/backend-admin-sdk'
 import type {
   DeliveryIssueAdminDto,
   DeliveryAdminPaginatedDto,
@@ -67,6 +69,7 @@ describe('deliveriesApi endpoints', () => {
   let mockMarkDeliveryIssueHandled: jest.Mock
   let mockReassignDelivery: jest.Mock
   let mockFinishForRider: jest.Mock
+  let mockRecordFoodOutcome: jest.Mock
   let mockWithdrawOffer: jest.Mock
   let mockGetDelivery: jest.Mock
 
@@ -84,6 +87,7 @@ describe('deliveriesApi endpoints', () => {
     mockMarkDeliveryIssueHandled = jest.fn()
     mockReassignDelivery = jest.fn()
     mockFinishForRider = jest.fn()
+    mockRecordFoodOutcome = jest.fn()
     mockWithdrawOffer = jest.fn()
     mockPrepareAdminSdk.mockReturnValue({
       deliveries: () => ({
@@ -99,6 +103,7 @@ describe('deliveriesApi endpoints', () => {
         markDeliveryIssueHandled: mockMarkDeliveryIssueHandled,
         reassignDelivery: mockReassignDelivery,
         finishForRider: mockFinishForRider,
+        recordFoodOutcome: mockRecordFoodOutcome,
         withdrawOffer: mockWithdrawOffer,
       }),
     })
@@ -1135,6 +1140,197 @@ describe('deliveriesApi endpoints', () => {
       expect(refetchedEndpoints).toContain('getDeliveries')
       expect(refetchedEndpoints).toContain('getDeliveryEvents')
       expect(refetchedEndpoints).toContain('getCourier')
+    })
+  })
+
+  describe('recordFoodOutcome endpoint and SDK route (spec 0081, AC-11)', () => {
+    it('exports useRecordFoodOutcomeMutation hook function', () => {
+      expect(typeof useRecordFoodOutcomeMutation).toBe('function')
+    })
+
+    it('calls sdk.deliveries().recordFoodOutcome with happenedAt for a first RETURNED and omits replaces', async () => {
+      const store = setupTestStore('valid-admin-token')
+      const mockDelivery = { id: 'del-81-1', status: 'CANCELED', foodOutcome: 'RETURNED' } as DeliveryAdminDto
+      mockRecordFoodOutcome.mockResolvedValueOnce(mockDelivery)
+
+      const result = await store.dispatch(
+        deliveriesApi.endpoints.recordFoodOutcome.initiate({
+          deliveryId: 'del-81-1',
+          outcome: 'RETURNED',
+          note: 'Rider phone died',
+          happenedAt: '2026-01-15T10:30:00.000Z',
+        })
+      )
+
+      expect(mockPrepareAdminSdk).toHaveBeenCalledWith('valid-admin-token')
+      expect(mockRecordFoodOutcome).toHaveBeenCalledTimes(1)
+      const callArg = mockRecordFoodOutcome.mock.calls[0][0]
+      expect(callArg).toEqual({
+        id: 'del-81-1',
+        deliveryFoodOutcomeAdminInput: {
+          outcome: 'RETURNED',
+          note: 'Rider phone died',
+          happenedAt: '2026-01-15T10:30:00.000Z',
+        },
+      })
+      expect('replaces' in callArg.deliveryFoodOutcomeAdminInput).toBe(false)
+      expect('data' in result ? result.data : undefined).toEqual(mockDelivery)
+    })
+
+    it('omits both happenedAt and replaces for NOT_RETURNED, and omits happenedAt for a correction', async () => {
+      const store = setupTestStore('valid-admin-token')
+      mockRecordFoodOutcome.mockResolvedValue({ id: 'del-81-2', status: 'CANCELED' })
+
+      await store.dispatch(
+        deliveriesApi.endpoints.recordFoodOutcome.initiate({
+          deliveryId: 'del-81-2',
+          outcome: 'NOT_RETURNED',
+          note: 'Shop closed',
+        })
+      )
+      const notReturnedInput = mockRecordFoodOutcome.mock.calls[0][0].deliveryFoodOutcomeAdminInput
+      expect(notReturnedInput).toEqual({ outcome: 'NOT_RETURNED', note: 'Shop closed' })
+      expect('happenedAt' in notReturnedInput).toBe(false)
+      expect('replaces' in notReturnedInput).toBe(false)
+
+      await store.dispatch(
+        deliveriesApi.endpoints.recordFoodOutcome.initiate({
+          deliveryId: 'del-81-2',
+          outcome: 'RETURNED',
+          note: 'Shop confirmed return',
+          replaces: 'NOT_RETURNED',
+        })
+      )
+      const correctionInput = mockRecordFoodOutcome.mock.calls[1][0].deliveryFoodOutcomeAdminInput
+      expect(correctionInput).toEqual({
+        outcome: 'RETURNED',
+        note: 'Shop confirmed return',
+        replaces: 'NOT_RETURNED',
+      })
+      expect('happenedAt' in correctionInput).toBe(false)
+    })
+
+    it('refetches deliveries and delivery events after both success and a 409 refusal (AC-11)', async () => {
+      const dispatchedActions: any[] = []
+      const store = configureStore({
+        reducer: {
+          [deliveriesApi.reducerPath]: deliveriesApi.reducer,
+          [authSlice.name]: authSlice.reducer,
+        },
+        middleware: (getDefaultMiddleware) =>
+          getDefaultMiddleware({ serializableCheck: false, immutableCheck: false })
+            .concat(deliveriesApi.middleware)
+            .concat(() => (next) => (action) => {
+              dispatchedActions.push(action)
+              return next(action)
+            }),
+        preloadedState: { auth: { accessToken: 'valid-admin-token' } },
+      })
+
+      mockGetDelivery.mockResolvedValue({ id: 'del-81-3', status: 'CANCELED' })
+      mockGetDeliveries.mockResolvedValue({ data: [], pagination: { total: 0, page: 1, perPage: 10 } })
+      mockGetDeliveryEvents.mockResolvedValue([])
+
+      await store.dispatch(deliveriesApi.endpoints.getDelivery.initiate({ id: 'del-81-3' }))
+      await store.dispatch(deliveriesApi.endpoints.getDeliveries.initiate({}))
+      await store.dispatch(deliveriesApi.endpoints.getDeliveryEvents.initiate({ deliveryId: 'del-81-3' }))
+
+      // 1. After a 409 refusal, deliveries and delivery events are read again
+      const refusal = new ApiError(
+        'FOOD_ALREADY_RECORDED' as any,
+        'What happened to the food is already recorded.',
+        409
+      )
+      mockRecordFoodOutcome.mockRejectedValueOnce(refusal)
+      dispatchedActions.length = 0
+
+      const failedResult: any = await store.dispatch(
+        deliveriesApi.endpoints.recordFoodOutcome.initiate({
+          deliveryId: 'del-81-3',
+          outcome: 'NOT_RETURNED',
+          note: 'Shop closed',
+        })
+      )
+
+      expect(failedResult.error).toBe(refusal)
+      const refetchedAfterRefusal = dispatchedActions
+        .filter((a) => a.type === 'api/executeQuery/pending')
+        .map((a) => a.meta?.arg?.endpointName)
+      expect(refetchedAfterRefusal).toContain('getDelivery')
+      expect(refetchedAfterRefusal).toContain('getDeliveries')
+      expect(refetchedAfterRefusal).toContain('getDeliveryEvents')
+
+      // 2. After success, deliveries and delivery events are read again
+      mockRecordFoodOutcome.mockResolvedValueOnce({ id: 'del-81-3', status: 'CANCELED', foodOutcome: 'RETURNED' })
+      dispatchedActions.length = 0
+
+      await store.dispatch(
+        deliveriesApi.endpoints.recordFoodOutcome.initiate({
+          deliveryId: 'del-81-3',
+          outcome: 'RETURNED',
+          note: 'Returned',
+          replaces: 'NOT_RETURNED',
+        })
+      )
+
+      const refetchedAfterSuccess = dispatchedActions
+        .filter((a) => a.type === 'api/executeQuery/pending')
+        .map((a) => a.meta?.arg?.endpointName)
+      expect(refetchedAfterSuccess).toContain('getDelivery')
+      expect(refetchedAfterSuccess).toContain('getDeliveries')
+      expect(refetchedAfterSuccess).toContain('getDeliveryEvents')
+    })
+
+    it('SDK posts to /api/admin/v1/deliveries/{id}/food-outcome with JSON body and bearer token', async () => {
+      const captured: { url: string; init: RequestInit }[] = []
+      const responsePayload = {
+        id: 'del/81',
+        status: 'CANCELED',
+        currencyCode: 'EUR',
+        foodOutcome: 'RETURNED',
+        foodOutcomeAt: '2026-12-22T12:15:00.000Z',
+        createdAt: '2026-12-22T09:00:00.000Z',
+        updatedAt: '2026-12-22T12:15:00.000Z',
+      }
+      const mockResponse: any = {
+        ok: true,
+        status: 200,
+        headers: { get: (name: string) => (name.toLowerCase() === 'content-type' ? 'application/json' : null) },
+        json: () => Promise.resolve(responsePayload),
+        clone() {
+          return mockResponse
+        },
+      }
+      const sdk = new BackendAdminSdk({
+        basePath: 'https://coop.example',
+        accessToken: 'admin-jwt-81',
+        fetchApi: ((url: string, init: RequestInit) => {
+          captured.push({ url, init })
+          return Promise.resolve(mockResponse)
+        }) as unknown as typeof fetch,
+      })
+
+      const dto = await sdk.deliveries().recordFoodOutcome({
+        id: 'del/81',
+        deliveryFoodOutcomeAdminInput: {
+          outcome: 'RETURNED',
+          note: 'Left at shop',
+          happenedAt: '2026-12-22T10:30:00.000Z',
+        },
+      })
+
+      expect(captured).toHaveLength(1)
+      expect(captured[0]?.url).toBe('https://coop.example/api/admin/v1/deliveries/del%2F81/food-outcome')
+      expect(captured[0]?.init.method).toBe('POST')
+      expect((captured[0]?.init.headers as Record<string, string>)['Content-Type']).toBe('application/json')
+      expect((captured[0]?.init.headers as Record<string, string>)['Authorization']).toBe('Bearer admin-jwt-81')
+      expect(JSON.parse(String(captured[0]?.init.body))).toEqual({
+        outcome: 'RETURNED',
+        note: 'Left at shop',
+        happenedAt: '2026-12-22T10:30:00.000Z',
+      })
+      expect(dto.id).toBe('del/81')
+      expect(dto.foodOutcome).toBe('RETURNED')
     })
   })
 })

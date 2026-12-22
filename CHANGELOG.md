@@ -15,6 +15,8 @@ The editable pay settings (the first entry under Added) were built on the branch
 `feat/editable-pay-settings` and merged into `fix/accepted-event-courier-id` on 30 September.
 With them the suite is at **233 passing tests**, and lint and typecheck are unchanged.
 
+Scope row 324 (dispatch records what happened to cancelled food) was built on the branch `feat/dispatch-records-food` on 22 December, from spec 0081. The Cancellation card of a delivery cancelled after pickup has a button, Record what happened: Returned (with the time it came back) or Not returned, and a note. A Not returned can be corrected to returned. A time more than 3 hours after the cancellation is asked about once more. The card now says who recorded it, the rider or dispatch, and when, and says so when a return has no pay for the trip back. In the timeline a step an admin recorded late reads "recorded", not "arrived". Reviewed by Fable; tests written by agy; used in a browser in Greek and English.
+
 Scope row 49 (zero is a valid value for every co-op setting) was built on the branch
 `fix/zero-valid-settings` and merged in on 30 September. With it the suite is at **261 passing
 tests**, and lint and typecheck are unchanged.

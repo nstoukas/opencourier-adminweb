@@ -102,24 +102,32 @@ describe('cancellationDisplay utils (spec 0015, AC-5, AC-13)', () => {
       }
     })
 
-    it('returns "Not returned (see the rider’s note in the events)" when foodOutcome is NOT_RETURNED after pickup', () => {
+    it('returns "Not returned (see the note in the events)" when foodOutcome is NOT_RETURNED after pickup (spec 0081)', () => {
       const pickedUpStatuses = ['PICKED_UP', 'ON_THE_WAY', 'COURIER_ARRIVED_AT_DROPOFF_LOCATION']
 
       for (const status of pickedUpStatuses) {
         expect(foodOutcomeText(status, 'NOT_RETURNED')).toBe(
-          'Not returned (see the rider’s note in the events)'
+          'Not returned (see the note in the events)'
         )
       }
     })
 
-    it('returns "Not recorded yet by the rider" when cancelled after pickup but foodOutcome is null, undefined, or other', () => {
+    it('returns "Not recorded yet" when cancelled after pickup but foodOutcome is null, undefined, or other (spec 0081)', () => {
       const pickedUpStatuses = ['PICKED_UP', 'ON_THE_WAY', 'COURIER_ARRIVED_AT_DROPOFF_LOCATION']
 
       for (const status of pickedUpStatuses) {
-        expect(foodOutcomeText(status, null)).toBe('Not recorded yet by the rider')
-        expect(foodOutcomeText(status, undefined)).toBe('Not recorded yet by the rider')
-        expect(foodOutcomeText(status, 'OTHER_STATUS')).toBe('Not recorded yet by the rider')
+        expect(foodOutcomeText(status, null)).toBe('Not recorded yet')
+        expect(foodOutcomeText(status, undefined)).toBe('Not recorded yet')
+        expect(foodOutcomeText(status, 'OTHER_STATUS')).toBe('Not recorded yet')
       }
+    })
+
+    it('uses the spec 0081 Greek wording for NOT_RETURNED and not recorded after pickup', () => {
+      const tEl = createI18n('el').t
+      expect(rawFoodOutcomeText('PICKED_UP', 'NOT_RETURNED', tEl)).toBe(
+        'Δεν επιστράφηκε (δείτε τη σημείωση στο ιστορικό)'
+      )
+      expect(rawFoodOutcomeText('PICKED_UP', null, tEl)).toBe('Δεν έχει καταγραφεί ακόμη')
     })
   })
 })

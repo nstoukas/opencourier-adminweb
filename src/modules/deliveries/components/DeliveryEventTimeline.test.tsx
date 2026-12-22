@@ -1357,5 +1357,166 @@ describe('DeliveryEventTimeline component', () => {
         )
       })
     })
+
+    describe('Spec 0081 (AC-15): admin late record reads "recorded" in muted colour, rider late step reads "arrived" in warning colour', () => {
+      it('renders an ADMIN event saved > 1 minute after occurredAt as "recorded" in ordinary colour (same day and later day, English and Greek)', () => {
+        // Same day: occurred at 10:00Z (12:00 Athens winter), saved 40 min later at 10:40Z (12:40 Athens winter)
+        const sameDayAdminFood: DeliveryEventAdminDto = {
+          id: 'ev-admin-food-same',
+          type: 'FOOD_RETURNED',
+          actor: 'ADMIN',
+          eventSource: 'OPENCOURIER',
+          oldStatus: 'CANCELED',
+          newStatus: 'CANCELED',
+          transitionSuccessful: true,
+          message: 'Anna marked the food returned: Phone died',
+          messageCode: 'FOOD_RETURNED_BY_ADMIN',
+          messageParams: { admin: 'Anna', note: 'Phone died' },
+          occurredAt: new Date('2026-01-15T10:00:00.000Z'),
+          createdAt: new Date('2026-01-15T10:40:00.000Z'),
+        }
+
+        // Later calendar day (3 days later): finish for the rider (spec 0055) also uses "recorded"
+        const laterDayAdminFinish: DeliveryEventAdminDto = {
+          id: 'ev-admin-finish-later',
+          type: 'DROPPED_OFF',
+          actor: 'ADMIN',
+          eventSource: 'OPENCOURIER',
+          oldStatus: 'ON_THE_WAY',
+          newStatus: 'DROPPED_OFF',
+          transitionSuccessful: true,
+          message: null,
+          occurredAt: new Date('2026-01-15T10:20:00.000Z'),
+          createdAt: new Date('2026-01-18T11:05:00.000Z'),
+        }
+
+        mockUseGetDeliveryEventsQuery.mockReturnValue({
+          data: [sameDayAdminFood, laterDayAdminFinish],
+          isLoading: false,
+          isError: false,
+          error: null,
+        })
+
+        // 1. English
+        const { unmount } = render(
+          <I18nextProvider i18n={createI18n('en')}>
+            <DeliveryEventTimeline deliveryId="d81" />
+          </I18nextProvider>
+        )
+        const enNotes = screen.getAllByTestId('late-step')
+        expect(enNotes).toHaveLength(2)
+        expect(enNotes[0]).toHaveTextContent('recorded 12:40')
+        expect(enNotes[0]?.textContent).not.toMatch(/arrived|later/)
+        expect(enNotes[0]?.className).toBe('block')
+        expect(enNotes[0]?.className).not.toContain('text-warning-foreground')
+
+        expect(enNotes[1]).toHaveTextContent('recorded 18/01/2026, 13:05')
+        expect(enNotes[1]?.className).toBe('block')
+        expect(enNotes[1]?.className).not.toContain('text-warning-foreground')
+        expect(screen.getByText('Anna marked the food returned: Phone died')).toBeInTheDocument()
+        unmount()
+
+        // 2. Greek
+        render(
+          <I18nextProvider i18n={createI18n('el')}>
+            <DeliveryEventTimeline deliveryId="d81" />
+          </I18nextProvider>
+        )
+        const elNotes = screen.getAllByTestId('late-step')
+        expect(elNotes).toHaveLength(2)
+        expect(elNotes[0]).toHaveTextContent('καταγράφηκε 12:40')
+        expect(elNotes[0]?.textContent).not.toMatch(/έφτασε|αργότερα/)
+        expect(elNotes[0]?.className).toBe('block')
+        expect(elNotes[0]?.className).not.toContain('text-warning-foreground')
+
+        expect(elNotes[1]).toHaveTextContent('καταγράφηκε 18/01/2026, 13:05')
+        expect(elNotes[1]?.className).toBe('block')
+        expect(screen.getByText('Anna σημείωσε ότι το φαγητό επιστράφηκε: Phone died')).toBeInTheDocument()
+      })
+
+      it('keeps "arrived" and the warning colour for a rider (COURIER) event saved > 1 minute after occurredAt (English and Greek)', () => {
+        const riderLate: DeliveryEventAdminDto = {
+          id: 'ev-rider-late-81',
+          type: 'DROPPED_OFF',
+          actor: 'COURIER',
+          eventSource: 'COURIER_APP',
+          oldStatus: 'ON_THE_WAY',
+          newStatus: 'DROPPED_OFF',
+          transitionSuccessful: true,
+          message: null,
+          occurredAt: new Date('2026-01-15T10:00:00.000Z'),
+          createdAt: new Date('2026-01-15T10:12:00.000Z'),
+        }
+
+        mockUseGetDeliveryEventsQuery.mockReturnValue({
+          data: [riderLate],
+          isLoading: false,
+          isError: false,
+          error: null,
+        })
+
+        // English
+        const { unmount } = render(
+          <I18nextProvider i18n={createI18n('en')}>
+            <DeliveryEventTimeline deliveryId="d81" />
+          </I18nextProvider>
+        )
+        const enNote = screen.getByTestId('late-step')
+        expect(enNote).toHaveTextContent('arrived 12:12, 12 min later')
+        expect(enNote.className).toContain('text-warning-foreground')
+        unmount()
+
+        // Greek
+        render(
+          <I18nextProvider i18n={createI18n('el')}>
+            <DeliveryEventTimeline deliveryId="d81" />
+          </I18nextProvider>
+        )
+        const elNote = screen.getByTestId('late-step')
+        expect(elNote).toHaveTextContent('έφτασε 12:12, 12 λεπτά αργότερα')
+        expect(elNote.className).toContain('text-warning-foreground')
+      })
+
+      it('renders FOOD_NOT_RETURNED_BY_ADMIN message code in English and Greek without "recorded in English"', () => {
+        const notReturnedEvent: DeliveryEventAdminDto = {
+          id: 'ev-admin-food-not-returned',
+          type: 'FOOD_NOT_RETURNED',
+          actor: 'ADMIN',
+          eventSource: 'OPENCOURIER',
+          oldStatus: 'CANCELED',
+          newStatus: 'CANCELED',
+          transitionSuccessful: true,
+          message: 'Stored English fallback',
+          messageCode: 'FOOD_NOT_RETURNED_BY_ADMIN',
+          messageParams: { admin: 'Kostas', note: 'Shop was already closed' },
+          createdAt: new Date('2026-01-15T10:40:00.000Z'),
+        }
+
+        mockUseGetDeliveryEventsQuery.mockReturnValue({
+          data: [notReturnedEvent],
+          isLoading: false,
+          isError: false,
+          error: null,
+        })
+
+        const { unmount } = render(
+          <I18nextProvider i18n={createI18n('en')}>
+            <DeliveryEventTimeline deliveryId="d81" />
+          </I18nextProvider>
+        )
+        expect(screen.getByText('Kostas marked the food not returned: Shop was already closed')).toBeInTheDocument()
+        unmount()
+
+        render(
+          <I18nextProvider i18n={createI18n('el')}>
+            <DeliveryEventTimeline deliveryId="d81" />
+          </I18nextProvider>
+        )
+        expect(
+          screen.getByText('Kostas σημείωσε ότι το φαγητό δεν επιστράφηκε: Shop was already closed')
+        ).toBeInTheDocument()
+        expect(screen.queryByText(/καταγράφηκε στα αγγλικά/)).toBeNull()
+      })
+    })
   })
 })

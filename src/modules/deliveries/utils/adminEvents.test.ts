@@ -437,14 +437,17 @@ describe('adminEvents utility functions', () => {
       }
 
       // Exclude the cases that only refuse: REASSIGNED (it has its own endpoint), REJECTED (spec 0056: a decline
-      // is the rider's answer, so the admin path answers 400 ADMIN_REJECTED_REFUSED) and DROPPED_OFF (spec 0055: an
-      // admin finishes a delivery through finish-for-rider)
-      const REFUSED_BY_ADMIN_PATH = ['REASSIGNED', 'REJECTED', 'DROPPED_OFF']
+      // is the rider's answer, so the admin path answers 400 ADMIN_REJECTED_REFUSED), DROPPED_OFF (spec 0055: an
+      // admin finishes a delivery through finish-for-rider), and FOOD_RETURNED / FOOD_NOT_RETURNED (spec 0081,
+      // AC-10: cancelled food is recorded through POST /api/admin/v1/deliveries/:id/food-outcome).
+      const REFUSED_BY_ADMIN_PATH = ['REASSIGNED', 'REJECTED', 'DROPPED_OFF', 'FOOD_RETURNED', 'FOOD_NOT_RETURNED']
       const backendHandledEvents = cases.filter((c) => !REFUSED_BY_ADMIN_PATH.includes(c))
 
       const adminPathEventNames = ADMIN_PATH_EVENTS.map(String)
 
       expect([...adminPathEventNames].sort()).toEqual([...backendHandledEvents].sort())
+      expect(adminPathEventNames).not.toContain('FOOD_RETURNED')
+      expect(adminPathEventNames).not.toContain('FOOD_NOT_RETURNED')
     })
   })
 })

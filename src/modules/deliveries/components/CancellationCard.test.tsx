@@ -1,7 +1,18 @@
 import React from 'react'
 import { render, screen } from '@testing-library/react'
+import { I18nextProvider } from 'react-i18next'
+import { createI18n } from '@/i18n/createI18n'
+import { formatDateTime } from '@/i18n/format'
 import { CancellationCard } from './CancellationCard'
-import type { DeliveryAdminDto } from '../../../backend-admin-sdk'
+import { useRecordFoodOutcomeMutation } from '../../../api/deliveriesApi'
+import type { DeliveryAdminDto, DeliveryEventAdminDto, DeliveryPaymentAdmin } from '../../../backend-admin-sdk'
+
+// Spec 0081: CancellationCard mounts RecordFoodOutcomeDialog for post-pickup cancellations, which uses this mutation.
+jest.mock('../../../api/deliveriesApi', () => ({
+  useRecordFoodOutcomeMutation: jest.fn(),
+}))
+
+const mockUseRecordFoodOutcomeMutation = useRecordFoodOutcomeMutation as jest.Mock
 
 const baseDelivery= {
   id: 'del-1',
@@ -10,6 +21,10 @@ const baseDelivery= {
 } as DeliveryAdminDto
 
 describe('CancellationCard component (spec 0015, AC-13)', () => {
+  beforeEach(() => {
+    jest.clearAllMocks()
+    mockUseRecordFoodOutcomeMutation.mockReturnValue([jest.fn(), { isLoading: false }])
+  })
   it('renders nothing when cancelledAt is null or undefined', () => {
     const { container: containerNull } = render(
       <CancellationCard delivery={{ ...baseDelivery, cancelledAt: null }} />
@@ -173,7 +188,7 @@ describe('CancellationCard component (spec 0015, AC-13)', () => {
         }}
       />
     )
-    expect(screen.getByText('Not returned (see the rider’s note in the events)')).toBeInTheDocument()
+    expect(screen.getByText('Not returned (see the note in the events)')).toBeInTheDocument()
 
     // 4. After pickup, not recorded yet
     rerender(
@@ -186,6 +201,219 @@ describe('CancellationCard component (spec 0015, AC-13)', () => {
         }}
       />
     )
-    expect(screen.getByText('Not recorded yet by the rider')).toBeInTheDocument()
+    expect(screen.getByText('Not recorded yet')).toBeInTheDocument()
+  })
+
+  describe('food outcome recording button and details (spec 0081, AC-11, AC-12)', () => {
+    const recordedAt = new Date('2026-12-22T12:15:00.000Z')
+    const afterPickupDelivery: DeliveryAdminDto = {
+      ...baseDelivery,
+      courierId: 'c-1',
+      cancelledAt: new Date('2026-12-22T10:00:00.000Z'),
+      cancelledFromStatus: 'PICKED_UP',
+    } as DeliveryAdminDto
+
+    const foodEvent = (type: 'FOOD_RETURNED' | 'FOOD_NOT_RETURNED', actor: string): DeliveryEventAdminDto => ({
+      id: `ev-${type}-${actor}`,
+      type,
+      actor,
+      eventSource: 'OPENCOURIER',
+      oldStatus: 'CANCELED',
+      newStatus: 'CANCELED',
+      transitionSuccessful: true,
+      message: null,
+      createdAt: recordedAt,
+    })
+
+    it('shows "Record what happened" with nothing recorded, "Correct to returned" with Not returned, none with Returned, and none before pickup', () => {
+      const { rerender } = render(<CancellationCard delivery={{ ...afterPickupDelivery, foodOutcome: null }} />)
+      expect(screen.getByRole('button', { name: 'Record what happened' })).toBeInTheDocument()
+
+      rerender(<CancellationCard delivery={{ ...afterPickupDelivery, foodOutcome: 'NOT_RETURNED' }} />)
+      expect(screen.getByRole('button', { name: 'Correct to returned' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Record what happened' })).toBeNull()
+
+      rerender(<CancellationCard delivery={{ ...afterPickupDelivery, foodOutcome: 'RETURNED' }} />)
+      expect(screen.queryByRole('button', { name: 'Record what happened' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Correct to returned' })).toBeNull()
+
+      rerender(
+        <CancellationCard
+          delivery={{
+            ...afterPickupDelivery,
+            cancelledFromStatus: 'ACCEPTED',
+            foodOutcome: null,
+          }}
+        />
+      )
+      expect(screen.queryByRole('button', { name: 'Record what happened' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Correct to returned' })).toBeNull()
+    })
+
+    it('still shows the button on an erased customer delivery and when a cancelled delivery later became FAILED', () => {
+      const { rerender } = render(
+        <CancellationCard
+          delivery={{
+            ...afterPickupDelivery,
+            customerErasedAt: new Date('2026-12-20T00:00:00.000Z'),
+            foodOutcome: null,
+          }}
+        />
+      )
+      expect(screen.getByRole('button', { name: 'Record what happened' })).toBeInTheDocument()
+
+      rerender(
+        <CancellationCard
+          delivery={{
+            ...afterPickupDelivery,
+            status: 'FAILED',
+            foodOutcome: 'NOT_RETURNED',
+          }}
+        />
+      )
+      expect(screen.getByRole('button', { name: 'Correct to returned' })).toBeInTheDocument()
+    })
+
+    it('shows who recorded it (rider, dispatch, or only the time when events are missing, empty, or about another answer)', () => {
+      const timeEn = formatDateTime(recordedAt, 'en')
+      const { rerender } = render(
+        <CancellationCard
+          delivery={{ ...afterPickupDelivery, foodOutcome: 'RETURNED', foodOutcomeAt: recordedAt }}
+          events={[foodEvent('FOOD_RETURNED', 'COURIER')]}
+        />
+      )
+      expect(screen.getByText(`Recorded by the rider, ${timeEn}`)).toBeInTheDocument()
+
+      rerender(
+        <CancellationCard
+          delivery={{ ...afterPickupDelivery, foodOutcome: 'RETURNED', foodOutcomeAt: recordedAt }}
+          events={[foodEvent('FOOD_RETURNED', 'ADMIN')]}
+        />
+      )
+      expect(screen.getByText(`Recorded by dispatch, ${timeEn}`)).toBeInTheDocument()
+
+      // Events failed to load (undefined) -> only time
+      rerender(
+        <CancellationCard
+          delivery={{ ...afterPickupDelivery, foodOutcome: 'RETURNED', foodOutcomeAt: recordedAt }}
+          events={undefined}
+        />
+      )
+      expect(screen.getByText(`Recorded ${timeEn}`)).toBeInTheDocument()
+
+      // Events hold no food event -> only time
+      rerender(
+        <CancellationCard
+          delivery={{ ...afterPickupDelivery, foodOutcome: 'RETURNED', foodOutcomeAt: recordedAt }}
+          events={[]}
+        />
+      )
+      expect(screen.getByText(`Recorded ${timeEn}`)).toBeInTheDocument()
+
+      // Events hold only another answer (NOT_RETURNED while card shows RETURNED) -> only time
+      rerender(
+        <CancellationCard
+          delivery={{ ...afterPickupDelivery, foodOutcome: 'RETURNED', foodOutcomeAt: recordedAt }}
+          events={[foodEvent('FOOD_NOT_RETURNED', 'COURIER')]}
+        />
+      )
+      expect(screen.getByText(`Recorded ${timeEn}`)).toBeInTheDocument()
+    })
+
+    it('shows "No pay recorded for the trip back" only for Returned with a payments list that has no RETURN_TRIP', () => {
+      const returnTripPayment: DeliveryPaymentAdmin = {
+        reason: 'RETURN_TRIP',
+        amount: 200,
+        currencyCode: 'EUR',
+        courierId: 'c-1',
+        courierName: 'Nikos K.',
+        settledAt: null,
+        createdAt: '2026-12-22T12:15:00.000Z',
+      }
+
+      // Returned + payments without RETURN_TRIP -> shown
+      const { rerender } = render(
+        <CancellationCard
+          delivery={{ ...afterPickupDelivery, foodOutcome: 'RETURNED', foodOutcomeAt: recordedAt, payments: [], charges: [] }}
+          events={[foodEvent('FOOD_RETURNED', 'ADMIN')]}
+        />
+      )
+      expect(screen.getByText('No pay recorded for the trip back')).toBeInTheDocument()
+
+      // Returned + payments WITH RETURN_TRIP -> not shown
+      rerender(
+        <CancellationCard
+          delivery={{
+            ...afterPickupDelivery,
+            foodOutcome: 'RETURNED',
+            foodOutcomeAt: recordedAt,
+            payments: [returnTripPayment],
+            charges: [],
+          }}
+          events={[foodEvent('FOOD_RETURNED', 'ADMIN')]}
+        />
+      )
+      expect(screen.queryByText('No pay recorded for the trip back')).toBeNull()
+
+      // Returned + payments not sent (undefined) -> not shown
+      rerender(
+        <CancellationCard
+          delivery={{ ...afterPickupDelivery, foodOutcome: 'RETURNED', foodOutcomeAt: recordedAt, payments: undefined }}
+          events={[foodEvent('FOOD_RETURNED', 'ADMIN')]}
+        />
+      )
+      expect(screen.queryByText('No pay recorded for the trip back')).toBeNull()
+
+      // Not returned + payments empty -> not shown
+      rerender(
+        <CancellationCard
+          delivery={{ ...afterPickupDelivery, foodOutcome: 'NOT_RETURNED', foodOutcomeAt: recordedAt, payments: [], charges: [] }}
+          events={[foodEvent('FOOD_NOT_RETURNED', 'ADMIN')]}
+        />
+      )
+      expect(screen.queryByText('No pay recorded for the trip back')).toBeNull()
+    })
+
+    it('shows the Greek card wording for buttons, who recorded it, and missing return trip pay', () => {
+      const timeEl = formatDateTime(recordedAt, 'el')
+      const { rerender } = render(
+        <I18nextProvider i18n={createI18n('el')}>
+          <CancellationCard
+            delivery={{ ...afterPickupDelivery, foodOutcome: null }}
+          />
+        </I18nextProvider>
+      )
+      expect(screen.getByText('Δεν έχει καταγραφεί ακόμη')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Καταγράψτε τι έγινε' })).toBeInTheDocument()
+
+      rerender(
+        <I18nextProvider i18n={createI18n('el')}>
+          <CancellationCard
+            delivery={{ ...afterPickupDelivery, foodOutcome: 'NOT_RETURNED', foodOutcomeAt: recordedAt }}
+            events={[foodEvent('FOOD_NOT_RETURNED', 'COURIER')]}
+          />
+        </I18nextProvider>
+      )
+      expect(screen.getByText('Δεν επιστράφηκε (δείτε τη σημείωση στο ιστορικό)')).toBeInTheDocument()
+      expect(screen.getByText(`Κατέγραψε ο διανομέας, ${timeEl}`)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Διόρθωση: επιστράφηκε' })).toBeInTheDocument()
+
+      rerender(
+        <I18nextProvider i18n={createI18n('el')}>
+          <CancellationCard
+            delivery={{
+              ...afterPickupDelivery,
+              foodOutcome: 'RETURNED',
+              foodOutcomeAt: recordedAt,
+              payments: [],
+              charges: [],
+            }}
+            events={[foodEvent('FOOD_RETURNED', 'ADMIN')]}
+          />
+        </I18nextProvider>
+      )
+      expect(screen.getByText(`Κατέγραψε ο συντονισμός, ${timeEl}`)).toBeInTheDocument()
+      expect(screen.getByText('Δεν έχει καταγραφεί αμοιβή επιστροφής')).toBeInTheDocument()
+    })
   })
 })

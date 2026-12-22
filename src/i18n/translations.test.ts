@@ -12,6 +12,7 @@ import {
 } from '@/test-utils/backendCopies'
 import { EVENT_MESSAGE_CODES, EVENT_PART_CODES } from '@/shared-types/event-messages'
 import { EnumDeliveryStatus } from '@/shared-types/delivery-events'
+import { NotificationEventType } from '@/shared-types/notification'
 import { en } from './resources/en'
 import { el } from './resources/el'
 
@@ -926,5 +927,106 @@ describe('Row 296: RESTAURANT_ERASED is copied word for word', () => {
     expect(backendEl.el.server.error.RESTAURANT_ERASED).toBe(GREEK)
     expect(en.server.error.RESTAURANT_ERASED).toBe(backendEn.en.server.error.RESTAURANT_ERASED)
     expect(el.server.error.RESTAURANT_ERASED).toBe(backendEl.el.server.error.RESTAURANT_ERASED)
+  })
+})
+
+// Spec 0081 (row 324): every adminweb text from the spec's Words table, the two event codes, the five refusals,
+// and FOOD_OUTCOME_BY_DISPATCH, in both English and Greek.
+describe('Spec 0081 (row 324): cancelled food words, event codes, refusals, and notification copy', () => {
+  it('pins the two event codes and their params, and FOOD_OUTCOME_BY_DISPATCH', () => {
+    expect(EVENT_MESSAGE_CODES.FOOD_RETURNED_BY_ADMIN).toEqual(['admin', 'note'])
+    expect(EVENT_MESSAGE_CODES.FOOD_NOT_RETURNED_BY_ADMIN).toEqual(['admin', 'note'])
+    expect(NotificationEventType.FOOD_OUTCOME_BY_DISPATCH).toBe('FOOD_OUTCOME_BY_DISPATCH')
+  })
+
+  it('pins every event and refusal sentence from the spec Words table in English and Greek', () => {
+    expect(en.server.event.FOOD_RETURNED_BY_ADMIN).toBe('{{admin}} marked the food returned: {{note}}')
+    expect(el.server.event.FOOD_RETURNED_BY_ADMIN).toBe('{{admin}} σημείωσε ότι το φαγητό επιστράφηκε: {{note}}')
+    expect(en.server.event.FOOD_NOT_RETURNED_BY_ADMIN).toBe('{{admin}} marked the food not returned: {{note}}')
+    expect(el.server.event.FOOD_NOT_RETURNED_BY_ADMIN).toBe('{{admin}} σημείωσε ότι το φαγητό δεν επιστράφηκε: {{note}}')
+
+    expect(en.server.error.FOOD_TIME_OUT_OF_RANGE).toBe(
+      'The time must be from the cancellation to 24 hours after it, and not in the future.'
+    )
+    expect(el.server.error.FOOD_TIME_OUT_OF_RANGE).toBe(
+      'Η ώρα πρέπει να είναι από την ακύρωση έως 24 ώρες μετά, και όχι στο μέλλον.'
+    )
+    expect(en.server.error.FOOD_NOT_AFTER_PICKUP).toBe('This delivery was not cancelled after pickup.')
+    expect(el.server.error.FOOD_NOT_AFTER_PICKUP).toBe('Η παραγγελία δεν ακυρώθηκε μετά την παραλαβή.')
+    expect(en.server.error.FOOD_NO_RIDER).toBe('This delivery has no rider.')
+    expect(el.server.error.FOOD_NO_RIDER).toBe('Η παραγγελία δεν έχει διανομέα.')
+    expect(en.server.error.FOOD_ALREADY_RECORDED).toBe('What happened to the food is already recorded.')
+    expect(el.server.error.FOOD_ALREADY_RECORDED).toBe('Έχει ήδη καταγραφεί τι έγινε το φαγητό.')
+    expect(en.server.error.FOOD_NOTHING_TO_CORRECT).toBe('Nothing is recorded yet to correct.')
+    expect(el.server.error.FOOD_NOTHING_TO_CORRECT).toBe('Δεν υπάρχει ακόμη καταγραφή για διόρθωση.')
+  })
+
+  it('pins every card, timeline, and dialog text from the spec Words table in English and Greek', () => {
+    // Card
+    expect(en.deliveries.cancellation.food.notRecorded).toBe('Not recorded yet')
+    expect(el.deliveries.cancellation.food.notRecorded).toBe('Δεν έχει καταγραφεί ακόμη')
+    expect(en.deliveries.cancellation.food.notReturned).toBe('Not returned (see the note in the events)')
+    expect(el.deliveries.cancellation.food.notReturned).toBe('Δεν επιστράφηκε (δείτε τη σημείωση στο ιστορικό)')
+    expect(en.deliveries.cancellation.food.recordedByRider).toBe('Recorded by the rider, {{time}}')
+    expect(el.deliveries.cancellation.food.recordedByRider).toBe('Κατέγραψε ο διανομέας, {{time}}')
+    expect(en.deliveries.cancellation.food.recordedByDispatch).toBe('Recorded by dispatch, {{time}}')
+    expect(el.deliveries.cancellation.food.recordedByDispatch).toBe('Κατέγραψε ο συντονισμός, {{time}}')
+    expect(en.deliveries.cancellation.food.recordedAt).toBe('Recorded {{time}}')
+    expect(el.deliveries.cancellation.food.recordedAt).toBe('Καταγράφηκε {{time}}')
+    expect(en.deliveries.cancellation.food.noTripPay).toBe('No pay recorded for the trip back')
+    expect(el.deliveries.cancellation.food.noTripPay).toBe('Δεν έχει καταγραφεί αμοιβή επιστροφής')
+
+    // Timeline
+    expect(en.deliveries.timeline.recorded).toBe('recorded {{time}}')
+    expect(el.deliveries.timeline.recorded).toBe('καταγράφηκε {{time}}')
+
+    // Dialog
+    expect(en.deliveries.foodDialog).toEqual({
+      button: 'Record what happened',
+      correctButton: 'Correct to returned',
+      title: 'What happened to the food?',
+      correctTitle: 'Correct to returned?',
+      forRider: 'You record it for {{rider}}.',
+      riderCanAnswer: 'The rider can still answer on their phone.',
+      returned: 'Returned to the restaurant',
+      notReturned: 'Not returned',
+      time: 'Returned at (Athens time)',
+      cancelledAt: 'Cancelled: {{time}}',
+      note: 'Note (required)',
+      noteHint: 'No customer details.',
+      outcomeRequired: 'Choose what happened.',
+      noteRequired: 'Write what happened.',
+      timeRequired: 'Enter when it was returned.',
+      lateTime: 'More than 3 hours after the cancellation. Press again if it is right.',
+      keep: 'Not now',
+      confirm: 'Record',
+      recording: 'Recording…',
+      done: 'Recorded.',
+      failed: 'It could not be recorded. Try again.',
+    })
+
+    expect(el.deliveries.foodDialog).toEqual({
+      button: 'Καταγράψτε τι έγινε',
+      correctButton: 'Διόρθωση: επιστράφηκε',
+      title: 'Τι έγινε το φαγητό;',
+      correctTitle: 'Διόρθωση σε «επιστράφηκε»;',
+      forRider: 'Το καταγράφετε για: {{rider}}.',
+      riderCanAnswer: 'Ο διανομέας μπορεί ακόμη να απαντήσει από το κινητό του.',
+      returned: 'Επιστράφηκε στο κατάστημα',
+      notReturned: 'Δεν επιστράφηκε',
+      time: 'Ώρα επιστροφής (ώρα Αθήνας)',
+      cancelledAt: 'Ακυρώθηκε: {{time}}',
+      note: 'Σημείωση (υποχρεωτική)',
+      noteHint: 'Χωρίς στοιχεία πελάτη.',
+      outcomeRequired: 'Επιλέξτε τι έγινε.',
+      noteRequired: 'Γράψτε τι έγινε.',
+      timeRequired: 'Συμπληρώστε πότε επιστράφηκε.',
+      lateTime: 'Πάνω από 3 ώρες μετά την ακύρωση. Πατήστε ξανά αν είναι σωστό.',
+      keep: 'Όχι τώρα',
+      confirm: 'Καταγραφή',
+      recording: 'Γίνεται καταγραφή…',
+      done: 'Καταγράφηκε.',
+      failed: 'Δεν καταγράφηκε. Δοκιμάστε ξανά.',
+    })
   })
 })
