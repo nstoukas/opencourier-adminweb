@@ -799,6 +799,11 @@ describe('CourierTimeWorkedCard (spec 0040 AC-15; spec 0042 AC-1, AC-8, AC-15, A
         const classAttr = el.getAttribute('class') || ''
         const tokens = classAttr.split(/\s+/).filter(Boolean)
         for (const token of tokens) {
+          // Row 308: the shared Input atom carries a conditional error-border utility that only activates when
+          // aria-invalid="true" (and we assert below that aria-invalid is null on every element).
+          if (el.tagName === 'INPUT' && token === 'aria-[invalid=true]:border-destructive') {
+            continue
+          }
           expect(token).not.toMatch(FORBIDDEN_CLASS_PATTERN)
           expect(token).not.toMatch(FORBIDDEN_SUBSTRING_PATTERN)
         }

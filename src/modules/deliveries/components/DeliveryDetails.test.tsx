@@ -1483,7 +1483,7 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
     it('renders every field in Pickup facts card', () => {
       render(<DeliveryDetails deliveryId="d100" />)
 
-      const pickupCard = screen.getByText('Pickup', { selector: 'h3' }).closest('.rounded-lg')
+      const pickupCard = screen.getByText('Pickup', { selector: 'h3' }).closest('.bg-card')
       expect(pickupCard).not.toBeNull()
       const scope = within(pickupCard as HTMLElement)
 
@@ -1500,7 +1500,7 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
     it('renders every field in Drop off facts card', () => {
       render(<DeliveryDetails deliveryId="d100" />)
 
-      const dropoffCard = screen.getByText('Drop off', { selector: 'h3' }).closest('.rounded-lg')
+      const dropoffCard = screen.getByText('Drop off', { selector: 'h3' }).closest('.bg-card')
       expect(dropoffCard).not.toBeNull()
       const scope = within(dropoffCard as HTMLElement)
 
@@ -1527,7 +1527,7 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
     // Row 99 (spec 0016): floor and doorbell are their own rows, not only inside the composed note.
     describe('Floor and Doorbell rows in the Drop off card (row 99)', () => {
       function dropoffScope() {
-        const dropoffCard = screen.getByText('Drop off', { selector: 'h3' }).closest('.rounded-lg')
+        const dropoffCard = screen.getByText('Drop off', { selector: 'h3' }).closest('.bg-card')
         expect(dropoffCard).not.toBeNull()
         return within(dropoffCard as HTMLElement)
       }
@@ -1602,7 +1602,7 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
       const SELLER_NOTE = 'Hot soup, keep upright\nCutlery in the side pocket'
 
       function cardScope(title: string) {
-        const card = screen.getByText(title, { selector: 'h3' }).closest('.rounded-lg')
+        const card = screen.getByText(title, { selector: 'h3' }).closest('.bg-card')
         expect(card).not.toBeNull()
         return within(card as HTMLElement)
       }
@@ -1683,7 +1683,7 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
 
         render(<DeliveryDetails deliveryId="d100" />)
 
-        const orderCard = screen.getByText('Order', { selector: 'h3' }).closest('.rounded-lg')
+        const orderCard = screen.getByText('Order', { selector: 'h3' }).closest('.bg-card')
         const scope = within(orderCard as HTMLElement)
         expect(scope.getByText('Box size').nextElementSibling?.textContent).toBe('Medium, 50 units')
       })
@@ -1701,7 +1701,7 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
 
         render(<DeliveryDetails deliveryId="d100" />)
 
-        const orderCard = screen.getByText('Order', { selector: 'h3' }).closest('.rounded-lg')
+        const orderCard = screen.getByText('Order', { selector: 'h3' }).closest('.bg-card')
         const scope = within(orderCard as HTMLElement)
         expect(scope.getByText('Box size').nextElementSibling?.textContent).toBe('Medium, 50 units, assumed')
       })
@@ -1714,7 +1714,7 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
 
         render(<DeliveryDetails deliveryId="d100" />)
 
-        const orderCard = screen.getByText('Order', { selector: 'h3' }).closest('.rounded-lg')
+        const orderCard = screen.getByText('Order', { selector: 'h3' }).closest('.bg-card')
         const scope = within(orderCard as HTMLElement)
         expect(scope.getByText('Box size').nextElementSibling?.textContent).toBe('—')
       })
@@ -1724,7 +1724,7 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
     // Tests by a Fable subagent standing in for agy (decision R.25).
     describe('Multi leg orders (spec 0046, AC-6)', () => {
       const orderCardScope = () =>
-        within(screen.getByText('Order', { selector: 'h3' }).closest('.rounded-lg') as HTMLElement)
+        within(screen.getByText('Order', { selector: 'h3' }).closest('.bg-card') as HTMLElement)
       const legOne = { id: 'd100', legNumber: 1, status: 'DISPATCHED', courierId: 'c1', courierName: 'Ana Papadopoulou' }
       const legTwo = { id: 'd200-leg-222222', legNumber: 2, status: 'ASSIGNING_COURIER', courierId: null, courierName: null }
 
@@ -1799,7 +1799,7 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
     it('renders every field in Order facts card and order items list', () => {
       render(<DeliveryDetails deliveryId="d100" />)
 
-      const orderCard = screen.getByText('Order', { selector: 'h3' }).closest('.rounded-lg')
+      const orderCard = screen.getByText('Order', { selector: 'h3' }).closest('.bg-card')
       expect(orderCard).not.toBeNull()
       const scope = within(orderCard as HTMLElement)
 
@@ -2131,13 +2131,13 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
 
   describe('Order time labels and progression (row 242)', () => {
     const pickupScope = () =>
-      within(screen.getByText('Pickup', { selector: 'h3' }).closest('.rounded-lg') as HTMLElement)
+      within(screen.getByText('Pickup', { selector: 'h3' }).closest('.bg-card') as HTMLElement)
     const dropoffScope = () =>
-      within(screen.getByText('Drop off', { selector: 'h3' }).closest('.rounded-lg') as HTMLElement)
+      within(screen.getByText('Drop off', { selector: 'h3' }).closest('.bg-card') as HTMLElement)
     const greekPickupScope = () =>
-      within(screen.getByText('Παραλαβή', { selector: 'h3' }).closest('.rounded-lg') as HTMLElement)
+      within(screen.getByText('Παραλαβή', { selector: 'h3' }).closest('.bg-card') as HTMLElement)
     const greekDropoffScope = () =>
-      within(screen.getByText('Παράδοση', { selector: 'h3' }).closest('.rounded-lg') as HTMLElement)
+      within(screen.getByText('Παράδοση', { selector: 'h3' }).closest('.bg-card') as HTMLElement)
 
     const makeTimelineEvent = (
       id: string,
@@ -2495,7 +2495,7 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
   // holds, and leaves the line out once the delivery has ended (DROPPED_OFF, CANCELED, FAILED), as request-web does.
   describe('Estimated delivery line (row 242 rulings)', () => {
     const dropoffCard = (heading: string) =>
-      within(screen.getByText(heading, { selector: 'h3' }).closest('.rounded-lg') as HTMLElement)
+      within(screen.getByText(heading, { selector: 'h3' }).closest('.bg-card') as HTMLElement)
 
     const showDelivery = (overrides: Partial<Omit<DeliveryAdminDto, 'status'>> & { status: string }, events: any[] = []) => {
       const delivery = { ...sampleEurDelivery, ...overrides } as unknown as DeliveryAdminDto

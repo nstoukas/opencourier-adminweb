@@ -351,4 +351,26 @@ describe('CouriersListFilters (row 97: filter and search controls)', () => {
     const row = container.firstElementChild as HTMLElement
     expect(row).toHaveClass('flex', 'flex-wrap')
   })
+
+  it('uses border-border-strong (never border-input) on the filter toggle group and border-input on the search field (row 308)', () => {
+    render(
+      <CouriersListFilters
+        status="all"
+        onStatusChange={jest.fn()}
+        onSearchChange={jest.fn()}
+      />
+    )
+
+    const group = screen.getByRole('group', { name: 'Show couriers' })
+    expect(group).toHaveClass('border', 'border-border-strong')
+    expect(group).not.toHaveClass('border-input')
+
+    for (const btn of screen.getAllByRole('button')) {
+      expect(btn).toHaveClass('focus-visible:border-ring', 'focus-visible:ring-[3px]', 'focus-visible:ring-ring/50')
+    }
+
+    const searchInput = screen.getByRole('searchbox', { name: 'Search couriers' })
+    expect(searchInput).toHaveClass('border-input')
+    expect(searchInput).not.toHaveClass('border-border-strong')
+  })
 })

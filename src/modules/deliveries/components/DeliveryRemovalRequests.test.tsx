@@ -334,7 +334,7 @@ describe('DeliveryRemovalRequests (spec 0035, AC-24, AC-22)', () => {
     it('shows no count, sum, or total for a rider, and lists requests strictly per delivery', () => {
       render(<DeliveryRemovalRequests deliveryId="del-100" />)
 
-      const card = screen.getByText('Removal requests').closest('.rounded-lg')
+      const card = screen.getByText('Removal requests').closest('.bg-card')
       expect(card).not.toBeNull()
 
       // The card header has only "Removal requests" with no count like "(1)" or "Total: 1"

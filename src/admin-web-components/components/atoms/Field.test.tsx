@@ -2,8 +2,8 @@ import React from 'react'
 import { render, screen } from '@testing-library/react'
 import { Field, FieldGroup, FieldLabel, FieldError } from './Field'
 
-describe('Field atom (row 86)', () => {
-  it('renders FieldGroup as a vertical stack of fields separated by 24px (gap-6)', () => {
+describe('Field atom (row 86, updated for row 308 design foundation)', () => {
+  it('renders FieldGroup as a vertical stack of fields separated by 28px (gap-7)', () => {
     const { container } = render(
       <FieldGroup className="custom-group">
         <div>Field 1</div>
@@ -15,11 +15,12 @@ describe('Field atom (row 86)', () => {
     expect(group).toBeInTheDocument()
     expect(group?.className).toContain('flex')
     expect(group?.className).toContain('flex-col')
-    expect(group?.className).toContain('gap-6')
+    expect(group?.className).toContain('gap-7')
+    expect(group?.className).not.toContain('gap-6')
     expect(group?.className).toContain('custom-group')
   })
 
-  it('renders Field with role="group", data-slot="field", and 8px gap (gap-2)', () => {
+  it('renders Field with role="group", data-slot="field", and 12px gap (gap-3)', () => {
     render(
       <Field className="custom-field">
         <span>Content</span>
@@ -31,7 +32,8 @@ describe('Field atom (row 86)', () => {
     expect(field).toHaveAttribute('data-slot', 'field')
     expect(field.className).toContain('flex')
     expect(field.className).toContain('flex-col')
-    expect(field.className).toContain('gap-2')
+    expect(field.className).toContain('gap-3')
+    expect(field.className).not.toContain('gap-2')
     expect(field.className).toContain('custom-field')
   })
 

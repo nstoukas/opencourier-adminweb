@@ -467,7 +467,7 @@ describe('Courier details page (CourierDetails) (spec 0012, AC-2 to AC-6)', () =
       }
 
       render(<CourierDetails courierId="c1" />)
-      const nowCard = screen.getByText('Right now').closest('.rounded-lg') as HTMLElement
+      const nowCard = screen.getByText('Right now').closest('.bg-card') as HTMLElement
       expect(within(nowCard).getByText('Loading…')).toBeInTheDocument()
     })
 
@@ -479,7 +479,7 @@ describe('Courier details page (CourierDetails) (spec 0012, AC-2 to AC-6)', () =
       }
 
       render(<CourierDetails courierId="c1" />)
-      const nowCard = screen.getByText('Right now').closest('.rounded-lg') as HTMLElement
+      const nowCard = screen.getByText('Right now').closest('.bg-card') as HTMLElement
       expect(within(nowCard).getByText('Could not load deliveries.')).toBeInTheDocument()
     })
   })
@@ -517,7 +517,7 @@ describe('Courier details page (CourierDetails) (spec 0012, AC-2 to AC-6)', () =
       expect(recentCall?.[1]).toEqual({ skip: false, pollingInterval: 30000 })
 
       // Recent deliveries card content
-      const recentCard = screen.getByText('Recent deliveries').closest('.rounded-lg') as HTMLElement
+      const recentCard = screen.getByText('Recent deliveries').closest('.bg-card') as HTMLElement
       expect(recentCard).not.toBeNull()
 
       // Order reference and short id
@@ -556,7 +556,7 @@ describe('Courier details page (CourierDetails) (spec 0012, AC-2 to AC-6)', () =
 
       render(<CourierDetails courierId="c1" />)
 
-      const recentCard = screen.getByText('Recent deliveries').closest('.rounded-lg') as HTMLElement
+      const recentCard = screen.getByText('Recent deliveries').closest('.bg-card') as HTMLElement
       expect(within(recentCard).getByText('—')).toBeInTheDocument()
     })
 
@@ -579,7 +579,7 @@ describe('Courier details page (CourierDetails) (spec 0012, AC-2 to AC-6)', () =
       }
 
       render(<CourierDetails courierId="c1" />)
-      const recentCard = screen.getByText('Recent deliveries').closest('.rounded-lg') as HTMLElement
+      const recentCard = screen.getByText('Recent deliveries').closest('.bg-card') as HTMLElement
       expect(within(recentCard).getByText('Loading…')).toBeInTheDocument()
     })
 
@@ -591,7 +591,7 @@ describe('Courier details page (CourierDetails) (spec 0012, AC-2 to AC-6)', () =
       }
 
       render(<CourierDetails courierId="c1" />)
-      const recentCard = screen.getByText('Recent deliveries').closest('.rounded-lg') as HTMLElement
+      const recentCard = screen.getByText('Recent deliveries').closest('.bg-card') as HTMLElement
       expect(within(recentCard).getByText('Could not load deliveries.')).toBeInTheDocument()
     })
   })
@@ -600,7 +600,7 @@ describe('Courier details page (CourierDetails) (spec 0012, AC-2 to AC-6)', () =
     it('shows offer setting in words only, omitting upstream gig fields (vehicle, earning goals, speed, food preferences)', () => {
       render(<CourierDetails courierId="c1" />)
 
-      const setupCard = screen.getByText('Setup').closest('.rounded-lg') as HTMLElement
+      const setupCard = screen.getByText('Setup').closest('.bg-card') as HTMLElement
       expect(setupCard).not.toBeNull()
 
       // Offers setting in words
@@ -626,7 +626,7 @@ describe('Courier details page (CourierDetails) (spec 0012, AC-2 to AC-6)', () =
 
       render(<CourierDetails courierId="c1" />)
 
-      const setupCard = screen.getByText('Setup').closest('.rounded-lg') as HTMLElement
+      const setupCard = screen.getByText('Setup').closest('.bg-card') as HTMLElement
       expect(within(setupCard).getByText('Not set')).toBeInTheDocument()
     })
   })
@@ -956,7 +956,7 @@ describe('Courier details page (CourierDetails) (spec 0012, AC-2 to AC-6)', () =
 
       // 1. English
       const { unmount } = render(<CourierDetails courierId="c1" />)
-      const nowCard = screen.getByText('Right now').closest('.rounded-lg') as HTMLElement
+      const nowCard = screen.getByText('Right now').closest('.bg-card') as HTMLElement
 
       // Must NOT say "Not carrying a delivery" while open offers exist.
       expect(within(nowCard).queryByText('Not carrying a delivery')).toBeNull()
@@ -1035,7 +1035,7 @@ describe('Courier details page (CourierDetails) (spec 0012, AC-2 to AC-6)', () =
       })
 
       render(<CourierDetails courierId="c1" />)
-      const nowCard = screen.getByText('Right now').closest('.rounded-lg') as HTMLElement
+      const nowCard = screen.getByText('Right now').closest('.bg-card') as HTMLElement
 
       expect(within(nowCard).queryByText('Not carrying a delivery')).toBeNull()
       expect(within(nowCard).getByRole('link', { name: /ORD-ACT · 444444/ })).toBeInTheDocument()

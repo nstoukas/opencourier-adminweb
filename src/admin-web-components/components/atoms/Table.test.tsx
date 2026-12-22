@@ -1,6 +1,57 @@
 import React from 'react'
 import { render, screen, fireEvent } from '@testing-library/react'
-import { PAGE_WINDOW, pageWindow, TablePagination } from './Table'
+import {
+  PAGE_WINDOW,
+  pageWindow,
+  Table,
+  TableBody,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TablePagination,
+  TableRow,
+} from './Table'
+
+describe('Table primitives design foundation (row 308)', () => {
+  it('renders plain TableRow without any hover background change so only clickable rows react to the mouse', () => {
+    render(
+      <Table>
+        <TableHeader>
+          <TableRow data-testid="header-row">
+            <TableHead>Order</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableRow data-testid="plain-row">
+            <TableCell>ORD-1</TableCell>
+          </TableRow>
+        </TableBody>
+        <TableFooter data-testid="table-footer">
+          <TableRow data-testid="footer-row">
+            <TableCell>Total</TableCell>
+          </TableRow>
+        </TableFooter>
+      </Table>
+    )
+
+    for (const id of ['header-row', 'plain-row', 'footer-row']) {
+      const row = screen.getByTestId(id)
+      expect(row).toHaveClass('border-b', 'transition-colors')
+      expect(row.className).not.toMatch(/hover:bg-/)
+    }
+
+    const head = screen.getByRole('columnheader', { name: 'Order' })
+    expect(head).toHaveClass('h-10', 'px-2', 'font-medium', 'text-foreground')
+    expect(head.className).not.toMatch(/gray/)
+
+    const cell = screen.getByRole('cell', { name: 'ORD-1' })
+    expect(cell).toHaveClass('p-2', 'align-middle')
+
+    const footer = screen.getByTestId('table-footer')
+    expect(footer).toHaveClass('border-t', 'bg-muted/50', 'font-medium')
+  })
+})
 
 describe('TablePagination component & DOM nesting', () => {
   let consoleSpy: jest.SpyInstance

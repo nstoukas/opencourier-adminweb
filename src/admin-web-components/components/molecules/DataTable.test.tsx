@@ -53,8 +53,8 @@ describe('DataTable molecule component', () => {
     expect(handleRowClick).toHaveBeenCalledWith(testData[0])
   })
 
-  it('renders non-clickable rows without hover:bg-muted/50 or cursor-pointer when onRowClick is omitted', () => {
-    render(
+  it('renders non-clickable rows, header row and empty row without any hover background change when onRowClick is omitted (row 308)', () => {
+    const { rerender } = render(
       <DataTable
         columns={testColumns}
         data={testData}
@@ -62,11 +62,22 @@ describe('DataTable molecule component', () => {
     )
 
     const rows = screen.getAllByRole('row')
+    const headerRow = rows[0] as HTMLElement
     const dataRow1 = rows[1] as HTMLElement
+    const dataRow2 = rows[2] as HTMLElement
 
-    expect(dataRow1.className).not.toContain('cursor-pointer')
-    expect(dataRow1.className).not.toContain('hover:bg-muted/50')
-    expect(dataRow1.className).not.toMatch(/gray/)
+    // Header row and non-clickable data rows never change background under the mouse.
+    for (const row of [headerRow, dataRow1, dataRow2]) {
+      expect(row.className).not.toContain('cursor-pointer')
+      expect(row.className).not.toMatch(/hover:bg-/)
+      expect(row.className).not.toMatch(/gray/)
+    }
+
+    // Empty state row also has no hover background change.
+    rerender(<DataTable columns={testColumns} data={[]} />)
+    for (const row of screen.getAllByRole('row')) {
+      expect(row.className).not.toMatch(/hover:bg-/)
+    }
   })
 
   it('renders "No results." empty state when data array is empty', () => {

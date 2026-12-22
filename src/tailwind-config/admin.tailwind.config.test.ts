@@ -1,148 +1,287 @@
 import fs from 'fs'
+import os from 'os'
 import path from 'path'
 import adminTailwindConfig from './admin.tailwind.config'
 
-// Helper: converts a 7-character hex color ('#rrggbb') into HSL values.
-function hexToHsl(hex: string): { h: number; s: number; l: number } {
-  const r = parseInt(hex.slice(1, 3), 16) / 255
-  const g = parseInt(hex.slice(3, 5), 16) / 255
-  const b = parseInt(hex.slice(5, 7), 16) / 255
+// Converts a CSS HSL triplet "H S% L%" into RGB [0..255] so we can compare against tokens.json hex values.
+function hslToRgb(h: number, s: number, l: number): [number, number, number] {
+  const c = (1 - Math.abs(2 * l - 1)) * s
+  const hp = h / 60
+  const x = c * (1 - Math.abs((hp % 2) - 1))
+  let r1 = 0
+  let g1 = 0
+  let b1 = 0
+  if (hp >= 0 && hp < 1) {
+    r1 = c
+    g1 = x
+    b1 = 0
+  } else if (hp >= 1 && hp < 2) {
+    r1 = x
+    g1 = c
+    b1 = 0
+  } else if (hp >= 2 && hp < 3) {
+    r1 = 0
+    g1 = c
+    b1 = x
+  } else if (hp >= 3 && hp < 4) {
+    r1 = 0
+    g1 = x
+    b1 = c
+  } else if (hp >= 4 && hp < 5) {
+    r1 = x
+    g1 = 0
+    b1 = c
+  } else if (hp >= 5 && hp <= 6) {
+    r1 = c
+    g1 = 0
+    b1 = x
+  }
+  const m = l - c / 2
+  return [
+    Math.round((r1 + m) * 255),
+    Math.round((g1 + m) * 255),
+    Math.round((b1 + m) * 255),
+  ]
+}
 
-  const max = Math.max(r, g, b)
-  const min = Math.min(r, g, b)
-  let h = 0
-  let s = 0
-  const l = (max + min) / 2
+// Converts a "#RRGGBB" hex string into RGB [0..255].
+function hexToRgb(hex: string): [number, number, number] {
+  const clean = hex.replace('#', '')
+  return [
+    parseInt(clean.slice(0, 2), 16),
+    parseInt(clean.slice(2, 4), 16),
+    parseInt(clean.slice(4, 6), 16),
+  ]
+}
 
-  if (max !== min) {
-    const d = max - min
-    s = l > 0.5 ? d / (2 - max - min) : d / (max + min)
-    switch (max) {
-      case r:
-        h = (g - b) / d + (g < b ? 6 : 0)
-        break
-      case g:
-        h = (b - r) / d + 2
-        break
-      case b:
-        h = (r - g) / d + 4
-        break
-    }
-    h /= 6
+// Loads design-system-new/opencourier/tokens.json and resolves light-theme token references like "{foreground}".
+function loadTokens(tokensPath: string) {
+  const tokensData = JSON.parse(fs.readFileSync(tokensPath, 'utf8'))
+  const rawTokenMap = new Map<string, any>()
+  for (const token of tokensData.color.tokens) {
+    rawTokenMap.set(token.name, token.value)
   }
 
+  function resolveLightHex(val: any): string {
+    if (typeof val === 'string' && val.startsWith('{') && val.endsWith('}')) {
+      const ref = val.slice(1, -1)
+      if (!rawTokenMap.has(ref)) {
+        throw new Error(`Referenced token not found: ${ref}`)
+      }
+      return resolveLightHex(rawTokenMap.get(ref))
+    }
+    if (val && typeof val === 'object' && val.light) {
+      return resolveLightHex(val.light)
+    }
+    if (typeof val === 'string') {
+      return val
+    }
+    throw new Error(`Cannot resolve token value: ${JSON.stringify(val)}`)
+  }
+
+  return { tokensData, rawTokenMap, resolveLightHex }
+}
+
+// Locates a target inside the co-op workspace root whether adminweb sits directly under the root
+// (`open-courier/opencourier-adminweb`) or inside a worktree (`open-courier/.wt/<name>/opencourier-adminweb`).
+function resolveWorkspaceTarget(repoRoot: string, relativeTarget: string): string {
+  const direct = path.resolve(repoRoot, '..', relativeTarget)
+  if (fs.existsSync(direct)) return direct
+  const grandParent = path.resolve(repoRoot, '../..')
+  if (path.basename(grandParent) === '.wt') {
+    const fromWorktree = path.resolve(grandParent, '..', relativeTarget)
+    if (fs.existsSync(fromWorktree)) return fromWorktree
+  }
+  return direct
+}
+
+// Checks whether a sibling workspace directory/file exists; skips with a warning when absent (e.g. a lone clone).
+function checkWorkspaceFolder(
+  targetPath: string,
+  label: string,
+  warn: (message: string) => void = console.warn
+): boolean {
+  if (fs.existsSync(targetPath)) return true
+  warn(`WARNING: ${label} not found at ${targetPath}. Skipping workspace design parity checks.`)
+  return false
+}
+
+// Compares two files byte for byte using Buffers so encoding or newline drift never slips past.
+function filesMatchByteForByte(
+  appFile: string,
+  generatedFile: string
+): { match: boolean; appText: string; generatedText: string } {
+  const appBytes = fs.readFileSync(appFile)
+  const generatedBytes = fs.readFileSync(generatedFile)
   return {
-    h: h * 360,
-    s: s * 100,
-    l: l * 100,
+    match: appBytes.equals(generatedBytes),
+    appText: appBytes.toString('utf8'),
+    generatedText: generatedBytes.toString('utf8'),
   }
 }
 
-describe('Design system theme matches tokens.json in globals.css and admin.tailwind.config.ts', () => {
-  const designSystemDir = path.resolve(__dirname, '../../../opencourier-design-system')
-  const tokensPath = path.resolve(designSystemDir, 'tokens/tokens.json')
+describe('Design system foundation: theme.css, opencourier-theme.ts and admin.tailwind.config.ts (row 308, spec 0082)', () => {
+  const repoRoot = path.resolve(__dirname, '../..')
   const globalsCssPath = path.resolve(__dirname, '../admin-web-components/styles/globals.css')
+  const themeCssPath = path.resolve(__dirname, '../admin-web-components/styles/theme.css')
+  const tailwindThemePath = path.resolve(__dirname, 'opencourier-theme.ts')
+  const tailwindConfigPath = path.resolve(__dirname, 'admin.tailwind.config.ts')
+  const appTsxPath = path.resolve(__dirname, '../pages/_app.tsx')
 
-  const tokensExist = fs.existsSync(tokensPath)
-  const describeOrSkip = tokensExist ? describe : describe.skip
+  const designBuildWebDir = resolveWorkspaceTarget(repoRoot, 'design-system-build/out/web')
+  const generatedThemeCssPath = path.join(designBuildWebDir, 'theme.css')
+  const generatedTailwindThemePath = path.join(designBuildWebDir, 'tailwind-theme.ts')
 
-  describeOrSkip('tokens.json alignment in globals.css', () => {
-    it('matches every light color token hex value to an HSL CSS variable in globals.css', () => {
-      const tokensData = JSON.parse(fs.readFileSync(tokensPath, 'utf8'))
-      const globalsCss = fs.readFileSync(globalsCssPath, 'utf8')
+  const tokensPath = resolveWorkspaceTarget(repoRoot, 'design-system-new/opencourier/tokens.json')
 
-      const tokenMap = new Map<string, any>()
-      for (const token of tokensData.color.tokens) {
-        tokenMap.set(token.name, token.value)
-      }
+  const globalsCss = fs.readFileSync(globalsCssPath, 'utf8')
+  const themeCss = fs.readFileSync(themeCssPath, 'utf8')
+  const tailwindTheme = fs.readFileSync(tailwindThemePath, 'utf8')
+  const tailwindConfigSource = fs.readFileSync(tailwindConfigPath, 'utf8')
+  const appTsx = fs.readFileSync(appTsxPath, 'utf8')
 
-      // Resolves references like '{foreground}' to the ultimate value.
-      function resolveLightValue(val: any): any {
-        if (typeof val === 'object' && val !== null) {
-          val = val.light
-        }
-        while (typeof val === 'string' && val.startsWith('{') && val.endsWith('}')) {
-          const refName = val.slice(1, -1)
-          val = tokenMap.get(refName)
-          if (typeof val === 'object' && val !== null) {
-            val = val.light
-          }
-        }
-        return val
-      }
+  it('contains no .dark block in globals.css or theme.css and moves :root out of globals.css (light only, spec 0082)', () => {
+    expect(globalsCss).not.toMatch(/\.dark\s*\{/)
+    expect(themeCss).not.toMatch(/\.dark\s*\{/)
+    // Hand-copied :root variables moved out of globals.css into generated theme.css.
+    expect(globalsCss).not.toMatch(/:root\s*\{/)
+  })
 
-      let hexTokenCount = 0
+  it('imports theme.css before globals.css in _app.tsx and spreads opencourierTheme in admin.tailwind.config.ts', () => {
+    const themeImportIndex = appTsx.indexOf("import '../admin-web-components/styles/theme.css'")
+    const globalsImportIndex = appTsx.indexOf("import '../admin-web-components/styles/globals.css'")
+    expect(themeImportIndex).toBeGreaterThan(-1)
+    expect(globalsImportIndex).toBeGreaterThan(themeImportIndex)
 
-      for (const token of tokensData.color.tokens) {
-        // Overlay is defined in Tailwind config directly (rgb(0 0 0 / 0.5)) and allowed to be absent from globals.css
-        if (token.name === 'overlay') {
-          continue
-        }
+    expect(tailwindConfigSource).toContain("from './opencourier-theme'")
+    expect(tailwindConfigSource).toContain('...opencourierTheme')
+  })
 
-        const lightValue = resolveLightValue(token.value)
-        if (typeof lightValue === 'string' && /^#[0-9a-fA-F]{6}$/.test(lightValue)) {
-          hexTokenCount++
-          // Deleting any variable must fail this test
-          const varRegex = new RegExp(`--${token.name}:\\s*([^;]+);`)
-          const match = globalsCss.match(varRegex)
+  // Skip cleanly with a warning when design-system-build/out/web is absent (lone clone outside the co-op workspace).
+  const buildDirExists = checkWorkspaceFolder(designBuildWebDir, 'design-system-build/out/web')
+  const describeOrSkipBuild = buildDirExists ? describe : describe.skip
 
-          expect(match).not.toBeNull()
-          if (!match || !match[1]) {
-            throw new Error(`CSS variable --${token.name} is missing from globals.css`)
-          }
-
-          const parts = match[1].trim().split(/\s+/)
-          const rawH = parts[0] ?? '0'
-          const rawS = parts[1] ?? '0'
-          const rawL = parts[2] ?? '0'
-
-          const h = parseFloat(rawH)
-          const s = parseFloat(rawS)
-          const l = parseFloat(rawL)
-
-          const expectedHsl = hexToHsl(lightValue)
-
-          // Allow 1 degree on H when saturation > 1%
-          if (expectedHsl.s > 1) {
-            const hDiff = Math.abs(h - expectedHsl.h)
-            expect(hDiff).toBeLessThanOrEqual(1.0)
-          }
-
-          // Allow 0.3 rounding on S and L
-          const sDiff = Math.abs(s - expectedHsl.s)
-          expect(sDiff).toBeLessThanOrEqual(0.3)
-
-          const lDiff = Math.abs(l - expectedHsl.l)
-          expect(lDiff).toBeLessThanOrEqual(0.3)
-        }
-      }
-
-      // Assert that we checked a substantial number of tokens (> 30)
-      expect(hexTokenCount).toBeGreaterThan(30)
+  describeOrSkipBuild('byte-for-byte parity with design-system-build/out/web (spec 0082)', () => {
+    it('src/admin-web-components/styles/theme.css equals design-system-build/out/web/theme.css byte for byte', () => {
+      const result = filesMatchByteForByte(themeCssPath, generatedThemeCssPath)
+      expect(result.appText).toBe(result.generatedText)
+      expect(result.match).toBe(true)
     })
 
-    it('sets --radius to exactly 0.625rem in globals.css', () => {
-      const globalsCss = fs.readFileSync(globalsCssPath, 'utf8')
-      const radiusMatch = globalsCss.match(/--radius:\s*([^;]+);/)
-      expect(radiusMatch).not.toBeNull()
-      if (!radiusMatch || !radiusMatch[1]) {
-        throw new Error('Missing --radius in globals.css')
-      }
-      expect(radiusMatch[1].trim()).toBe('0.625rem')
-    })
-
-    it('contains no .dark block in globals.css (light only, decision D6)', () => {
-      const globalsCss = fs.readFileSync(globalsCssPath, 'utf8')
-      // Ensure no .dark CSS selector rule exists
-      expect(globalsCss).not.toMatch(/\.dark\s*\{/)
+    it('src/tailwind-config/opencourier-theme.ts equals design-system-build/out/web/tailwind-theme.ts byte for byte', () => {
+      const result = filesMatchByteForByte(tailwindThemePath, generatedTailwindThemePath)
+      expect(result.appText).toBe(result.generatedText)
+      expect(result.match).toBe(true)
     })
   })
 
-  describe('clean skip when design system folder is absent', () => {
-    it('gracefully reports skipped if design system tokens are missing', () => {
-      if (!tokensExist) {
-        // clean skip without crash
-        expect(true).toBe(true)
+  // Skip cleanly with a warning when design-system-new/opencourier/tokens.json is absent.
+  const tokensExist = checkWorkspaceFolder(tokensPath, 'design-system-new/opencourier/tokens.json')
+  const describeOrSkipTokens = tokensExist ? describe : describe.skip
+
+  describeOrSkipTokens('tokens.json alignment in theme.css and opencourier-theme.ts', () => {
+    it('defines a matching --<name> variable in :root for every hex light color token in tokens.json (and overlay in opencourier-theme.ts)', () => {
+      const { tokensData, resolveLightHex } = loadTokens(tokensPath)
+      const rootMatch = themeCss.match(/:root\s*\{([^}]+)\}/)
+      expect(rootMatch).toBeTruthy()
+      const rootContent = rootMatch?.[1] ?? ''
+
+      const rootVarNames = new Set<string>()
+      for (const line of rootContent.split('\n')) {
+        const trimmed = line.trim()
+        if (trimmed.startsWith('--') && trimmed.includes(':')) {
+          const varName = (trimmed.split(':')[0] ?? '').trim().replace(/^--/, '')
+          rootVarNames.add(varName)
+        }
+      }
+
+      const missingTokens: string[] = []
+      for (const token of tokensData.color.tokens) {
+        const resolved = resolveLightHex(token.value)
+        if (resolved.startsWith('#') && !rootVarNames.has(token.name)) {
+          missingTokens.push(token.name)
+        }
+      }
+      expect(missingTokens).toEqual([])
+
+      // Only 'overlay' (rgba(0, 0, 0, 0.5)) is non-hex and defined directly in opencourier-theme.ts.
+      const nonHexTokens = tokensData.color.tokens.filter(
+        (token: any) => !resolveLightHex(token.value).startsWith('#')
+      )
+      expect(nonHexTokens.map((t: any) => t.name)).toEqual(['overlay'])
+      expect(rootVarNames.has('overlay')).toBe(false)
+      expect(tailwindTheme).toContain("overlay: 'rgba(0, 0, 0, 0.5)'")
+    })
+
+    it('matches every light color variable in :root of theme.css against tokens.json within 1/255 rounding and sets --radius to 0.625rem', () => {
+      const { rawTokenMap, resolveLightHex } = loadTokens(tokensPath)
+      const rootMatch = themeCss.match(/:root\s*\{([^}]+)\}/)
+      expect(rootMatch).toBeTruthy()
+      const rootContent = rootMatch?.[1] ?? ''
+
+      const varLines = rootContent
+        .split('\n')
+        .map((l) => l.trim())
+        .filter((l) => l.startsWith('--') && l.includes(':'))
+
+      // Radius plus all light hex color tokens (including border-strong and map-*).
+      expect(varLines.length).toBeGreaterThan(50)
+
+      let checkedRadius = false
+      for (const line of varLines) {
+        const [keyPart = '', valPart = ''] = line.split(':')
+        const varName = keyPart.trim().replace(/^--/, '')
+        const rawVal = valPart.replace(';', '').trim()
+
+        if (varName === 'radius') {
+          expect(rawVal).toBe('0.625rem')
+          checkedRadius = true
+          continue
+        }
+
+        expect(rawTokenMap.has(varName)).toBe(true)
+
+        const lightHex = resolveLightHex(rawTokenMap.get(varName))
+        expect(lightHex.startsWith('#')).toBe(true)
+
+        const [rToken, gToken, bToken] = hexToRgb(lightHex)
+        const parts = rawVal.split(/\s+/)
+        expect(parts).toHaveLength(3)
+
+        const h = parseFloat(parts[0] ?? '0')
+        const s = parseFloat(parts[1] ?? '0') / 100
+        const l = parseFloat(parts[2] ?? '0') / 100
+        const [rCss, gCss, bCss] = hslToRgb(h, s, l)
+
+        expect(Math.abs(rToken - rCss)).toBeLessThanOrEqual(1.01)
+        expect(Math.abs(gToken - gCss)).toBeLessThanOrEqual(1.01)
+        expect(Math.abs(bToken - bCss)).toBeLessThanOrEqual(1.01)
+      }
+
+      expect(checkedRadius).toBe(true)
+    })
+  })
+
+  describe('clean skip with warning when workspace design folder is absent, and mismatch detection', () => {
+    it('logs a warning and returns false when design-system-build/out/web does not exist', () => {
+      const warn = jest.fn()
+      const missingDir = path.resolve(repoRoot, '../nonexistent-design-system-build/out/web')
+      expect(checkWorkspaceFolder(missingDir, 'design-system-build/out/web', warn)).toBe(false)
+      expect(warn).toHaveBeenCalledTimes(1)
+      expect(warn.mock.calls[0][0]).toContain('Skipping')
+      expect(warn.mock.calls[0][0]).toContain('design-system-build/out/web')
+    })
+
+    it('detects even a single-byte difference (such as a trailing space) between two files', () => {
+      const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oc-admin-theme-parity-'))
+      try {
+        const a = path.join(tempDir, 'a.css')
+        const b = path.join(tempDir, 'b.css')
+        fs.writeFileSync(a, ':root {\n  --radius: 0.625rem;\n}\n')
+        fs.writeFileSync(b, ':root {\n  --radius: 0.625rem; \n}\n')
+        expect(filesMatchByteForByte(a, b).match).toBe(false)
+      } finally {
+        fs.rmSync(tempDir, { recursive: true, force: true })
       }
     })
   })
@@ -154,21 +293,18 @@ describe('Design system theme matches tokens.json in globals.css and admin.tailw
       const colors = theme?.colors
       expect(colors).toBeDefined()
 
-      // success
       expect(colors.success).toEqual({
         DEFAULT: 'hsl(var(--success))',
         foreground: 'hsl(var(--success-foreground))',
         soft: 'hsl(var(--success-soft))',
       })
 
-      // warning
       expect(colors.warning).toEqual({
         DEFAULT: 'hsl(var(--warning))',
         foreground: 'hsl(var(--warning-foreground))',
         soft: 'hsl(var(--warning-soft))',
       })
 
-      // info
       expect(colors.info).toEqual({
         DEFAULT: 'hsl(var(--info))',
         foreground: 'hsl(var(--info-foreground))',
@@ -176,9 +312,13 @@ describe('Design system theme matches tokens.json in globals.css and admin.tailw
       })
     })
 
-    it('exposes destructive.soft', () => {
+    it('exposes destructive.soft, border-strong, input, border and ring', () => {
       const colors = theme?.colors
       expect(colors.destructive?.soft).toBe('hsl(var(--destructive-soft))')
+      expect(colors['border-strong']).toBe('hsl(var(--border-strong))')
+      expect(colors.input).toBe('hsl(var(--input))')
+      expect(colors.border).toBe('hsl(var(--border))')
+      expect(colors.ring).toBe('hsl(var(--ring))')
     })
 
     it('exposes chart 1 to 5', () => {
@@ -192,10 +332,9 @@ describe('Design system theme matches tokens.json in globals.css and admin.tailw
       })
     })
 
-    it('exposes sidebar tokens, route, online-tint, offline-tint, and overlay', () => {
+    it('exposes sidebar tokens, route, map tokens, online-tint, offline-tint, and overlay', () => {
       const colors = theme?.colors
 
-      // sidebar
       expect(colors.sidebar).toEqual({
         DEFAULT: 'hsl(var(--sidebar))',
         foreground: 'hsl(var(--sidebar-foreground))',
@@ -207,15 +346,42 @@ describe('Design system theme matches tokens.json in globals.css and admin.tailw
         ring: 'hsl(var(--sidebar-ring))',
       })
 
-      // route, tints, overlay
       expect(colors.route).toBe('hsl(var(--route))')
       expect(colors['online-tint']).toBe('hsl(var(--online-tint))')
       expect(colors['offline-tint']).toBe('hsl(var(--offline-tint))')
-      expect(colors.overlay).toBe('rgb(0 0 0 / 0.5)')
+      expect(colors.overlay).toBe('rgba(0, 0, 0, 0.5)')
+      expect(colors.map).toEqual({
+        ground: 'hsl(var(--map-ground))',
+        park: 'hsl(var(--map-park))',
+        road: 'hsl(var(--map-road))',
+        path: 'hsl(var(--map-path))',
+        line: 'hsl(var(--map-line))',
+        label: 'hsl(var(--map-label))',
+        halo: 'hsl(var(--map-halo))',
+      })
     })
 
-    it('exposes height.offer as 100px', () => {
+    it('exposes height.offer (100px), height.bar (56px), shadows, motion and zIndex from the generated theme', () => {
       expect(theme?.height?.offer).toBe('100px')
+      expect(theme?.height?.bar).toBe('56px')
+      expect(theme?.boxShadow).toEqual({
+        action: '0 4px 8px -2px rgba(0, 0, 0, 0.2), 0 2px 4px -2px rgba(0, 0, 0, 0.12)',
+        up: '0 -4px 16px -2px rgba(0, 0, 0, 0.14)',
+      })
+      expect(theme?.transitionDuration).toEqual({
+        fast: '150ms',
+        base: '200ms',
+        slow: '300ms',
+      })
+      expect(theme?.transitionTimingFunction).toEqual({
+        enter: 'cubic-bezier(.16, 1, .3, 1)',
+        exit: 'cubic-bezier(.7, 0, .84, 0)',
+      })
+      expect(theme?.zIndex).toEqual({
+        sticky: '10',
+        overlay: '50',
+        toast: '60',
+      })
     })
 
     it('exposes borderRadius sm, md, lg, xl, 2xl with exact calculation scale', () => {
