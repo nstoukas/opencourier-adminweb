@@ -422,6 +422,7 @@ function EditDetailsDialog({
   // Row 301: with the login erased the email box is not there, even if it went while the dialog was open, so whatever
   // was typed in it is neither sent nor allowed to lock Save.
   const changed = (key: keyof typeof form) => form[key] !== opened[key] && !(key === 'email' && loginErased)
+  // For the sign out note: the admin changed the box, and to another address than the one saved now (capitals aside).
   const emailChanged = changed('email') && form.email.trim().toLowerCase() !== email.trim().toLowerCase()
   const emergencyPhone = compactEmergencyPhone(form.emergencyContactPhone)
   // The same checks as Add rider, so an edit cannot save what an add would refuse. The phone may be emptied (the
