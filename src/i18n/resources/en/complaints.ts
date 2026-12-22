@@ -114,7 +114,7 @@ export const complaints = {
     replyFromApp: 'From the rider, in the app',
     waitingForReply:
       "Waiting for the rider's reply. The rider was told in the app; nothing can be decided before the reply, and there is no deadline. You can still withdraw the complaint.",
-    noReply: 'The rider did not reply.',
+    noReply: 'No reply.',
     replyForRider: 'Enter the reply for the rider',
     replyForRiderHint:
       "The rider's account is deactivated, so they cannot reply in the app. Write down what they said on the phone, or that they could not reply. It is marked as entered by you.",

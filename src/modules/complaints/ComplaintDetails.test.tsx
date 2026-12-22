@@ -886,7 +886,7 @@ describe('ComplaintDetails (spec 0052, AC-1, AC-5, AC-6, AC-7, AC-10; cross chec
       en: {
         waitingForReply:
           "Waiting for the rider's reply. The rider was told in the app; nothing can be decided before the reply, and there is no deadline. You can still withdraw the complaint.",
-        noReply: 'The rider did not reply.',
+        noReply: 'No reply.',
         withdrawPrompt: /You can still withdraw/i,
         waitingFragment: /Waiting for the rider's reply/i,
         withdrawButton: 'Withdraw…',
@@ -897,7 +897,7 @@ describe('ComplaintDetails (spec 0052, AC-1, AC-5, AC-6, AC-7, AC-10; cross chec
       el: {
         waitingForReply:
           'Αναμένεται η απάντηση του διανομέα. Ενημερώθηκε στην εφαρμογή· τίποτα δεν αποφασίζεται πριν απαντήσει, και δεν υπάρχει προθεσμία. Μπορείτε πάντα να αποσύρετε το παράπονο.',
-        noReply: 'Ο διανομέας δεν απάντησε.',
+        noReply: 'Χωρίς απάντηση.',
         withdrawPrompt: /Μπορείτε πάντα να αποσύρετε/,
         waitingFragment: /Αναμένεται (?:η )?απάντηση του διανομέα/,
         withdrawButton: 'Απόσυρση…',
