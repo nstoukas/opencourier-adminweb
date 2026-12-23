@@ -1106,10 +1106,7 @@ describe('settingsDiff unit tests (spec 0010)', () => {
       expect(sameValue('dispatchPhoneNumber', '', '')).toBe(true)
     })
 
-    // KNOWN BUG (found testing row 349): settingsDiff compares without taking out the extra 0, so after a save the
-    // edit never equals the saved number and stays on the save bar. `it.failing` passes while the bug is there and
-    // fails once it is fixed: then make it a plain `it`.
-    it.failing('row 349: a Greek number typed with an extra 0 is the same as the number saved from it', () => {
+    it('row 349: a Greek number typed with an extra 0 is the same as the number saved from it', () => {
       expect(sameValue('dispatchPhoneNumber', '+30 (0)24210 12345', '+302421012345')).toBe(true)
     })
   })
