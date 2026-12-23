@@ -11,6 +11,8 @@ export const components: Translations['components'] = {
     clearSearch: 'Καθαρισμός αναζήτησης',
     refreshFailed: 'Δεν ανανεώθηκε.',
     asOf: 'Εικόνα από τις {{time}}.',
+    // At one o'clock, where Greek needs another word.
+    asOfOneOClock: 'Εικόνα από τη {{time}}.',
   },
   pagination: {
     label: 'σελίδες',

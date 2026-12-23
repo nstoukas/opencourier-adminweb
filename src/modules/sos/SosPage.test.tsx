@@ -1,10 +1,11 @@
 import React from 'react'
 import { render, screen, fireEvent } from '@testing-library/react'
 import SosPage from '@/pages/sos'
-import { useGetCurrentSosQuery, useGetClosedSosQuery } from '../../api/sosApi'
 import type { SosIncidentAdminDto, SosIncidentPageAdminDto } from '@/backend-admin-sdk'
 
 // Mock DefaultLayout
+const mockAnswerGetCurrentSosQuery = jest.fn()
+const mockAnswerGetClosedSosQuery = jest.fn()
 jest.mock('../../components/layouts/DefaultLayout', () => ({
   DefaultLayout: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="default-layout">{children}</div>
@@ -20,12 +21,10 @@ jest.mock('next/router', () => ({
 }))
 
 jest.mock('../../api/sosApi', () => ({
-  useGetCurrentSosQuery: jest.fn(),
-  useGetClosedSosQuery: jest.fn(),
+  useGetCurrentSosQuery: (...args: unknown[]) => require('../../test-utils/listQuery').listQuery(mockAnswerGetCurrentSosQuery(...args)),
+  useGetClosedSosQuery: (...args: unknown[]) => require('../../test-utils/listQuery').listQuery(mockAnswerGetClosedSosQuery(...args)),
 }))
 
-const mockUseGetCurrentSosQuery = useGetCurrentSosQuery as jest.Mock
-const mockUseGetClosedSosQuery = useGetClosedSosQuery as jest.Mock
 
 describe('SosPage (/sos page) (spec 0022, AC-9, decision 73.7)', () => {
   const currentIncident: SosIncidentAdminDto = {
@@ -78,11 +77,11 @@ describe('SosPage (/sos page) (spec 0022, AC-9, decision 73.7)', () => {
 
   beforeEach(() => {
     jest.clearAllMocks()
-    mockUseGetCurrentSosQuery.mockReturnValue({
+    mockAnswerGetCurrentSosQuery.mockReturnValue({
       data: [],
       isLoading: false,
     })
-    mockUseGetClosedSosQuery.mockReturnValue({
+    mockAnswerGetClosedSosQuery.mockReturnValue({
       data: {
         data: [],
         pagination: { page: 1, limit: 10, totalItems: 0, totalPages: 1 },
@@ -100,7 +99,7 @@ describe('SosPage (/sos page) (spec 0022, AC-9, decision 73.7)', () => {
   })
 
   it('renders empty state "No rider has an open SOS." when no open incidents', () => {
-    mockUseGetCurrentSosQuery.mockReturnValue({
+    mockAnswerGetCurrentSosQuery.mockReturnValue({
       data: [],
       isLoading: false,
     })
@@ -110,7 +109,7 @@ describe('SosPage (/sos page) (spec 0022, AC-9, decision 73.7)', () => {
   })
 
   it('renders open incidents in "Open now" section', () => {
-    mockUseGetCurrentSosQuery.mockReturnValue({
+    mockAnswerGetCurrentSosQuery.mockReturnValue({
       data: [currentIncident, awaitingIncident],
       isLoading: false,
     })
@@ -129,7 +128,7 @@ describe('SosPage (/sos page) (spec 0022, AC-9, decision 73.7)', () => {
       data: [closedIncident],
       pagination: { page: 1, limit: 10, totalItems: 1, totalPages: 1 },
     }
-    mockUseGetClosedSosQuery.mockReturnValue({
+    mockAnswerGetClosedSosQuery.mockReturnValue({
       data: closedPage,
       isLoading: false,
     })
@@ -137,7 +136,7 @@ describe('SosPage (/sos page) (spec 0022, AC-9, decision 73.7)', () => {
     render(<SosPage />)
 
     // Feed assertion: query called with page 1, limit 10
-    expect(mockUseGetClosedSosQuery).toHaveBeenCalledWith({ page: 1, limit: 10 })
+    expect(mockAnswerGetClosedSosQuery).toHaveBeenCalledWith({ page: 1, limit: 10 })
 
     // Details shown: rider, state, start time, safe or false alarm, close time & closed by, outcome, note
     expect(screen.getByText('Dimitra K')).toBeInTheDocument()
@@ -157,7 +156,7 @@ describe('SosPage (/sos page) (spec 0022, AC-9, decision 73.7)', () => {
   })
 
   it('shows dash "—" when safe/false alarm, close info, or note is absent', () => {
-    mockUseGetCurrentSosQuery.mockReturnValue({
+    mockAnswerGetCurrentSosQuery.mockReturnValue({
       data: [currentIncident],
       isLoading: false,
     })
@@ -170,7 +169,7 @@ describe('SosPage (/sos page) (spec 0022, AC-9, decision 73.7)', () => {
   })
 
   it('opens /sos/<id> when "Open" button is clicked or row is clicked', () => {
-    mockUseGetCurrentSosQuery.mockReturnValue({
+    mockAnswerGetCurrentSosQuery.mockReturnValue({
       data: [currentIncident],
       isLoading: false,
     })
@@ -184,11 +183,11 @@ describe('SosPage (/sos page) (spec 0022, AC-9, decision 73.7)', () => {
   })
 
   it('never shows a count of a rider\'s incidents on the page (decision 73.7 / Value 5)', () => {
-    mockUseGetCurrentSosQuery.mockReturnValue({
+    mockAnswerGetCurrentSosQuery.mockReturnValue({
       data: [currentIncident, awaitingIncident],
       isLoading: false,
     })
-    mockUseGetClosedSosQuery.mockReturnValue({
+    mockAnswerGetClosedSosQuery.mockReturnValue({
       data: {
         data: [closedIncident],
         pagination: { page: 1, limit: 10, totalItems: 1, totalPages: 1 },
@@ -211,7 +210,7 @@ describe('SosPage (/sos page) (spec 0022, AC-9, decision 73.7)', () => {
     const unreachable = /Cannot reach the server, so this list may be out of date/
 
     it('with nothing loaded yet: says the server cannot be reached, never "No rider has an open SOS."', () => {
-      mockUseGetCurrentSosQuery.mockReturnValue({ data: undefined, isLoading: false, isError: true })
+      mockAnswerGetCurrentSosQuery.mockReturnValue({ data: undefined, isLoading: false, isError: true })
 
       render(<SosPage />)
 
@@ -221,7 +220,7 @@ describe('SosPage (/sos page) (spec 0022, AC-9, decision 73.7)', () => {
 
     it('after an earlier answer of no open SOS: still never "No rider has an open SOS."', () => {
       // RTK Query keeps the last good data after a failed refetch.
-      mockUseGetCurrentSosQuery.mockReturnValue({ data: [], isLoading: false, isError: true })
+      mockAnswerGetCurrentSosQuery.mockReturnValue({ data: [], isLoading: false, isError: true })
 
       render(<SosPage />)
 
@@ -230,7 +229,7 @@ describe('SosPage (/sos page) (spec 0022, AC-9, decision 73.7)', () => {
     })
 
     it('after an earlier answer with open SOS: says so, and still lists what it last knew', () => {
-      mockUseGetCurrentSosQuery.mockReturnValue({ data: [currentIncident], isLoading: false, isError: true })
+      mockAnswerGetCurrentSosQuery.mockReturnValue({ data: [currentIncident], isLoading: false, isError: true })
 
       render(<SosPage />)
 
@@ -239,11 +238,11 @@ describe('SosPage (/sos page) (spec 0022, AC-9, decision 73.7)', () => {
     })
 
     it('the message is gone once the query succeeds', () => {
-      mockUseGetCurrentSosQuery.mockReturnValue({ data: undefined, isLoading: false, isError: true })
+      mockAnswerGetCurrentSosQuery.mockReturnValue({ data: undefined, isLoading: false, isError: true })
       const { rerender } = render(<SosPage />)
       expect(screen.getByText(unreachable)).toBeInTheDocument()
 
-      mockUseGetCurrentSosQuery.mockReturnValue({ data: [], isLoading: false, isError: false })
+      mockAnswerGetCurrentSosQuery.mockReturnValue({ data: [], isLoading: false, isError: false })
       rerender(<SosPage />)
 
       expect(screen.queryByText(unreachable)).not.toBeInTheDocument()

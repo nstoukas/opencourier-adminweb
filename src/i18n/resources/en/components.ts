@@ -9,6 +9,8 @@ export const components = {
     clearSearch: 'Clear the search',
     refreshFailed: 'Could not refresh.',
     asOf: 'Shown as of {{time}}.',
+    // At one o'clock, where Greek needs another word.
+    asOfOneOClock: 'Shown as of {{time}}.',
   },
   pagination: {
     label: 'pagination',

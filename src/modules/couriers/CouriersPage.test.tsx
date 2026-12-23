@@ -29,7 +29,7 @@ jest.mock('../../hooks/usePageVisible', () => ({
 const mockUseGetCouriersQuery = jest.fn()
 const mockUseCreateCourierMutation = jest.fn()
 jest.mock('../../api/couriersApi', () => ({
-  useGetCouriersQuery: (args: any, options: any) => mockUseGetCouriersQuery(args, options),
+  useGetCouriersQuery: (args: any, options: any) => require('../../test-utils/listQuery').listQuery(mockUseGetCouriersQuery(args, options)),
   useCreateCourierMutation: () => mockUseCreateCourierMutation(),
 }))
 
@@ -43,8 +43,9 @@ describe('Couriers list page (CouriersPage) (spec 0012, AC-1)', () => {
   it('renders Couriers title (h1), redesign columns, and no vehicle column (AC-1)', () => {
     mockUseGetCouriersQuery.mockReturnValue({
       data: {
-        data: [],
-        pagination: { totalItems: 0, page: 1, perPage: 10, totalPages: 1 },
+        // One rider: an empty list shows its sentence and no table (spec 0099, AC-11).
+        data: [{ id: 'c0', firstName: 'Nikos', lastName: 'P.', status: EnumCourierStatus.ONLINE, createdAt: new Date('2026-01-10T10:00:00Z') }],
+        pagination: { totalItems: 1, page: 1, perPage: 10, totalPages: 1 },
       },
       isLoading: false,
     })
@@ -651,14 +652,15 @@ describe('Couriers list page (CouriersPage) (spec 0012, AC-1)', () => {
         expect.anything()
       )
 
+      const askedBefore = mockUseGetCouriersQuery.mock.calls.at(-1)?.[0]
       const callsBefore = mockUseGetCouriersQuery.mock.calls.length
 
       // Click Working now again while already pressed
       expect(workingButton).toHaveAttribute('aria-pressed', 'true')
       fireEvent.click(workingButton)
 
-      // Query not called again, pagination stays on page 2
-      expect(mockUseGetCouriersQuery.mock.calls.length).toBe(callsBefore)
+      // Nothing else is asked, pagination stays on page 2
+      for (const [asked] of mockUseGetCouriersQuery.mock.calls.slice(callsBefore)) expect(asked).toEqual(askedBefore)
       expect(mockUseGetCouriersQuery).toHaveBeenLastCalledWith(
         expect.objectContaining({
           status: 'working',

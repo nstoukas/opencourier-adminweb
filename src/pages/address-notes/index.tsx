@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import type { NextPage } from "next";
 import { Button, Input } from "@/admin-web-components";
 import {
@@ -21,6 +21,7 @@ const PER_PAGE = 20;
 const AddressNotesPage: NextPage = () => {
   const { t } = useTranslation();
   const [typed, setTyped] = useState("");
+  const searchInput = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState("");
   const list = useListPage(search, PER_PAGE);
   const flaggedQuery = useGetFlaggedAddressNotesQuery();
@@ -43,6 +44,8 @@ const AddressNotesPage: NextPage = () => {
   const clearSearch = () => {
     setTyped("");
     setSearch("");
+    // The list goes, and typing another street is the next step.
+    searchInput.current?.focus();
   };
 
   return (
@@ -84,6 +87,7 @@ const AddressNotesPage: NextPage = () => {
             role="search"
           >
             <Input
+              ref={searchInput}
               className="max-md:h-12"
               aria-label={t("addressNotes.page.searchLabel")}
               placeholder={t("addressNotes.page.searchLabel")}

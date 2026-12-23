@@ -1,11 +1,11 @@
 import React from 'react'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { TimeWorkedPage } from './TimeWorkedPage'
-import { useGetTimeWorkedTotalsQuery } from '../../api/timeWorkedApi'
 import { EAdminRoutes } from '../../hooks/useAdminPageNavigator'
 
+const mockAnswerGetTimeWorkedTotalsQuery = jest.fn()
 jest.mock('../../api/timeWorkedApi', () => ({
-  useGetTimeWorkedTotalsQuery: jest.fn(),
+  useGetTimeWorkedTotalsQuery: (...args: unknown[]) => require('../../test-utils/listQuery').listQuery(mockAnswerGetTimeWorkedTotalsQuery(...args)),
 }))
 
 const mockPush = jest.fn()
@@ -21,7 +21,6 @@ jest.mock('next/router', () => ({
 }))
 
 describe('TimeWorkedPage (spec 0040, AC-14, AC-16)', () => {
-  const mockUseGetTimeWorkedTotalsQuery = useGetTimeWorkedTotalsQuery as jest.Mock
 
   beforeEach(() => {
     jest.clearAllMocks()
@@ -35,7 +34,7 @@ describe('TimeWorkedPage (spec 0040, AC-14, AC-16)', () => {
 
   it('skips the totals query until router.isReady', () => {
     mockRouter.isReady = false
-    mockUseGetTimeWorkedTotalsQuery.mockReturnValue({
+    mockAnswerGetTimeWorkedTotalsQuery.mockReturnValue({
       currentData: undefined,
       isLoading: true,
       isFetching: false,
@@ -43,7 +42,7 @@ describe('TimeWorkedPage (spec 0040, AC-14, AC-16)', () => {
 
     render(<TimeWorkedPage />)
 
-    expect(mockUseGetTimeWorkedTotalsQuery).toHaveBeenCalledWith(
+    expect(mockAnswerGetTimeWorkedTotalsQuery).toHaveBeenCalledWith(
       expect.objectContaining({ by: 'day' }),
       { skip: true }
     )
@@ -52,7 +51,7 @@ describe('TimeWorkedPage (spec 0040, AC-14, AC-16)', () => {
 
   it('calls the totals query with range and by from router query', () => {
     mockRouter.query = { from: '2026-11-01', to: '2026-11-15', by: 'week' }
-    mockUseGetTimeWorkedTotalsQuery.mockReturnValue({
+    mockAnswerGetTimeWorkedTotalsQuery.mockReturnValue({
       currentData: {
         currencyCode: 'EUR',
         rows: [],
@@ -63,7 +62,7 @@ describe('TimeWorkedPage (spec 0040, AC-14, AC-16)', () => {
 
     render(<TimeWorkedPage />)
 
-    expect(mockUseGetTimeWorkedTotalsQuery).toHaveBeenCalledWith(
+    expect(mockAnswerGetTimeWorkedTotalsQuery).toHaveBeenCalledWith(
       { from: '2026-11-01', to: '2026-11-15', by: 'week' },
       { skip: false }
     )
@@ -71,7 +70,7 @@ describe('TimeWorkedPage (spec 0040, AC-14, AC-16)', () => {
   })
 
   it('renders a row per period with riders who worked, the split, unpaid share, money, unlinked money and per hour', () => {
-    mockUseGetTimeWorkedTotalsQuery.mockReturnValue({
+    mockAnswerGetTimeWorkedTotalsQuery.mockReturnValue({
       currentData: {
         currencyCode: 'EUR',
         rows: [
@@ -108,7 +107,7 @@ describe('TimeWorkedPage (spec 0040, AC-14, AC-16)', () => {
 
   it('labels periods as "Week of …" when grouped by week', () => {
     mockRouter.query = { from: '2026-11-01', to: '2026-11-20', by: 'week' }
-    mockUseGetTimeWorkedTotalsQuery.mockReturnValue({
+    mockAnswerGetTimeWorkedTotalsQuery.mockReturnValue({
       currentData: {
         currencyCode: 'EUR',
         rows: [
@@ -135,7 +134,7 @@ describe('TimeWorkedPage (spec 0040, AC-14, AC-16)', () => {
   })
 
   it('pushes the new query to /time-worked when DayRangeForm changes range', () => {
-    mockUseGetTimeWorkedTotalsQuery.mockReturnValue({
+    mockAnswerGetTimeWorkedTotalsQuery.mockReturnValue({
       currentData: { currencyCode: 'EUR', rows: [] },
       isLoading: false,
     })
@@ -157,7 +156,7 @@ describe('TimeWorkedPage (spec 0040, AC-14, AC-16)', () => {
   })
 
   it('pushes the new query when switching between day and week tabs', () => {
-    mockUseGetTimeWorkedTotalsQuery.mockReturnValue({
+    mockAnswerGetTimeWorkedTotalsQuery.mockReturnValue({
       currentData: { currencyCode: 'EUR', rows: [] },
       isLoading: false,
     })
@@ -174,7 +173,7 @@ describe('TimeWorkedPage (spec 0040, AC-14, AC-16)', () => {
   })
 
   it('reads currentData and does not render stale rows when new range query is in flight', () => {
-    mockUseGetTimeWorkedTotalsQuery.mockReturnValue({
+    mockAnswerGetTimeWorkedTotalsQuery.mockReturnValue({
       data: {
         currencyCode: 'EUR',
         rows: [
@@ -205,7 +204,7 @@ describe('TimeWorkedPage (spec 0040, AC-14, AC-16)', () => {
   })
 
   it('ensures no element carries a rider id, rider name, or link to a rider page (AC-16)', () => {
-    mockUseGetTimeWorkedTotalsQuery.mockReturnValue({
+    mockAnswerGetTimeWorkedTotalsQuery.mockReturnValue({
       currentData: {
         currencyCode: 'EUR',
         rows: [
@@ -245,7 +244,7 @@ describe('TimeWorkedPage (spec 0040, AC-14, AC-16)', () => {
 
   it('displays a problem alert when range in query is invalid or exceeds maxDays', () => {
     mockRouter.query = { from: '2026-11-20', to: '2026-11-10', by: 'day' } // from > to
-    mockUseGetTimeWorkedTotalsQuery.mockReturnValue({
+    mockAnswerGetTimeWorkedTotalsQuery.mockReturnValue({
       currentData: { currencyCode: 'EUR', rows: [] },
       isLoading: false,
       isFetching: false,
@@ -260,7 +259,7 @@ describe('TimeWorkedPage (spec 0040, AC-14, AC-16)', () => {
   it('shows part week note under a cut week row and none under a whole week row (decision 36.49)', () => {
     // Range from Sat 2026-11-07 to Fri 2026-11-20
     mockRouter.query = { from: '2026-11-07', to: '2026-11-20', by: 'week' }
-    mockUseGetTimeWorkedTotalsQuery.mockReturnValue({
+    mockAnswerGetTimeWorkedTotalsQuery.mockReturnValue({
       currentData: {
         currencyCode: 'EUR',
         rows: [
@@ -305,7 +304,7 @@ describe('TimeWorkedPage (spec 0040, AC-14, AC-16)', () => {
   })
 
   it('renders error state showing "Could not load the time worked."', () => {
-    mockUseGetTimeWorkedTotalsQuery.mockReturnValue({
+    mockAnswerGetTimeWorkedTotalsQuery.mockReturnValue({
       currentData: undefined,
       isLoading: false,
       isError: true,

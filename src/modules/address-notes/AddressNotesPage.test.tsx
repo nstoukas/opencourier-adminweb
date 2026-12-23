@@ -1,13 +1,11 @@
 import React from 'react'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import AddressNotesPage from '../../pages/address-notes'
-import {
-  useGetFlaggedAddressNotesQuery,
-  useSearchAddressNotesQuery,
-} from '../../api/addressNoteApi'
 import type { AddressNoteAdminDto } from '../../backend-admin-sdk'
 
 // Mock DefaultLayout to isolate the page without requiring full layout & nav providers
+const mockAnswerGetFlaggedAddressNotesQuery = jest.fn()
+const mockAnswerSearchAddressNotesQuery = jest.fn()
 jest.mock('../../components/layouts/DefaultLayout', () => ({
   DefaultLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }))
@@ -20,12 +18,10 @@ jest.mock('./AddressNoteRow', () => ({
 }))
 
 jest.mock('../../api/addressNoteApi', () => ({
-  useGetFlaggedAddressNotesQuery: jest.fn(),
-  useSearchAddressNotesQuery: jest.fn(),
+  useGetFlaggedAddressNotesQuery: (...args: unknown[]) => require('../../test-utils/listQuery').listQuery(mockAnswerGetFlaggedAddressNotesQuery(...args)),
+  useSearchAddressNotesQuery: (...args: unknown[]) => require('../../test-utils/listQuery').listQuery(mockAnswerSearchAddressNotesQuery(...args)),
 }))
 
-const mockUseGetFlaggedAddressNotesQuery = useGetFlaggedAddressNotesQuery as jest.Mock
-const mockUseSearchAddressNotesQuery = useSearchAddressNotesQuery as jest.Mock
 
 describe('AddressNotesPage (spec 0053, AC-7, row 82 review, decision 82.12)', () => {
   const sampleFlaggedNote: AddressNoteAdminDto = {
@@ -62,12 +58,12 @@ describe('AddressNotesPage (spec 0053, AC-7, row 82 review, decision 82.12)', ()
 
   beforeEach(() => {
     jest.clearAllMocks()
-    mockUseGetFlaggedAddressNotesQuery.mockReturnValue({
+    mockAnswerGetFlaggedAddressNotesQuery.mockReturnValue({
       currentData: [],
       isLoading: false,
       isError: false,
     })
-    mockUseSearchAddressNotesQuery.mockReturnValue({
+    mockAnswerSearchAddressNotesQuery.mockReturnValue({
       currentData: undefined,
       isLoading: false,
       isError: false,
@@ -89,7 +85,7 @@ describe('AddressNotesPage (spec 0053, AC-7, row 82 review, decision 82.12)', ()
 
   describe('Flagged notes section (AC-7, row 82 review)', () => {
     it('renders "Flagged by riders" heading and lists flagged notes', () => {
-      mockUseGetFlaggedAddressNotesQuery.mockReturnValue({
+      mockAnswerGetFlaggedAddressNotesQuery.mockReturnValue({
         currentData: [sampleFlaggedNote],
         isLoading: false,
         isError: false,
@@ -103,7 +99,7 @@ describe('AddressNotesPage (spec 0053, AC-7, row 82 review, decision 82.12)', ()
     })
 
     it('shows Skeleton loading state while flagged notes are loading (currentData is undefined)', () => {
-      mockUseGetFlaggedAddressNotesQuery.mockReturnValue({
+      mockAnswerGetFlaggedAddressNotesQuery.mockReturnValue({
         currentData: undefined,
         isLoading: true,
         isError: false,
@@ -111,12 +107,12 @@ describe('AddressNotesPage (spec 0053, AC-7, row 82 review, decision 82.12)', ()
 
       render(<AddressNotesPage />)
 
-      expect(screen.getByLabelText('Loading')).toBeInTheDocument()
+      expect(screen.getByText('Loading…')).toBeInTheDocument()
       expect(screen.queryByText('No flagged notes.')).toBeNull()
     })
 
     it('displays "No flagged notes." when flagged list is empty', () => {
-      mockUseGetFlaggedAddressNotesQuery.mockReturnValue({
+      mockAnswerGetFlaggedAddressNotesQuery.mockReturnValue({
         currentData: [],
         isLoading: false,
         isError: false,
@@ -125,11 +121,11 @@ describe('AddressNotesPage (spec 0053, AC-7, row 82 review, decision 82.12)', ()
       render(<AddressNotesPage />)
 
       expect(screen.getByText('No flagged notes.')).toBeInTheDocument()
-      expect(screen.queryByLabelText('Loading')).toBeNull()
+      expect(screen.queryByText('Loading…')).toBeNull()
     })
 
     it('displays error message when flagged query fails', () => {
-      mockUseGetFlaggedAddressNotesQuery.mockReturnValue({
+      mockAnswerGetFlaggedAddressNotesQuery.mockReturnValue({
         currentData: undefined,
         isLoading: false,
         isError: true,
@@ -156,10 +152,10 @@ describe('AddressNotesPage (spec 0053, AC-7, row 82 review, decision 82.12)', ()
         screen.getByText('Type a street, an address or coordinates to see the notes there.')
       ).toBeInTheDocument()
       expect(screen.queryByText('No notes yet.')).toBeNull()
-      expect(screen.queryByText('No notes match.')).toBeNull()
+      expect(screen.queryByText('Nothing matches')).toBeNull()
 
       // RTK Query is skipped when search === ''
-      expect(mockUseSearchAddressNotesQuery).toHaveBeenCalledWith(
+      expect(mockAnswerSearchAddressNotesQuery).toHaveBeenCalledWith(
         { search: '', page: 1, perPage: 20 },
         { skip: true }
       )
@@ -168,7 +164,7 @@ describe('AddressNotesPage (spec 0053, AC-7, row 82 review, decision 82.12)', ()
     it('submits search query and triggers query with trimmed search and skip: false', () => {
       render(<AddressNotesPage />)
 
-      expect(mockUseSearchAddressNotesQuery).toHaveBeenCalledWith(
+      expect(mockAnswerSearchAddressNotesQuery).toHaveBeenCalledWith(
         { search: '', page: 1, perPage: 20 },
         { skip: true }
       )
@@ -177,14 +173,14 @@ describe('AddressNotesPage (spec 0053, AC-7, row 82 review, decision 82.12)', ()
       fireEvent.change(input, { target: { value: '  Iasonos  ' } })
       fireEvent.click(screen.getByRole('button', { name: 'Search' }))
 
-      expect(mockUseSearchAddressNotesQuery).toHaveBeenLastCalledWith(
+      expect(mockAnswerSearchAddressNotesQuery).toHaveBeenLastCalledWith(
         { search: 'Iasonos', page: 1, perPage: 20 },
         { skip: false }
       )
     })
 
     it('shows Skeleton loading state while search is in flight (searchData is undefined)', () => {
-      mockUseSearchAddressNotesQuery.mockReturnValue({
+      mockAnswerSearchAddressNotesQuery.mockReturnValue({
         currentData: undefined,
         isLoading: false,
         isFetching: true,
@@ -197,13 +193,13 @@ describe('AddressNotesPage (spec 0053, AC-7, row 82 review, decision 82.12)', ()
       fireEvent.change(input, { target: { value: 'Iasonos' } })
       fireEvent.click(screen.getByRole('button', { name: 'Search' }))
 
-      // Loading skeleton is shown while data is undefined; "No notes match." does not flash
-      expect(screen.getByLabelText('Loading')).toBeInTheDocument()
-      expect(screen.queryByText('No notes match.')).toBeNull()
+      // Loading skeleton is shown while data is undefined; "Nothing matches" does not flash
+      expect(screen.getByText('Loading…')).toBeInTheDocument()
+      expect(screen.queryByText('Nothing matches')).toBeNull()
     })
 
     it('renders search results when data lands', () => {
-      mockUseSearchAddressNotesQuery.mockReturnValue({
+      mockAnswerSearchAddressNotesQuery.mockReturnValue({
         currentData: { data: [sampleSearchNote], total: 1, page: 1, perPage: 20 },
         isLoading: false,
         isError: false,
@@ -217,11 +213,11 @@ describe('AddressNotesPage (spec 0053, AC-7, row 82 review, decision 82.12)', ()
 
       expect(screen.getByTestId('note-row-search-1')).toBeInTheDocument()
       expect(screen.getByText('Deliver to second floor')).toBeInTheDocument()
-      expect(screen.queryByText('No notes match.')).toBeNull()
+      expect(screen.queryByText('Nothing matches')).toBeNull()
     })
 
-    it('displays "No notes match." only when search is active and returned data has empty list', () => {
-      mockUseSearchAddressNotesQuery.mockReturnValue({
+    it('says "Nothing matches" only when search is active and returned data has empty list', () => {
+      mockAnswerSearchAddressNotesQuery.mockReturnValue({
         currentData: { data: [], total: 0, page: 1, perPage: 20 },
         isLoading: false,
         isError: false,
@@ -233,11 +229,11 @@ describe('AddressNotesPage (spec 0053, AC-7, row 82 review, decision 82.12)', ()
       fireEvent.change(input, { target: { value: 'Nonexistent street' } })
       fireEvent.click(screen.getByRole('button', { name: 'Search' }))
 
-      expect(screen.getByText('No notes match.')).toBeInTheDocument()
+      expect(screen.getByText('Nothing matches')).toBeInTheDocument()
     })
 
     it('displays error message when search query fails', () => {
-      mockUseSearchAddressNotesQuery.mockReturnValue({
+      mockAnswerSearchAddressNotesQuery.mockReturnValue({
         currentData: undefined,
         isLoading: false,
         isError: true,
@@ -255,7 +251,7 @@ describe('AddressNotesPage (spec 0053, AC-7, row 82 review, decision 82.12)', ()
 
   describe('Pagination (AC-7, row 82 review, decision 82.12)', () => {
     it('does not render pagination when search is empty even if total > perPage', () => {
-      mockUseSearchAddressNotesQuery.mockReturnValue({
+      mockAnswerSearchAddressNotesQuery.mockReturnValue({
         currentData: { data: [sampleSearchNote], total: 45, page: 1, perPage: 20 },
         isLoading: false,
         isError: false,
@@ -263,13 +259,13 @@ describe('AddressNotesPage (spec 0053, AC-7, row 82 review, decision 82.12)', ()
 
       render(<AddressNotesPage />)
 
-      expect(screen.queryByRole('button', { name: 'Previous' })).toBeNull()
-      expect(screen.queryByRole('button', { name: 'Next' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Go to previous page' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Go to next page' })).toBeNull()
       expect(screen.queryByText(/Page 1 of/)).toBeNull()
     })
 
     it('does not render pagination when search is active and total <= perPage (pageCount <= 1)', () => {
-      mockUseSearchAddressNotesQuery.mockReturnValue({
+      mockAnswerSearchAddressNotesQuery.mockReturnValue({
         currentData: { data: [sampleSearchNote], total: 15, page: 1, perPage: 20 },
         isLoading: false,
         isError: false,
@@ -281,13 +277,13 @@ describe('AddressNotesPage (spec 0053, AC-7, row 82 review, decision 82.12)', ()
       fireEvent.change(input, { target: { value: 'Iasonos' } })
       fireEvent.click(screen.getByRole('button', { name: 'Search' }))
 
-      expect(screen.queryByRole('button', { name: 'Previous' })).toBeNull()
-      expect(screen.queryByRole('button', { name: 'Next' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Go to previous page' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Go to next page' })).toBeNull()
       expect(screen.queryByText(/Page 1 of/)).toBeNull()
     })
 
     it('renders pagination controls when search is active and total > perPage (pageCount > 1)', () => {
-      mockUseSearchAddressNotesQuery.mockReturnValue({
+      mockAnswerSearchAddressNotesQuery.mockReturnValue({
         currentData: { data: [sampleSearchNote], total: 45, page: 1, perPage: 20 },
         isLoading: false,
         isError: false,
@@ -299,17 +295,17 @@ describe('AddressNotesPage (spec 0053, AC-7, row 82 review, decision 82.12)', ()
       fireEvent.change(input, { target: { value: 'Iasonos' } })
       fireEvent.click(screen.getByRole('button', { name: 'Search' }))
 
-      const prevBtn = screen.getByRole('button', { name: 'Previous' })
-      const nextBtn = screen.getByRole('button', { name: 'Next' })
+      const prevBtn = screen.getByRole('button', { name: 'Go to previous page' })
+      const nextBtn = screen.getByRole('button', { name: 'Go to next page' })
       expect(prevBtn).toBeInTheDocument()
-      expect(prevBtn).toBeDisabled() // On page 1, Previous is disabled
+      expect(prevBtn).toHaveAttribute('aria-disabled', 'true') // On page 1, Previous does nothing
       expect(nextBtn).toBeInTheDocument()
-      expect(nextBtn).not.toBeDisabled()
+      expect(nextBtn).toHaveAttribute('aria-disabled', 'false')
       expect(screen.getByText('Page 1 of 3')).toBeInTheDocument()
     })
 
     it('clicking Next increments page and triggers search query with next page', () => {
-      mockUseSearchAddressNotesQuery.mockReturnValue({
+      mockAnswerSearchAddressNotesQuery.mockReturnValue({
         currentData: { data: [sampleSearchNote], total: 45, page: 1, perPage: 20 },
         isLoading: false,
         isError: false,
@@ -321,16 +317,16 @@ describe('AddressNotesPage (spec 0053, AC-7, row 82 review, decision 82.12)', ()
       fireEvent.change(input, { target: { value: 'Iasonos' } })
       fireEvent.click(screen.getByRole('button', { name: 'Search' }))
 
-      fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Go to next page' }))
 
-      expect(mockUseSearchAddressNotesQuery).toHaveBeenLastCalledWith(
+      expect(mockAnswerSearchAddressNotesQuery).toHaveBeenLastCalledWith(
         { search: 'Iasonos', page: 2, perPage: 20 },
         { skip: false }
       )
     })
 
     it('submitting a new search resets page back to 1', () => {
-      mockUseSearchAddressNotesQuery.mockReturnValue({
+      mockAnswerSearchAddressNotesQuery.mockReturnValue({
         currentData: { data: [sampleSearchNote], total: 45, page: 1, perPage: 20 },
         isLoading: false,
         isError: false,
@@ -343,8 +339,8 @@ describe('AddressNotesPage (spec 0053, AC-7, row 82 review, decision 82.12)', ()
       fireEvent.click(screen.getByRole('button', { name: 'Search' }))
 
       // Advance to page 2
-      fireEvent.click(screen.getByRole('button', { name: 'Next' }))
-      expect(mockUseSearchAddressNotesQuery).toHaveBeenLastCalledWith(
+      fireEvent.click(screen.getByRole('button', { name: 'Go to next page' }))
+      expect(mockAnswerSearchAddressNotesQuery).toHaveBeenLastCalledWith(
         { search: 'Iasonos', page: 2, perPage: 20 },
         { skip: false }
       )
@@ -353,7 +349,7 @@ describe('AddressNotesPage (spec 0053, AC-7, row 82 review, decision 82.12)', ()
       fireEvent.change(input, { target: { value: 'New Street' } })
       fireEvent.click(screen.getByRole('button', { name: 'Search' }))
 
-      expect(mockUseSearchAddressNotesQuery).toHaveBeenLastCalledWith(
+      expect(mockAnswerSearchAddressNotesQuery).toHaveBeenLastCalledWith(
         { search: 'New Street', page: 1, perPage: 20 },
         { skip: false }
       )
@@ -361,7 +357,7 @@ describe('AddressNotesPage (spec 0053, AC-7, row 82 review, decision 82.12)', ()
 
     it('clamps page back to new last page when total shrinks below current page (row 82 review, decision 82.12)', async () => {
       // User is on page 3 of 3 (total 45, PER_PAGE 20)
-      mockUseSearchAddressNotesQuery.mockReturnValue({
+      mockAnswerSearchAddressNotesQuery.mockReturnValue({
         currentData: { data: [sampleSearchNote], total: 45, page: 1, perPage: 20 },
         isLoading: false,
         isError: false,
@@ -374,17 +370,17 @@ describe('AddressNotesPage (spec 0053, AC-7, row 82 review, decision 82.12)', ()
       fireEvent.click(screen.getByRole('button', { name: 'Search' }))
 
       // Advance to page 2
-      fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Go to next page' }))
       // Advance to page 3
-      fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Go to next page' }))
 
-      expect(mockUseSearchAddressNotesQuery).toHaveBeenLastCalledWith(
+      expect(mockAnswerSearchAddressNotesQuery).toHaveBeenLastCalledWith(
         { search: 'Iasonos', page: 3, perPage: 20 },
         { skip: false }
       )
 
       // Now a note deletion on page 3 reduces total from 45 to 35 (pageCount drops to 2)
-      mockUseSearchAddressNotesQuery.mockReturnValue({
+      mockAnswerSearchAddressNotesQuery.mockReturnValue({
         currentData: { data: [sampleSearchNote], total: 35, page: 3, perPage: 20 },
         isLoading: false,
         isError: false,
@@ -393,7 +389,7 @@ describe('AddressNotesPage (spec 0053, AC-7, row 82 review, decision 82.12)', ()
 
       // Clamping effect detects page (3) > count (2), sets page to 2
       await waitFor(() => {
-        expect(mockUseSearchAddressNotesQuery).toHaveBeenLastCalledWith(
+        expect(mockAnswerSearchAddressNotesQuery).toHaveBeenLastCalledWith(
           { search: 'Iasonos', page: 2, perPage: 20 },
           { skip: false }
         )
@@ -401,7 +397,7 @@ describe('AddressNotesPage (spec 0053, AC-7, row 82 review, decision 82.12)', ()
     })
 
     it('keeps previous pageCount while next page is loading so pager stays mounted', () => {
-      mockUseSearchAddressNotesQuery.mockReturnValue({
+      mockAnswerSearchAddressNotesQuery.mockReturnValue({
         currentData: { data: [sampleSearchNote], total: 45, page: 1, perPage: 20 },
         isLoading: false,
         isError: false,
@@ -416,7 +412,7 @@ describe('AddressNotesPage (spec 0053, AC-7, row 82 review, decision 82.12)', ()
       expect(screen.getByText('Page 1 of 3')).toBeInTheDocument()
 
       // Transition to loading page 2 (currentData is undefined while fetching)
-      mockUseSearchAddressNotesQuery.mockReturnValue({
+      mockAnswerSearchAddressNotesQuery.mockReturnValue({
         currentData: undefined,
         isLoading: false,
         isFetching: true,
@@ -426,7 +422,7 @@ describe('AddressNotesPage (spec 0053, AC-7, row 82 review, decision 82.12)', ()
 
       // Pager stays mounted with last known page count (Page 1 of 3)
       expect(screen.getByText('Page 1 of 3')).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Next' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Go to next page' })).toBeInTheDocument()
     })
   })
 })

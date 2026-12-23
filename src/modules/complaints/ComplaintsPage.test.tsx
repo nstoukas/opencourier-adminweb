@@ -66,7 +66,7 @@ const mockUseGetComplaintsQuery = jest.fn()
 jest.mock('../../api/complaintApi', () => ({
   useGetComplaintsQuery: (args: any, opts: any) => {
     const res = mockUseGetComplaintsQuery(args, opts)
-    return res ? { currentData: res.data, ...res } : { currentData: undefined, isLoading: true }
+    return require('../../test-utils/listQuery').listQuery(res ?? { currentData: undefined, isLoading: true })
   },
 }))
 
@@ -297,10 +297,10 @@ describe('ComplaintsPage (spec 0052, AC-6, cross check 13)', () => {
     render(<ComplaintsPage />)
 
     expect(screen.getByText('Page 1 of 2')).toBeInTheDocument()
-    const prevBtn = screen.getByRole('button', { name: 'Previous' })
-    const nextBtn = screen.getByRole('button', { name: 'Next' })
-    expect(prevBtn).toBeDisabled()
-    expect(nextBtn).toBeEnabled()
+    const prevBtn = screen.getByRole('button', { name: 'Go to previous page' })
+    const nextBtn = screen.getByRole('button', { name: 'Go to next page' })
+    expect(prevBtn).toHaveAttribute('aria-disabled', 'true')
+    expect(nextBtn).toHaveAttribute('aria-disabled', 'false')
 
     // Go to next page
     fireEvent.click(nextBtn)
@@ -308,7 +308,7 @@ describe('ComplaintsPage (spec 0052, AC-6, cross check 13)', () => {
       expect.objectContaining({ page: 2 }),
       expect.anything()
     )
-    expect(prevBtn).toBeEnabled()
+    expect(prevBtn).toHaveAttribute('aria-disabled', 'false')
 
     // Go back to previous page
     fireEvent.click(prevBtn)
@@ -345,7 +345,7 @@ describe('ComplaintsPage (spec 0052, AC-6, cross check 13)', () => {
           pagination: {
             currentPage: 1,
             perPage: COMPLAINTS_PAGE_SIZE,
-            totalItems: 20,
+            totalItems: 21,
             totalPages: 2,
             currentItems: 1,
             prevPage: null,
@@ -360,7 +360,7 @@ describe('ComplaintsPage (spec 0052, AC-6, cross check 13)', () => {
     render(<ComplaintsPage />)
 
     // Click Next to reach page 2
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Go to next page' }))
 
     // Effect triggers page change back to page 1 because page 2 has 0 rows
     expect(mockUseGetComplaintsQuery).toHaveBeenLastCalledWith(
@@ -400,7 +400,7 @@ describe('ComplaintsPage (spec 0052, AC-6, cross check 13)', () => {
 
     render(<ComplaintsPage />)
     const alert = screen.getByRole('alert')
-    expect(alert).toHaveTextContent('The complaints could not be loaded. The list below may be out of date.')
+    expect(alert).toHaveTextContent('The complaints could not be loaded.')
     // Ruling: "No complaint here." shown only when a list arrived; after a failed first load the alert stands alone
     expect(screen.queryByText('No complaint here.')).toBeNull()
     expect(screen.queryByText('Loading…')).toBeNull()

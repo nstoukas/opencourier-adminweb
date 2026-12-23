@@ -1,8 +1,9 @@
-import React, { useRef } from 'react'
+import React, { useLayoutEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Tray } from '@phosphor-icons/react'
 import { Button, Skeleton } from '@/admin-web-components'
 import { cn } from '@/ui-shared-utils'
+import { isOneOClock, isSameAthensDay } from '@/i18n/format'
 import { useFormat } from '@/i18n/useFormat'
 
 // What a list needs to know of its question to the server. Every RTK Query hook's result fits.
@@ -58,11 +59,26 @@ export function ListBody({
 
   const answered = query.currentData !== undefined
   const broken = query.error !== undefined
+  // How high the list was. While its next page loads the box stays so, or the pager would jump away from the pointer.
+  // A layout effect runs after React changed the page and before the browser paints it.
+  const height = useRef(0)
+  useLayoutEffect(() => {
+    if (answered) height.current = box.current?.offsetHeight ?? 0
+  })
+  // "Shown as of 20:14.", with the day when the rows are from another one (a tab left open overnight).
+  const stamp = query.fulfilledTimeStamp
+  const asOf = (at: number) => {
+    const today = isSameAthensDay(new Date(at), new Date())
+    const time = today ? f.time(new Date(at)) : f.dateTime(new Date(at))
+    // Greek has another word before one o'clock (decision 47.16).
+    return ` ${t(today && isOneOClock(new Date(at)) ? 'components.list.asOfOneOClock' : 'components.list.asOf', { time })}`
+  }
+  const hasRows = answered && !isEmpty
   const tryAgain = canRetry ? (
     <Button
       type="button"
       variant="outline"
-      className="max-md:min-h-12"
+      className="aria-disabled:cursor-default aria-disabled:opacity-50 max-md:min-h-12"
       aria-disabled={query.isFetching}
       onClick={() => (query.isFetching ? undefined : act(query.refetch))}
     >
@@ -71,7 +87,14 @@ export function ListBody({
   ) : null
 
   return (
-    <div ref={box} tabIndex={-1} role="group" aria-label={label} className="focus:outline-none">
+    <div
+      ref={box}
+      tabIndex={-1}
+      // The table brings the same name, so the box carries it only while no table stands here.
+      {...(hasRows ? {} : { role: 'group', 'aria-label': label })}
+      style={{ minHeight: answered || broken ? undefined : height.current }}
+      className="focus:outline-none"
+    >
       {!answered && !broken ? (
         <div role="status" className="flex flex-col gap-2">
           <span className="sr-only">{t('common.loading')}</span>
@@ -92,7 +115,7 @@ export function ListBody({
         >
           <span>
             {failed}
-            {answered && query.fulfilledTimeStamp ? ` ${t('components.list.asOf', { time: f.time(new Date(query.fulfilledTimeStamp)) })}` : ''}
+            {answered && stamp ? asOf(stamp) : ''}
           </span>
           {tryAgain}
         </div>
@@ -105,15 +128,16 @@ export function ListBody({
         >
           <span>
             {t('components.list.refreshFailed')}
-            {query.fulfilledTimeStamp ? ` ${t('components.list.asOf', { time: f.time(new Date(query.fulfilledTimeStamp)) })}` : ''}
+            {stamp ? asOf(stamp) : ''}
           </span>
           {tryAgain}
         </div>
       ) : null}
 
-      {answered && !isEmpty ? children : null}
+      {hasRows ? children : null}
 
-      {answered && isEmpty && !broken ? (
+      {/* After a failed refresh too: the line above says from when that is. Not on SOS, where "none" must be certain. */}
+      {answered && isEmpty && (!broken || !urgent) ? (
         <div className="flex flex-col items-center gap-3 rounded-md border border-dashed p-8 text-center text-sm text-muted-foreground">
           <Tray aria-hidden="true" className="h-6 w-6" />
           <p>{onClearFilters ? t('components.list.noMatch') : empty}</p>

@@ -2,18 +2,18 @@ import React from 'react'
 import { render, screen, fireEvent, within, act } from '@testing-library/react'
 import PartnersPage from '@/pages/partners'
 import type { PartnerAdminDto, PartnerPaginatedAdminDto } from '../../backend-admin-sdk'
-import { useGetPartnersQuery } from '../../api/partnersApi'
 import { useAdminPageNavigator } from '../../hooks/useAdminPageNavigator'
 
 // The Radix UI JSDOM polyfills this suite needs now live in jest.setup.js.
 
 // Mock DefaultLayout to avoid requiring full Redux store provider in page unit tests
+const mockAnswerGetPartnersQuery = jest.fn()
 jest.mock('../../components/layouts/DefaultLayout', () => ({
   DefaultLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }))
 
 jest.mock('../../api/partnersApi', () => ({
-  useGetPartnersQuery: jest.fn(),
+  useGetPartnersQuery: (...args: unknown[]) => require('../../test-utils/listQuery').listQuery(mockAnswerGetPartnersQuery(...args)),
   useCreatePartnerMutation: jest.fn().mockReturnValue([jest.fn(), { isLoading: false }]),
   useUpdatePartnerMutation: jest.fn().mockReturnValue([jest.fn(), { isLoading: false }]),
 }))
@@ -34,7 +34,6 @@ jest.mock('next/router', () => ({
   }),
 }))
 
-const mockUseGetPartnersQuery = useGetPartnersQuery as jest.Mock
 const mockUseAdminPageNavigator = useAdminPageNavigator as jest.Mock
 
 const partnerWithAddress = {
@@ -92,7 +91,7 @@ describe('PartnersPage index component', () => {
 
   beforeEach(() => {
     jest.clearAllMocks()
-    mockUseGetPartnersQuery.mockReturnValue({
+    mockAnswerGetPartnersQuery.mockReturnValue({
       data: paginatedResponse,
       isLoading: false,
     })
@@ -193,7 +192,7 @@ describe('PartnersPage index component', () => {
     it('keeps the server pagination: asks for page 1 with the default page size', () => {
       render(<PartnersPage />)
 
-      expect(mockUseGetPartnersQuery).toHaveBeenCalledWith({ page: 1, perPage: expect.any(Number) })
+      expect(mockAnswerGetPartnersQuery).toHaveBeenCalledWith({ page: 1, perPage: expect.any(Number) })
     })
   })
   // Row 106: the search box sends its text to the backend through useGetPartnersQuery.
@@ -206,7 +205,7 @@ describe('PartnersPage index component', () => {
 
     beforeEach(() => {
       jest.useFakeTimers()
-      mockUseGetPartnersQuery.mockReturnValue({ data: threePages, isLoading: false })
+      mockAnswerGetPartnersQuery.mockReturnValue({ data: threePages, isLoading: false })
     })
 
     afterEach(() => {
@@ -221,7 +220,7 @@ describe('PartnersPage index component', () => {
         jest.advanceTimersByTime(300)
       })
     }
-    const lastQueryArgs = () => mockUseGetPartnersQuery.mock.calls[mockUseGetPartnersQuery.mock.calls.length - 1][0]
+    const lastQueryArgs = () => mockAnswerGetPartnersQuery.mock.calls[mockAnswerGetPartnersQuery.mock.calls.length - 1][0]
 
     it('asks with no search at first', () => {
       render(<PartnersPage />)
@@ -240,7 +239,7 @@ describe('PartnersPage index component', () => {
         jest.advanceTimersByTime(300)
       })
 
-      expect(mockUseGetPartnersQuery).toHaveBeenLastCalledWith({
+      expect(mockAnswerGetPartnersQuery).toHaveBeenLastCalledWith({
         search: 'Νόσης Ιάσονος',
         page: 1,
         perPage: expect.any(Number),

@@ -26,7 +26,7 @@ const mockRefuse = jest.fn()
 let mockConfirmState = { isLoading: false }
 let mockRefuseState = { isLoading: false }
 jest.mock('../../api/splitRequestApi', () => ({
-  useGetSplitRequestsQuery: (arg: any, opts: any) => mockUseGetSplitRequestsQuery(arg, opts),
+  useGetSplitRequestsQuery: (arg: any, opts: any) => require('../../test-utils/listQuery').listQuery(mockUseGetSplitRequestsQuery(arg, opts)),
   useGetSplitRequestCountQuery: () => ({ data: { open: 0 } }),
   useConfirmSplitRequestMutation: () => [mockConfirm, mockConfirmState],
   useRefuseSplitRequestMutation: () => [mockRefuse, mockRefuseState],
@@ -93,7 +93,7 @@ describe('SplitRequestsPage (spec 0047, AC-4, AC-9)', () => {
     it('says it is loading', () => {
       mockUseGetSplitRequestsQuery.mockReturnValue({ data: undefined, isError: false, isLoading: true })
       render(<SplitRequestsPage />)
-      expect(screen.getByText('Loading split requests…')).toBeInTheDocument()
+      expect(screen.getByText('Loading…')).toBeInTheDocument()
     })
 
     it('says so when the queue could not be loaded, and never "no rider is waiting"', () => {

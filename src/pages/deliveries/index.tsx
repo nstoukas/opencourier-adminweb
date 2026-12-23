@@ -149,6 +149,10 @@ const OrdersPage: NextPage = () => {
     {
       id: 'restaurant',
       head: t('deliveries.list.restaurant'),
+      isEmpty: (d) => {
+        const { account, pickup } = restaurantCell(d, restaurantById)
+        return !account && !pickup
+      },
       cell: (d) => {
         // The restaurant account (what the Restaurant filter picks), and under it the pickup
         // name the restaurant typed, when that says something else (row 256).
@@ -172,6 +176,7 @@ const OrdersPage: NextPage = () => {
     {
       id: 'deliverTo',
       head: t('deliveries.list.deliverTo'),
+      isEmpty: (d) => customerText(d, t) === t('common.dash'),
       cell: (d) => customerText(d, t),
     },
     {
@@ -203,6 +208,8 @@ const OrdersPage: NextPage = () => {
       id: 'price',
       head: t('deliveries.list.price'),
       numeric: true,
+      // No price before the first offer.
+      isEmpty: (d) => d.totalCost == null,
       cell: (d) => f.money(d.totalCost, d.currencyCode),
     },
     {

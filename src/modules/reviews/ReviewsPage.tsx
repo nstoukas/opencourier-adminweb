@@ -102,9 +102,10 @@ export function ReviewsPage() {
       head: t('reviews.list.answer'),
       actions: true,
       className: 'align-top',
-      cell: (request) => (
-        <AnswerReviewButton request={request} correctionMaxCents={correctionMaxCents} currencyCode={currencyCode} />
-      ),
+      cell: (request) =>
+        request.status === 'OPEN' ? (
+          <AnswerReviewButton request={request} correctionMaxCents={correctionMaxCents} currencyCode={currencyCode} />
+        ) : null,
     })
   }
 

@@ -5,11 +5,11 @@ import { createI18n } from '../../i18n/createI18n'
 import OrdersPage from '../../pages/deliveries'
 import { EnumDeliveryStatus } from '../../shared-types'
 import type { DeliveryAdminDto } from '../../backend-admin-sdk'
-import { useGetDeliveriesQuery } from '../../api/deliveriesApi'
 import { useGetCouriersQuery } from '../../api/couriersApi'
 import { useGetPartnersQuery } from '../../api/partnersApi'
 
 // Mock DefaultLayout to avoid requiring full Redux store provider in list page tests
+const mockAnswerGetDeliveriesQuery = jest.fn()
 jest.mock('../../components/layouts/DefaultLayout', () => ({
   DefaultLayout: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="default-layout">{children}</div>
@@ -44,7 +44,7 @@ jest.mock('next/router', () => ({
 
 // Mock RTK Query deliveriesApi endpoints used by OrdersPage and AssignCourierCell
 jest.mock('../../api/deliveriesApi', () => ({
-  useGetDeliveriesQuery: jest.fn(),
+  useGetDeliveriesQuery: (...args: unknown[]) => require('../../test-utils/listQuery').listQuery(mockAnswerGetDeliveriesQuery(...args)),
   useAssignDeliveryToCourierMutation: jest.fn().mockReturnValue([jest.fn(), { isLoading: false }]),
 }))
 
@@ -59,7 +59,6 @@ jest.mock('../../api/partnersApi', () => ({
   useGetPartnersQuery: jest.fn(),
 }))
 
-const mockUseGetDeliveriesQuery = useGetDeliveriesQuery as jest.Mock
 const mockUseGetCouriersQuery = useGetCouriersQuery as jest.Mock
 const mockUseGetPartnersQuery = useGetPartnersQuery as jest.Mock
 
@@ -99,10 +98,11 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
   })
 
   it('renders Deliveries title (h1), redesign table columns, and removes status select and search box', () => {
-    mockUseGetDeliveriesQuery.mockReturnValue({
+    mockAnswerGetDeliveriesQuery.mockReturnValue({
       data: {
-        data: [],
-        pagination: { totalItems: 0, page: 1, perPage: 10, totalPages: 1 },
+        // One delivery: an empty list shows its sentence and no table (spec 0099, AC-11).
+        data: [{ id: 'del-head-1', status: EnumDeliveryStatus.ACCEPTED, createdAt: new Date('2026-10-26T10:00:00Z') }],
+        pagination: { totalItems: 1, page: 1, perPage: 10, totalPages: 1 },
       },
       isLoading: false,
     })
@@ -206,7 +206,7 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
       createdAt: new Date('2026-10-26T10:00:00Z'),
     } as any
 
-    mockUseGetDeliveriesQuery.mockReturnValue({
+    mockAnswerGetDeliveriesQuery.mockReturnValue({
       data: {
         data: [openOfferDelivery, waitingDelivery, acceptedDelivery, unknownCourierDelivery],
         pagination: { totalItems: 4, page: 1, perPage: 10, totalPages: 1 },
@@ -343,7 +343,7 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
       createdAt: new Date('2026-10-26T10:00:00Z'),
     } as any
 
-    mockUseGetDeliveriesQuery.mockReturnValue({
+    mockAnswerGetDeliveriesQuery.mockReturnValue({
       data: {
         data: [noOfferYetDelivery, offeredDelivery, canceledDelivery],
         pagination: { totalItems: 3, page: 1, perPage: 10, totalPages: 1 },
@@ -390,7 +390,7 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
       createdAt: new Date('2026-10-26T10:00:00Z'),
     } as any
 
-    mockUseGetDeliveriesQuery.mockReturnValue({
+    mockAnswerGetDeliveriesQuery.mockReturnValue({
       data: {
         data: [awaitingDelivery, completedDelivery],
         pagination: { totalItems: 2, page: 1, perPage: 10, totalPages: 1 },
@@ -428,7 +428,7 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
       createdAt: new Date('2026-10-26T10:00:00Z'),
     } as any
 
-    mockUseGetDeliveriesQuery.mockReturnValue({
+    mockAnswerGetDeliveriesQuery.mockReturnValue({
       data: {
         data: [delivery],
         pagination: { totalItems: 1, page: 1, perPage: 10, totalPages: 1 },
@@ -454,7 +454,7 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
       createdAt: new Date('2026-10-26T10:00:00Z'),
     } as any
 
-    mockUseGetDeliveriesQuery.mockReturnValue({
+    mockAnswerGetDeliveriesQuery.mockReturnValue({
       data: {
         data: [delivery],
         pagination: { totalItems: 1, page: 1, perPage: 10, totalPages: 1 },
@@ -475,14 +475,14 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
   })
 
   it('refreshes the deliveries list every 30 seconds via pollingInterval (spec 0002, AC-11)', () => {
-    mockUseGetDeliveriesQuery.mockReturnValue({
+    mockAnswerGetDeliveriesQuery.mockReturnValue({
       data: { data: [], pagination: { totalItems: 0, page: 1, perPage: 10, totalPages: 1 } },
       isLoading: false,
     })
 
     render(<OrdersPage />)
 
-    expect(mockUseGetDeliveriesQuery).toHaveBeenCalledWith(
+    expect(mockAnswerGetDeliveriesQuery).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ pollingInterval: 30_000 })
     )
@@ -491,14 +491,14 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
   it('stops polling (pollingInterval: 0) while the tab is hidden / in background (F6, decision 61.52)', () => {
     const visibilitySpy = jest.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
 
-    mockUseGetDeliveriesQuery.mockReturnValue({
+    mockAnswerGetDeliveriesQuery.mockReturnValue({
       data: { data: [], pagination: { totalItems: 0, page: 1, perPage: 10, totalPages: 1 } },
       isLoading: false,
     })
 
     render(<OrdersPage />)
 
-    expect(mockUseGetDeliveriesQuery).toHaveBeenCalledWith(
+    expect(mockAnswerGetDeliveriesQuery).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ pollingInterval: 0 })
     )
@@ -508,7 +508,7 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
 
   describe('Deliveries list page filter and search wiring (row 96, Done when)', () => {
     beforeEach(() => {
-      mockUseGetDeliveriesQuery.mockReturnValue({
+      mockAnswerGetDeliveriesQuery.mockReturnValue({
         data: {
           data: [],
           pagination: { totalItems: 25, page: 1, perPage: 10, totalPages: 3 },
@@ -521,7 +521,7 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
       render(<OrdersPage />)
 
       // Initial call on mount
-      expect(mockUseGetDeliveriesQuery).toHaveBeenCalledWith(
+      expect(mockAnswerGetDeliveriesQuery).toHaveBeenCalledWith(
         expect.objectContaining({
           state: 'all',
           search: undefined,
@@ -538,7 +538,7 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
       const activeButton = screen.getByRole('button', { name: 'Active' })
       fireEvent.click(activeButton)
 
-      expect(mockUseGetDeliveriesQuery).toHaveBeenLastCalledWith(
+      expect(mockAnswerGetDeliveriesQuery).toHaveBeenLastCalledWith(
         expect.objectContaining({
           state: 'active',
           page: 1,
@@ -557,7 +557,7 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
       const button = screen.getByRole('button', { name: label })
       fireEvent.click(button)
 
-      expect(mockUseGetDeliveriesQuery).toHaveBeenLastCalledWith(
+      expect(mockAnswerGetDeliveriesQuery).toHaveBeenLastCalledWith(
         expect.objectContaining({
           state: expectedState,
           page: 1,
@@ -573,7 +573,7 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
       fireEvent.change(searchInput, { target: { value: '   ORD-999   ' } })
 
       // Before the 300 ms debounce delay, search is not sent
-      expect(mockUseGetDeliveriesQuery).not.toHaveBeenLastCalledWith(
+      expect(mockAnswerGetDeliveriesQuery).not.toHaveBeenLastCalledWith(
         expect.objectContaining({
           search: 'ORD-999',
         }),
@@ -585,7 +585,7 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
       })
 
       // Query called with trimmed search text and page 1
-      expect(mockUseGetDeliveriesQuery).toHaveBeenLastCalledWith(
+      expect(mockAnswerGetDeliveriesQuery).toHaveBeenLastCalledWith(
         expect.objectContaining({
           search: 'ORD-999',
           page: 1,
@@ -601,7 +601,7 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
       const nextBtn = screen.getByRole('button', { name: 'Go to next page' })
       fireEvent.click(nextBtn)
 
-      expect(mockUseGetDeliveriesQuery).toHaveBeenLastCalledWith(
+      expect(mockAnswerGetDeliveriesQuery).toHaveBeenLastCalledWith(
         expect.objectContaining({
           page: 2,
         }),
@@ -613,7 +613,7 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
       fireEvent.click(activeButton)
 
       // Must reset to page 1 with active state
-      expect(mockUseGetDeliveriesQuery).toHaveBeenLastCalledWith(
+      expect(mockAnswerGetDeliveriesQuery).toHaveBeenLastCalledWith(
         expect.objectContaining({
           state: 'active',
           page: 1,
@@ -629,7 +629,7 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
       const nextBtn = screen.getByRole('button', { name: 'Go to next page' })
       fireEvent.click(nextBtn)
 
-      expect(mockUseGetDeliveriesQuery).toHaveBeenLastCalledWith(
+      expect(mockAnswerGetDeliveriesQuery).toHaveBeenLastCalledWith(
         expect.objectContaining({
           page: 2,
         }),
@@ -645,7 +645,7 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
       })
 
       // Must reset to page 1 with search
-      expect(mockUseGetDeliveriesQuery).toHaveBeenLastCalledWith(
+      expect(mockAnswerGetDeliveriesQuery).toHaveBeenLastCalledWith(
         expect.objectContaining({
           search: 'Souvlaki',
           page: 1,
@@ -661,7 +661,7 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
       const nextBtn = screen.getByRole('button', { name: 'Go to next page' })
       fireEvent.click(nextBtn)
 
-      expect(mockUseGetDeliveriesQuery).toHaveBeenLastCalledWith(
+      expect(mockAnswerGetDeliveriesQuery).toHaveBeenLastCalledWith(
         expect.objectContaining({
           page: 2,
         }),
@@ -677,7 +677,7 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
       })
 
       // Must remain on page 2 (not reset to page 1)
-      expect(mockUseGetDeliveriesQuery).toHaveBeenLastCalledWith(
+      expect(mockAnswerGetDeliveriesQuery).toHaveBeenLastCalledWith(
         expect.objectContaining({
           page: 2,
         }),
@@ -701,7 +701,7 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
       })
 
       // Assert both state and search are passed into the query call
-      expect(mockUseGetDeliveriesQuery).toHaveBeenLastCalledWith(
+      expect(mockAnswerGetDeliveriesQuery).toHaveBeenLastCalledWith(
         expect.objectContaining({
           state: 'active',
           search: 'ORD-555',
@@ -715,7 +715,7 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
 
   describe('Restaurant filter and URL sync (spec 0017, AC-7, decision 28.6)', () => {
     beforeEach(() => {
-      mockUseGetDeliveriesQuery.mockReturnValue({
+      mockAnswerGetDeliveriesQuery.mockReturnValue({
         data: {
           data: [],
           pagination: { totalItems: 25, page: 1, perPage: 10, totalPages: 3 },
@@ -759,7 +759,7 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
       render(<OrdersPage />)
 
       // Very first call must carry partnerId="p-alpha", never partnerId=undefined
-      expect(mockUseGetDeliveriesQuery).toHaveBeenCalledWith(
+      expect(mockAnswerGetDeliveriesQuery).toHaveBeenCalledWith(
         expect.objectContaining({
           partnerId: 'p-alpha',
           page: 1,
@@ -767,7 +767,7 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
         expect.anything()
       )
 
-      expect(mockUseGetDeliveriesQuery).not.toHaveBeenCalledWith(
+      expect(mockAnswerGetDeliveriesQuery).not.toHaveBeenCalledWith(
         expect.objectContaining({
           partnerId: undefined,
         }),
@@ -782,7 +782,7 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
       render(<OrdersPage />)
 
       // Query called with skip: true while router is not ready
-      expect(mockUseGetDeliveriesQuery).toHaveBeenCalledWith(
+      expect(mockAnswerGetDeliveriesQuery).toHaveBeenCalledWith(
         expect.anything(),
         expect.objectContaining({
           skip: true,
@@ -842,7 +842,7 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
       const nextBtn = screen.getByRole('button', { name: 'Go to next page' })
       fireEvent.click(nextBtn)
 
-      expect(mockUseGetDeliveriesQuery).toHaveBeenLastCalledWith(
+      expect(mockAnswerGetDeliveriesQuery).toHaveBeenLastCalledWith(
         expect.objectContaining({
           partnerId: 'p-alpha',
           page: 2,
@@ -855,7 +855,7 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
       rerender(<OrdersPage />)
 
       // Must reset to page 1 with new partnerId
-      expect(mockUseGetDeliveriesQuery).toHaveBeenLastCalledWith(
+      expect(mockAnswerGetDeliveriesQuery).toHaveBeenLastCalledWith(
         expect.objectContaining({
           partnerId: 'p-zorba',
           page: 1,
@@ -894,7 +894,7 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
         jest.advanceTimersByTime(300)
       })
 
-      expect(mockUseGetDeliveriesQuery).toHaveBeenLastCalledWith(
+      expect(mockAnswerGetDeliveriesQuery).toHaveBeenLastCalledWith(
         expect.objectContaining({
           partnerId: 'p-alpha',
           state: 'active',
@@ -961,7 +961,7 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
         createdAt: new Date('2026-10-26T10:00:00Z'),
       } as any
 
-      mockUseGetDeliveriesQuery.mockReturnValue({
+      mockAnswerGetDeliveriesQuery.mockReturnValue({
         data: {
           data: [deliveryWithAssumedSize, deliveryWithExplicitSize, deliveryWithNoSize],
           pagination: { totalItems: 3, page: 1, perPage: 10, totalPages: 1 },
@@ -996,7 +996,7 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
           ...extra,
         }) as any
 
-      mockUseGetDeliveriesQuery.mockReturnValue({
+      mockAnswerGetDeliveriesQuery.mockReturnValue({
         data: {
           data: [
             row('del-leg-aaaaa1', { legNumber: 1, legCount: 2 }),
@@ -1041,7 +1041,7 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
         createdAt: new Date('2026-10-26T10:00:00Z'),
       } as any
 
-      mockUseGetDeliveriesQuery.mockReturnValue({
+      mockAnswerGetDeliveriesQuery.mockReturnValue({
         data: {
           data: [sampleDelivery],
           pagination: { totalItems: 1, page: 1, perPage: 10, totalPages: 1 },
@@ -1108,9 +1108,9 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
     })
 
     it('renders short pagination outside the <table> and jumps to the last page on Last click', () => {
-      mockUseGetDeliveriesQuery.mockReturnValue({
+      mockAnswerGetDeliveriesQuery.mockReturnValue({
         data: {
-          data: [],
+          data: [{ id: 'del-page-1', status: EnumDeliveryStatus.ACCEPTED, createdAt: new Date('2026-10-26T10:00:00Z') }],
           pagination: { totalItems: 480, page: 1, perPage: 10, totalPages: 48 },
         },
         isLoading: false,
@@ -1127,7 +1127,7 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
 
       // Clicking Last requests page 48 (index 47 -> 1-based page 48)
       fireEvent.click(screen.getByRole('button', { name: 'Go to the last page, page 48' }))
-      expect(mockUseGetDeliveriesQuery).toHaveBeenLastCalledWith(
+      expect(mockAnswerGetDeliveriesQuery).toHaveBeenLastCalledWith(
         expect.objectContaining({ page: 48 }),
         expect.anything(),
       )
@@ -1179,7 +1179,7 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
         } as any,
       ]
 
-      mockUseGetDeliveriesQuery.mockReturnValue({
+      mockAnswerGetDeliveriesQuery.mockReturnValue({
         data: {
           data: deliveries,
           pagination: { totalItems: 3, page: 1, perPage: 10, totalPages: 1 },
@@ -1201,21 +1201,21 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
       // Row 1: Restaurant cell primary label matches the select option, and has no duplicate pickup line
       const row1 = rowOf('del-r-111111')
       const cell1 = row1.querySelectorAll('td')[2] as HTMLElement
-      const spans1 = Array.from(cell1.querySelectorAll('span')).map((s) => s.textContent)
+      const spans1 = Array.from(cell1.querySelectorAll(':scope > div span')).map((s) => s.textContent)
       expect(optionLabelById.get('cm0000000000000000111111')).toBe('R91 Test Kitchen · 111111')
       expect(spans1).toEqual([optionLabelById.get('cm0000000000000000111111')])
 
       // Row 2: Restaurant cell primary label matches the select option, with differing pickup underneath
       const row2 = rowOf('del-r-222222')
       const cell2 = row2.querySelectorAll('td')[2] as HTMLElement
-      const spans2 = Array.from(cell2.querySelectorAll('span')).map((s) => s.textContent)
+      const spans2 = Array.from(cell2.querySelectorAll(':scope > div span')).map((s) => s.textContent)
       expect(optionLabelById.get('cm0000000000000000222222')).toBe('R91 Test Kitchen · 222222')
       expect(spans2).toEqual([optionLabelById.get('cm0000000000000000222222'), 'Volos Branch'])
 
       // Row 3: Unnamed account uses short "No name · #444444" (never full id) in both select and cell
       const row3 = rowOf('del-r-444444')
       const cell3 = row3.querySelectorAll('td')[2] as HTMLElement
-      const spans3 = Array.from(cell3.querySelectorAll('span')).map((s) => s.textContent)
+      const spans3 = Array.from(cell3.querySelectorAll(':scope > div span')).map((s) => s.textContent)
       expect(optionLabelById.get('cm0000000000000000444444')).toBe('No name · #444444')
       expect(spans3).toEqual(['No name · #444444', 'Corner Grill'])
       expect(cell3).not.toHaveTextContent('cm0000000000000000444444')
@@ -1227,7 +1227,7 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
         isLoading: true,
       })
 
-      mockUseGetDeliveriesQuery.mockReturnValue({
+      mockAnswerGetDeliveriesQuery.mockReturnValue({
         data: {
           data: [
             {
@@ -1268,7 +1268,7 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
   // Spec 0078 (AC-5): an erased delivery stays in the list, and "Deliver to" says why there is no name.
   it('says "Customer details erased" under Deliver to, beside a delivery that keeps its customer and one with no name', () => {
     const base = { status: EnumDeliveryStatus.DROPPED_OFF, partnerId: 'p1', courierId: 'c1', createdAt: new Date('2026-04-26T10:00:00Z') }
-    mockUseGetDeliveriesQuery.mockReturnValue({
+    mockAnswerGetDeliveriesQuery.mockReturnValue({
       data: {
         data: [
           { ...base, id: 'del-erased-1', dropoffName: '', customerErasedAt: new Date('2026-10-26T02:40:00Z') } as any,
@@ -1282,7 +1282,8 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
     const deliverTo = (id: string) => {
       const column = screen.getAllByRole('columnheader').findIndex((header) => header.textContent === deliverToHeader)
       const row = screen.getByTitle(id).closest('tr') as HTMLElement
-      return row.querySelectorAll('td')[column]?.textContent
+      // The value's own box: a phone's label stands beside it in the same cell.
+      return row.querySelectorAll('td')[column]?.querySelector(':scope > div')?.textContent
     }
 
     let deliverToHeader = 'Deliver to'

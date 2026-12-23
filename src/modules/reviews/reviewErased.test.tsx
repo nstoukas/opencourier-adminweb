@@ -11,7 +11,7 @@ import { ReviewsPage } from './ReviewsPage'
 jest.mock('next/link', () => ({ __esModule: true, default: ({ children }: { children: React.ReactNode }) => <a>{children}</a> }))
 const mockUseGetReviewRequestsQuery = jest.fn()
 jest.mock('../../api/reviewRequestApi', () => ({
-  useGetReviewRequestsQuery: () => mockUseGetReviewRequestsQuery(),
+  useGetReviewRequestsQuery: () => require('../../test-utils/listQuery').listQuery(mockUseGetReviewRequestsQuery()),
 }))
 jest.mock('../../api/configApi', () => ({ useGetInstanceConfigQuery: () => ({ data: undefined }) }))
 jest.mock('./AnswerReviewDialog', () => ({ AnswerReviewButton: () => <button>Answer</button> }))

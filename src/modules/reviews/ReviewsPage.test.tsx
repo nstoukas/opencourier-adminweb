@@ -37,7 +37,7 @@ jest.mock('../../api/reviewRequestApi', () => ({
   // The page reads `currentData` (row 30 review); the fake hands back the same rows under both names.
   useGetReviewRequestsQuery: (arg: any, opts: any) => {
     const result = mockUseGetReviewRequestsQuery(arg, opts)
-    return result ? { currentData: result.data, ...result } : result
+    return result ? require('../../test-utils/listQuery').listQuery(result) : result
   },
 }))
 
@@ -215,6 +215,21 @@ describe('ReviewsPage (spec 0038, AC-5, AC-6, AC-7)', () => {
     expect(within(nikosRow).getByTestId('answer-btn-req-open-1')).toBeInTheDocument()
   })
 
+  it.each(['ANSWERED', 'WITHDRAWN'] as const)('a row under Open that is %s has no Answer button, the open one keeps it', (status) => {
+    mockUseGetReviewRequestsQuery.mockReturnValue({
+      data: {
+        data: [openRequest1, { ...openRequest1, id: 'req-gone', courierName: 'Someone Else', status }],
+        pagination: { currentPage: 1, totalPages: 1, totalItems: 2 },
+      },
+      isFetching: false,
+      isError: false,
+    })
+    render(<ReviewsPage />)
+    expect(screen.getByText('Someone Else')).toBeInTheDocument()
+    expect(screen.getByTestId('answer-btn-req-open-1')).toBeInTheDocument()
+    expect(screen.queryByTestId('answer-btn-req-gone')).toBeNull()
+  })
+
   it('relies strictly on server overdue flag for overdue text and styling (AC-5)', () => {
     render(<ReviewsPage />)
 
@@ -323,7 +338,7 @@ describe('ReviewsPage (spec 0038, AC-5, AC-6, AC-7)', () => {
 
     render(<ReviewsPage />)
     const alert = screen.getByRole('alert')
-    expect(alert).toHaveTextContent('The review requests could not be loaded. The list below may be out of date.')
+    expect(alert).toHaveTextContent('The review requests could not be loaded.')
   })
 
   it('renders pagination buttons and allows paging when multiple pages exist', () => {
@@ -340,11 +355,11 @@ describe('ReviewsPage (spec 0038, AC-5, AC-6, AC-7)', () => {
     render(<ReviewsPage />)
 
     expect(screen.getByText('Page 1 of 3')).toBeInTheDocument()
-    const prevButton = screen.getByRole('button', { name: 'Previous' })
-    const nextButton = screen.getByRole('button', { name: 'Next' })
+    const prevButton = screen.getByRole('button', { name: 'Go to previous page' })
+    const nextButton = screen.getByRole('button', { name: 'Go to next page' })
 
-    expect(prevButton).toBeDisabled()
-    expect(nextButton).not.toBeDisabled()
+    expect(prevButton).toHaveAttribute('aria-disabled', 'true')
+    expect(nextButton).toHaveAttribute('aria-disabled', 'false')
 
     fireEvent.click(nextButton)
     expect(mockUseGetReviewRequestsQuery).toHaveBeenCalledWith(
@@ -407,7 +422,7 @@ describe('ReviewsPage (spec 0038, AC-5, AC-6, AC-7)', () => {
     render(<ReviewsPage />)
 
     // User navigates to page 2
-    const nextButton = screen.getByRole('button', { name: 'Next' })
+    const nextButton = screen.getByRole('button', { name: 'Go to next page' })
     fireEvent.click(nextButton)
 
     // ReviewsPage receives empty data on page 2 (page > 1 and data.data.length === 0)

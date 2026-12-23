@@ -1,15 +1,32 @@
-import React from 'react'
+import React, { useEffect, useRef } from 'react'
 import { render, screen, fireEvent, act } from '@testing-library/react'
 import type { DeliveriesApiGetDeliveriesRequest } from '@/backend-admin-sdk'
 import {
   DeliveriesListFilters,
   DELIVERY_LIST_STATES,
-  SEARCH_DELAY_MS,
   type DeliveryListState,
 } from './DeliveriesListFilters'
 import { createI18n } from '@/i18n/createI18n'
+import { SEARCH_DELAY_MS, useListSearch } from '@/components/lists/useListPage'
 
 const t = createI18n('en').t
+
+// Spec 0099: the row only shows the text now; the wait, the trimming and what counts as a new search are the
+// shared hook's. This stands where the page stands, so the same promises are still asked of the two together.
+type HarnessProps = Omit<React.ComponentProps<typeof DeliveriesListFilters>, 'text' | 'onTextChange'> & {
+  onSearchChange: (search: string | undefined) => void
+}
+
+function Filters({ onSearchChange, ...props }: HarnessProps) {
+  const { text, setText, search } = useListSearch()
+  const sent = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    if (search === sent.current) return
+    sent.current = search
+    onSearchChange(search)
+  }, [search])
+  return <DeliveriesListFilters {...props} text={text} onTextChange={setText} />
+}
 
 describe('DeliveriesListFilters (row 96: filter and search controls)', () => {
   beforeEach(() => {
@@ -23,7 +40,7 @@ describe('DeliveriesListFilters (row 96: filter and search controls)', () => {
 
   it('renders a button group named "Show deliveries" with the four state options', () => {
     render(
-      <DeliveriesListFilters
+      <Filters
         state="all"
         onStateChange={jest.fn()}
         onSearchChange={jest.fn()}
@@ -47,7 +64,7 @@ describe('DeliveriesListFilters (row 96: filter and search controls)', () => {
     'sets aria-pressed="true" on exactly one button ($labelKey) when state is "$value"',
     ({ value, labelKey }) => {
       render(
-        <DeliveriesListFilters
+        <Filters
           state={value}
           onStateChange={jest.fn()}
           onSearchChange={jest.fn()}
@@ -78,7 +95,7 @@ describe('DeliveriesListFilters (row 96: filter and search controls)', () => {
   ])('clicking "$label" calls onStateChange with "$expected"', ({ label, expected }) => {
     const onStateChange = jest.fn()
     render(
-      <DeliveriesListFilters
+      <Filters
         state="all"
         onStateChange={onStateChange}
         onSearchChange={jest.fn()}
@@ -94,7 +111,7 @@ describe('DeliveriesListFilters (row 96: filter and search controls)', () => {
 
   it('renders a search box labelled "Search deliveries" with type="search" and maxLength 100', () => {
     render(
-      <DeliveriesListFilters
+      <Filters
         state="all"
         onStateChange={jest.fn()}
         onSearchChange={jest.fn()}
@@ -111,7 +128,7 @@ describe('DeliveriesListFilters (row 96: filter and search controls)', () => {
   it('calls onSearchChange once, 300 ms after the last key (not before), with trimmed text', () => {
     const onSearchChange = jest.fn()
     render(
-      <DeliveriesListFilters
+      <Filters
         state="all"
         onStateChange={jest.fn()}
         onSearchChange={onSearchChange}
@@ -143,7 +160,7 @@ describe('DeliveriesListFilters (row 96: filter and search controls)', () => {
   it('debounces rapid keystrokes so typing a word sends only one request 300 ms after the last key', () => {
     const onSearchChange = jest.fn()
     render(
-      <DeliveriesListFilters
+      <Filters
         state="all"
         onStateChange={jest.fn()}
         onSearchChange={onSearchChange}
@@ -190,7 +207,7 @@ describe('DeliveriesListFilters (row 96: filter and search controls)', () => {
   it('calls onSearchChange with undefined when the search box contains only spaces', () => {
     const onSearchChange = jest.fn()
     render(
-      <DeliveriesListFilters
+      <Filters
         state="all"
         onStateChange={jest.fn()}
         onSearchChange={onSearchChange}
@@ -227,7 +244,7 @@ describe('DeliveriesListFilters (row 96: filter and search controls)', () => {
   it('does not call onSearchChange on the first render (mount)', () => {
     const onSearchChange = jest.fn()
     render(
-      <DeliveriesListFilters
+      <Filters
         state="all"
         onStateChange={jest.fn()}
         onSearchChange={onSearchChange}
@@ -244,7 +261,7 @@ describe('DeliveriesListFilters (row 96: filter and search controls)', () => {
   it('does not call onSearchChange when settled text trims to the same search as last sent ("abc" then "abc ")', () => {
     const onSearchChange = jest.fn()
     render(
-      <DeliveriesListFilters
+      <Filters
         state="all"
         onStateChange={jest.fn()}
         onSearchChange={onSearchChange}
@@ -270,10 +287,10 @@ describe('DeliveriesListFilters (row 96: filter and search controls)', () => {
     expect(onSearchChange).toHaveBeenCalledTimes(1)
   })
 
-  it('sends search 300 ms after the last key through the shared useDebouncedValue hook (fake timers)', () => {
+  it('sends search 300 ms after the last key through the shared useListSearch hook (fake timers)', () => {
     const onSearchChange = jest.fn()
     render(
-      <DeliveriesListFilters
+      <Filters
         state="all"
         onStateChange={jest.fn()}
         onSearchChange={onSearchChange}
@@ -282,7 +299,7 @@ describe('DeliveriesListFilters (row 96: filter and search controls)', () => {
 
     const searchInput = screen.getByRole('searchbox', { name: 'Search deliveries' })
 
-    // Typing sets state and schedules debounce via useDebouncedValue
+    // Typing sets state and schedules the wait in useListSearch
     fireEvent.change(searchInput, { target: { value: 'Athens' } })
 
     // 150 ms in: still waiting
@@ -291,7 +308,7 @@ describe('DeliveriesListFilters (row 96: filter and search controls)', () => {
     })
     expect(onSearchChange).not.toHaveBeenCalled()
 
-    // Typing another key before 300 ms resets the debounce timer in useDebouncedValue
+    // Typing another key before 300 ms resets the timer in useListSearch
     fireEvent.change(searchInput, { target: { value: 'Athens central' } })
 
     // Advance 299 ms after the second key: still pending
@@ -333,7 +350,7 @@ describe('DeliveriesListFilters (row 96: filter and search controls)', () => {
   it('calls onSearchChange with undefined when the search box is emptied', () => {
     const onSearchChange = jest.fn()
     render(
-      <DeliveriesListFilters
+      <Filters
         state="all"
         onStateChange={jest.fn()}
         onSearchChange={onSearchChange}
@@ -362,7 +379,7 @@ describe('DeliveriesListFilters (row 96: filter and search controls)', () => {
   it('cancels pending search timer on unmount', () => {
     const onSearchChange = jest.fn()
     const { unmount } = render(
-      <DeliveriesListFilters
+      <Filters
         state="all"
         onStateChange={jest.fn()}
         onSearchChange={onSearchChange}
@@ -373,6 +390,9 @@ describe('DeliveriesListFilters (row 96: filter and search controls)', () => {
     fireEvent.change(searchInput, { target: { value: 'Nikou' } })
 
     unmount()
+
+    // The hook takes its timer away with it.
+    expect(jest.getTimerCount()).toBe(0)
 
     act(() => {
       jest.advanceTimersByTime(SEARCH_DELAY_MS + 100)
@@ -390,7 +410,7 @@ describe('DeliveriesListFilters (row 96: filter and search controls)', () => {
 
     it('renders no restaurant select when onPartnerChange is not provided', () => {
       render(
-        <DeliveriesListFilters
+        <Filters
           state="all"
           onStateChange={jest.fn()}
           onSearchChange={jest.fn()}
@@ -402,7 +422,7 @@ describe('DeliveriesListFilters (row 96: filter and search controls)', () => {
 
     it('renders "All restaurants" as the first option, then each restaurant by name', () => {
       render(
-        <DeliveriesListFilters
+        <Filters
           state="all"
           onStateChange={jest.fn()}
           onSearchChange={jest.fn()}
@@ -427,7 +447,7 @@ describe('DeliveriesListFilters (row 96: filter and search controls)', () => {
 
     it('renders an extra option for partnerId from URL when not in restaurants list', () => {
       render(
-        <DeliveriesListFilters
+        <Filters
           state="all"
           onStateChange={jest.fn()}
           onSearchChange={jest.fn()}
@@ -448,7 +468,7 @@ describe('DeliveriesListFilters (row 96: filter and search controls)', () => {
     it('calls onPartnerChange with restaurant id when chosen', () => {
       const onPartnerChange = jest.fn()
       render(
-        <DeliveriesListFilters
+        <Filters
           state="all"
           onStateChange={jest.fn()}
           onSearchChange={jest.fn()}
@@ -468,7 +488,7 @@ describe('DeliveriesListFilters (row 96: filter and search controls)', () => {
     it('calls onPartnerChange with empty string when "All restaurants" is chosen', () => {
       const onPartnerChange = jest.fn()
       render(
-        <DeliveriesListFilters
+        <Filters
           state="all"
           onStateChange={jest.fn()}
           onSearchChange={jest.fn()}
@@ -488,7 +508,7 @@ describe('DeliveriesListFilters (row 96: filter and search controls)', () => {
 
   it('uses flex-wrap on the filter row so controls wrap as whole controls at 820 px (row 264)', () => {
     const { container } = render(
-      <DeliveriesListFilters
+      <Filters
         state="all"
         onStateChange={jest.fn()}
         onSearchChange={jest.fn()}
@@ -501,7 +521,7 @@ describe('DeliveriesListFilters (row 96: filter and search controls)', () => {
 
   it('uses border-border-strong (never border-input) on the filter toggle group and border-input on the restaurant select and search field (row 308)', () => {
     render(
-      <DeliveriesListFilters
+      <Filters
         state="all"
         onStateChange={jest.fn()}
         onSearchChange={jest.fn()}

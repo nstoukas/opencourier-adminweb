@@ -70,10 +70,11 @@ export function TimeWorkedPage() {
   const refused = (query.error as ServerError | undefined)?.statusCode === 400
 
   // One column of hours or money. No total under them: "per hour" leaves out money outside a shift, so a sum would lie.
-  const figure = (id: string, head: string, cell: (row: Row) => React.ReactNode): DataTableColumn<Row> => ({
+  const figure = (id: string, head: string, cell: (row: Row) => string | number): DataTableColumn<Row> => ({
     id,
     head,
     numeric: true,
+    isEmpty: (row) => cell(row) === t('common.dash'),
     cell,
   })
   const columns: DataTableColumn<Row>[] = [
@@ -100,7 +101,7 @@ export function TimeWorkedPage() {
     figure('unpaidShare', t('timeWorked.page.unpaidShare'), (row) => formatShare(row.unpaidSeconds, row.workSeconds)),
     figure('money', t('timeWorked.page.money'), (row) => money(row.moneyCents)),
     figure('notInShift', t('timeWorked.page.notInShift'), (row) => money(row.unlinkedMoneyCents)),
-    { ...figure('perHour', t('timeWorked.page.perHour'), (row) => money(row.centsPerHour)), isEmpty: (row) => row.centsPerHour === null },
+    figure('perHour', t('timeWorked.page.perHour'), (row) => money(row.centsPerHour)),
   ]
 
   return (

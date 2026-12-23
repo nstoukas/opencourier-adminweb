@@ -1,15 +1,32 @@
-import React from 'react'
+import React, { useEffect, useRef } from 'react'
 import { render, screen, fireEvent, act } from '@testing-library/react'
 import type { CourierApiGetManyCouriersRequest } from '@/backend-admin-sdk'
 import {
   CouriersListFilters,
   COURIER_LIST_STATUSES,
-  SEARCH_DELAY_MS,
   type CourierListStatus,
 } from './CouriersListFilters'
 import { createI18n } from '@/i18n/createI18n'
+import { SEARCH_DELAY_MS, useListSearch } from '@/components/lists/useListPage'
 
 const t = createI18n('en').t
+
+// Spec 0099: the row only shows the text now; the wait, the trimming and what counts as a new search are the
+// shared hook's. This stands where the page stands, so the same promises are still asked of the two together.
+type HarnessProps = Omit<React.ComponentProps<typeof CouriersListFilters>, 'text' | 'onTextChange'> & {
+  onSearchChange: (search: string | undefined) => void
+}
+
+function Filters({ onSearchChange, ...props }: HarnessProps) {
+  const { text, setText, search } = useListSearch()
+  const sent = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    if (search === sent.current) return
+    sent.current = search
+    onSearchChange(search)
+  }, [search])
+  return <CouriersListFilters {...props} text={text} onTextChange={setText} />
+}
 
 describe('CouriersListFilters (row 97: filter and search controls)', () => {
   beforeEach(() => {
@@ -23,7 +40,7 @@ describe('CouriersListFilters (row 97: filter and search controls)', () => {
 
   it('renders a button group named "Show couriers" with the four status options (spec 0051 adds Deactivated)', () => {
     render(
-      <CouriersListFilters
+      <Filters
         status="all"
         onStatusChange={jest.fn()}
         onSearchChange={jest.fn()}
@@ -49,7 +66,7 @@ describe('CouriersListFilters (row 97: filter and search controls)', () => {
     'sets aria-pressed="true" on exactly one button ($labelKey) when status is "$value"',
     ({ value, labelKey }) => {
       render(
-        <CouriersListFilters
+        <Filters
           status={value}
           onStatusChange={jest.fn()}
           onSearchChange={jest.fn()}
@@ -80,7 +97,7 @@ describe('CouriersListFilters (row 97: filter and search controls)', () => {
   ])('clicking "$label" calls onStatusChange with "$expected"', ({ label, expected }) => {
     const onStatusChange = jest.fn()
     render(
-      <CouriersListFilters
+      <Filters
         status="all"
         onStatusChange={onStatusChange}
         onSearchChange={jest.fn()}
@@ -96,7 +113,7 @@ describe('CouriersListFilters (row 97: filter and search controls)', () => {
 
   it('renders a search box labelled "Search couriers" with type="search" and maxLength 100', () => {
     render(
-      <CouriersListFilters
+      <Filters
         status="all"
         onStatusChange={jest.fn()}
         onSearchChange={jest.fn()}
@@ -113,7 +130,7 @@ describe('CouriersListFilters (row 97: filter and search controls)', () => {
   it('calls onSearchChange once, 300 ms after the last key (not before), with trimmed text', () => {
     const onSearchChange = jest.fn()
     render(
-      <CouriersListFilters
+      <Filters
         status="all"
         onStatusChange={jest.fn()}
         onSearchChange={onSearchChange}
@@ -145,7 +162,7 @@ describe('CouriersListFilters (row 97: filter and search controls)', () => {
   it('debounces rapid keystrokes so typing a name sends only one request 300 ms after the last key', () => {
     const onSearchChange = jest.fn()
     render(
-      <CouriersListFilters
+      <Filters
         status="all"
         onStatusChange={jest.fn()}
         onSearchChange={onSearchChange}
@@ -192,7 +209,7 @@ describe('CouriersListFilters (row 97: filter and search controls)', () => {
   it('calls onSearchChange with undefined when the search box contains only spaces or is blank', () => {
     const onSearchChange = jest.fn()
     render(
-      <CouriersListFilters
+      <Filters
         status="all"
         onStatusChange={jest.fn()}
         onSearchChange={onSearchChange}
@@ -228,7 +245,7 @@ describe('CouriersListFilters (row 97: filter and search controls)', () => {
   it('does not call onSearchChange on the first render (mount)', () => {
     const onSearchChange = jest.fn()
     render(
-      <CouriersListFilters
+      <Filters
         status="all"
         onStatusChange={jest.fn()}
         onSearchChange={onSearchChange}
@@ -245,7 +262,7 @@ describe('CouriersListFilters (row 97: filter and search controls)', () => {
   it('does not call onSearchChange when settled text trims to the same search as last sent ("nikos" then "nikos ")', () => {
     const onSearchChange = jest.fn()
     render(
-      <CouriersListFilters
+      <Filters
         status="all"
         onStatusChange={jest.fn()}
         onSearchChange={onSearchChange}
@@ -274,7 +291,7 @@ describe('CouriersListFilters (row 97: filter and search controls)', () => {
   it('calls onSearchChange with undefined when the search box is emptied', () => {
     const onSearchChange = jest.fn()
     render(
-      <CouriersListFilters
+      <Filters
         status="all"
         onStatusChange={jest.fn()}
         onSearchChange={onSearchChange}
@@ -303,7 +320,7 @@ describe('CouriersListFilters (row 97: filter and search controls)', () => {
   it('cancels pending search timer on unmount', () => {
     const onSearchChange = jest.fn()
     const { unmount } = render(
-      <CouriersListFilters
+      <Filters
         status="all"
         onStatusChange={jest.fn()}
         onSearchChange={onSearchChange}
@@ -314,6 +331,9 @@ describe('CouriersListFilters (row 97: filter and search controls)', () => {
     fireEvent.change(searchInput, { target: { value: 'Eleni' } })
 
     unmount()
+
+    // The hook takes its timer away with it.
+    expect(jest.getTimerCount()).toBe(0)
 
     act(() => {
       jest.advanceTimersByTime(SEARCH_DELAY_MS + 100)
@@ -341,7 +361,7 @@ describe('CouriersListFilters (row 97: filter and search controls)', () => {
 
   it('uses flex-wrap on the filter row so controls wrap as whole controls at 820 px (row 264)', () => {
     const { container } = render(
-      <CouriersListFilters
+      <Filters
         status="all"
         onStatusChange={jest.fn()}
         onSearchChange={jest.fn()}
@@ -354,7 +374,7 @@ describe('CouriersListFilters (row 97: filter and search controls)', () => {
 
   it('uses border-border-strong (never border-input) on the filter toggle group and border-input on the search field (row 308)', () => {
     render(
-      <CouriersListFilters
+      <Filters
         status="all"
         onStatusChange={jest.fn()}
         onSearchChange={jest.fn()}

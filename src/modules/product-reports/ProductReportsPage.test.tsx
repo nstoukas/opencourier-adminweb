@@ -1,10 +1,10 @@
 import React from 'react'
 import { render, screen, fireEvent } from '@testing-library/react'
 import ProductReportsPage from '../../pages/product-reports'
-import { useGetProductReportsQuery } from '../../api/deliveriesApi'
 import type { ProductReportAdminDto } from '../../backend-admin-sdk'
 
 // Mock DefaultLayout to avoid needing full Redux store provider / router
+const mockAnswerGetProductReportsQuery = jest.fn()
 jest.mock('../../components/layouts/DefaultLayout', () => ({
   DefaultLayout: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="default-layout">{children}</div>
@@ -12,16 +12,15 @@ jest.mock('../../components/layouts/DefaultLayout', () => ({
 }))
 
 jest.mock('../../api/deliveriesApi', () => ({
-  useGetProductReportsQuery: jest.fn(),
+  useGetProductReportsQuery: (...args: unknown[]) => require('../../test-utils/listQuery').listQuery(mockAnswerGetProductReportsQuery(...args)),
   useResolveProductReportMutation: jest.fn().mockReturnValue([jest.fn(), { isLoading: false }]),
 }))
 
-const mockUseGetProductReportsQuery = useGetProductReportsQuery as jest.Mock
 
 describe('ProductReportsPage (spec 0032, AC-6, AC-9)', () => {
   beforeEach(() => {
     jest.clearAllMocks()
-    mockUseGetProductReportsQuery.mockReturnValue({
+    mockAnswerGetProductReportsQuery.mockReturnValue({
       currentData: {
         data: [],
         pagination: { total: 0, page: 1, perPage: 20, totalPages: 1 },
@@ -41,7 +40,7 @@ describe('ProductReportsPage (spec 0032, AC-6, AC-9)', () => {
       ).toBeInTheDocument()
 
       // AC-6 requires default filter to be open
-      expect(mockUseGetProductReportsQuery).toHaveBeenCalledWith({
+      expect(mockAnswerGetProductReportsQuery).toHaveBeenCalledWith({
         state: 'open',
         page: 1,
         perPage: 20,
@@ -63,7 +62,7 @@ describe('ProductReportsPage (spec 0032, AC-6, AC-9)', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'Resolved' }))
 
-      expect(mockUseGetProductReportsQuery).toHaveBeenLastCalledWith({
+      expect(mockAnswerGetProductReportsQuery).toHaveBeenLastCalledWith({
         state: 'resolved',
         page: 1,
         perPage: 20,
@@ -75,7 +74,7 @@ describe('ProductReportsPage (spec 0032, AC-6, AC-9)', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'All' }))
 
-      expect(mockUseGetProductReportsQuery).toHaveBeenLastCalledWith({
+      expect(mockAnswerGetProductReportsQuery).toHaveBeenLastCalledWith({
         state: 'all',
         page: 1,
         perPage: 20,
@@ -88,7 +87,7 @@ describe('ProductReportsPage (spec 0032, AC-6, AC-9)', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Resolved' }))
       fireEvent.click(screen.getByRole('button', { name: 'Open' }))
 
-      expect(mockUseGetProductReportsQuery).toHaveBeenLastCalledWith({
+      expect(mockAnswerGetProductReportsQuery).toHaveBeenLastCalledWith({
         state: 'open',
         page: 1,
         perPage: 20,
@@ -105,7 +104,7 @@ describe('ProductReportsPage (spec 0032, AC-6, AC-9)', () => {
     })
 
     it('shows error message "Could not load the product reports." on query error', () => {
-      mockUseGetProductReportsQuery.mockReturnValue({
+      mockAnswerGetProductReportsQuery.mockReturnValue({
         currentData: undefined,
         isLoading: false,
         isError: true,
@@ -147,7 +146,7 @@ describe('ProductReportsPage (spec 0032, AC-6, AC-9)', () => {
     ]
 
     it('renders report rows when reports are returned', () => {
-      mockUseGetProductReportsQuery.mockReturnValue({
+      mockAnswerGetProductReportsQuery.mockReturnValue({
         currentData: {
           data: mockReports,
           pagination: { total: 2, page: 1, perPage: 20, totalPages: 1 },
@@ -164,10 +163,10 @@ describe('ProductReportsPage (spec 0032, AC-6, AC-9)', () => {
     })
 
     it('handles pagination: shows Page X of Y, enables Next, disables Previous on page 1, and changes page', () => {
-      mockUseGetProductReportsQuery.mockReturnValue({
+      mockAnswerGetProductReportsQuery.mockReturnValue({
         currentData: {
           data: mockReports,
-          pagination: { total: 50, page: 1, perPage: 20, totalPages: 3 },
+          pagination: { totalItems: 50, page: 1, perPage: 20, totalPages: 3 },
         },
         isLoading: false,
         isError: false,
@@ -177,16 +176,16 @@ describe('ProductReportsPage (spec 0032, AC-6, AC-9)', () => {
 
       expect(screen.getByText('Page 1 of 3')).toBeInTheDocument()
 
-      const prevBtn = screen.getByRole('button', { name: 'Previous' })
-      const nextBtn = screen.getByRole('button', { name: 'Next' })
+      const prevBtn = screen.getByRole('button', { name: 'Go to previous page' })
+      const nextBtn = screen.getByRole('button', { name: 'Go to next page' })
 
-      expect(prevBtn).toBeDisabled()
-      expect(nextBtn).toBeEnabled()
+      expect(prevBtn).toHaveAttribute('aria-disabled', 'true')
+      expect(nextBtn).toHaveAttribute('aria-disabled', 'false')
 
       // Click Next -> advances to page 2
       fireEvent.click(nextBtn)
 
-      expect(mockUseGetProductReportsQuery).toHaveBeenLastCalledWith({
+      expect(mockAnswerGetProductReportsQuery).toHaveBeenLastCalledWith({
         state: 'open',
         page: 2,
         perPage: 20,
@@ -194,10 +193,10 @@ describe('ProductReportsPage (spec 0032, AC-6, AC-9)', () => {
     })
 
     it('resets page to 1 when changing state filter while on page 2', () => {
-      mockUseGetProductReportsQuery.mockReturnValue({
+      mockAnswerGetProductReportsQuery.mockReturnValue({
         currentData: {
           data: mockReports,
-          pagination: { total: 50, page: 1, perPage: 20, totalPages: 3 },
+          pagination: { totalItems: 50, page: 1, perPage: 20, totalPages: 3 },
         },
         isLoading: false,
         isError: false,
@@ -206,8 +205,8 @@ describe('ProductReportsPage (spec 0032, AC-6, AC-9)', () => {
       render(<ProductReportsPage />)
 
       // Go to page 2
-      fireEvent.click(screen.getByRole('button', { name: 'Next' }))
-      expect(mockUseGetProductReportsQuery).toHaveBeenLastCalledWith({
+      fireEvent.click(screen.getByRole('button', { name: 'Go to next page' }))
+      expect(mockAnswerGetProductReportsQuery).toHaveBeenLastCalledWith({
         state: 'open',
         page: 2,
         perPage: 20,
@@ -217,7 +216,7 @@ describe('ProductReportsPage (spec 0032, AC-6, AC-9)', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Resolved' }))
 
       // State is resolved, and page is reset back to 1
-      expect(mockUseGetProductReportsQuery).toHaveBeenLastCalledWith({
+      expect(mockAnswerGetProductReportsQuery).toHaveBeenLastCalledWith({
         state: 'resolved',
         page: 1,
         perPage: 20,

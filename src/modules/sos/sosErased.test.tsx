@@ -17,8 +17,8 @@ const mockIncident = jest.fn()
 const mockClosed = jest.fn()
 jest.mock('../../api/sosApi', () => ({
   useGetSosIncidentQuery: () => mockIncident(),
-  useGetCurrentSosQuery: () => ({ data: [], isLoading: false }),
-  useGetClosedSosQuery: () => mockClosed(),
+  useGetCurrentSosQuery: () => require('../../test-utils/listQuery').listQuery({ data: [] }),
+  useGetClosedSosQuery: () => require('../../test-utils/listQuery').listQuery(mockClosed()),
   useCloseSosMutation: () => [jest.fn(), { isLoading: false }],
 }))
 

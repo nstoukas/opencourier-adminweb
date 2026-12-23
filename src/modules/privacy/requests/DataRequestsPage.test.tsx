@@ -26,7 +26,8 @@ jest.mock('next/link', () => {
 
 const mockUseGetDataRequestsQuery = jest.fn()
 jest.mock('../../../api/dataRequestApi', () => ({
-  useGetDataRequestsQuery: (arg: unknown, opts: unknown) => mockUseGetDataRequestsQuery(arg, opts),
+  // listQuery fills in what else the page reads of an answer.
+  useGetDataRequestsQuery: (arg: unknown, opts: unknown) => require('../../../test-utils/listQuery').listQuery(mockUseGetDataRequestsQuery(arg, opts)),
   useOpenDataRequestMutation: () => [jest.fn(), { isLoading: false }],
 }))
 
@@ -191,10 +192,14 @@ describe('DataRequestsPage (spec 0078, AC-13)', () => {
     expect(screen.queryByText('Loading…')).toBeNull()
   })
 
-  it('a failed refresh of a list that has rows keeps the rows under the error', () => {
+  it('a failed refresh of a list that has rows keeps the rows and says it could not refresh', () => {
+    // The day of listQuery's last answer, so the line has the time alone.
+    jest.useFakeTimers({ now: new Date('2026-12-23T19:00:00Z') })
     mockUseGetDataRequestsQuery.mockReturnValue({ ...page(openRows), isError: true })
     renderPage()
-    expect(screen.getByRole('alert')).toBeInTheDocument()
+    // Spec 0099 (AC-11): a line above the rows, not the failed load's alert.
+    expect(screen.getByRole('status')).toHaveTextContent('Could not refresh. Shown as of 20:14.')
+    jest.useRealTimers()
     expect(screen.getByRole('table')).toBeInTheDocument()
   })
 
@@ -202,13 +207,13 @@ describe('DataRequestsPage (spec 0078, AC-13)', () => {
     mockUseGetDataRequestsQuery.mockImplementation((arg: { page: number }) => page(openRows, 45, arg.page))
     renderPage()
     expect(screen.getByText('Page 1 of 3')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled()
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(screen.getByRole('button', { name: 'Go to previous page' })).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Go to next page' }))
     expect(lastArgs()).toEqual({ status: 'OPEN', page: 2, perPage: 20 })
     expect(screen.getByText('Page 2 of 3')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
-    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled()
-    fireEvent.click(screen.getByRole('button', { name: 'Previous' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Go to next page' }))
+    expect(screen.getByRole('button', { name: 'Go to next page' })).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Go to previous page' }))
     expect(lastArgs()).toEqual({ status: 'OPEN', page: 2, perPage: 20 })
     fireEvent.mouseDown(screen.getByRole('tab', { name: 'Closed' }), { button: 0 })
     expect(lastArgs()).toEqual({ status: 'CLOSED', page: 1, perPage: 20 })
@@ -216,7 +221,7 @@ describe('DataRequestsPage (spec 0078, AC-13)', () => {
 
   it('no paging controls when everything fits on one page', () => {
     renderPage()
-    expect(screen.queryByRole('button', { name: 'Next' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Go to next page' })).toBeNull()
   })
 
   it('polls every minute only while the page is visible', () => {
