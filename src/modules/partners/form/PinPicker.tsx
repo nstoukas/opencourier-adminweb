@@ -24,7 +24,7 @@ type Props = {
 }
 
 // Six decimals are about 10 cm.
-export const rounded = (degrees: number) => Number(degrees.toFixed(6))
+const rounded = (degrees: number) => Number(degrees.toFixed(6))
 
 const ARROWS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']
 
