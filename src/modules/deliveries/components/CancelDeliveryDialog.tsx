@@ -15,7 +15,7 @@ import {
 } from '@/admin-web-components'
 import type { DeliveryAdminDto } from '@/backend-admin-sdk'
 import { useSubmitDeliveryEventMutation } from '@/api/deliveriesApi'
-import { EnumDeliveryEventType } from '../../../shared-types'
+import { EnumDeliveryEventType, EnumDeliveryStatus } from '../../../shared-types'
 import { CancelledBy, cancelledByText, wasAcceptedWhenCancelled } from '../utils/cancellationDisplay'
 import { useServerText } from '@/i18n/useServerText'
 import { keyMessage, showMessage, textMessage, type ShownMessage } from '@/i18n/shownMessage'
@@ -67,12 +67,17 @@ export const CancelDeliveryDialog: React.FC<{ delivery: DeliveryAdminDto; show?:
     // Only spaces count as no reason; the field is left out then, as an older backend expects.
     const trimmedReason = reason.trim()
     try {
-      await submitDeliveryEvent({
+      const updated = await submitDeliveryEvent({
         deliveryId: delivery.id,
         eventType: EnumDeliveryEventType.CANCELED,
         cancelledBy,
         ...(trimmedReason ? { reason: trimmedReason } : {}),
       }).unwrap()
+      // Row 347: the server can answer 200 and cancel nothing, when the order was delivered in the same instant.
+      if (updated.status !== EnumDeliveryStatus.CANCELED) {
+        setFailure(keyMessage('deliveries.cancelDialog.notCancelled'))
+        return
+      }
       toast({ title: t('deliveries.cancelDialog.done') })
       setOpen(false)
     } catch (error: any) {

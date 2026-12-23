@@ -145,6 +145,11 @@ export const deliveries = {
     confirmEvent: 'Sure you want to trigger "{{event}}" event?',
     transitionFailed: 'Delivery status transition failed',
     transitionFailedDescription: 'Failed to change delivery status',
+    // Row 347: the server answered, but the step asked for is not where the delivery stands.
+    statusUnchanged: 'The status did not change',
+    statusStill: 'It is still: {{status}}.',
+    statusMovedMeanwhile: 'It changed meanwhile',
+    statusNow: 'The status is now: {{status}}.',
     created: 'Created {{date}}',
     pickup: 'Pickup',
     dropoff: 'Drop off',
@@ -390,6 +395,7 @@ export const deliveries = {
     cancelling: 'Cancelling…',
     done: 'Delivery cancelled.',
     failed: 'The delivery could not be cancelled. Try again.',
+    notCancelled: 'It was not cancelled, because it changed meanwhile. Close this and check it.',
   },
   assign: {
     button: 'Assign courier',

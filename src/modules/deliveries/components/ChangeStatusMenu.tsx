@@ -19,8 +19,8 @@ import {
 import type { DeliveryAdminDto } from '@/backend-admin-sdk'
 import { useServerText } from '@/i18n/useServerText'
 import { courierIdForAdminEvent } from '@/modules/deliveries/utils/adminEvents'
-import type { EnumDeliveryEventType } from '@/shared-types'
-import { eventTypeLabel } from '@/utils/deliveryEventDisplay'
+import { transitionsForStatus, type EnumDeliveryEventType } from '@/shared-types'
+import { eventTypeLabel, statusText } from '@/utils/deliveryEventDisplay'
 
 // What the admin was asked about, kept from the moment the question opened.
 type Asked = { eventType: EnumDeliveryEventType; status: string; courierId: string | undefined }
@@ -77,11 +77,24 @@ export function ChangeStatusMenu({
       return
     }
     try {
-      await submitDeliveryEvent({
+      const updated = await submitDeliveryEvent({
         deliveryId: delivery.id,
         eventType: asked.eventType,
         courierId: asked.courierId,
       }).unwrap()
+      // Row 347: when two people act at once the server can answer 200 and leave our step out, so its answer is read.
+      // The words say only where the delivery stands now: a rider's next tap can also have moved it on already.
+      if (updated.status !== transitionsForStatus(asked.status)[asked.eventType]) {
+        const status = statusText(t, updated.status)
+        const unchanged = updated.status === asked.status
+        toast({
+          title: unchanged ? t('deliveries.details.statusUnchanged') : t('deliveries.details.statusMovedMeanwhile'),
+          description: unchanged
+            ? t('deliveries.details.statusStill', { status })
+            : t('deliveries.details.statusNow', { status }),
+          variant: 'destructive',
+        })
+      }
     } catch (error) {
       toast({
         title: t('deliveries.details.transitionFailed'),
