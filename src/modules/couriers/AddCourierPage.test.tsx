@@ -262,6 +262,18 @@ describe('the rules of each box (AC-14)', () => {
 
     // The second password box was not typed in and is still empty.
     expect(saidUnder('confirm')).toBe(WORDS.en.needed)
+    expect(isWrong('confirm')).toBe(true)
+  })
+
+  it('a password of 8 spaces is accepted and sent as typed', async () => {
+    await showPage(PageWithToasts)
+    const password = ' '.repeat(8)
+    fill({ password, confirm: password })
+    await press()
+
+    expect(sent()).toHaveLength(1)
+    expect(sent()[0].password).toBe(password)
+    expect(screen.getByText(WORDS.en.worked)).toBeInTheDocument()
   })
 
   it.each(['password', 'confirm'] as Box[])('that the two differ stands under the second, and typing in %s takes it away', async (name) => {
@@ -436,6 +448,40 @@ describe.each(['en', 'el'] as const)('after the rider is created, in %s (AC-17)'
     await pass()
     expect(writeText.mock.calls).toEqual([['kostas.rider@example.com'], [PASSWORD]])
     expect(screen.getAllByText(words.copied)).toHaveLength(2)
+  })
+
+  // The status line of the row whose Copy button has this name.
+  const copiedLine = (name: string) =>
+    present(within(present(screen.getByRole('button', { name }).closest('dl > div') as HTMLElement | null)).getByRole('status'))
+
+  it('has each Copied line on the page before any press, so its words are heard', async () => {
+    await create(language)
+
+    for (const name of [words.copyEmail, words.copyPassword]) {
+      const line = copiedLine(name)
+      expect(line).toBeEmptyDOMElement()
+      // jsdom loads no stylesheet, so a class that hides the empty line is looked for by its name.
+      expect(line.className).not.toMatch(/hidden|invisible/)
+      expect(line).not.toHaveAttribute('aria-hidden')
+    }
+  })
+
+  it('a second press empties the line and then says Copied again', async () => {
+    await create(language)
+    const button = screen.getByRole('button', { name: words.copyPassword })
+    fireEvent.click(button)
+    await pass()
+    expect(copiedLine(words.copyPassword)).toHaveTextContent(words.copied)
+
+    // The browser answers only when the test lets it.
+    let answer: () => void = () => undefined
+    writeText.mockImplementationOnce(() => new Promise<void>((resolve) => (answer = resolve)))
+    fireEvent.click(button)
+    expect(copiedLine(words.copyPassword)).toBeEmptyDOMElement()
+
+    act(() => answer())
+    await pass()
+    expect(copiedLine(words.copyPassword)).toHaveTextContent(words.copied)
   })
 
   it.each([

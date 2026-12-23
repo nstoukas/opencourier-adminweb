@@ -154,10 +154,6 @@ const leaveAndComeBack = () => {
   setVisibility('hidden')
   setVisibility('visible')
 }
-// The page moves the keyboard's place on the next frame. jsdom's frame can come before React has drawn (a real
-// frame rarely does), so here the frame comes a moment later.
-const slowFrames = () =>
-  jest.spyOn(window, 'requestAnimationFrame').mockImplementation((run) => window.setTimeout(() => run(0), 50))
 const fails = () => reply(500, { error: true, result: { code: 'BOOM', message: 'boom', statusCode: 500 } })
 const loaded = () => screen.findByLabelText('Greek (Markdown)')
 
@@ -565,7 +561,6 @@ describe('the privacy notice editor (spec 0078, AC-22, AC-23)', () => {
 
     describe('after a successful approval', () => {
       it('puts focus on the versions card, not on the body of the page', async () => {
-        slowFrames()
         routes['POST /RIDER/approve'] = () => reply(200, approvedVersion({ id: 'v-1' }))
         renderEditor('riders')
         await loaded()
@@ -903,11 +898,26 @@ describe('the privacy notice editor (spec 0078, AC-22, AC-23)', () => {
       expect(line('englishOnly')).not.toHaveTextContent('(English)')
     })
 
-    it('names a blank language in Greek', async () => {
+    // The sentence about a blank text names its language, so nothing in brackets follows it.
+    const onlyLine = () => present(box().querySelector('p')).textContent
+
+    it('says a blank text of the other language once, with no language in brackets after it', async () => {
+      withText('Α', '')
+      renderEditor('riders')
+      await loaded()
+      expect(box().querySelectorAll('p')).toHaveLength(1)
+      expect(onlyLine()).toBe('The English text is empty.')
+      // And the same words while that text is on show.
+      showTab(/^English/)
+      expect(onlyLine()).toBe('The English text is empty.')
+    })
+
+    it('names a blank language in Greek, once', async () => {
       withText('Α', '')
       renderEditor('riders', 'el')
       await screen.findByLabelText('Ελληνικά (Markdown)')
-      expect(box()).toHaveTextContent('Το κείμενο στα Αγγλικά είναι κενό. (Αγγλικά)')
+      expect(box().querySelectorAll('p')).toHaveLength(1)
+      expect(onlyLine()).toBe('Το κείμενο στα Αγγλικά είναι κενό.')
     })
 
     it('follows the typing: it comes and goes as the text changes', async () => {
@@ -1024,9 +1034,67 @@ describe('the privacy notice editor (spec 0078, AC-22, AC-23)', () => {
     })
   })
 
+  describe('spec 0104, AC-12: the keyboard’s place when the approve dialog is closed without approving', () => {
+    const openDialog = async () => {
+      // As a real press does: the button has the keyboard's place when the dialog opens.
+      button('Approve').focus()
+      fireEvent.click(button('Approve'))
+      return screen.findByRole('dialog')
+    }
+    const cancel = (dialog: HTMLElement) => fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    const escape = (dialog: HTMLElement) => fireEvent.keyDown(dialog, { key: 'Escape', code: 'Escape' })
+
+    it.each([
+      ['Cancel', cancel],
+      ['Escape', escape],
+    ])('goes back to the Approve button after %s', async (_what, close) => {
+      renderEditor('riders')
+      await loaded()
+      close(await openDialog())
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      await waitFor(() => expect(button('Approve')).toHaveFocus())
+      expect(callsTo('POST /RIDER/approve')).toHaveLength(0)
+    })
+
+    it('goes back to the Approve button on Cancel, also after an earlier try ended in a 409', async () => {
+      routes['POST /RIDER/approve'] = () => refusal(409, 'NOTICE_CHANGED')
+      renderEditor('riders')
+      await loaded()
+      fireEvent.click(within(await openDialog()).getByRole('button', { name: 'Approve' }))
+      await waitFor(() => expect(screen.getByRole('alert')).toHaveFocus())
+      cancel(await openDialog())
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      await waitFor(() => expect(button('Approve')).toHaveFocus())
+    })
+  })
+
+  describe('spec 0104, AC-12: the Tab key goes from the open tab to the text box', () => {
+    // jsdom does not move the keyboard's place on Tab, so this works out where a browser would go next: the first
+    // element after this one, in page order, that the Tab key stops at.
+    const nextStop = (from: HTMLElement) =>
+      Array.from(document.querySelectorAll<HTMLElement>('a[href], button, input, textarea, select, summary, [tabindex]')).find(
+        (element) =>
+          element.tabIndex >= 0 &&
+          !element.closest('[hidden]') &&
+          Boolean(from.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING),
+      )
+
+    it.each([
+      ['Greek', 'Greek (Markdown)'],
+      ['English', 'English (Markdown)'],
+    ])('with no stop on the panel between them (%s)', async (name, label) => {
+      renderEditor('riders')
+      await loaded()
+      showTab(new RegExp(`^${name}`))
+      const tab = screen.getByRole('tab', { name })
+      act(() => tab.focus())
+      expect(screen.getByRole('tabpanel')).toHaveAttribute('tabindex', '-1')
+      expect(nextStop(tab)).toBe(screen.getByLabelText(label))
+    })
+  })
+
   describe('spec 0104, AC-12: the keyboard’s place after a 409', () => {
     const refuseApproval = async () => {
-      slowFrames()
       routes['POST /RIDER/approve'] = () => refusal(409, 'NOTICE_CHANGED')
       renderEditor('riders')
       await loaded()

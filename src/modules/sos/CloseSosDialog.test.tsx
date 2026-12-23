@@ -362,6 +362,46 @@ describe('CloseSosDialog (spec 0022, AC-10)', () => {
     })
   })
 
+  // The page reads the incident again while the dialog is open, so how the rider ended it can arrive then.
+  describe('the rider ends the SOS while the dialog is open', () => {
+    it('keeps the row the admin chose and the note they typed', () => {
+      const view = show()
+      fireEvent.click(row('Help arrived'))
+      fireEvent.change(note(), { target: { value: 'My own words' } })
+
+      view.again({ riderOutcome: 'RIDER_SAFE', active: false })
+
+      expect(row('Help arrived')).toBeChecked()
+      expect(chosen()).toHaveLength(1)
+      expect(note()).toHaveValue('My own words')
+    })
+
+    it('with nothing chosen, chooses how the rider ended it and keeps the note', () => {
+      const view = show()
+      fireEvent.change(note(), { target: { value: 'My own words' } })
+      expect(chosen()).toHaveLength(0)
+
+      view.again({ riderOutcome: 'RIDER_SAFE', active: false })
+
+      expect(row('Rider safe')).toBeChecked()
+      expect(chosen()).toHaveLength(1)
+      expect(note()).toHaveValue('My own words')
+    })
+
+    it('opened again after closing starts afresh, on how the rider ended it', () => {
+      const view = show()
+      fireEvent.click(row('Help arrived'))
+      fireEvent.change(note(), { target: { value: 'Old words' } })
+      view.again({ riderOutcome: 'RIDER_SAFE', active: false })
+      view.again({ open: false, riderOutcome: 'RIDER_SAFE', active: false })
+      view.again({ open: true, riderOutcome: 'RIDER_SAFE', active: false })
+
+      expect(row('Rider safe')).toBeChecked()
+      expect(chosen()).toHaveLength(1)
+      expect(note()).toHaveValue('')
+    })
+  })
+
   // Review "untested guards": while the close is on its way, nothing sends it twice and nothing
   // closes the dialog under it.
   describe('while the close is in flight (isLoading)', () => {
