@@ -46,6 +46,8 @@ export const couriers: Translations['couriers'] = {
     searchPlaceholder: 'Όνομα ή τηλέφωνο',
   },
   add: {
+    email: 'Email',
+    password: 'Κωδικός πρόσβασης',
     title: 'Προσθήκη διανομέα',
     description:
       'Δημιουργεί τον διανομέα και τα στοιχεία σύνδεσής του. Θα δείτε τον κωδικό μία φορά, για να του τον δώσετε.',
@@ -53,15 +55,8 @@ export const couriers: Translations['couriers'] = {
     emailProblem: 'Μη έγκυρη διεύθυνση email.',
     saveFailed: 'Ο διανομέας δεν δημιουργήθηκε. Δοκιμάστε ξανά.',
     createdTitle: '{{name}}: μπορεί πλέον να συνδεθεί',
-    keepPassword: 'Αντιγράψτε τον κωδικό τώρα. Δεν θα εμφανιστεί ξανά.',
     // Under a box left empty.
     needed: 'Χρειάζεται συμπλήρωση.',
-    copy: 'Αντιγραφή',
-    copyLabel: 'Αντιγραφή: {{what}}',
-    copied: 'Αντιγράφηκε',
-    copyFailed: 'Ο περιηγητής δεν αντέγραψε. Επιλέξτε το κείμενο και αντιγράψτε το.',
-    email: 'Email',
-    password: 'Κωδικός πρόσβασης',
     done: 'Τέλος',
     open: 'Άνοιγμα: {{name}}',
     emailLogin: 'Email (για τη σύνδεση)',

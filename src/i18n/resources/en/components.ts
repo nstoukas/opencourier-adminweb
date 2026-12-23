@@ -2,6 +2,17 @@
 // The shared building blocks (src/admin-web-components, src/components): generic words a table, a
 // dialog or the sidebar says on every page. The corner X of a dialog, sheet or toast uses common.close.
 export const components = {
+  // A login just made for a rider or a restaurant, shown once (src/components/forms/NewLogin.tsx).
+  newLogin: {
+    keepPassword: 'Copy the password now. It is not shown again.',
+    copy: 'Copy',
+    copyLabel: 'Copy: {{what}}',
+    copied: 'Copied',
+    copyFailed: 'The browser did not copy. Select the text and copy it yourself.',
+    email: 'Email',
+    password: 'Password',
+    copyAll: 'Copy all',
+  },
   // What stands where a list goes, and its search box (spec 0099, src/components/lists).
   list: {
     noMatch: 'Nothing matches',

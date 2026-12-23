@@ -27,3 +27,4 @@ export * from './AdminLabelsApi';
 export * from './RetentionRunApi';
 export * from './DataRequestApi';
 export * from './PrivacyNoticeApi';
+export * from './AddressSearchApi';

@@ -6,6 +6,7 @@ export enum EAdminRoutes {
   LOGIN = '/login',
   PARTNERS = '/partners',
   PRODUCT_REPORTS = '/product-reports',
+  PARTNER_NEW = '/partners/new',
   PARTNER_DETAILS = '/partners/[partnerId]',
   DELIVERIES = '/deliveries',
   DELIVERY_DETAILS = '/deliveries/[deliveryId]',

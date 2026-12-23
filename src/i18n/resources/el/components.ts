@@ -4,6 +4,17 @@ import type { Translations } from '../en'
 
 // `: Translations['components']` makes TypeScript refuse a key missing here or added only here.
 export const components: Translations['components'] = {
+  // A login just made for a rider or a restaurant, shown once (src/components/forms/NewLogin.tsx).
+  newLogin: {
+    keepPassword: 'Αντιγράψτε τον κωδικό τώρα. Δεν θα εμφανιστεί ξανά.',
+    copy: 'Αντιγραφή',
+    copyLabel: 'Αντιγραφή: {{what}}',
+    copied: 'Αντιγράφηκε',
+    copyFailed: 'Ο περιηγητής δεν αντέγραψε. Επιλέξτε το κείμενο και αντιγράψτε το.',
+    email: 'Email',
+    password: 'Κωδικός πρόσβασης',
+    copyAll: 'Αντιγραφή όλων',
+  },
   // What stands where a list goes, and its search box (spec 0099, src/components/lists).
   list: {
     noMatch: 'Δεν βρέθηκε κάτι',

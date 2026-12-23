@@ -16,7 +16,6 @@ import { formatPickupAddressForDisplay } from '@/utils/partnerPickupAddress'
 import type { DeliveryListState } from '@/modules/deliveries/components/DeliveriesListFilters'
 import { DeliveryRow } from '@/modules/deliveries/components/DeliveryRow'
 import { customerText } from '@/modules/deliveries/utils/customerErased'
-import { PartnerFormDialog } from './components/PartnerFormDialog'
 import { RotateCredentialsDialog } from './components/RotateCredentialsDialog'
 import { MessageButton, NO_LOGIN_REASON } from '@/modules/chat/MessageButton'
 import { PartnerAvailabilityCard } from './components/PartnerAvailabilityCard'
@@ -53,10 +52,8 @@ export function RestaurantDetails({ partnerId }: { partnerId: string }) {
   const { t } = useTranslation()
   // Dates in the reader's language, on Athens time.
   const f = useFormat()
-  const [editDialogOpen, setEditDialogOpen] = useState(false)
   const [rotateDialogOpen, setRotateDialogOpen] = useState(false)
-  // The Edit Details and Set New Password buttons, which get focus back when their dialog closes.
-  const editButtonRef = useRef<HTMLButtonElement>(null)
+  // The Set New Password button, which gets focus back when its dialog closes.
   const passwordButtonRef = useRef<HTMLButtonElement>(null)
 
   // 0 while the tab is in the background: RTK Query does not poll at 0.
@@ -227,8 +224,11 @@ export function RestaurantDetails({ partnerId }: { partnerId: string }) {
               />
               {erased ? null : (
                 <CardActions>
-                  <Button ref={editButtonRef} type="button" variant="outline" onClick={() => setEditDialogOpen(true)}>
-                    {t('partners.details.editDetails')}
+                  <Button asChild variant="outline">
+                    {/* The Edit page gives the keyboard's place back to this id. */}
+                    <Link id="edit-restaurant" href={`/partners/${partner.id}/edit`}>
+                      {t('partners.details.editDetails')}
+                    </Link>
                   </Button>
                   {/* A password before the email would be cleared when the email is given. */}
                   {loginErased ? null : (
@@ -257,13 +257,6 @@ export function RestaurantDetails({ partnerId }: { partnerId: string }) {
             <PartnerAvailabilityHistoryCard partnerId={partner.id} />
           </>
         }
-      />
-      <PartnerFormDialog
-        open={editDialogOpen}
-        onOpenChange={setEditDialogOpen}
-        mode="update"
-        partner={partner}
-        returnFocusTo={editButtonRef}
       />
       <RotateCredentialsDialog
         key={`password-${partner.id}`}

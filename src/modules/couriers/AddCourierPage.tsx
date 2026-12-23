@@ -2,9 +2,10 @@ import React, { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
-import { CheckCircle, Copy, Warning } from '@phosphor-icons/react'
-import { Alert, AlertDescription, Breadcrumb, Button, Input, Label, Spinner } from '@/admin-web-components'
+import { Alert, AlertDescription, Breadcrumb, Button, Spinner } from '@/admin-web-components'
 import { useCreateCourierMutation } from '@/api/couriersApi'
+import { FormBox } from '@/components/forms/FormBox'
+import { NewLogin } from '@/components/forms/NewLogin'
 import { PageHeader } from '@/components/layouts/PageHeader'
 import { EAdminRoutes, useAdminPageNavigator } from '@/hooks/useAdminPageNavigator'
 import { useServerText } from '@/i18n/useServerText'
@@ -61,6 +62,7 @@ type Created = { courierId: string; name: string; email: string; password: strin
 export function AddCourierPage() {
   // useTranslation gives t, which looks a key up in the reader's language.
   const { t } = useTranslation()
+  const { goToCourierDetails } = useAdminPageNavigator()
   const [created, setCreated] = useState<Created | null>(null)
   return (
     <>
@@ -69,7 +71,22 @@ export function AddCourierPage() {
       />
       <PageHeader title={t('couriers.add.title')} description={created ? undefined : t('couriers.add.description')} />
       <div className="max-w-2xl">
-        {created ? <CreatedCourier created={created} /> : <CourierForm onCreated={setCreated} />}
+        {created ? (
+          <NewLogin
+            done={t('couriers.add.createdTitle', { name: created.name })}
+            email={created.email}
+            password={created.password}
+          >
+            <Button asChild>
+              <Link href={EAdminRoutes.COURIERS}>{t('couriers.add.done')}</Link>
+            </Button>
+            <Button type="button" variant="outline" onClick={() => goToCourierDetails(created.courierId)}>
+              {t('couriers.add.open', { name: created.name })}
+            </Button>
+          </NewLogin>
+        ) : (
+          <CourierForm onCreated={setCreated} />
+        )}
       </div>
     </>
   )
@@ -131,34 +148,20 @@ function CourierForm({ onCreated }: { onCreated: (created: Created) => void }) {
 
   // One box with its name and, once checked, its problem. A plain function, not a component, so a box keeps the
   // cursor while the form draws itself again.
-  const field = (box: Box, label: string, input: React.ComponentProps<typeof Input> = {}, hint?: string) => {
-    const id = BOXES[box]
-    const problem = checked.includes(box) ? problemOf(box, values, t) : null
+  const field = (box: Box, label: string, input: Partial<React.ComponentProps<typeof FormBox>> = {}, hint?: string) => {
     return (
-      <div className="space-y-2">
-        <Label htmlFor={id}>{label}</Label>
-        <Input
-          id={id}
-          value={values[box]}
-          maxLength={255}
-          autoComplete="off"
-          readOnly={isLoading}
-          aria-invalid={problem ? true : undefined}
-          aria-describedby={problem ? `${id}-problem` : hint ? `${id}-hint` : undefined}
-          className="max-md:min-h-12"
-          onChange={(event) => type(box, event.target.value)}
-          {...input}
-        />
-        {problem ? (
-          <p id={`${id}-problem`} className="text-sm text-destructive">
-            {problem}
-          </p>
-        ) : hint ? (
-          <p id={`${id}-hint`} className="text-sm text-muted-foreground">
-            {hint}
-          </p>
-        ) : null}
-      </div>
+      <FormBox
+        id={BOXES[box]}
+        label={label}
+        value={values[box]}
+        problem={checked.includes(box) ? problemOf(box, values, t) : null}
+        hint={hint}
+        maxLength={255}
+        autoComplete="off"
+        readOnly={isLoading}
+        onChange={(value) => type(box, value)}
+        {...input}
+      />
     )
   }
 
@@ -211,77 +214,5 @@ function CourierForm({ onCreated }: { onCreated: (created: Created) => void }) {
         )}
       </div>
     </form>
-  )
-}
-
-// The login, shown this once (AC-17).
-function CreatedCourier({ created }: { created: Created }) {
-  const { t } = useTranslation()
-  const { goToCourierDetails } = useAdminPageNavigator()
-  // The form that had the keyboard's place is gone, so it moves to the line that says it worked.
-  const done = useRef<HTMLDivElement>(null)
-  useEffect(() => done.current?.focus(), [])
-  return (
-    <div className="space-y-5">
-      <Alert ref={done} tabIndex={-1} role="status" variant="success" className="focus:outline-none">
-        <CheckCircle aria-hidden="true" className="size-4" />
-        <AlertDescription>{t('couriers.add.createdTitle', { name: created.name })}</AlertDescription>
-      </Alert>
-      <dl className="divide-y border-y">
-        <CopyLine label={t('couriers.add.email')} value={created.email} />
-        <CopyLine label={t('couriers.add.password')} value={created.password} />
-      </dl>
-      <Alert variant="warning" role="note">
-        <Warning aria-hidden="true" className="size-4" />
-        <AlertDescription>{t('couriers.add.keepPassword')}</AlertDescription>
-      </Alert>
-      <div className="flex flex-wrap items-center gap-2 max-md:[&_:is(a,button)]:min-h-12">
-        <Button asChild>
-          <Link href={EAdminRoutes.COURIERS}>{t('couriers.add.done')}</Link>
-        </Button>
-        <Button type="button" variant="outline" onClick={() => goToCourierDetails(created.courierId)}>
-          {t('couriers.add.open', { name: created.name })}
-        </Button>
-      </div>
-    </div>
-  )
-}
-
-function CopyLine({ label, value }: { label: string; value: string }) {
-  const { t } = useTranslation()
-  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle')
-  const copy = async () => {
-    // Emptied first, so a second press is read out too.
-    setState('idle')
-    try {
-      // The types say the clipboard always exists, but browsers leave it out on insecure pages: then this line throws,
-      // and the catch below asks the admin to select the text.
-      await navigator.clipboard.writeText(value)
-      setState('copied')
-    } catch {
-      setState('failed')
-    }
-  }
-  return (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 py-3 text-sm">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="col-start-1 break-all font-mono text-base">{value}</dd>
-      <dd className="col-start-2 row-span-2 row-start-1">
-        <Button
-          type="button"
-          variant="outline"
-          className="max-md:min-h-12"
-          aria-label={t('couriers.add.copyLabel', { what: label })}
-          onClick={() => void copy()}
-        >
-          <Copy aria-hidden="true" className="mr-2 size-4" />
-          {t('couriers.add.copy')}
-        </Button>
-      </dd>
-      {/* Always on the page, so a screen reader hears its words change. */}
-      <dd role="status" className={`col-span-2 ${state === 'failed' ? 'text-destructive' : ''}`}>
-        {state === 'copied' ? t('couriers.add.copied') : state === 'failed' ? t('couriers.add.copyFailed') : null}
-      </dd>
-    </div>
   )
 }

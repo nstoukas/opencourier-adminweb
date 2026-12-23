@@ -1,9 +1,9 @@
-import React, { useRef, useState } from 'react'
+import Link from 'next/link'
 import type { NextPage } from 'next'
 import { useGetPartnersQuery } from '@/api/partnersApi'
 import { DefaultLayout } from '@/components/layouts/DefaultLayout'
 import { PageHeader } from '@/components/layouts/PageHeader'
-import { useAdminPageNavigator } from '@/hooks/useAdminPageNavigator'
+import { EAdminRoutes, useAdminPageNavigator } from '@/hooks/useAdminPageNavigator'
 import { ListBody } from '@/components/lists/ListBody'
 import { ListFilters, ListSearch } from '@/components/lists/ListFilters'
 import { ListPager } from '@/components/lists/ListPager'
@@ -12,7 +12,6 @@ import { Button, DataTable, type DataTableColumn } from '@/admin-web-components'
 import type { PartnerAdminDto } from '@/backend-admin-sdk'
 import { formatPickupAddressForDisplay } from '@/utils/partnerPickupAddress'
 import { useFormat } from '@/i18n/useFormat'
-import { PartnerFormDialog } from '@/modules/partners/components/PartnerFormDialog'
 import { Plus } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 
@@ -24,9 +23,6 @@ const PartnersPage: NextPage = () => {
   const { t } = useTranslation()
   // The date formats in the reader's language, on Athens time (src/i18n/useFormat.ts).
   const f = useFormat()
-  const [createDialogOpen, setCreateDialogOpen] = useState(false)
-  // The Add Restaurant button, which gets focus back when the dialog closes.
-  const addButtonRef = useRef<HTMLButtonElement>(null)
   // The search text, sent to the backend (row 106).
   // It ignores case and accents and wants every word to match (decision 106.1).
   const { text, setText, search, clear: clearSearch } = useListSearch()
@@ -95,9 +91,11 @@ const PartnersPage: NextPage = () => {
       <PageHeader
         title={t('partners.list.title')}
         action={
-          <Button ref={addButtonRef} type="button" onClick={() => setCreateDialogOpen(true)}>
-            <Plus aria-hidden="true" className="mr-2 h-4 w-4" />
-            {t('partners.list.addRestaurant')}
+          <Button asChild>
+            <Link href={EAdminRoutes.PARTNER_NEW}>
+              <Plus aria-hidden="true" className="mr-2 h-4 w-4" />
+              {t('partners.list.addRestaurant')}
+            </Link>
           </Button>
         }
       />
@@ -129,12 +127,6 @@ const PartnersPage: NextPage = () => {
       </ListBody>
       <ListPager pager={pager} />
 
-      <PartnerFormDialog
-        open={createDialogOpen}
-        onOpenChange={setCreateDialogOpen}
-        mode="create"
-        returnFocusTo={addButtonRef}
-      />
     </DefaultLayout>
   )
 }
