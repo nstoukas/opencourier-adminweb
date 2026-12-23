@@ -2,7 +2,7 @@
 // network (the API hooks, the chat socket), the router and browser pieces are faked. Import this before anything else
 // from the app, so the mocks are in place when the app's modules load.
 import React from 'react'
-import { render } from '@testing-library/react'
+import { render, type RenderResult } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { I18nextProvider } from 'react-i18next'
 import { makeStore } from '../redux/store'
@@ -62,7 +62,10 @@ jest.mock('../api/authApi', () => ({
   useSetLanguageMutation: () => [jest.fn(), { isLoading: false }],
 }))
 
-export function renderFrame(children: React.ReactNode = <p>Page content</p>, { language = 'en' as 'en' | 'el', fillViewport = false } = {}) {
+// Written out, because `next build` cannot name the type of a dependency's dependency.
+type RenderedFrame = RenderResult & { store: ReturnType<typeof makeStore>; again: (node?: React.ReactNode) => void }
+
+export function renderFrame(children: React.ReactNode = <p>Page content</p>, { language = 'en' as 'en' | 'el', fillViewport = false } = {}): RenderedFrame {
   const store = makeStore()
   store.dispatch(setAccessToken('test-token'))
   const i18n = createI18n(language)
