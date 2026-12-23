@@ -16,6 +16,7 @@ const WORDS = {
     two: '2 places found. Choose one above.',
     none: 'No such address. Try with fewer words, or fill in the boxes and move the map.',
     unavailable: 'The address search does not answer. Fill in the boxes and move the map.',
+    tooMany: 'Too many searches. Wait a minute and try again.',
     checkPin: 'The map has no number for this street, so yours was kept. Check that the pin stands at the entrance.',
   },
   el: {
@@ -26,6 +27,7 @@ const WORDS = {
     two: 'Βρέθηκαν 2 διευθύνσεις. Επιλέξτε μία παραπάνω.',
     none: 'Δεν βρέθηκε. Δοκιμάστε με λιγότερες λέξεις, ή συμπληρώστε τα πεδία και μετακινήστε τον χάρτη.',
     unavailable: 'Η αναζήτηση δεν απαντά. Συμπληρώστε τα πεδία και μετακινήστε τον χάρτη.',
+    tooMany: 'Πάρα πολλές αναζητήσεις. Περιμένετε ένα λεπτό και δοκιμάστε ξανά.',
     checkPin:
       'Ο χάρτης δεν έχει αριθμούς σε αυτή την οδό, οπότε κρατήθηκε ο δικός σας. Ελέγξτε ότι η καρφίτσα είναι στην είσοδο.',
   },
@@ -146,6 +148,19 @@ describe.each(['en', 'el'] as const)('the search and what it says, in %s (AC-8, 
     expect(status()).toHaveTextContent(words.one)
   })
 
+  // The server's 429 is not in the shape the SDK reads, so its status is only in `response.status`.
+  it('says in words that there were too many searches', async () => {
+    server.answers['addressSearch.search'] = () => {
+      throw { name: 'ResponseError', response: { status: 429 } }
+    }
+    await show(language)
+
+    await search('Ερμού', language)
+
+    expect(status()).toHaveTextContent(words.tooMany)
+    noList()
+  })
+
   it('asks to check the pin when the typed number was kept', async () => {
     await show(language)
     await search('Ιάσονος 20', language)
@@ -186,6 +201,8 @@ describe('Enter and the status line (AC-8, AC-9)', () => {
     await show()
     const line = status()
     expect(line).toBeEmptyDOMElement()
+    // A line taken off the screen is also out of the screen reader's tree. jsdom applies no CSS, so the classes are read.
+    expect(line.className).not.toMatch(/hidden|invisible/)
 
     await search('Ερμού')
 

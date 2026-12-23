@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
 import { MapContainer, useMap, useMapEvents } from 'react-leaflet'
 import { useTranslation } from 'react-i18next'
@@ -23,6 +23,9 @@ type Props = {
   onMove: (point: Point) => void
 }
 
+// Six decimals are about 10 cm.
+export const rounded = (degrees: number) => Number(degrees.toFixed(6))
+
 const ARROWS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']
 
 // Leaflet reads `reset`, which places the exact centre and not the nearest whole pixel, but its types leave it out.
@@ -37,25 +40,28 @@ function PinFollower({ center, zoom, locked, onMove }: Pick<Props, 'center' | 'z
   const point = useRef(center)
   const { latitude, longitude } = center
 
-  // How far the map's middle is from the pin's point, in metres. The numbers are kept to about 10 cm, so less is nothing.
-  const isOff = useCallback(
-    (metres: number) => map.distance(map.getCenter(), [point.current.latitude, point.current.longitude]) > metres,
+  // The point last told to the form, until the form has another.
+  const told = useRef<Point | null>(null)
+
+  // Back onto the pin's point, if the map stands more than so many pixels off it.
+  const putBack = useCallback(
+    (pixels: number) => {
+      const pin = L.latLng(point.current.latitude, point.current.longitude)
+      if (map.project(map.getCenter()).distanceTo(map.project(pin)) > pixels) map.setView(pin, map.getZoom(), EXACT)
+    },
     [map],
   )
-  const putBack = useCallback(() => {
-    if (isOff(0.1)) map.setView([point.current.latitude, point.current.longitude], map.getZoom(), EXACT)
-  }, [map, isOff])
 
   useEffect(() => {
-    point.current = { latitude, longitude }
-    // After the admin's own move the map is there already, and the zoom stays theirs. Leaving it alone also keeps its
-    // pictures: EXACT draws them all again.
-    if (!isOff(0.1)) return
+    // Our own words coming back: the map is there already, or the admin has moved it on since.
+    if (told.current?.latitude === latitude && told.current.longitude === longitude) return
+    told.current = null
     byHand.current = false
+    point.current = { latitude, longitude }
+    const metres = map.distance(map.getCenter(), [latitude, longitude])
     // More than a metre away: a place was chosen or the pin taken up, so the map also goes to that zoom.
-    if (isOff(1)) map.setView([latitude, longitude], zoom, EXACT)
-    else putBack()
-  }, [map, latitude, longitude, zoom, isOff, putBack])
+    if (metres > 0) map.setView([latitude, longitude], metres > 1 ? zoom : map.getZoom(), EXACT)
+  }, [map, latitude, longitude, zoom])
 
   useEffect(() => {
     for (const handler of [map.dragging, map.keyboard]) {
@@ -74,14 +80,16 @@ function PinFollower({ center, zoom, locked, onMove }: Pick<Props, 'center' | 'z
       if (moves && ARROWS.includes(key)) byHand.current = true
     },
     moveend: () => {
-      // The map's own move: a pinch can leave it some way off the pin.
-      if (!byHand.current) return putBack()
+      // The map's own move: a pinch can leave it some way off the pin. Not for a pixel: EXACT draws the whole map again.
+      if (!byHand.current) return putBack(1)
       byHand.current = false
       const { lat, lng } = map.getCenter()
-      onMove({ latitude: lat, longitude: lng })
+      told.current = { latitude: rounded(lat), longitude: rounded(lng) }
+      point.current = told.current
+      onMove(told.current)
     },
     // A map that changed size sits a pixel or two away from the pin.
-    resize: putBack,
+    resize: () => putBack(0),
   })
   return null
 }
@@ -97,9 +105,13 @@ function ZoomButtons() {
     [map],
   )
   const [{ canIn, canOut }, setZoom] = useState(read)
-  const update = () => setZoom(read())
-  // `zoomlevelschange`: the closest zoom comes with the map's own pictures.
-  useMapEvents({ zoomend: update, zoomlevelschange: update })
+  // The same object at every draw (`useMemo`): a new one is taken off the map and put on again, and a zoom in between
+  // would be missed. `zoomlevelschange`: the closest zoom comes with the map's own pictures.
+  const events = useMemo(() => {
+    const update = () => setZoom(read())
+    return { zoomend: update, zoomlevelschange: update }
+  }, [read])
+  useMapEvents(events)
   useEffect(() => setZoom(read()), [read])
   // A press here is not a press on the map: a quick second one would also zoom by double click.
   useEffect(() => {

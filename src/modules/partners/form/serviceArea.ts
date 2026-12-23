@@ -23,7 +23,9 @@ function polygonsOf(region: Shape | null | undefined): number[][][][] {
 function isInRing({ latitude, longitude }: Point, ring: number[][]): boolean {
   if (ring.length < 3) return false
   let inside = false
-  ring.forEach(([x1, y1], i) => {
+  ring.forEach((corner, i) => {
+    // The types promise a corner, but the area is whatever was saved.
+    const [x1, y1] = (corner as number[] | null) ?? []
     const [x2, y2] = ring[i === 0 ? ring.length - 1 : i - 1] ?? []
     if (x1 === undefined || y1 === undefined || x2 === undefined || y2 === undefined) return
     const crosses = y1 > latitude !== y2 > latitude && longitude < ((x2 - x1) * (latitude - y1)) / (y2 - y1) + x1

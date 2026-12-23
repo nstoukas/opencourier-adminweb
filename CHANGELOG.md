@@ -22,6 +22,8 @@ Scope row 342 (shift slots, charges and the printed bill in the new design, spec
 
 Scope row 343 (Privacy, sign in and the last admin pages in the new design, spec 0104) was built on the branch `feat/admin-last-pages` on 23 December. Privacy says at the top which erasing jobs have stopped, and lists those first. A notice is edited with one pair of tabs that turns the text and its preview together; what stops an approval is said as you type, also for the text that is not on show, a blank one included. Adding a courier is a page, `/couriers/new`, that says every mistake at once and gives the new login with a Copy button for each part. Close SOS and Answer a review have large choices, and their button says what is missing instead of staying grey. No backend change.
 
+Scope row 344 (add and edit a restaurant as pages, spec 0105) was built on the branch `feat/restaurant-form-pages` on 23 December. `/partners/new` and `/partners/<id>/edit` replace the long dialog. The pickup point is set on the co-op's own map: search for the address, or move the map under the pin, by hand or with the arrow keys. The boxes for latitude and longitude are gone. A pin outside the area the co-op serves is said at once, where until now it was saved and every order refused. Mistakes stand under their boxes, all together, and a refusal stays on the page. Edit sends only what was changed. The address search is the co-op's own; Google's search, its key and the packages `@react-google-maps/api`, `use-places-autocomplete` and `@radix-ui/react-popover` are removed. Needs the backend's `GET admin/v1/address-search` of the same row.
+
 The test suite went from **no test runner** to **141 passing tests**, and lint went from
 **impossible to run** to **74 problems, then 2**.
 

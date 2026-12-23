@@ -537,3 +537,15 @@ describe('opening Edit (AC-10)', () => {
     expect(router.push).toHaveBeenCalledWith('/partners/p1')
   })
 })
+
+// A line that is hidden while empty is not in the screen reader's tree, and its first words are then not read out.
+describe('the pin’s message line (AC-10, AC-14)', () => {
+  it('is on the page and not hidden while it has nothing to say', async () => {
+    await add()
+    const line = document.getElementById('restaurant-pin-problem') as HTMLElement
+    expect(line).toBeEmptyDOMElement()
+    expect(line).toHaveAttribute('role', 'status')
+    // jsdom applies no CSS, so the classes are read.
+    expect(line.className).not.toMatch(/hidden|invisible/)
+  })
+})

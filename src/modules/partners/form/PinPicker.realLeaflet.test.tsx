@@ -462,3 +462,83 @@ describe('how the pin and the frame look (AC-11, AC-14)', () => {
     expect(theMap().getZoom()).toBe(6)
   })
 })
+
+// An arrow that does not move the map is not a move of the pin, so what comes after it must not count as one.
+describe('an arrow key that moves nothing (AC-10, AC-11)', () => {
+  it('AC-10: on a zoom button, then zooming with it, the pin is not placed', async () => {
+    await show({ placed: false, zoom: 13 })
+    act(() => box().focus())
+    const zoomIn = screen.getByRole('button', { name: 'Zoom in' })
+    act(() => zoomIn.focus())
+    await arrow('ArrowDown', zoomIn)
+    fireEvent.click(zoomIn)
+    await settle()
+    expect(theMap().getZoom()).toBe(14)
+    expect(moves).toEqual([])
+  })
+
+  it.each(['altKey', 'ctrlKey', 'metaKey'])(
+    'AC-10: with %s held, which the map leaves to the browser, then a zoom, the pin is not placed',
+    async (held) => {
+      await show({ placed: false, zoom: 13 })
+      act(() => box().focus())
+      await arrow('ArrowLeft', box(), { [held]: true })
+      fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
+      await settle()
+      expect(moves).toEqual([])
+    },
+  )
+})
+
+// What is not a drag or an arrow key must not leave the next move of the map looking like one.
+describe('after a locked map, and after the map’s own moves (AC-5, AC-10)', () => {
+  it('AC-5: an arrow pressed while locked, then unlocked and zoomed, reports nothing', async () => {
+    const { give } = await show({ locked: true })
+    act(() => box().focus())
+    await arrow('ArrowRight')
+    give({ locked: false })
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
+    await settle()
+    expect(theMap().getZoom()).toBe(17)
+    atCentre(VOLOS)
+    expect(moves).toEqual([])
+  })
+
+  it('AC-10: a move of the map’s own that leaves the pin off its point (a pinch) is taken back', async () => {
+    await show()
+    // About eleven metres north, with no drag and no key.
+    act(() => {
+      theMap().setView([VOLOS.latitude + 0.0001, VOLOS.longitude], 16, { animate: false })
+    })
+    await settle()
+    atCentre(VOLOS)
+    expect(theMap().getZoom()).toBe(16)
+    expect(moves).toEqual([])
+  })
+
+  it('AC-10: after the admin’s own drag, the point coming back in six decimals does not redraw the map', async () => {
+    render(<Followed start={VOLOS} />)
+    await areaArrives()
+    const redrawn = jest.fn()
+    theMap().on('viewprereset', redrawn)
+    await drag(83, 37)
+    expect(moves).toHaveLength(1)
+    expect(redrawn).not.toHaveBeenCalled()
+    expect(theMap().getZoom()).toBe(13)
+    atCentre(moves[0] as Point)
+  })
+
+  it('AC-10: a second arrow press, started before the first point came back, counts too', async () => {
+    const { give } = await show()
+    act(() => box().focus())
+    await arrow('ArrowRight')
+    const [first] = moves as [Point]
+    // The second press is under way when the page hands the first point back, rounded as the page rounds it.
+    fireEvent.keyDown(box(), { key: 'ArrowRight', code: 'ArrowRight', keyCode: 39, which: 39 })
+    give({ center: { latitude: Number(first.latitude.toFixed(6)), longitude: Number(first.longitude.toFixed(6)) } })
+    await settle()
+    expect(moves).toHaveLength(2)
+    expect(Math.round(pixels(first, moves[1] as Point).x)).toBe(20)
+    atCentre(moves[1] as Point)
+  })
+})

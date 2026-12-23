@@ -1,5 +1,5 @@
 import { ApiError } from '@/backend-admin-sdk'
-import { errorCode, isBadInput } from './errorCode'
+import { errorCode, httpStatus, isBadInput } from './errorCode'
 
 // Row 297: the windows that ask for a new login email decide by the server's code. A thrown value can be anything, so
 // neither helper may throw or guess.
@@ -34,5 +34,25 @@ describe('isBadInput', () => {
 
   it.each(ODD_VALUES)('is false for %s', (_name, value) => {
     expect(isBadInput(value)).toBe(false)
+  })
+})
+
+// Spec 0105 (AC-9): "too many searches" is told apart by the status, which stands in one of two places.
+describe('httpStatus', () => {
+  it('reads a refusal the SDK understood', () => {
+    expect(httpStatus(new ApiError('ERROR' as any, 'no', 503))).toBe(503)
+  })
+
+  it('reads one in another shape, as the 429 is', () => {
+    expect(httpStatus({ name: 'ResponseError', response: { status: 429 } })).toBe(429)
+  })
+
+  it.each([
+    ['a plain Error (a lost connection)', new Error('Failed to fetch')],
+    ['null', null],
+    ['undefined', undefined],
+    ['a string', '429'],
+  ])('gives undefined for %s', (_name, value) => {
+    expect(httpStatus(value)).toBeUndefined()
   })
 })

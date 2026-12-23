@@ -820,3 +820,81 @@ describe('a webhook secret made by the save (AC-16)', () => {
     expect(Object.keys((shown.store.getState() as any).api.mutations)).toEqual([])
   })
 })
+
+describe('an answer that comes after the page was left (AC-16, 344.7)', () => {
+  it('does not pull the admin back, nor take the keyboard’s place', async () => {
+    const answer = held()
+    server.answers['partners.updatePartner'] = answer.answer
+    await open()
+    type('Restaurant name', 'Nikos')
+    await press()
+    expect(sent()).toHaveLength(1)
+
+    // The admin goes to the restaurant's page themselves and stands somewhere on it.
+    act(() => {
+      void router.push('/partners/p1')
+    })
+    await pass(100)
+    const elsewhere = screen.getByRole('link', { name: 'Restaurants' })
+    act(() => elsewhere.focus())
+    router.push.mockClear()
+
+    act(() => answer.send(restaurant({ name: 'Nikos' })))
+    await pass()
+    await pass(100)
+
+    expect(toasted()).toBeInTheDocument()
+    expect(router.push).not.toHaveBeenCalled()
+    expect(elsewhere).toHaveFocus()
+  })
+})
+
+// On Edit only what was changed is checked and sent.
+describe('stored values the rules refuse today (AC-4, AC-6)', () => {
+  const old = () => restaurant({ phoneNumber: '123/456', pickupAddress: { ...ADDRESS, city: '' } })
+
+  it('do not stop a change of the preparation time, and are not sent', async () => {
+    stored.p1 = old()
+    await open()
+    type('Usual prep time (minutes)', '30')
+    await press()
+
+    expect(sent().map((args) => args.partnerUpdateAdminInput)).toEqual([{ usualPrepMinutes: 30 }])
+    expectBackOnEditDetails()
+  })
+
+  it('stop the save once the phone box is changed and still wrong', async () => {
+    stored.p1 = old()
+    await open()
+    type('Phone couriers call', '123/457')
+    await press()
+
+    expect(sent()).toEqual([])
+    expect(box('Phone couriers call')).toHaveFocus()
+    expect(saidUnder('Phone couriers call')).toBeTruthy()
+    expect(saidUnder('City')).toBeNull()
+  })
+
+  it('stop the save once the address is changed and still has no town', async () => {
+    stored.p1 = old()
+    await open()
+    type('Postcode', '38222')
+    await press()
+
+    expect(sent()).toEqual([])
+    expect(box('City')).toHaveFocus()
+    expect(saidUnder('City')).toBeTruthy()
+    expect(saidUnder('Phone couriers call')).toBeNull()
+  })
+
+  it('an emptied name stops the save', async () => {
+    stored.p1 = old()
+    await open()
+    type('Restaurant name', '')
+    await press()
+
+    expect(sent()).toEqual([])
+    expect(box('Restaurant name')).toHaveFocus()
+    expect(saidUnder('Restaurant name')).toBeTruthy()
+  })
+})
