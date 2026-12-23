@@ -636,13 +636,13 @@ describe('AttentionList (spec 0034, AC-3 to AC-9)', () => {
       held: false,
     }
 
-    it('draws dot as yellow (bg-warning, sr-only "Running.", never bg-destructive or "Nobody has taken this.")', () => {
+    it('draws the icon ground yellow (sr-only "Running.", never red or "Nobody has taken this.")', () => {
       render(<AttentionList rows={[unreadMessageRow]} more={0} nowMs={nowMs} />)
 
       const rowElement = screen.getByTestId('attention-row')
-      const dot = rowElement.querySelector('span[aria-hidden="true"]')
-      expect(dot?.className).toContain('bg-warning')
-      expect(dot?.className).not.toContain('bg-destructive')
+      const icon = within(rowElement).getByTestId('attention-icon')
+      expect(icon).toHaveClass('bg-warning-soft')
+      expect(icon).not.toHaveClass('bg-destructive-soft')
 
       expect(rowElement).toHaveTextContent('Running.')
       expect(rowElement).not.toHaveTextContent('Nobody has taken this.')
@@ -687,13 +687,13 @@ describe('AttentionList (spec 0034, AC-3 to AC-9)', () => {
       pickedUp: true,
     }
 
-    it('draws row dot as yellow (bg-warning, words "Running.", never red bg-destructive)', () => {
+    it('draws the row icon ground yellow (words "Running.", never red)', () => {
       render(<AttentionList rows={[removalRow]} more={0} nowMs={nowMs} />)
 
       const rowElement = screen.getByTestId('attention-row')
-      const dot = rowElement.querySelector('span[aria-hidden="true"]')
-      expect(dot?.className).toContain('bg-warning')
-      expect(dot?.className).not.toContain('bg-destructive')
+      const icon = within(rowElement).getByTestId('attention-icon')
+      expect(icon).toHaveClass('bg-warning-soft')
+      expect(icon).not.toHaveClass('bg-destructive-soft')
 
       expect(rowElement).toHaveTextContent('Running.')
       expect(rowElement).not.toHaveTextContent('Nobody has taken this.')

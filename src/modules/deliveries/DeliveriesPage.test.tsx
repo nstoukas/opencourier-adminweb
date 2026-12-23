@@ -16,9 +16,10 @@ jest.mock('../../components/layouts/DefaultLayout', () => ({
   ),
 }))
 
-// Mock DispatchPanel on the deliveries page (spec 0014)
-jest.mock('../dispatch-stop/DispatchPanel', () => ({
-  DispatchPanel: () => <div data-testid="dispatch-panel" />,
+// Spec 0101 (AC-2, AC-3): the stop panel moved to Dispatch; Deliveries keeps one line, tested in
+// DispatchStoppedLine.test.tsx. Here only its place on the page matters.
+jest.mock('../dispatch-stop/DispatchStoppedLine', () => ({
+  DispatchStoppedLine: () => <div data-testid="dispatch-stopped-line" />,
 }))
 
 // Mock admin page navigator
@@ -111,6 +112,11 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
 
     // Heading "Deliveries" (h1)
     expect(screen.getByRole('heading', { level: 1, name: 'Deliveries' })).toBeInTheDocument()
+
+    // The stop line stands on the page; the panel with its buttons does not (spec 0101, AC-2, AC-3).
+    expect(screen.getByTestId('dispatch-stopped-line')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Stopping dispatch' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Stop now|Restart now|Schedule a stop/ })).toBeNull()
 
     // Key table column headers shown by default (spec 0011 AC-1 + row 256)
     expect(screen.getByRole('columnheader', { name: 'Order' })).toBeInTheDocument()

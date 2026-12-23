@@ -103,7 +103,6 @@ jest.mock('../backend-admin-sdk', () => {
 jest.mock('../components/layouts/DefaultLayout', () => ({
   DefaultLayout: ({ children }: { children: React.ReactNode }) => <main>{children}</main>,
 }))
-jest.mock('../modules/dispatch-stop/DispatchPanel', () => ({ DispatchPanel: () => null }))
 
 /** The moment every test starts at: 20:14 on 23 December in Athens. */
 const NOW = new Date('2026-12-23T18:14:00Z')

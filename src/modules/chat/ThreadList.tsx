@@ -74,7 +74,12 @@ export function ThreadList({ activeThreadId }: { activeThreadId: string | null }
   useEffect(() => {
     if (data) lastPager.current = { key: listKey, pagination: data.pagination }
   }, [data, listKey])
-  const pagination = data?.pagination ?? (lastPager.current?.key === listKey ? lastPager.current.pagination : undefined)
+  // Until the asked page answers: its own number, the way back open, the way on closed.
+  const waitingPager =
+    lastPager.current?.key === listKey
+      ? { currentPage: page, totalPages: lastPager.current.pagination.totalPages, prevPage: page > 1, nextPage: false }
+      : undefined
+  const pagination = data?.pagination ?? waitingPager
 
   // Row 115: on the Unread tab, opening a thread reads it, and the server then leaves it out of the
   // list. Keep the open thread in view, shown as read, so a search does not suddenly match nothing
@@ -164,7 +169,14 @@ export function ThreadList({ activeThreadId }: { activeThreadId: string | null }
               {t('chat.list.newer')}
             </Button>
             <span>{t('chat.list.page', { current: pagination.currentPage, total: pagination.totalPages })}</span>
-            <Button variant="outline" size="sm" className="max-md:min-h-12" disabled={!pagination.nextPage} onClick={() => setPage((p) => p + 1)}>
+            <Button variant="outline" size="sm" className="aria-disabled:cursor-default aria-disabled:opacity-50 max-md:min-h-12"
+              // While the page loads only `aria-disabled`, so the keyboard's place stays on the button.
+              disabled={data !== undefined && !pagination.nextPage}
+              aria-disabled={data === undefined}
+              onClick={() => {
+                if (data) setPage((p) => p + 1)
+              }}
+            >
               {t('chat.list.older')}
             </Button>
           </div>

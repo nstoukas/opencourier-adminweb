@@ -42,7 +42,11 @@ export function DispatchPanel({ board }: { board?: { active: boolean; until: str
   // A stop starts and ends on its own (the backend's minute tick), so the panel asks again every 30 s
   // while the tab is visible, as the deliveries list does.
   const pageVisible = usePageVisible()
-  const overview = useGetDispatchStopsQuery(undefined, { pollingInterval: pageVisible ? 30_000 : 0 })
+  const overview = useGetDispatchStopsQuery(undefined, {
+    pollingInterval: pageVisible ? 30_000 : 0,
+    // Always asked again on arrival: the answer Deliveries left behind may be older than a stop that began meanwhile.
+    refetchOnMountOrArgChange: true,
+  })
   // The board asks every 10 s: when its word on the stop changes, ask here at once. Not a shorter beat, which several
   // open boards would push over the server's request limit.
   const boardSays = board ? `${board.active} ${board.until}` : null
@@ -192,7 +196,18 @@ export function DispatchPanel({ board }: { board?: { active: boolean; until: str
       </div>
       <div className="flex shrink-0 flex-wrap gap-2 max-md:[&_button]:min-h-12">
         {failed ? (
-          <Button type="button" variant="outline" disabled={overview.isFetching} onClick={() => void refetch()}>
+          <Button
+            // Where the Stop now dialog returns the keyboard's place when the panel failed under it.
+            ref={stopNowRef}
+            type="button"
+            variant="outline"
+            // Not `disabled`, which would drop the keyboard's place on every try.
+            aria-disabled={overview.isFetching}
+            className="aria-disabled:cursor-default aria-disabled:opacity-50"
+            onClick={() => {
+              if (!overview.isFetching) void refetch()
+            }}
+          >
             {t('common.tryAgain')}
           </Button>
         ) : overview.data === undefined ? null : current ? (

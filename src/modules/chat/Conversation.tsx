@@ -42,6 +42,7 @@ export function Conversation({ threadId }: { threadId: string }) {
   const threadQuery = useGetChatThreadQuery(threadId, { pollingInterval: poll })
   const messagesQuery = useGetChatMessagesQuery({ threadId }, { pollingInterval: poll, refetchOnMountOrArgChange: true })
   const thread = threadQuery.currentData
+  const threadShown = thread !== undefined
   const newest = messagesQuery.currentData
 
   const [older, setOlder] = useState<ChatMessageAdminDto[]>([])
@@ -74,13 +75,14 @@ export function Conversation({ threadId }: { threadId: string }) {
   const messagesFetchedAt = messagesQuery.fulfilledTimeStamp
   useEffect(() => {
     const key = `${threadId}:${newestId}`
-    if (!pageVisible || !newestId || markedFor.current === key) return
+    // Not before the conversation itself is on screen: with a failed head nobody has read anything.
+    if (!threadShown || !pageVisible || !newestId || markedFor.current === key) return
     markedFor.current = key
     void markRead(threadId).then((result) => {
       // Failed: forget it, so the next fetch, event or return to the tab asks again.
       if ('error' in result && markedFor.current === key) markedFor.current = null
     })
-  }, [markRead, messagesFetchedAt, newestId, pageVisible, threadId])
+  }, [markRead, messagesFetchedAt, newestId, pageVisible, threadId, threadShown])
 
   // A screen reader hears a new message from the rider or restaurant that arrives while the thread is
   // open, through the status line below, instead of the whole list being read out on every load.
@@ -167,6 +169,14 @@ export function Conversation({ threadId }: { threadId: string }) {
     setOlder((list) => [...page, ...list])
   }
 
+  // Try again worked and its button is gone: the keyboard's place goes to the messages.
+  const retriedRef = useRef(false)
+  useEffect(() => {
+    if (!threadShown || !retriedRef.current) return
+    retriedRef.current = false
+    listRef.current?.focus({ preventScroll: true })
+  }, [threadShown])
+
   if (!thread) {
     return (
       <div className="flex h-full flex-col gap-4 p-4 sm:p-6">
@@ -183,6 +193,9 @@ export function Conversation({ threadId }: { threadId: string }) {
             // "There is no such" only when the server said so; any other failure may pass.
             failed={t(isNotFound(threadQuery.error) ? 'chat.conversation.notFound' : 'chat.conversation.failed')}
             canRetry={!isNotFound(threadQuery.error)}
+            onRetry={() => {
+              retriedRef.current = true
+            }}
           />
         )}
       </div>

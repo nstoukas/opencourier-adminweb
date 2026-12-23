@@ -101,6 +101,50 @@ describe('DispatchMap (spec 0034, AC-11, AC-13, AC-18)', () => {
     ],
   }
 
+  // Spec 0101 (AC-8): the three marks differ by shape, so colour is not needed to tell them apart.
+  it('draws a free rider as a ring that is white inside, a busy one as a filled dot and a waiting order as a square', () => {
+    render(<DispatchMap map={sampleMapData} region={sampleRegion} />)
+    const [free, busy] = screen.getAllByTestId('circle-marker')
+
+    // A ring: white inside, a coloured edge. Filled, so a click anywhere on it opens the popup.
+    expect(free).toHaveAttribute('data-fill-color', '#ffffff')
+    expect(free).toHaveAttribute('data-fill-opacity', '1')
+    expect(free).toHaveAttribute('data-color', FREE_COLOR)
+    // A dot: its colour all through, with a thinner white edge than the ring's.
+    expect(busy).toHaveAttribute('data-fill-color', BUSY_COLOR)
+    expect(busy).toHaveAttribute('data-fill-opacity', '1')
+    expect(busy).toHaveAttribute('data-color', '#ffffff')
+    expect(Number(free?.getAttribute('data-weight'))).toBeGreaterThan(Number(busy?.getAttribute('data-weight')))
+
+    // A square: as wide as high, its corners far from round.
+    const mark = document.createElement('div')
+    mark.innerHTML = screen.getByTestId('waiting-marker').getAttribute('data-icon-html') ?? ''
+    const square = (mark.firstElementChild as HTMLElement).style
+    expect(square.width).toBe(square.height)
+    expect(parseInt(square.borderRadius, 10)).toBeLessThan(parseInt(square.width, 10) / 3)
+    // No words painted on it.
+    expect(mark.textContent).toBe('')
+  })
+
+  it("keeps today's three colours", () => {
+    expect([FREE_COLOR, BUSY_COLOR, WAITING_COLOR]).toEqual(['#2f7d4f', '#2f3237', '#c8453e'])
+  })
+
+  it('is at least 420 px high, and 560 px from 1280 px', () => {
+    render(<DispatchMap map={sampleMapData} region={sampleRegion} />)
+    expect(screen.getByTestId('dispatch-map')).toHaveClass('h-[420px]', 'xl:h-[560px]')
+  })
+
+  // AL-07, AL-08: a name shows only after a click, and nothing but riders and waiting orders is marked.
+  it('paints no names on the map and no other marks than one per rider and waiting order', () => {
+    render(<DispatchMap map={sampleMapData} region={sampleRegion} />)
+    expect(screen.getAllByTestId('circle-marker')).toHaveLength(sampleMapData.couriers.length)
+    expect(screen.getAllByTestId('waiting-marker')).toHaveLength(sampleMapData.waitingDeliveries.length)
+    for (const name of ['Alex Free', 'Maria Busy']) {
+      expect(screen.getByText(name).closest('[data-testid="popup"]')).not.toBeNull()
+    }
+  })
+
   it('draws free and busy courier markers and waiting delivery markers separately (AC-11)', () => {
     render(<DispatchMap map={sampleMapData} region={sampleRegion} />)
 

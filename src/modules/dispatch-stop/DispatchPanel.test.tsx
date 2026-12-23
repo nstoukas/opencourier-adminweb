@@ -183,6 +183,7 @@ describe('DispatchPanel (spec 0014, AC-3, AC-8, AC-9)', () => {
     it('shows error message when overview query has an error', () => {
       mockUseGetDispatchStopsQuery.mockReturnValue({
         data: undefined,
+        error: { status: 500 },
         isLoading: false,
         isError: true,
       })

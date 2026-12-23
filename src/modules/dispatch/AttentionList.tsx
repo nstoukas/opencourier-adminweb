@@ -274,6 +274,15 @@ export function AttentionList({ rows, more, nowMs }: Props) {
       onFocus={(event) => {
         lastFocused.current = event.target
       }}
+      // Left on purpose (a click elsewhere): forget it. Looked at a moment later, because a browser may also say
+      // "blur" for an element that is being taken off the page, and that one must be remembered.
+      onBlur={(event) => {
+        const element = event.target
+        setTimeout(() => {
+          const leftIt = element.isConnected && document.activeElement !== element
+          if (leftIt && lastFocused.current === element) lastFocused.current = null
+        }, 0)
+      }}
     >
       <h2 ref={heading} id="attention-title" tabIndex={-1} className="mb-2 text-lg font-semibold focus:outline-none">
         {t('dispatch.attention.title', { number: rows.length + more })}
@@ -290,7 +299,8 @@ export function AttentionList({ rows, more, nowMs }: Props) {
               key={row.id}
               row={row}
               nowMs={nowMs}
-              onDialog={(open) => setKept(open ? { row, index } : null)}
+              // A row lets go only of itself: a slow Assign may close after another row's dialog has opened.
+              onDialog={(open) => setKept((now) => (open ? { row, index } : now?.row.id === row.id ? null : now))}
             />
           ))}
         </ul>
