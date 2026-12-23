@@ -45,7 +45,6 @@ export const couriers = {
     searchPlaceholder: 'Name or phone',
   },
   add: {
-    email: 'Email',
     password: 'Password',
     title: 'Add courier',
     description: 'Creates the rider and their login. You will see the password once, to pass on to them.',

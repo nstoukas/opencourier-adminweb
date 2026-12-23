@@ -14,8 +14,6 @@ jest.mock('../../components/layouts/DefaultLayout', () => ({
 
 jest.mock('../../api/partnersApi', () => ({
   useGetPartnersQuery: (...args: unknown[]) => require('../../test-utils/listQuery').listQuery(mockAnswerGetPartnersQuery(...args)),
-  useCreatePartnerMutation: jest.fn().mockReturnValue([jest.fn(), { isLoading: false }]),
-  useUpdatePartnerMutation: jest.fn().mockReturnValue([jest.fn(), { isLoading: false }]),
 }))
 
 // Preserve EAdminRoutes enum when mocking useAdminPageNavigator hook
@@ -125,12 +123,12 @@ describe('PartnersPage index component', () => {
   })
 
   describe('spec 0024, AC-1', () => {
-    it('shows the title "Restaurants" and an "Add Restaurant" button that opens Add a Restaurant', () => {
+    it('shows the title "Restaurants" and an "Add Restaurant" link to the Add page (spec 0105, AC-2)', () => {
       render(<PartnersPage />)
 
       expect(screen.getByRole('heading', { level: 1, name: 'Restaurants' })).toBeInTheDocument()
-      fireEvent.click(screen.getByRole('button', { name: 'Add Restaurant' }))
-      expect(screen.getByRole('heading', { name: 'Add a Restaurant' })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Add Restaurant' })).toHaveAttribute('href', '/partners/new')
+      expect(screen.queryByRole('dialog')).toBeNull()
     })
 
     it('has the columns Restaurant, Phone, Sign-in email, Member since and a sr-only "Action"', () => {

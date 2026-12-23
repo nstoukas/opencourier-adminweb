@@ -169,7 +169,7 @@ describe('every filter and page action is still there (AC-6, AC-8)', () => {
     if (search) expect(screen.getByRole('searchbox', { name: search as string })).toBeInTheDocument()
   })
 
-  it('Deliveries has the restaurant select, Restaurants a search, Couriers its Add link and Restaurants their Add button', async () => {
+  it('Deliveries has the restaurant select, Restaurants a search, Couriers its Add link and Restaurants their Add link', async () => {
     const deliveries = await open('Deliveries')
     expect(screen.getByRole('combobox', { name: 'Restaurant' })).toBeInTheDocument()
     deliveries.unmount()
@@ -179,7 +179,7 @@ describe('every filter and page action is still there (AC-6, AC-8)', () => {
     couriers.unmount()
     await open('Restaurants')
     expect(screen.getByRole('searchbox', { name: 'Search restaurants' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Add Restaurant' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Add Restaurant' })).toHaveAttribute('href', '/partners/new')
   })
 
   it.each([

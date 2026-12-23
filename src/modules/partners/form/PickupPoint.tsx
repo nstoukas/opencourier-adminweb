@@ -100,7 +100,7 @@ export function PickupPoint({ value, onChange, problems, outside, isNew, canRemo
           <Skeleton className="h-64 lg:h-72" />
         )}
         {/* Always on the page, so a screen reader hears its words change. */}
-        <p id="restaurant-pin-problem" role="status" className="text-sm text-destructive empty:hidden">
+        <p id="restaurant-pin-problem" role="status" className="text-sm text-destructive empty:!mt-0">
           {wrong}
         </p>
         <p id="restaurant-pin-line" className="text-sm text-muted-foreground">

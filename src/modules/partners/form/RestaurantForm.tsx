@@ -8,9 +8,11 @@ import { useServerText } from '@/i18n/useServerText'
 import { PickupPoint } from './PickupPoint'
 import {
   RESTAURANT_BOXES,
+  addressChanged,
   hasAddress,
   restaurantProblems,
   type RestaurantBox,
+  type RestaurantProblems,
   type RestaurantValues,
 } from './restaurantBoxes'
 import { isOutsideArea } from './serviceArea'
@@ -51,7 +53,16 @@ export function RestaurantForm({ isNew, initial, submitLabel, cancelHref, failed
     address.latitude !== '' &&
     isOutsideArea(details?.region, { latitude: Number(address.latitude), longitude: Number(address.longitude) })
 
-  const all = restaurantProblems(values, isNew, t)
+  // On Edit only what was changed is sent, so only that is checked: an old value the rules refuse today must not stop
+  // another correction.
+  const isUntouched = (box: RestaurantBox) =>
+    !isNew &&
+    (box === 'pin' || box === 'street' || box === 'city'
+      ? !addressChanged(start.pickupAddress, address)
+      : values[box] === start[box])
+  const all = Object.fromEntries(
+    Object.entries(restaurantProblems(values, isNew, t)).filter(([box]) => !isUntouched(box as RestaurantBox)),
+  ) as RestaurantProblems
   const problems = Object.fromEntries(Object.entries(all).filter(([box]) => checked.includes(box as RestaurantBox)))
 
   const submit = async (event: React.FormEvent) => {

@@ -2,7 +2,6 @@
 // only the server, the router and the map are stand ins.
 import React from 'react'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { createI18n } from '@/i18n/createI18n'
 import type { PartnerAdminDto } from '@/backend-admin-sdk'
 import { RestaurantDetails } from './RestaurantDetails'
 
@@ -25,7 +24,7 @@ jest.mock('../../api/partnersApi', () => {
     useGetPartnerWebhookMessagesQuery: () => ({
       currentData: { lastDeliveredAt: null, waitingCount: 0, givenUpCount: 0, givenUp: [] },
     }),
-    useCreatePartnerMutation: mutation,
+    // The wait record's "use this as the usual prep time".
     useUpdatePartnerMutation: mutation,
     useRotatePartnerPasswordMutation: mutation,
     useDisablePartnerMutation: mutation,
@@ -143,7 +142,7 @@ describe('the head (AC-18)', () => {
 
     expect(screen.queryByRole('button', { name: /message/i })).toBeNull()
     expect(screen.queryByRole('link', { name: 'Call' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Edit Details' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Edit Details' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Set New Password' })).toBeNull()
   })
 
@@ -152,7 +151,7 @@ describe('the head (AC-18)', () => {
 
     expect(within(head()).getByRole('button', { name: /message/i })).toBeDisabled()
     expect(screen.queryByRole('button', { name: 'Set New Password' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Edit Details' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Edit Details' })).toBeInTheDocument()
   })
 })
 
@@ -193,7 +192,7 @@ describe('the cards (AC-18, AC-19)', () => {
 
     const pickup = card('Pickup and contact')
     expect(within(pickup).getByTestId('map')).toBeInTheDocument()
-    expect(within(pickup).getByRole('button', { name: 'Edit Details' })).toBeInTheDocument()
+    expect(within(pickup).getByRole('link', { name: 'Edit Details' })).toBeInTheDocument()
     expect(within(pickup).getByRole('button', { name: 'Set New Password' })).toBeInTheDocument()
     expect(within(pickup).getByRole('link', { name: '+30 24210 12345' })).toHaveAttribute('href', 'tel:+302421012345')
     expect(within(card('Availability')).getByRole('button', { name: 'Disable' })).toBeInTheDocument()
@@ -202,22 +201,16 @@ describe('the cards (AC-18, AC-19)', () => {
     expect(screen.queryByRole('button', { name: /pause/i })).toBeNull()
   })
 
-  it('Edit Details opens a dialog with every address field and the "number twice" hint, then gets focus back', async () => {
+  // Spec 0105 (AC-2): editing is a page. What the page holds is tested in form/EditRestaurantPage.test.tsx.
+  it('Edit Details is a link to the Edit page, with the id that page gives the focus back to', () => {
     showRestaurant()
-    const button = screen.getByRole('button', { name: 'Edit Details' })
+    const link = screen.getByRole('link', { name: 'Edit Details' })
 
-    fireEvent.click(button)
+    expect(link).toHaveAttribute('href', '/partners/p-1/edit')
+    expect(link).toHaveAttribute('id', 'edit-restaurant')
 
-    const dialog = await screen.findByRole('dialog')
-    for (const label of ['Street', 'House number', 'City', 'Latitude', 'Longitude']) {
-      expect(within(dialog).getByLabelText(new RegExp(`^${label}`))).toBeInTheDocument()
-    }
-    // The street box already ends in the house number.
-    expect(dialog).toHaveTextContent(createI18n('en').t('partners.pickup.numberTwice', { number: '120' }))
-
-    fireEvent.keyDown(dialog, { key: 'Escape' })
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    await waitFor(() => expect(button).toHaveFocus())
+    fireEvent.click(link)
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('Set New Password opens its dialog and gets focus back when it closes', async () => {

@@ -68,7 +68,7 @@ export const partners = {
     mismatch: 'Passwords do not match.',
     submit: 'Set New Password',
   },
-  // Add a Restaurant, Restaurant Added and Edit Details (PartnerFormDialog).
+  // Add a Restaurant, Restaurant Added and Edit Details (AddRestaurantPage, EditRestaurantPage).
   form: {
     addTitle: 'Add a Restaurant',
     addDescription: 'Issue a restaurant login and set its pickup location.',
@@ -103,7 +103,7 @@ export const partners = {
   validation: {
     restaurantNameRequired: 'Restaurant name is required',
     restaurantNameEmpty: 'Restaurant name cannot be empty',
-    emailInvalid: 'A valid email address containing "@" is required',
+    emailInvalid: 'Give a full email address, like nikou@volos.test',
     passwordTooShort: 'Password must be at least 8 characters long',
     streetRequired: 'Street is required when adding a pickup address',
     cityRequired: 'City is required when adding a pickup address',

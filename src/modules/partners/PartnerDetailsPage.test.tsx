@@ -57,6 +57,7 @@ jest.mock('../../api/partnersApi', () => ({
   useEnablePartnerMutation: () => [jest.fn(), { isLoading: false }],
   useGetPartnerAvailabilityChangesQuery: () => ({ currentData: [], isLoading: false, isError: false }),
   useGetPartnerWaitRecordQuery: () => ({ currentData: undefined, isLoading: false, isError: false }),
+  // The wait record's "use this as the usual prep time".
   useUpdatePartnerMutation: () => [jest.fn(), { isLoading: false }],
   useCreatePartnerApiKeyMutation: () => [jest.fn(), { isLoading: false, reset: jest.fn() }],
   useRemovePartnerApiKeyMutation: () => [jest.fn(), { isLoading: false }],
@@ -91,10 +92,6 @@ jest.mock('./components/PartnerCustomersCard', () => ({
   PartnerCustomersCard: ({ partnerId, restaurantName }: { partnerId: string; restaurantName: string }) => (
     <div data-testid="mock-customers-card" data-partner-id={partnerId} data-name={restaurantName} />
   ),
-}))
-jest.mock('./components/PartnerFormDialog', () => ({
-  PartnerFormDialog: ({ open, mode }: { open: boolean; mode: string }) =>
-    open ? <div data-testid="mock-partner-form-dialog" data-mode={mode} /> : null,
 }))
 jest.mock('./components/RotateCredentialsDialog', () => ({
   RotateCredentialsDialog: ({
@@ -288,7 +285,7 @@ describe('Restaurant page (spec 0024, AC-2 to AC-6)', () => {
       expect(screen.queryByRole('button', { name: /back to restaurants/i })).toBeNull()
     })
 
-    it('has the three buttons: See its orders, Set New Password (opens the rotate dialog) and Edit Details (opens the edit dialog)', () => {
+    it('has the three buttons: See its orders, Set New Password (opens the rotate dialog) and Edit Details (a link to the Edit page)', () => {
       render(<PartnerDetailsPage />)
 
       expect(screen.getByRole('link', { name: 'See its orders' })).toHaveAttribute(
@@ -301,8 +298,10 @@ describe('Restaurant page (spec 0024, AC-2 to AC-6)', () => {
       // Focus goes back to the Set New Password button when the dialog closes.
       expect(screen.getByTestId('mock-rotate-dialog')).toHaveAttribute('data-return-focus-to', 'Set New Password')
 
-      fireEvent.click(screen.getByRole('button', { name: 'Edit Details' }))
-      expect(screen.getByTestId('mock-partner-form-dialog')).toHaveAttribute('data-mode', 'update')
+      expect(screen.getByRole('link', { name: 'Edit Details' })).toHaveAttribute(
+        'href',
+        '/partners/partner-abc-123/edit',
+      )
     })
 
     it('shows the h1 "Restaurant" and "Loading…" while the restaurant loads, with the way back', () => {
@@ -766,7 +765,7 @@ describe('Restaurant page (spec 0024, AC-2 to AC-6)', () => {
     it('does not refetch the restaurant when Edit Details is clicked', () => {
       render(<PartnerDetailsPage />)
 
-      fireEvent.click(screen.getByRole('button', { name: 'Edit Details' }))
+      fireEvent.click(screen.getByRole('link', { name: 'Edit Details' }))
 
       expect(mockPartnerRefetch).not.toHaveBeenCalled()
     })

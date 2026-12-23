@@ -14,3 +14,11 @@ export function isBadInput(error: unknown): boolean {
 export function isNotFound(error: unknown): boolean {
   return typeof error === 'object' && error !== null && (error as { statusCode?: unknown }).statusCode === 404
 }
+
+// The HTTP status of a refusal, or undefined when no answer came. A refusal the SDK could read has it in `statusCode`;
+// one in another shape, as the server's 429 is, only in `response.status`.
+export function httpStatus(error: unknown): number | undefined {
+  if (typeof error !== 'object' || error === null) return undefined
+  const { statusCode, response } = error as { statusCode?: number; response?: { status?: number } }
+  return statusCode ?? response?.status
+}

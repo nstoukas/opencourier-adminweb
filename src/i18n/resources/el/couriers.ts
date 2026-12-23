@@ -46,7 +46,6 @@ export const couriers: Translations['couriers'] = {
     searchPlaceholder: 'Όνομα ή τηλέφωνο',
   },
   add: {
-    email: 'Email',
     password: 'Κωδικός πρόσβασης',
     title: 'Προσθήκη διανομέα',
     description:

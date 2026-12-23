@@ -268,6 +268,10 @@ async function openPage(language: Language = 'en') {
 
 const button = (name: string) => screen.getByRole('button', { name })
 const noButton = (name: string) => expect(screen.queryByRole('button', { name })).toBeNull()
+// "Edit details" is a link to the Edit page (spec 0105, AC-2), no longer a button.
+const editLink = (language: Language = 'en') => screen.queryByRole('link', { name: WORDS[language].edit })
+const expectEditLink = (language: Language = 'en') =>
+  expect(editLink(language)).toHaveAttribute('href', '/partners/p-1/edit')
 const emailBox = (language: Language = 'en') => screen.getByLabelText(WORDS[language].emailBox) as HTMLInputElement
 const type = (value: string, language: Language = 'en') =>
   fireEvent.change(emailBox(language), { target: { value } })
@@ -508,7 +512,6 @@ describe('What the page offers once something was erased (row 297, AC-19)', () =
     for (const name of [
       words.enable,
       words.disable,
-      words.edit,
       words.setPassword,
       words.newKey,
       words.newSecret,
@@ -517,6 +520,7 @@ describe('What the page offers once something was erased (row 297, AC-19)', () =
     ]) {
       noButton(name)
     }
+    expect(editLink(language)).toBeNull()
     // The webhook card itself, its first sentence (with no Edit details hint) and its figures stay even though New secret is gone (spec 0079 AC-8, AC-11).
     expect(screen.getByRole('heading', { name: words.webhookTitle })).toBeInTheDocument()
     expect(screen.getByTestId('webhook-signing').textContent).toBe(words.webhookNoAddressErased)
@@ -536,7 +540,6 @@ describe('What the page offers once something was erased (row 297, AC-19)', () =
     expect(screen.getByText(WORDS.en.nameErased)).toBeInTheDocument()
     for (const name of [
       WORDS.en.enable,
-      WORDS.en.edit,
       WORDS.en.setPassword,
       WORDS.en.newKey,
       WORDS.en.newSecret,
@@ -544,6 +547,7 @@ describe('What the page offers once something was erased (row 297, AC-19)', () =
     ]) {
       noButton(name)
     }
+    expect(editLink()).toBeNull()
   })
 
   it("only the server's date says a name was erased, never the name itself, which anyone could type", async () => {
@@ -551,7 +555,7 @@ describe('What the page offers once something was erased (row 297, AC-19)', () =
     await openPage()
     expect(screen.queryByText(WORDS.en.nameErased)).toBeNull()
     expect(button(WORDS.en.enable)).toBeEnabled()
-    expect(button(WORDS.en.edit)).toBeEnabled()
+    expectEditLink()
     expect(button(WORDS.en.newSecret)).toBeInTheDocument()
   })
 
@@ -564,7 +568,7 @@ describe('What the page offers once something was erased (row 297, AC-19)', () =
     noButton(words.newKey)
     expect(button(words.message)).toBeDisabled()
     expect(button(words.message)).toHaveAccessibleDescription(words.noLogin)
-    expect(button(words.edit)).toBeEnabled()
+    expectEditLink(language)
     expect(button(words.adopt)).toBeEnabled()
     expect(button(words.enable)).toBeEnabled()
     // The server still allows a new webhook secret when only the login was erased (spec 0079 AC-8), and Edit details stays.
@@ -600,7 +604,6 @@ describe('What the page offers once something was erased (row 297, AC-19)', () =
 
     for (const name of [
       words.enable,
-      words.edit,
       words.setPassword,
       words.newKey,
       words.removeKey,
@@ -609,6 +612,7 @@ describe('What the page offers once something was erased (row 297, AC-19)', () =
     ]) {
       expect(button(name)).toBeEnabled()
     }
+    expectEditLink(language)
     expect(button(words.newSecret)).toBeInTheDocument()
     expect(screen.queryByText(words.nameErased)).toBeNull()
     expect(screen.queryByText(words.loginErased)).toBeNull()

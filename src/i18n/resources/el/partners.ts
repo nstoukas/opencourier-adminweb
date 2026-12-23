@@ -100,7 +100,7 @@ export const partners: Translations['partners'] = {
   validation: {
     restaurantNameRequired: 'Το όνομα του καταστήματος είναι υποχρεωτικό',
     restaurantNameEmpty: 'Το όνομα του καταστήματος δεν μπορεί να είναι κενό',
-    emailInvalid: 'Χρειάζεται έγκυρη διεύθυνση email με «@»',
+    emailInvalid: 'Γράψτε ολόκληρο το email, π.χ. nikou@volos.test',
     passwordTooShort: 'Ο κωδικός πρέπει να έχει τουλάχιστον 8 χαρακτήρες',
     streetRequired: 'Η οδός είναι υποχρεωτική όταν προσθέτετε διεύθυνση παραλαβής',
     cityRequired: 'Η πόλη είναι υποχρεωτική όταν προσθέτετε διεύθυνση παραλαβής',

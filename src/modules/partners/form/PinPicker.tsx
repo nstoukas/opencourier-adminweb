@@ -33,19 +33,29 @@ const EXACT: L.ZoomPanOptions & { reset: boolean } = { animate: false, reset: tr
 function PinFollower({ center, zoom, locked, onMove }: Pick<Props, 'center' | 'zoom' | 'locked' | 'onMove'>) {
   const map = useMap()
   const byHand = useRef(false)
+  // The point the pin stands on, also for the map's events between two draws.
+  const point = useRef(center)
   const { latitude, longitude } = center
 
-  const putBack = useCallback(
-    () => map.setView([latitude, longitude], map.getZoom(), EXACT),
-    [map, latitude, longitude],
+  // How far the map's middle is from the pin's point, in metres. The numbers are kept to about 10 cm, so less is nothing.
+  const isOff = useCallback(
+    (metres: number) => map.distance(map.getCenter(), [point.current.latitude, point.current.longitude]) > metres,
+    [map],
   )
+  const putBack = useCallback(() => {
+    if (isOff(0.1)) map.setView([point.current.latitude, point.current.longitude], map.getZoom(), EXACT)
+  }, [map, isOff])
+
   useEffect(() => {
+    point.current = { latitude, longitude }
+    // After the admin's own move the map is there already, and the zoom stays theirs. Leaving it alone also keeps its
+    // pictures: EXACT draws them all again.
+    if (!isOff(0.1)) return
     byHand.current = false
-    // More than a metre away: a place was chosen or the pin taken up, so the map also goes to that zoom. After the
-    // admin's own move it is there already, and the zoom stays theirs.
-    if (map.distance(map.getCenter(), [latitude, longitude]) > 1) map.setView([latitude, longitude], zoom, EXACT)
+    // More than a metre away: a place was chosen or the pin taken up, so the map also goes to that zoom.
+    if (isOff(1)) map.setView([latitude, longitude], zoom, EXACT)
     else putBack()
-  }, [map, latitude, longitude, zoom, putBack])
+  }, [map, latitude, longitude, zoom, isOff, putBack])
 
   useEffect(() => {
     for (const handler of [map.dragging, map.keyboard]) {
@@ -58,11 +68,14 @@ function PinFollower({ center, zoom, locked, onMove }: Pick<Props, 'center' | 'z
     dragstart: () => {
       byHand.current = true
     },
-    keydown: (event) => {
-      if (ARROWS.includes(event.originalEvent.key)) byHand.current = true
+    // Only an arrow that the map moves for: not one pressed on a zoom button, nor with a key the browser uses itself.
+    keydown: ({ originalEvent: { key, target, altKey, ctrlKey, metaKey } }) => {
+      const moves = target === map.getContainer() && !altKey && !ctrlKey && !metaKey && map.keyboard.enabled()
+      if (moves && ARROWS.includes(key)) byHand.current = true
     },
     moveend: () => {
-      if (!byHand.current) return
+      // The map's own move: a pinch can leave it some way off the pin.
+      if (!byHand.current) return putBack()
       byHand.current = false
       const { lat, lng } = map.getCenter()
       onMove({ latitude: lat, longitude: lng })

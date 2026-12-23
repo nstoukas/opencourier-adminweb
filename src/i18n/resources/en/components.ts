@@ -47,10 +47,6 @@ export const components = {
   breadcrumb: {
     label: 'Breadcrumb',
   },
-  placesAutocomplete: {
-    placeholder: 'Search an address',
-    empty: 'No address found.',
-  },
   // The co-op's own map (spec 0077): the note on a map whose area file did not load (AC-5), and the line
   // under the Instance configuration region map (AC-4).
   map: {

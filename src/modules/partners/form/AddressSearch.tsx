@@ -4,6 +4,7 @@ import { MagnifyingGlass, MapPin } from '@phosphor-icons/react'
 import { Button, Input, Label, Spinner } from '@/admin-web-components'
 import type { AddressSearchResultAdminDto } from '@/backend-admin-sdk'
 import { useSearchAddressMutation } from '@/api/addressSearchApi'
+import { httpStatus } from '@/api/utils/errorCode'
 import { distinctResults, pickedAddress, resultRows, type PickedAddress } from './addressSearch'
 
 // `as const` keeps each value as that exact word, so TypeScript knows they are translation keys.
@@ -41,7 +42,7 @@ export function AddressSearch({ locked, onPick }: Props) {
       setResults(found)
       if (found.length === 0) setSays('none')
     } catch (error) {
-      setSays((error as { statusCode?: number } | null)?.statusCode === 429 ? 'tooMany' : 'unavailable')
+      setSays(httpStatus(error) === 429 ? 'tooMany' : 'unavailable')
     }
   }
 
@@ -104,7 +105,7 @@ export function AddressSearch({ locked, onPick }: Props) {
         </ul>
       ) : null}
       {/* Always on the page, so a screen reader hears its words change. */}
-      <p role="status" className="text-sm empty:hidden">
+      <p role="status" className="text-sm empty:!mt-0">
         {results.length > 0
           ? t('partners.pickup.searchFound', { count: results.length })
           : says

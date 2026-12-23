@@ -12,7 +12,7 @@ import { Toaster, toast } from '@/admin-web-components'
 import { BackendAdminSdk } from '@/backend-admin-sdk/src/backend-admin-sdk'
 import type { PartnerAdminDto } from '@/backend-admin-sdk'
 import { PartnerAvailabilityCard } from './PartnerAvailabilityCard'
-import { PartnerFormDialog } from './PartnerFormDialog'
+import { EditRestaurantPage } from '../form/EditRestaurantPage'
 import { RotateCredentialsDialog } from './RotateCredentialsDialog'
 import { PartnerApiKeyCard } from './PartnerApiKeyCard'
 import { PartnerWebhookCard } from './PartnerWebhookCard'
@@ -26,41 +26,9 @@ jest.mock('../../../api', () => {
 })
 const mockPrepareAdminSdk = jest.requireMock('../../../api').prepareAdminSdk as jest.Mock
 
-// PartnerFormDialog includes PickupAddressFields, whose Radix Select needs a JSDOM-safe stand-in.
-jest.mock('@radix-ui/react-select', () => {
-  const ReactMod = require('react') as typeof import('react')
-  const SelectContext = ReactMod.createContext<{ onValueChange?: (v: string) => void }>({})
-  return {
-    Root: ({ children, onValueChange }: any) => (
-      <SelectContext.Provider value={{ onValueChange }}>
-        <div>{children}</div>
-      </SelectContext.Provider>
-    ),
-    Trigger: ({ children, ...props }: any) => (
-      <button type="button" role="combobox" {...props}>
-        {children}
-      </button>
-    ),
-    Value: ({ placeholder, children }: any) => <span>{children || placeholder}</span>,
-    Icon: ({ children }: any) => <span>{children}</span>,
-    Portal: ({ children }: any) => <div>{children}</div>,
-    Content: ({ children }: any) => <div>{children}</div>,
-    Viewport: ({ children }: any) => <div>{children}</div>,
-    Item: ({ children, value, ...props }: any) => {
-      const { onValueChange } = ReactMod.useContext(SelectContext)
-      return (
-        <div role="option" onClick={() => onValueChange && onValueChange(value)} {...props}>
-          {children}
-        </div>
-      )
-    },
-    ItemText: ({ children }: any) => <span>{children}</span>,
-    ItemIndicator: ({ children }: any) => <span>{children}</span>,
-    Group: ({ children }: any) => <div>{children}</div>,
-    Label: ({ children }: any) => <div>{children}</div>,
-    Separator: () => <hr />,
-  }
-})
+// The Edit page reads the router and loads its map with next/dynamic (Leaflet needs a real browser).
+jest.mock('next/router', () => ({ useRouter: () => ({ query: {}, push: jest.fn() }) }))
+jest.mock('next/dynamic', () => () => () => <div data-testid="map" />)
 
 const EXPECTED = {
   en: "This restaurant's details were erased, so it can't be enabled or changed. Create a new one.",
@@ -205,25 +173,26 @@ describe('409 RESTAURANT_ERASED in the admin’s language, never the raw code (r
     })
   })
 
-  describe('Edit (PartnerFormDialog)', () => {
+  describe('Edit (the Edit page, spec 0105)', () => {
     it.each([
       ['en', 'Restaurant name', 'Save Changes'],
       ['el', 'Όνομα καταστήματος', 'Αποθήκευση αλλαγών'],
     ] as const)(
-      '%s: shows the translated sentence in the error toast, keeps the dialog open, and never shows the raw code',
+      '%s: says the translated sentence in the red box, keeps the form and the typing, and never shows the raw code',
       async (language, nameLabel, saveLabel) => {
-        const onOpenChange = jest.fn()
-        renderWithStore(
-          <PartnerFormDialog open={true} onOpenChange={onOpenChange} mode="update" partner={erasedPartner()} />,
-          language
-        )
+        // The page was read before the erase, so it still shows the form.
+        routes['GET /api/admin/v1/partner/p-1'] = () => jsonReply(200, erasedPartner())
+        routes['GET /api/admin/v1/config'] = () => jsonReply(200, { details: {} })
+        renderWithStore(<EditRestaurantPage partnerId="p-1" />, language)
+        const name = await screen.findByLabelText(nameLabel)
         expect(screen.queryByText(EXPECTED[language])).toBeNull()
 
-        fireEvent.change(screen.getByLabelText(nameLabel), { target: { value: 'New Name' } })
+        fireEvent.change(name, { target: { value: 'New Name' } })
         fireEvent.click(screen.getByRole('button', { name: saveLabel }))
 
-        expect(await screen.findByText(EXPECTED[language])).toBeInTheDocument()
-        expect(onOpenChange).not.toHaveBeenCalledWith(false)
+        expect(await screen.findByRole('alert')).toHaveTextContent(EXPECTED[language])
+        expect(screen.getByLabelText(nameLabel)).toHaveValue('New Name')
+        expect(mockFetch.mock.calls.filter(([, init]) => init.method === 'PATCH')).toHaveLength(1)
         expect(document.body).not.toHaveTextContent('RESTAURANT_ERASED')
       }
     )

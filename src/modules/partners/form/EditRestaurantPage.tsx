@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/router'
 import { useTranslation } from 'react-i18next'
 import { useToast } from '@/admin-web-components'
@@ -72,7 +72,16 @@ function EditForm({ partner, href }: { partner: PartnerAdminDto; href: string })
   const [start] = useState(() => valuesOf(partner))
   // Spec 0079 (AC-8): the webhook secret this save made, shown once.
   const [secret, setSecret] = useState<string | null>(null)
+  // Whether this page is still open: an answer that comes after the admin went elsewhere must not pull them back.
+  const here = useRef(false)
+  useEffect(() => {
+    here.current = true
+    return () => {
+      here.current = false
+    }
+  }, [])
   const leave = async () => {
+    if (!here.current) return
     await router.push(href)
     // The keyboard's place goes back to the button this page was opened with.
     document.getElementById('edit-restaurant')?.focus()
