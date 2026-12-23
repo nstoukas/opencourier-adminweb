@@ -2,8 +2,33 @@ import React from 'react'
 import { useTranslation } from 'react-i18next'
 import { CaretRight, WarningCircle } from '@phosphor-icons/react'
 import { cn } from '@/ui-shared-utils'
-import { menuLinkId, type SectionMark } from './openSection'
-import { FIRST_SECTION, SECTIONS, type SectionId } from './settingSections'
+import { Skeleton } from '@/admin-web-components'
+import { menuLinkId, sectionTitleId } from './openSection'
+import type { Blocker, PendingChange } from './settingsDiff'
+import { FIRST_SECTION, SECTIONS, sectionOf, type SectionId } from './settingSections'
+
+// Why the menu marks a section (AC-6).
+type SectionMark = 'changed' | 'blocked'
+
+// Which sections the menu marks. What stops Save wins over "changed", so it is written last.
+export function sectionMarks({
+  changes,
+  blockers,
+  policiesDirty,
+  pageDirty,
+}: {
+  changes: PendingChange[]
+  blockers: Blocker[]
+  policiesDirty: boolean
+  pageDirty: boolean
+}): Partial<Record<SectionId, SectionMark>> {
+  const marks: Partial<Record<SectionId, SectionMark>> = {}
+  if (policiesDirty) marks['rider-pay'] = 'changed'
+  if (pageDirty) marks['public-pages'] = 'changed'
+  for (const change of changes) marks[sectionOf[change.key]] = 'changed'
+  for (const key of blockers.flatMap((blocker) => blocker.keys)) marks[sectionOf[key]] = 'blocked'
+  return marks
+}
 
 type Props = {
   open: SectionId | null
@@ -54,5 +79,25 @@ export function SectionMenu({ open, marks }: Props) {
         })}
       </ul>
     </nav>
+  )
+}
+
+// Grey boxes under the section's own title while the settings load for the first time (AC-15).
+export function SectionSkeleton({ open }: { open: SectionId | null }) {
+  const { t } = useTranslation()
+  const id = open ?? FIRST_SECTION
+  const section = SECTIONS.find((candidate) => candidate.id === id)
+  return (
+    <div className={open === null ? 'max-lg:hidden' : undefined}>
+      <h2 id={sectionTitleId(id)} tabIndex={-1} className="mb-6 text-2xl font-semibold focus:outline-none">
+        {section ? t(section.titleKey) : null}
+      </h2>
+      <div role="status" className="max-w-[45rem] space-y-4">
+        <span className="sr-only">{t('settings.page.loading')}</span>
+        {[1, 2, 3, 4].map((box) => (
+          <Skeleton key={box} className="h-16 w-full" />
+        ))}
+      </div>
+    </div>
   )
 }

@@ -77,9 +77,6 @@ export function focusSetting(key: SettingKey, section: SectionId): void {
   control.scrollIntoView({ block: 'center' })
 }
 
-// Which section the menu marks, and why (AC-6).
-export type SectionMark = 'changed' | 'blocked'
-
 // A menu link's click handler and the bar's: `goTo(key)` opens the setting's section and lands on its control.
 export function useSectionFocus(open: SectionId | null, sectionFor: (key: SettingKey) => SectionId) {
   const [target, setTarget] = useState<{ key: SettingKey } | null>(null)

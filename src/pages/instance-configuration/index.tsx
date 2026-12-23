@@ -3,7 +3,7 @@ import {
   useGetInstanceConfigQuery,
   useSetInstanceConfigMutation,
 } from "@/api/configApi";
-import { Skeleton, useToast } from "@/admin-web-components";
+import { useToast } from "@/admin-web-components";
 import { LoadNotice } from "@/components/LoadNotice";
 import { DefaultLayout } from "@/components/layouts/DefaultLayout";
 import { PageHeader } from "@/components/layouts/PageHeader";
@@ -34,10 +34,9 @@ import { RemovalReasonsCard } from "@/modules/instance-config/cards/RemovalReaso
 import { ChangeHistoryCard } from "@/modules/instance-config/cards/ChangeHistoryCard";
 import { ReassignmentPayoutPolicyEditor } from "@/modules/instance-config/components/ReassignmentPayoutPolicyEditor";
 import { SaveBar } from "@/modules/instance-config/SaveBar";
-import { SectionMenu } from "@/modules/instance-config/SectionMenu";
+import { SectionMenu, SectionSkeleton, sectionMarks } from "@/modules/instance-config/SectionMenu";
 import {
   FIRST_SECTION,
-  SECTIONS,
   sectionOf,
   type SectionId,
 } from "@/modules/instance-config/settingSections";
@@ -45,10 +44,8 @@ import {
   OpenSectionContext,
   focusSection,
   menuLinkId,
-  sectionTitleId,
   useOpenSection,
   useSectionFocus,
-  type SectionMark,
 } from "@/modules/instance-config/openSection";
 import {
   EMPTY_FORM,
@@ -317,18 +314,10 @@ const InstanceConfigurationPage: NextPage = () => {
   // sends a change that has just been saved (row 87 review).
   const refetching = instanceConfigResponse.isFetching;
 
-  // What the menu says beside a section's name (AC-6). What stops Save wins over "changed".
-  const marks: Partial<Record<SectionId, SectionMark>> = {};
-  if (policiesDirty) marks["rider-pay"] = "changed";
-  if (pageDirty) marks["public-pages"] = "changed";
-  for (const change of changes) marks[sectionOf[change.key]] = "changed";
-  for (const blocker of blockers) {
-    for (const key of blocker.keys) marks[sectionOf[key]] = "blocked";
-  }
+  const marks = sectionMarks({ changes, blockers, policiesDirty, pageDirty });
 
   const cardProps = { form: edited, set, options, loaded, saved };
   const section = useMemo(() => ({ open }), [open]);
-  const shownSection = SECTIONS.find((candidate) => candidate.id === (open ?? FIRST_SECTION));
 
   return (
     // A flex column, so the save bar reaches the window's foot under a short section.
@@ -359,18 +348,8 @@ const InstanceConfigurationPage: NextPage = () => {
           />
 
           {!ready ? (
-            load.error === undefined && shownSection ? (
-              <div className={open === null ? "max-lg:hidden" : undefined}>
-                <h2 id={sectionTitleId(shownSection.id)} tabIndex={-1} className="mb-6 text-2xl font-semibold">
-                  {t(shownSection.titleKey)}
-                </h2>
-                <div role="status" className="max-w-[45rem] space-y-4">
-                  <span className="sr-only">{t("settings.page.loading")}</span>
-                  {[1, 2, 3, 4].map((bar) => (
-                    <Skeleton key={bar} className="h-16 w-full" />
-                  ))}
-                </div>
-              </div>
+            load.error === undefined ? (
+              <SectionSkeleton open={open} />
             ) : null
           ) : (
             // Every section stays drawn and only the open one shows, so nothing typed in another is lost (AC-5).
