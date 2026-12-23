@@ -15,5 +15,11 @@ const LATIN_KEYS = 'abgdezhuiklmnjoprstyfxcv'
 
 /** A folded text as the keys that were pressed, so a text typed with the other keyboard on still compares equal. */
 export function sameKeys(folded: string): string {
-  return folded.replace(/[α-ω]/g, (letter) => LATIN_KEYS[GREEK_KEYS.indexOf(letter)] ?? letter)
+  return (
+    folded
+      .replace(/[α-ω]/g, (letter) => LATIN_KEYS[GREEK_KEYS.indexOf(letter)] ?? letter)
+      // The key of the final "ς" is W, and the fold made that letter an "s". The accent has a key of its own, ";".
+      .replace(/w/g, 's')
+      .replace(/;/g, '')
+  )
 }

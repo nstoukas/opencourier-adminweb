@@ -331,6 +331,8 @@ describe('InstanceConfigurationPage (Co-op settings redesign, spec 0010, row 87)
 
         // Save bar appears with change
         expect(screen.getByTestId('save-bar')).toBeInTheDocument()
+        // Spec 0098 (AC-18): its negative margins cancel the frame's padding, so it spans the content and ends at its foot.
+        expect(screen.getByTestId('save-bar')).toHaveClass('-mx-4', 'lg:-mx-8', '-mb-12', 'sticky', 'bottom-0')
         const saveButton = screen.getByRole('button', { name: /save changes/i })
         expect(saveButton).not.toBeDisabled()
 

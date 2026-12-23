@@ -48,20 +48,20 @@ describe('DataRequestsBadge (spec 0078, AC-13)', () => {
     const badge = screen.getByRole('img', { name: words })
     expect(badge).toHaveTextContent(/^2$/)
     expect(badge).toHaveAttribute('title', words)
-    expect(badge).toHaveClass('bg-secondary')
-    expect(badge).not.toHaveClass('bg-destructive')
+    expect(badge).toHaveClass('bg-primary')
+    expect(badge.className).not.toMatch(/destructive/)
   })
 
   it.each([
     ['en', '1 request due within 7 days. 2 requests overdue'],
     ['el', '1 αίτημα λήγει μέσα σε 7 ημέρες. 2 αιτήματα εκπρόθεσμα'],
-  ] as const)('%s: any overdue makes it red with "!" and the sum of both counts', (language, words) => {
+  ] as const)('%s: any overdue gives it "!" and the sum of both counts', (language, words) => {
     mockUseGetDataRequestsDueQuery.mockReturnValue({ data: { dueSoon: 1, overdue: 2 }, isError: false })
     renderBadge(language)
     const badge = screen.getByRole('img', { name: words })
     expect(badge).toHaveTextContent(/^3!$/)
-    expect(badge).toHaveClass('bg-destructive')
-    expect(badge).not.toHaveClass('bg-secondary')
+    expect(badge).toHaveClass('bg-primary')
+    expect(badge.className).not.toMatch(/destructive/)
   })
 
   it('overdue alone still shows the number with "!"', () => {
@@ -91,15 +91,17 @@ describe('DataRequestsBadge (spec 0078, AC-13)', () => {
     const badge = screen.getByRole('img', { name: words })
     expect(badge).toHaveTextContent(/^3!\?$/)
     expect(badge).toHaveAttribute('title', words)
-    expect(badge).toHaveClass('bg-destructive')
+    expect(badge).toHaveClass('bg-primary')
+    expect(badge.className).not.toMatch(/destructive/)
   })
 
-  it('a failed refresh of a count with nothing overdue keeps it neutral, with "?"', () => {
+  it('a failed refresh of a count with nothing overdue keeps it without "!", with "?"', () => {
     mockUseGetDataRequestsDueQuery.mockReturnValue({ data: { dueSoon: 2, overdue: 0 }, isError: true })
     renderBadge()
     const badge = screen.getByRole('img', { name: 'Could not be counted again. The last count was 2.' })
     expect(badge).toHaveTextContent(/^2\?$/)
-    expect(badge).toHaveClass('bg-secondary')
+    expect(badge).toHaveClass('bg-primary')
+    expect(badge.className).not.toMatch(/destructive/)
   })
 
   it('a failed refresh after a count of 0 is not silence: "0?" with words', () => {

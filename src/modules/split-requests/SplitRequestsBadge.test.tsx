@@ -35,15 +35,17 @@ describe('SplitRequestsBadge (spec 0047, AC-4, cross check 14)', () => {
       expect(container.firstChild).toBeNull()
     })
 
-    it('shows the number of open requests, in red, with words for a screen reader', () => {
+    it('shows the number of open requests, with "!", never red, with words for a screen reader', () => {
       withCount(3)
       render(<SplitRequestsBadge />)
 
       const badge = screen.getByRole('img', { name: '3 waiting for an answer' })
-      expect(badge).toHaveTextContent('3')
+      // Always with "!": a rider is standing at a restaurant until someone answers.
+      expect(badge).toHaveTextContent(/^3!$/)
       expect(badge).toHaveAttribute('title', '3 waiting for an answer')
-      // Always red: a rider is standing at a restaurant until someone answers.
-      expect(badge).toHaveClass('bg-destructive')
+      // Spec 0098 (AC-5): ink on a round ground; red is for SOS and errors only.
+      expect(badge).toHaveClass('bg-primary', 'rounded-full')
+      expect(badge.className).not.toMatch(/destructive/)
     })
 
     it('shows the figure the server sent, not a figure of its own', () => {

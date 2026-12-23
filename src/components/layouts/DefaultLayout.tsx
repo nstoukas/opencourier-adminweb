@@ -44,7 +44,7 @@ export function DefaultLayout({ children, className, fillViewport = false }: Def
         <SidebarInset
           className={fillViewport ? 'h-[calc(100svh_-_var(--alerts-height,0px))] overflow-hidden' : undefined}
         >
-          <MobileBar onGoToPage={openGoToPage} />
+          <MobileBar onGoToPage={openGoToPage} pageScrolls={!fillViewport} />
           {/* The chat's live connection and message sound (spec 0034, chat). Draws nothing. */}
           <ChatLive />
           <div className={cn('flex-1 px-4 pb-12 pt-6 lg:px-8', fillViewport && 'min-h-0', className)}>{children}</div>
@@ -67,26 +67,36 @@ function AlertArea() {
     // A ResizeObserver calls back when the element's size changes, for example when a strip comes or goes.
     if (!element || typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(() => {
-      document.documentElement.style.setProperty('--alerts-height', `${element.offsetHeight}px`)
+      // Not `offsetHeight`, which is rounded: half a pixel would show as a line or a tiny scroll.
+      const { height } = element.getBoundingClientRect()
+      document.documentElement.style.setProperty('--alerts-height', `${height}px`)
     })
     observer.observe(element)
     return () => observer.disconnect()
   }, [])
   return (
-    <div ref={area} className="sticky top-0 z-20 max-h-[40svh] overflow-y-auto bg-background">
+    // 9rem is three strips: on a phone on its side 40% of the screen can be less.
+    <div ref={area} className="sticky top-0 z-20 max-h-[max(40svh,9rem)] overflow-y-auto bg-background">
       <SosAlerts />
     </div>
   )
 }
 
 // The bar above the page below 1024px: the menu button, the page's name and Go to page.
-function MobileBar({ onGoToPage }: { onGoToPage: () => void }) {
+// `pageScrolls` is false on a page of one screen's height: nothing scrolls past the bar there, and its box already starts
+// below the strips, so sticking lower would push the bar over the page.
+function MobileBar({ onGoToPage, pageScrolls }: { onGoToPage: () => void; pageScrolls: boolean }) {
   const { t } = useTranslation()
   const coopName = useCoopName()
   const page = activeNavItem(usePathname() || '/')
 
   return (
-    <div className="sticky top-[var(--alerts-height,0px)] z-10 flex h-14 shrink-0 items-center gap-1 border-b bg-background px-1 lg:hidden">
+    <div
+      className={cn(
+        'z-10 flex h-14 shrink-0 items-center gap-1 border-b bg-background px-1 lg:hidden',
+        pageScrolls && 'sticky top-[var(--alerts-height,0px)]',
+      )}
+    >
       <SidebarTrigger className="size-12" />
       <span className="min-w-0 flex-1 truncate font-semibold">{page ? t(page.title) : coopName}</span>
       <Button variant="ghost" size="icon-xl" aria-label={t('layout.goToPage.title')} onClick={onGoToPage}>

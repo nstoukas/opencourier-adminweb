@@ -38,12 +38,13 @@ describe('ReviewsBadge (spec 0038, AC-5)', () => {
     expect(badge).toBeInTheDocument()
     expect(badge).toHaveTextContent('3')
     expect(badge).toHaveAttribute('title', '3 open')
-    // Secondary styling (neutral, not red)
-    expect(badge).toHaveClass('bg-secondary')
-    expect(badge).not.toHaveClass('bg-destructive')
+    // Ink, not red (spec 0098, AC-5)
+    expect(badge).toHaveClass('bg-primary')
+    expect(badge.className).not.toMatch(/destructive/)
+    expect(badge.textContent).not.toContain('!')
   })
 
-  it('renders red destructive badge with "!" and "N open, M overdue" label when overdue', () => {
+  it('renders a badge with "!" and "N open, M overdue" label when overdue', () => {
     mockUseGetReviewRequestCountQuery.mockReturnValue({
       data: { open: 4, overdue: 1 },
     })
@@ -54,9 +55,10 @@ describe('ReviewsBadge (spec 0038, AC-5)', () => {
     expect(badge).toBeInTheDocument()
     expect(badge).toHaveTextContent('4!')
     expect(badge).toHaveAttribute('title', '4 open, 1 overdue')
-    // Red destructive styling
-    expect(badge).toHaveClass('bg-destructive')
-    expect(badge).not.toHaveClass('bg-secondary')
+    // Overdue is said by the "!" and the words, not by red (spec 0098, AC-5)
+    expect(badge).toHaveTextContent(/!$/)
+    expect(badge).toHaveClass('bg-primary')
+    expect(badge.className).not.toMatch(/destructive/)
   })
 
   it('shows "?" with label "Open review requests could not be counted" on failed first load (isError, no data)', () => {

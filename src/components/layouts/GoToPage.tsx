@@ -72,9 +72,8 @@ export function GoToPage({ open, onOpenChange }: GoToPageProps) {
         }}
         onCloseAutoFocus={(event) => {
           event.preventDefault()
-          // A chosen page brings its own content: start there, not on the button that opened this.
-          const target = went.current ? document.getElementById('main') : before.current
-          target?.focus({ preventScroll: true })
+          // After a choice the new page takes the focus, once it is there (choose, below).
+          if (!went.current) before.current?.focus({ preventScroll: true })
         }}
       >
         <DialogTitle className="sr-only">{t('layout.goToPage.title')}</DialogTitle>
@@ -95,48 +94,48 @@ function PageList({ onChosen }: { onChosen: (isOtherPage: boolean) => void }) {
   const pathname = usePathname() || '/'
   const [text, setText] = useState('')
 
-  const groupsFor = (typed: string) =>
-    NAV_GROUPS.map((group) => ({
-      label: group.label,
-      items: group.items.filter((item) => {
-        const name = foldText(t(item.title))
-        // Also with the other keyboard on: "σοσ" is SOS, "xre" is Χρεώσεις.
-        return name.includes(foldText(typed)) || sameKeys(name).includes(sameKeys(foldText(typed)))
-      }),
-    })).filter((group) => group.items.length > 0)
-
-  const groups = groupsFor(text)
-  // The marked row, by its address. Typing marks the first row that is left.
-  const [marked, setMarked] = useState(groups[0]?.items[0]?.href ?? '')
+  const typed = foldText(text)
+  const groups = NAV_GROUPS.map((group) => ({
+    label: group.label,
+    items: group.items.filter((item) => {
+      const name = foldText(t(item.title))
+      // Also with the other keyboard on: "σοσ" is SOS, "xre" is Χρεώσεις.
+      return name.includes(typed) || sameKeys(name).includes(sameKeys(typed))
+    }),
+  })).filter((group) => group.items.length > 0)
 
   const choose = (href: string) => {
     const isOtherPage = href !== pathname
     onChosen(isOtherPage)
-    if (isOtherPage) void Router.push(href)
+    if (!isOtherPage) return
+    // Each page draws its own frame, so the page's `main` is there only after the change.
+    void Router.push(href).then(() => document.getElementById('main')?.focus({ preventScroll: true }))
   }
 
   return (
     // `shouldFilter={false}`: the library's own filter knows no Greek accents, and it changes the order.
+    // The library marks the first row, also after each letter.
     // `vimBindings={false}`: it would take Ctrl K, J, N and P for moving up and down.
     <Command
       shouldFilter={false}
       vimBindings={false}
-      value={marked}
-      onValueChange={setMarked}
       label={t('layout.goToPage.title')}
     >
       <div className="flex items-center border-b pr-1 [&>[cmdk-input-wrapper]]:flex-1 [&>[cmdk-input-wrapper]]:border-0">
         <CommandInput
           value={text}
-          onValueChange={(next) => {
-            setText(next)
-            setMarked(groupsFor(next)[0]?.items[0]?.href ?? '')
-          }}
+          onValueChange={setText}
           placeholder={t('layout.goToPage.title')}
           className="h-14 text-base"
         />
         <DialogClose asChild>
-          <Button variant="ghost" size="icon-xl" aria-label={t('common.close')}>
+          <Button
+            variant="ghost"
+            size="icon-xl"
+            aria-label={t('common.close')}
+            // The list takes every Enter inside it and would open the marked page instead.
+            onKeyDown={(event) => event.key === 'Enter' && event.stopPropagation()}
+          >
             <X className="size-5" />
           </Button>
         </DialogClose>

@@ -4,8 +4,8 @@ import { ChatPage } from './ChatPage'
 
 // Mock DefaultLayout to verify fillViewport and avoid layout dependencies
 jest.mock('../../components/layouts/DefaultLayout', () => ({
-  DefaultLayout: ({ children, fillViewport }: { children: React.ReactNode; fillViewport?: boolean }) => (
-    <div data-testid="default-layout" data-fill-viewport={String(fillViewport)}>
+  DefaultLayout: ({ children, className, fillViewport }: { children: React.ReactNode; className?: string; fillViewport?: boolean }) => (
+    <div data-testid="default-layout" className={className} data-fill-viewport={String(fillViewport)}>
       {children}
     </div>
   ),
@@ -38,6 +38,8 @@ describe('ChatPage (spec 0034, AC-2, decisions 111.7, 111.10)', () => {
 
     const layout = screen.getByTestId('default-layout')
     expect(layout).toHaveAttribute('data-fill-viewport', 'true')
+    // Spec 0098 (AC-18): Messages keeps no padding, at any width (the frame pads 32 px at the sides from 1024 px).
+    expect(layout).toHaveClass('p-0', 'lg:p-0')
   })
 
   it('when threadId is null: shows inbox section and displays conversation prompt on large screens', () => {

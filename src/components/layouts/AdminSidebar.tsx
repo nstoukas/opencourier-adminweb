@@ -13,6 +13,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  useSidebar,
 } from '../../admin-web-components'
 import { useAppDispatch } from '../../ui-shared-utils'
 import { MagnifyingGlass, SignOut } from '@phosphor-icons/react'
@@ -55,6 +56,7 @@ function showInMenu(link: HTMLElement) {
 
 function NavLink({ item, active }: { item: NavItem; active: boolean }) {
   const { t } = useTranslation()
+  const { setOpenMobile } = useSidebar()
   const link = useRef<HTMLAnchorElement>(null)
   // Every page draws its own menu, scrolled to its top: bring the page's own link into sight (spec 0098, AC-3).
   // Again when the menu's height changes: on a first load the SOS strips come a moment later and take some of it.
@@ -71,7 +73,13 @@ function NavLink({ item, active }: { item: NavItem; active: boolean }) {
   return (
     // asChild: the menu button lends its styles to the Link, so the result is one <a>.
     <SidebarMenuButton asChild isActive={active} className={ROW}>
-      <Link ref={link} href={item.href} aria-current={active ? 'page' : undefined}>
+      <Link
+        ref={link}
+        href={item.href}
+        aria-current={active ? 'page' : undefined}
+        // Closes the phone's menu also for the page already open, where no change of page would (AC-13).
+        onClick={() => setOpenMobile(false)}
+      >
         <item.icon />
         <span className="truncate">{t(item.title)}</span>
         {item.badge ? <item.badge /> : null}
@@ -137,7 +145,7 @@ export function AdminSidebar({ onGoToPage }: { onGoToPage: () => void }) {
       </SidebarHeader>
 
       {/* On a phone on its side the head and foot would leave no room, so there the whole panel scrolls. */}
-      <SidebarContent className="gap-3 pb-2 [@media(max-height:500px)]:flex-none [@media(max-height:500px)]:overflow-visible">
+      <SidebarContent className="gap-3 pb-2 max-lg:[@media(max-height:500px)]:flex-none max-lg:[@media(max-height:500px)]:overflow-visible">
         <nav aria-label={t('layout.mainNav')} className="flex flex-col gap-3">
           {NAV_GROUPS.map((group) => {
             // 'layout.navGroup.runTheDay' -> "nav-runTheDay": the same id in every language.

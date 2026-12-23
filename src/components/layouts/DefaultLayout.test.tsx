@@ -8,8 +8,9 @@ import { api } from '../../api'
 import { selectAccessToken, setAccessToken } from '../../modules/auth/slices/authSlice'
 import { openSheet, selectSheets } from '../../modules/shared/slices/sheetManagerSlice'
 import { DefaultLayout } from './DefaultLayout'
-import { isActivePath } from './AdminSidebar'
+import { isActivePath } from './navGroups'
 import { PageHeader } from './PageHeader'
+import { markChosenBeforeSignIn, wasChosenBeforeSignIn } from '../../i18n/languageChoice'
 import { EAdminRoutes } from '../../hooks/useAdminPageNavigator'
 
 // Mutable pathname mock for next/navigation
@@ -155,15 +156,16 @@ describe('DefaultLayout and Admin shell (row 86)', () => {
     })
 
     // Spec 0034, decision 111.10: viewport-filling layout for single-screen pages like Messages (/chat)
-    // Verify fixes (2026-11-18): fillViewport applies at every width with no lg: prefix (h-svh, overflow-hidden, min-h-0)
+    // Verify fixes (2026-11-18): fillViewport applies at every width with no lg: prefix (one screen high, overflow-hidden, min-h-0).
+    // Spec 0098 (AC-17): one screen is what the SOS strips leave, so the height subtracts their variable.
     it('applies viewport-filling classes when fillViewport is true and omits them when false (decision 111.10, verify fixes)', () => {
-      // 1. With fillViewport={true}: <main> carries h-svh overflow-hidden and content wrapper carries min-h-0 (no lg: prefix)
+      // 1. With fillViewport={true}: <main> carries the screen's height less the strips, overflow-hidden and content wrapper carries min-h-0 (no lg: prefix)
       const { unmount } = renderLayout(<div data-testid="page-child">Chat Viewport</div>, {
         fillViewport: true,
       })
 
       const main = screen.getByRole('main')
-      expect(main).toHaveClass('h-svh')
+      expect(main).toHaveClass('h-[calc(100svh_-_var(--alerts-height,0px))]')
       expect(main).toHaveClass('overflow-hidden')
       expect(main).not.toHaveClass('lg:h-svh')
       expect(main).not.toHaveClass('lg:overflow-hidden')
@@ -178,6 +180,7 @@ describe('DefaultLayout and Admin shell (row 86)', () => {
       renderLayout(<div data-testid="page-child">Standard Content</div>)
 
       const defaultMain = screen.getByRole('main')
+      expect(defaultMain).not.toHaveClass('h-[calc(100svh_-_var(--alerts-height,0px))]')
       expect(defaultMain).not.toHaveClass('h-svh')
       expect(defaultMain).not.toHaveClass('overflow-hidden')
       expect(defaultMain).not.toHaveClass('lg:h-svh')
@@ -269,39 +272,20 @@ describe('DefaultLayout and Admin shell (row 86)', () => {
       expect(within(link).queryByRole('img')).toBeNull()
     })
 
-    // Spec 0026 (row 77): the Co-op group gains "Shift slots" after Settings.
-    // Spec 0036 (row 109): the Co-op group gains "Charges" (/charges).
-    // Spec 0038 (row 30): the Co-op group gains "Reviews" (/reviews).
-    // Spec 0052 (row 83): the Co-op group gains "Complaints" (/complaints).
-    // Spec 0040 (row 36): the Co-op group gains "Time worked" (/time-worked).
-    // Spec 0053 (row 82): the Co-op group gains "Address notes" (/address-notes).
-    // Spec 0078 (row 46): the Co-op group gains "Privacy" (/privacy).
-    // Spec 0078 slice 3 (AC-13): the Co-op group gains "Data requests" (/data-requests) under Privacy.
-    it('lists Settings then "Privacy" (/privacy), "Data requests" (/data-requests), "Shift slots" (/shift-slots), "Charges" (/charges), "Reviews" (/reviews), "Complaints" (/complaints), "Address notes" (/address-notes) and "Time worked" (/time-worked) in the Co-op group, and marks Shift slots active there', () => {
+    // Spec 0098 (AC-1) regrouped the menu: Shift slots, Reviews, Complaints and Address notes stand under People, and
+    // Co-op keeps Settings, Privacy, Data requests, Charges and Time worked.
+    it('lists the Co-op and People groups with their routes, and marks Shift slots active', () => {
       currentPathname = '/shift-slots'
       renderLayout()
 
-      const coop = screen.getByRole('list', { name: 'Co-op' })
-      const links = within(coop).getAllByRole('link')
-      expect(links.map((link) => link.textContent?.trim())).toEqual([
-        'Settings',
-        'Privacy',
-        'Data requests',
-        'Shift slots',
-        'Charges',
-        'Reviews',
-        'Complaints',
-        'Address notes',
-        'Time worked',
-      ])
-      expect(links[1]).toHaveAttribute('href', '/privacy')
-      expect(links[2]).toHaveAttribute('href', '/data-requests')
-      expect(links[3]).toHaveAttribute('href', '/shift-slots')
-      expect(links[4]).toHaveAttribute('href', '/charges')
-      expect(links[5]).toHaveAttribute('href', '/reviews')
-      expect(links[6]).toHaveAttribute('href', '/complaints')
-      expect(links[7]).toHaveAttribute('href', '/address-notes')
-      expect(links[8]).toHaveAttribute('href', '/time-worked')
+      const linksOf = (name: string) => within(screen.getByRole('list', { name })).getAllByRole('link')
+      const names = (name: string) => linksOf(name).map((link) => link.textContent?.trim())
+      const hrefs = (name: string) => linksOf(name).map((link) => link.getAttribute('href'))
+
+      expect(names('Co-op')).toEqual(['Settings', 'Privacy', 'Data requests', 'Charges', 'Time worked'])
+      expect(hrefs('Co-op')).toEqual(['/instance-configuration', '/privacy', '/data-requests', '/charges', '/time-worked'])
+      expect(names('People')).toEqual(['Couriers', 'Restaurants', 'Shift slots', 'Complaints', 'Reviews', 'Address notes'])
+      expect(hrefs('People')).toEqual(['/couriers', '/partners', '/shift-slots', '/complaints', '/reviews', '/address-notes'])
       expect(EAdminRoutes.SHIFT_SLOTS).toBe('/shift-slots')
       expect(EAdminRoutes.DATA_REQUESTS).toBe('/data-requests')
       expect(EAdminRoutes.DATA_REQUEST_DETAILS).toBe('/data-requests/[requestId]')
@@ -313,17 +297,15 @@ describe('DefaultLayout and Admin shell (row 86)', () => {
       expect(EAdminRoutes.ADDRESS_NOTES).toBe('/address-notes')
       expect(EAdminRoutes.TIME_WORKED).toBe('/time-worked')
 
-      expect(links[3]).toHaveAttribute('aria-current', 'page')
-      links.forEach((link, index) => {
-        if (index !== 3) expect(link).not.toHaveAttribute('aria-current')
+      const shiftSlots = screen.getByRole('link', { name: /Shift slots/ })
+      expect(shiftSlots).toHaveAttribute('aria-current', 'page')
+      const all = [...linksOf('Co-op'), ...linksOf('People')]
+      all.forEach((link) => {
+        if (link !== shiftSlots) expect(link).not.toHaveAttribute('aria-current')
       })
-      expect(screen.getAllByRole('link', { name: /Shift slots/ })).toHaveLength(1)
-      expect(screen.getAllByRole('link', { name: /Data requests/ })).toHaveLength(1)
-      expect(screen.getAllByRole('link', { name: /Charges/ })).toHaveLength(1)
-      expect(screen.getAllByRole('link', { name: /Reviews/ })).toHaveLength(1)
-      expect(screen.getAllByRole('link', { name: /Complaints/ })).toHaveLength(1)
-      expect(screen.getAllByRole('link', { name: /Address notes/ })).toHaveLength(1)
-      expect(screen.getAllByRole('link', { name: /Time worked/ })).toHaveLength(1)
+      for (const name of [/Shift slots/, /Data requests/, /Charges/, /Reviews/, /Complaints/, /Address notes/, /Time worked/]) {
+        expect(screen.getAllByRole('link', { name })).toHaveLength(1)
+      }
     })
 
     // Spec 0034 (chat), AC-2: Messages under Run the day with unread count, hidden at 0
@@ -411,6 +393,8 @@ describe('DefaultLayout and Admin shell (row 86)', () => {
       expect(selectSheets(store.getState()).length).toBeGreaterThan(0)
 
       const dispatchSpy = jest.spyOn(store, 'dispatch')
+      // The fifth step (spec 0098, AC-6): a language picked before sign in is forgotten.
+      markChosenBeforeSignIn()
       renderLayout()
 
       const signOutButton = screen.getByRole('button', { name: /Sign Out/i })
@@ -427,6 +411,10 @@ describe('DefaultLayout and Admin shell (row 86)', () => {
         expect.objectContaining({ type: 'sheets/closeAllSheets' })
       )
       expect(mockDisconnectChatLive).toHaveBeenCalledTimes(1)
+      expect(wasChosenBeforeSignIn()).toBe(false)
+      // The token goes first, so the pages unmount before the cache is emptied and nothing is fetched again.
+      const types = dispatchSpy.mock.calls.map(([action]) => (action as { type: string }).type)
+      expect(types.indexOf(setAccessToken(null).type)).toBeLessThan(types.indexOf('api/resetApiState'))
 
       // Post-conditions: after Sign Out the store has no token, no cached queries and no open sheets
       expect(selectAccessToken(store.getState())).toBeNull()
@@ -492,6 +480,9 @@ describe('DefaultLayout and Admin shell (row 86)', () => {
     const filesToCheck = [
       'src/components/layouts/DefaultLayout.tsx',
       'src/components/layouts/AdminSidebar.tsx',
+      'src/components/layouts/GoToPage.tsx',
+      'src/components/layouts/NavBadge.tsx',
+      'src/components/layouts/navGroups.ts',
       'src/components/layouts/PageHeader.tsx',
       'src/modules/auth/components/SignInScreen.tsx',
       'src/admin-web-components/components/atoms/Field.tsx',

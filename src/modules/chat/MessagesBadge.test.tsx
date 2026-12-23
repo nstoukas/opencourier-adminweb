@@ -44,7 +44,8 @@ describe('MessagesBadge (spec 0034, AC-2, AC-9)', () => {
     const badge = screen.getByLabelText('5 unread')
     expect(badge).toBeInTheDocument()
     expect(badge).toHaveTextContent('5')
-    expect(badge).toHaveClass('rounded-full bg-destructive')
+    expect(badge).toHaveClass('rounded-full', 'bg-primary')
+    expect(badge.className).not.toMatch(/destructive/)
   })
 
   it('plays sound when count rises only while live connection is off (!live, AC-9)', () => {
