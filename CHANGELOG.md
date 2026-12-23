@@ -20,6 +20,8 @@ Scope row 320 (the settings page in the new design, spec 0102) was built on the 
 
 Scope row 342 (shift slots, charges and the printed bill in the new design, spec 0103) was built on the branch `feat/admin-shifts-charges` on 23 December. The week of shift slots stands as seven columns on a wide screen; the dialog says what is wrong under each box, all at once. Both charges pages have the month between two arrows, which stop at the present month, and one restaurant's month shows how many lines stand behind each total. Mark as billed adds up the ticked lines as you tick. The bill prints black on white with the table's head on every sheet, and is readable on a phone. Greek says «ώρα Ελλάδας» everywhere. No backend change.
 
+Scope row 343 (Privacy, sign in and the last admin pages in the new design, spec 0104) was built on the branch `feat/admin-last-pages` on 23 December. Privacy says at the top which erasing jobs have stopped, and lists those first. A notice is edited with one pair of tabs that turns the text and its preview together; what stops an approval is said as you type, also for the text that is not on show, a blank one included. Adding a courier is a page, `/couriers/new`, that says every mistake at once and gives the new login with a Copy button for each part. Close SOS and Answer a review have large choices, and their button says what is missing instead of staying grey. No backend change.
+
 The test suite went from **no test runner** to **141 passing tests**, and lint went from
 **impossible to run** to **74 problems, then 2**.
 

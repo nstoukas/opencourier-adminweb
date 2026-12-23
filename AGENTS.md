@@ -120,6 +120,10 @@ Yarn 1.22, **not Corepack**: run `node node_modules/.bin/next dev -p 3080` and
   `useListPager`, then `<ListBody>` (the states) around `<DataTable>`, and `<ListPager>` after it. Pass the query's result whole:
   `ListBody` reads `currentData` and `error`. `DataTable` calls `cell(row)` as a plain function, so no hooks inside a cell; use a
   component there. `<Table stacked>` makes rows into blocks on a phone; other tables scroll sideways.
+- Privacy and the last pages (spec 0104): `NoticeEditor` opens only on an answer received after the page opened (`fulfilledTimeStamp`),
+  never a cached one, and a refresh never overwrites typed text. One choice out of a few is `ChoiceRows` (`src/components`). A form's
+  main button is not grey for something missing: pressing it says what, under its box, and focuses the first. Locked boxes are
+  `readOnly`, not `disabled`, which drops the cursor. A new rider's password stays in `AddCourierPage`'s own state.
 - Detail pages (spec 0100, `src/components/details`): `<DetailPage>` (head and load states; pass the query's result whole, "not found"
   only on a 404), `<DetailColumns main side>`, `<DetailCard>`, `<Timeline>`. The 30 s poll can take an action away while its dialog
   is open: hide a dialog's button with `!can && !open`, and check again on yes that what was asked about has not moved.

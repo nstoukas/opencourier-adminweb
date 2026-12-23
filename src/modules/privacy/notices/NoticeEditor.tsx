@@ -281,7 +281,7 @@ function EditorBody({
               value={language}
               onValueChange={(next) => setLanguage(next as Language)}
               panels={LANGUAGES.map((choice) => (
-                <TabsContent key={choice} value={choice} className="mt-4 focus:outline-none">
+                <TabsContent key={choice} value={choice} tabIndex={-1} className="mt-4 focus:outline-none">
                   <LanguageBox
                     id={`notice-${choice}`}
                     label={t('privacy.notices.contentOf', { language: t(LANGUAGE_NAMES[choice]) })}
@@ -357,11 +357,15 @@ function EditorBody({
 }
 
 // What approval would refuse in one language's text, in words, and whether a setting without a value is among it.
-type Problems = { words: string[]; emptyValue: boolean }
+type Problems = { words: string[]; blank: boolean; emptyValue: boolean }
 
 function problemsOf(text: string, language: Language, markers: PrivacyNoticeMarkerAdminDto[], t: TFunction): Problems {
   if (text.trim() === '') {
-    return { words: [t('privacy.notices.blankText', { language: t(LANGUAGE_NAMES[language]) })], emptyValue: false }
+    return {
+      words: [t('privacy.notices.blankText', { language: t(LANGUAGE_NAMES[language]) })],
+      blank: true,
+      emptyValue: false,
+    }
   }
   const { unknown, empty } = markerProblems([text], markers)
   return {
@@ -369,6 +373,7 @@ function problemsOf(text: string, language: Language, markers: PrivacyNoticeMark
       ...unknown.map((name) => t('privacy.notices.unknownMarker', { marker: `{{${name}}}` })),
       ...empty.map((name) => t('privacy.notices.emptyMarker', { marker: `{{${name}}}` })),
     ],
+    blank: false,
     emptyValue: empty.length > 0,
   }
 }
@@ -386,7 +391,14 @@ function TextProblems({ problems, shown }: { problems: Record<Language, Problems
           <p key={words}>{words}</p>
         ))}
         {elsewhere.map((words) => (
-          <p key={words}>{t('privacy.notices.problemIn', { problem: words, language: t(LANGUAGE_NAMES[other]) })}</p>
+          <p key={words}>
+            {
+              // The sentence about a blank text names its language already.
+              problems[other].blank
+                ? words
+                : t('privacy.notices.problemIn', { problem: words, language: t(LANGUAGE_NAMES[other]) })
+            }
+          </p>
         ))}
         {problems.el.emptyValue || problems.en.emptyValue ? (
           <SettingsLink className="underline underline-offset-2">{t('privacy.notices.fillDetails')}</SettingsLink>

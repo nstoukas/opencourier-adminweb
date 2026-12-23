@@ -248,6 +248,8 @@ function CopyLine({ label, value }: { label: string; value: string }) {
   const { t } = useTranslation()
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle')
   const copy = async () => {
+    // Emptied first, so a second press is read out too.
+    setState('idle')
     try {
       // The types say the clipboard always exists, but browsers leave it out on insecure pages: then this line throws,
       // and the catch below asks the admin to select the text.
@@ -274,7 +276,7 @@ function CopyLine({ label, value }: { label: string; value: string }) {
         </Button>
       </dd>
       {/* Always on the page, so a screen reader hears its words change. */}
-      <dd role="status" className={`col-span-2 empty:hidden ${state === 'failed' ? 'text-destructive' : ''}`}>
+      <dd role="status" className={`col-span-2 ${state === 'failed' ? 'text-destructive' : ''}`}>
         {state === 'copied' ? t('couriers.add.copied') : state === 'failed' ? t('couriers.add.copyFailed') : null}
       </dd>
     </div>
