@@ -62,11 +62,15 @@ export function CloseSosDialog({
 
   useEffect(() => {
     if (open) {
-      setOutcome(riderOutcome ?? '')
+      setOutcome('')
       setNote('')
       setChecked(false)
       setFailure(null)
     }
+  }, [open])
+  // Starts from how the rider ended it. When they end it while this dialog is open, a choice already made stays.
+  useEffect(() => {
+    if (open && riderOutcome) setOutcome((chosen) => chosen || riderOutcome)
   }, [open, riderOutcome])
 
   const tooLong = note.length > SOS_NOTE_MAX

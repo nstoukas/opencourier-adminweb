@@ -1,5 +1,7 @@
 import React from 'react'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { I18nextProvider } from 'react-i18next'
+import { createI18n } from '../../i18n/createI18n'
 import { AnswerReviewButton } from './AnswerReviewDialog'
 import { refreshReviewRequests, useAnswerReviewRequestMutation } from '../../api/reviewRequestApi'
 import type { ReviewRequestAdminDto } from '../../backend-admin-sdk'
@@ -29,6 +31,35 @@ jest.mock('../../api/reviewRequestApi', () => {
     useAnswerReviewRequestMutation: jest.fn(),
   }
 })
+
+// next/link refuses an address with an id in it outside a real app, so this stand in fills the id in.
+jest.mock('next/link', () => ({
+  __esModule: true,
+  default: ({
+    href,
+    children,
+    ...rest
+  }: {
+    href: { pathname: string; query: Record<string, string> }
+    children: React.ReactNode
+  }) => (
+    <a href={Object.entries(href.query).reduce((path, [key, value]) => path.replace(`[${key}]`, value), href.pathname)} {...rest}>
+      {children}
+    </a>
+  ),
+}))
+
+function present<T>(value: T | null | undefined): T {
+  if (value === null || value === undefined) throw new Error('expected a value')
+  return value
+}
+
+const reason = () => screen.getByLabelText('Reason')
+const money = () => screen.getByLabelText(/Pay correction in euro/i)
+const choices = () => screen.getByRole('radiogroup', { name: 'Outcome' })
+const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+const pick = (name: string) => fireEvent.click(screen.getByRole('radio', { name }))
+const type = (field: HTMLElement, value: string) => fireEvent.change(field, { target: { value } })
 
 const mockUseAnswerReviewRequestMutation = useAnswerReviewRequestMutation as jest.Mock
 
@@ -105,36 +136,157 @@ describe('AnswerReviewButton & AnswerReviewDialog (spec 0038, AC-6, AC-7)', () =
     expect(screen.getByRole('radio', { name: 'Changed and put right' })).toBeInTheDocument()
     expect(screen.getByLabelText('Reason')).toBeInTheDocument()
 
-    // Send answer button is disabled until outcome and reason are supplied
-    const sendBtn = screen.getByRole('button', { name: 'Send answer' })
-    expect(sendBtn).toBeDisabled()
+    // Spec 0104 (AC-21, AC-22): nothing chosen yet, and the button is never grey for something missing.
+    expect(screen.queryAllByRole('radio', { checked: true })).toHaveLength(0)
+    expect(screen.getByRole('button', { name: 'Send answer' })).toBeEnabled()
+    expect(screen.queryByText('Choose an outcome.')).toBeNull()
+    expect(screen.queryByText('Write why.')).toBeNull()
   })
 
-  it('requires outcome and reason (1 to 2000 chars) before answer can be sent (AC-6)', () => {
+  const open = (request: ReviewRequestAdminDto = deliveryLinkedRequest, cap: number | null = 5000) => {
+    const view = render(<AnswerReviewButton request={request} correctionMaxCents={cap} currencyCode="EUR" />)
+    press('Answer')
+    return view
+  }
+
+  const stillWriting = () => {
+    expect(mockAnswer).not.toHaveBeenCalled()
+    expect(screen.getByRole('heading', { name: 'Answer Nikos Arvanitis' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Send and add/ })).toBeNull()
+  }
+
+  it('pressing with nothing filled in sends nothing, says both under their parts and focuses the choice (AC-22)', () => {
+    open()
+    press('Send answer')
+
+    stillWriting()
+    expect(choices()).toHaveAccessibleDescription('Choose an outcome.')
+    expect(reason()).toHaveAccessibleDescription(/Write why\./)
+    expect(reason()).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('radio', { name: 'The decision stands' })).toHaveFocus()
+  })
+
+  it('requires the reason, spaces are not one: focus goes to it and the choice stays (AC-6, AC-22)', () => {
+    open()
+    pick('The decision stands')
+    type(reason(), '   ')
+    press('Send answer')
+
+    stillWriting()
+    expect(reason()).toHaveFocus()
+    expect(reason()).toHaveAccessibleDescription(/Write why\./)
+    expect(reason()).toHaveValue('   ')
+    expect(screen.getByRole('radio', { name: 'The decision stands' })).toBeChecked()
+    expect(screen.queryByText('Choose an outcome.')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Send answer' })).toBeEnabled()
+  })
+
+  it('requires the outcome when the reason is written (AC-6, AC-22)', () => {
+    open()
+    type(reason(), 'Because.')
+    press('Send answer')
+
+    stillWriting()
+    expect(choices()).toHaveAccessibleDescription('Choose an outcome.')
+    expect(screen.getByRole('radio', { name: 'The decision stands' })).toHaveFocus()
+    expect(screen.queryByText('Write why.')).toBeNull()
+    expect(reason()).toHaveValue('Because.')
+  })
+
+  it('with the choice made and both texts wrong, focuses the reason, which comes before the amount (AC-22)', () => {
+    open()
+    pick('Changed and put right')
+    type(money(), 'abc')
+    press('Send answer')
+
+    stillWriting()
+    expect(reason()).toHaveFocus()
+  })
+
+  it.each([
+    ['no amount', 'abc', 5000, 'Send answer', 'Write an amount in euro above 0, such as 1.50.'],
+    ['above the cap', '50.01', 5000, 'Next', "At most €50.00, the co-op's limit."],
+    ['not checked, the cap not loaded', '1.50', null, 'Next', "The co-op's limit has not loaded yet. Try again in a moment."],
+  ])('a correction that is %s: pressing sends nothing and focuses it (AC-22)', (_what, value, cap, button, message) => {
+    open(deliveryLinkedRequest, cap)
+    pick('Changed and put right')
+    type(reason(), 'Because.')
+    type(money(), value)
+    // Said already while typing, and the button is not grey.
+    expect(money()).toHaveAccessibleDescription(expect.stringContaining(message) as unknown as string)
+    expect(screen.getByRole('button', { name: button })).toBeEnabled()
+    press(button)
+
+    stillWriting()
+    expect(money()).toHaveFocus()
+    expect(money()).toHaveValue(value)
+    expect(reason()).toHaveValue('Because.')
+  })
+
+  it('a correction of exactly the cap goes on to the confirm step (AC-7)', () => {
+    open()
+    pick('Changed and put right')
+    type(reason(), 'Because.')
+    type(money(), '50.00')
+    press('Next')
+
+    expect(screen.getByRole('button', { name: 'Send and add €50.00' })).toBeInTheDocument()
+    expect(mockAnswer).not.toHaveBeenCalled()
+  })
+
+  it('names the delivery by restaurant and Athens time, as a link that opens a new tab (AC-24, AC-27)', () => {
+    open()
+
+    const link = screen.getByRole('link', { name: /Souvlaki Bar, 19\/11\/2026 09:30/ })
+    expect(link).toHaveAttribute('href', '/deliveries/del-101')
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(link).toHaveAccessibleName('Souvlaki Bar, 19/11/2026 09:30 (opens in a new tab)')
+    expect(present(link.parentElement)).toHaveTextContent(/^Delivery:/)
+  })
+
+  it('a request about no delivery has no delivery line (AC-24)', () => {
+    open(generalRequest)
+
+    expect(screen.queryByRole('link')).toBeNull()
+    expect(screen.queryByText(/Delivery:/)).toBeNull()
+  })
+
+  it('says what is missing in Greek too, and names the new tab in Greek', () => {
     render(
-      <AnswerReviewButton
-        request={deliveryLinkedRequest}
-        correctionMaxCents={5000}
-        currencyCode="EUR"
-      />
+      <I18nextProvider i18n={createI18n('el')}>
+        <AnswerReviewButton request={deliveryLinkedRequest} correctionMaxCents={5000} currencyCode="EUR" />
+      </I18nextProvider>,
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Answer' }))
+    press('Απάντηση')
+    press('Αποστολή απάντησης')
 
-    const sendBtn = screen.getByRole('button', { name: 'Send answer' })
-    expect(sendBtn).toBeDisabled()
+    expect(screen.getByRole('radiogroup', { name: 'Απόφαση' })).toHaveAccessibleDescription('Επιλέξτε απόφαση.')
+    expect(screen.getByLabelText('Αιτιολόγηση')).toHaveAccessibleDescription(/Γράψτε την αιτιολόγηση\./)
+    expect(screen.getByRole('link')).toHaveTextContent('Souvlaki Bar, 19/11/2026 09:30')
+    expect(screen.getByRole('link')).not.toHaveTextContent('opens in a new tab')
+    expect(mockAnswer).not.toHaveBeenCalled()
+  })
 
-    // Select outcome only -> still disabled
-    fireEvent.click(screen.getByRole('radio', { name: 'The decision stands' }))
-    expect(sendBtn).toBeDisabled()
+  it('a failure after the confirm step goes back to the form with a red box above the buttons and all kept (AC-23)', async () => {
+    mockAnswer.mockReturnValue({ unwrap: () => Promise.reject({ statusCode: 500 }) })
+    open()
+    pick('Changed and put right')
+    type(reason(), 'Waited too long.')
+    type(money(), '2,50')
+    press('Next')
+    press('Send and add €2.50')
 
-    // Type empty whitespace reason -> still disabled
-    const reasonInput = screen.getByLabelText('Reason')
-    fireEvent.change(reasonInput, { target: { value: '   ' } })
-    expect(sendBtn).toBeDisabled()
-
-    // Type valid reason -> enabled
-    fireEvent.change(reasonInput, { target: { value: 'The wait was within the standard window.' } })
-    expect(sendBtn).not.toBeDisabled()
+    // The confirm step's head is an alert too, so wait for the words, then take their box.
+    const words = await screen.findByText('The answer could not be sent. Try again in a moment.')
+    const alert = present(words.closest<HTMLElement>('[role="alert"]'))
+    expect(alert).toHaveClass('text-destructive')
+    const next = screen.getByRole('button', { name: 'Next' })
+    expect(alert.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(money().compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByRole('radio', { name: 'Changed and put right' })).toBeChecked()
+    expect(reason()).toHaveValue('Waited too long.')
+    expect(money()).toHaveValue('2,50')
+    expect(mockToast).not.toHaveBeenCalled()
   })
 
   it('outcome STANDS never renders pay correction field and sends no correction (AC-7)', async () => {
@@ -213,7 +365,7 @@ describe('AnswerReviewButton & AnswerReviewDialog (spec 0038, AC-6, AC-7)', () =
     })
   })
 
-  it('refuses a correction above reviewCorrectionMaxCents and disables submit (AC-7)', () => {
+  it('refuses a correction above reviewCorrectionMaxCents (AC-7)', () => {
     render(
       <AnswerReviewButton
         request={deliveryLinkedRequest}
@@ -234,8 +386,8 @@ describe('AnswerReviewButton & AnswerReviewDialog (spec 0038, AC-6, AC-7)', () =
     fireEvent.change(correctionInput, { target: { value: '50.01' } })
 
     expect(screen.getByText("At most €50.00, the co-op's limit.")).toBeInTheDocument()
-    const nextBtn = screen.getByRole('button', { name: 'Next' })
-    expect(nextBtn).toBeDisabled()
+    press('Next')
+    stillWriting()
   })
 
   it('refuses invalid correction inputs (zero, negative, non-numeric, >2 decimals) (AC-7)', () => {
@@ -256,7 +408,8 @@ describe('AnswerReviewButton & AnswerReviewDialog (spec 0038, AC-6, AC-7)', () =
     for (const input of invalidInputs) {
       fireEvent.change(correctionInput, { target: { value: input } })
       expect(screen.getByText('Write an amount in euro above 0, such as 1.50.')).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Send answer' })).toBeDisabled()
+      press('Send answer')
+      stillWriting()
     }
   })
 
@@ -399,7 +552,7 @@ describe('AnswerReviewButton & AnswerReviewDialog (spec 0038, AC-6, AC-7)', () =
     })
   })
 
-  it('shows limit loading message and disables Next when correctionMaxCents is null (cap not loaded)', () => {
+  it('shows limit loading message and stops at Next when correctionMaxCents is null (cap not loaded)', () => {
     render(
       <AnswerReviewButton
         request={deliveryLinkedRequest}
@@ -421,12 +574,9 @@ describe('AnswerReviewButton & AnswerReviewDialog (spec 0038, AC-6, AC-7)', () =
       screen.getByText("The co-op's limit has not loaded yet. Try again in a moment.")
     ).toBeInTheDocument()
 
-    const nextBtn = screen.getByRole('button', { name: 'Next' })
-    expect(nextBtn).toBeDisabled()
-
-    // Clicking Next does nothing and confirm step never opens
-    fireEvent.click(nextBtn)
-    expect(screen.queryByRole('heading', { name: /Add €1\.50/i })).toBeNull()
+    // Pressing Next does not open the confirm step and sends nothing
+    press('Next')
+    stillWriting()
   })
 
   it('disables Send, Next, Back, Not now and refuses closing when isLoading is true (double submit lock)', () => {
@@ -458,6 +608,9 @@ describe('AnswerReviewButton & AnswerReviewDialog (spec 0038, AC-6, AC-7)', () =
 
     expect(screen.getByRole('button', { name: 'Not now' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Sending…' })).toBeDisabled()
+    // Nothing typed can change while it is on its way.
+    expect(reason()).toHaveAttribute('readonly')
+    expect(screen.getByRole('radio', { name: 'Changed and put right' })).toBeDisabled()
 
     // Closing via Escape or clicking Not now is refused
     fireEvent.click(screen.getByRole('button', { name: 'Not now' }))
@@ -566,7 +719,7 @@ describe('AnswerReviewButton & AnswerReviewDialog (spec 0038, AC-6, AC-7)', () =
     }
   })
 
-  it('refuses formats "1.000", "1,000.50", "-1", "1.505", "€2" with error and disables submit', () => {
+  it('refuses formats "1.000", "1,000.50", "-1", "1.505", "€2" with an error and sends nothing', () => {
     render(
       <AnswerReviewButton
         request={deliveryLinkedRequest}
@@ -584,7 +737,8 @@ describe('AnswerReviewButton & AnswerReviewDialog (spec 0038, AC-6, AC-7)', () =
     for (const val of refused) {
       fireEvent.change(correctionInput, { target: { value: val } })
       expect(screen.getByText('Write an amount in euro above 0, such as 1.50.')).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Send answer' })).toBeDisabled()
+      press('Send answer')
+      stillWriting()
     }
   })
 

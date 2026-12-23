@@ -169,12 +169,13 @@ describe('every filter and page action is still there (AC-6, AC-8)', () => {
     if (search) expect(screen.getByRole('searchbox', { name: search as string })).toBeInTheDocument()
   })
 
-  it('Deliveries has the restaurant select, Restaurants a search, Couriers and Restaurants their Add button', async () => {
+  it('Deliveries has the restaurant select, Restaurants a search, Couriers its Add link and Restaurants their Add button', async () => {
     const deliveries = await open('Deliveries')
     expect(screen.getByRole('combobox', { name: 'Restaurant' })).toBeInTheDocument()
     deliveries.unmount()
     const couriers = await open('Couriers')
-    expect(screen.getByRole('button', { name: /Add courier/i })).toBeInTheDocument()
+    // Spec 0104 (AC-13): adding a rider is a page, so this is a link to it.
+    expect(screen.getByRole('link', { name: 'Add courier' })).toHaveAttribute('href', '/couriers/new')
     couriers.unmount()
     await open('Restaurants')
     expect(screen.getByRole('searchbox', { name: 'Search restaurants' })).toBeInTheDocument()

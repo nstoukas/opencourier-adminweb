@@ -173,6 +173,8 @@ function EditorBody({
   const [conflict, setConflict] = useState(false)
   const [approving, setApproving] = useState(false)
   const approveButton = useRef<HTMLButtonElement>(null)
+  // Which of the three takes the keyboard's place when the approve dialog has closed.
+  const afterApproving = useRef<React.RefObject<HTMLElement>>(approveButton)
 
   const dirty = texts.contentEl !== savedTexts.contentEl || texts.contentEn !== savedTexts.contentEn
   const problems = {
@@ -183,6 +185,11 @@ function EditorBody({
   const canSave = dirty && !saving
   // The server refuses a blank text or a wrong marker, so it is not offered here either.
   const canApprove = !saving && !dirty && draft !== null && !hasProblems
+
+  const openApproving = () => {
+    afterApproving.current = approveButton
+    setApproving(true)
+  }
 
   const save = async () => {
     if (!canSave) return
@@ -241,7 +248,7 @@ function EditorBody({
             type="button"
             className={OFF}
             aria-disabled={!canApprove}
-            onClick={() => canApprove && setApproving(true)}
+            onClick={() => canApprove && openApproving()}
           >
             {t('privacy.notices.approve')}
           </Button>
@@ -337,19 +344,17 @@ function EditorBody({
             setDraft(null)
             setApproving(false)
             // Approve is off now (no draft), so focus goes to what the approval changed.
-            requestAnimationFrame(() => versions.current?.focus())
+            afterApproving.current = versions
           }}
           onConflict={(message) => {
             // Someone else saved or approved meanwhile: the same way forward as a refused save.
             setApproving(false)
             setProblem(message)
             setConflict(true)
-            requestAnimationFrame(() => problemBox.current?.focus())
+            afterApproving.current = problemBox
           }}
-          onClose={() => {
-            setApproving(false)
-            requestAnimationFrame(() => approveButton.current?.focus())
-          }}
+          onClose={() => setApproving(false)}
+          onClosed={() => afterApproving.current.current?.focus()}
         />
       ) : null}
     </NoticeFrame>
@@ -568,6 +573,7 @@ function ApproveNoticeDialog({
   onDone,
   onConflict,
   onClose,
+  onClosed,
 }: {
   audience: PrivacyNoticeAudience
   draft: { id: string; updatedAt: string }
@@ -576,6 +582,8 @@ function ApproveNoticeDialog({
   // A 409: the draft changed or was approved by someone else since this page read it.
   onConflict: (message: string) => void
   onClose: () => void
+  // The dialog has gone, and Radix would now give the keyboard's place back itself.
+  onClosed: () => void
 }) {
   const { t } = useTranslation()
   const { toast } = useToast()
@@ -600,7 +608,13 @@ function ApproveNoticeDialog({
 
   return (
     <Dialog open onOpenChange={(open) => (!open && !isLoading ? onClose() : undefined)}>
-      <DialogContent className="max-md:[&_[data-slot=foot]_button]:min-h-12">
+      <DialogContent
+        onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          onClosed()
+        }}
+        className="max-md:[&_[data-slot=foot]_button]:min-h-12"
+      >
         <DialogHeader>
           <DialogTitle>{t('privacy.notices.approveTitle')}</DialogTitle>
           <DialogDescription>{t('privacy.notices.approveBody')}</DialogDescription>

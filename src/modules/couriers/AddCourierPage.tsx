@@ -34,7 +34,9 @@ const EMPTY: Values = { firstName: '', lastName: '', phone: '', email: '', passw
 
 // What is wrong with one box, in words, or null.
 function problemOf(box: Box, values: Values, t: TFunction): string | null {
-  if (values[box].trim() === '') return t('couriers.add.needed')
+  // Spaces are a password like any other, but no name.
+  const isPassword = box === 'password' || box === 'confirm'
+  if ((isPassword ? values[box] : values[box].trim()) === '') return t('couriers.add.needed')
   switch (box) {
     case 'phone':
       return isValidRiderPhone(values.phone) ? null : t('couriers.add.phoneProblem')
@@ -122,8 +124,9 @@ function CourierForm({ onCreated }: { onCreated: (created: Created) => void }) {
 
   const type = (box: Box, value: string) => {
     setValues((current) => ({ ...current, [box]: value }))
-    // Typing in either password takes the message about the two away.
-    setChecked((current) => current.filter((one) => one !== box && !(box === 'password' && one === 'confirm')))
+    // Typing in the first password also takes away that the two differ, which stands under the second.
+    const differs = box === 'password' && values.confirm !== ''
+    setChecked((current) => current.filter((one) => one !== box && !(differs && one === 'confirm')))
   }
 
   // One box with its name and, once checked, its problem. A plain function, not a component, so a box keeps the

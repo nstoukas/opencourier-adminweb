@@ -1,8 +1,9 @@
-// Spec 0078, slice 4 (AC-22, AC-23): the privacy notice editor on the real store, the real RTK slice and the real SDK.
+// Spec 0078, slice 4 (AC-22, AC-23), in the look of spec 0104 (AC-6 to AC-12): the privacy notice editor on the
+// real store, the real RTK slice and the real SDK.
 // Only the network (fetch) and the toast are replaced, so what these tests pin is what really reaches the server and
 // what the admin really reads back.
 import React from 'react'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { I18nextProvider } from 'react-i18next'
 import { makeStore } from '@/redux/store'
@@ -119,8 +120,45 @@ function renderEditor(path: string, language: 'en' | 'el' = 'en', existingStore?
   return { ...rendered, store }
 }
 
-const greekBox = () => screen.getByLabelText('Greek (Markdown)') as HTMLTextAreaElement
-const englishBox = () => screen.getByLabelText('English (Markdown)') as HTMLTextAreaElement
+// Only the box of the tab on show is on the page. A tab turns on mouse down, not on click.
+const showTab = (name: RegExp) => fireEvent.mouseDown(screen.getByRole('tab', { name }), { button: 0 })
+const greekBox = () => {
+  showTab(/^Greek/)
+  return screen.getByLabelText('Greek (Markdown)') as HTMLTextAreaElement
+}
+const englishBox = () => {
+  showTab(/^English/)
+  return screen.getByLabelText('English (Markdown)') as HTMLTextAreaElement
+}
+const button = (name: string) => screen.getByRole('button', { name })
+// A button that is off keeps the keyboard's place, so it says so with aria-disabled.
+const expectOff = (name: string) => {
+  expect(button(name)).toHaveAttribute('aria-disabled', 'true')
+  expect(button(name)).toBeEnabled()
+}
+const expectOn = (name: string) => expect(button(name)).not.toHaveAttribute('aria-disabled', 'true')
+const versionsCard = () => screen.getByRole('group', { name: 'Approved versions' })
+const present = <T,>(value: T | null | undefined): T => {
+  if (value === null || value === undefined) throw new Error('expected a value')
+  return value
+}
+const pause = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 30)))
+// The admin goes to another browser tab and comes back.
+const setVisibility = (state: 'visible' | 'hidden') => {
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state })
+  act(() => {
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+}
+const leaveAndComeBack = () => {
+  setVisibility('hidden')
+  setVisibility('visible')
+}
+// The page moves the keyboard's place on the next frame. jsdom's frame can come before React has drawn (a real
+// frame rarely does), so here the frame comes a moment later.
+const slowFrames = () =>
+  jest.spyOn(window, 'requestAnimationFrame').mockImplementation((run) => window.setTimeout(() => run(0), 50))
+const fails = () => reply(500, { error: true, result: { code: 'BOOM', message: 'boom', statusCode: 500 } })
 const loaded = () => screen.findByLabelText('Greek (Markdown)')
 
 describe('the privacy notice editor (spec 0078, AC-22, AC-23)', () => {
@@ -137,7 +175,11 @@ describe('the privacy notice editor (spec 0078, AC-22, AC-23)', () => {
     })
     setNotice({ ...emptyNotice('RIDER'), draft: version() })
   })
-  afterEach(() => jest.restoreAllMocks())
+  afterEach(() => {
+    // Back to what jsdom says on its own.
+    delete (document as { visibilityState?: string }).visibilityState
+    jest.restoreAllMocks()
+  })
 
   describe('AC-22: the text, the draft and the approval', () => {
     it('shows the Greek and the English text of the draft in two boxes', async () => {
@@ -179,15 +221,23 @@ describe('the privacy notice editor (spec 0078, AC-22, AC-23)', () => {
       setNotice({ ...emptyNotice('RIDER'), published: newer, versions: [newer, older] })
       renderEditor('riders')
       await loaded()
-      const list = screen.getByText('Approved versions').closest('div')?.parentElement as HTMLElement
-      const items = within(list).getAllByRole('listitem')
+      const items = within(versionsCard()).getAllByRole('listitem')
       expect(items).toHaveLength(2)
-      expect(items[0]).toHaveTextContent('12/12/2026 12:00, by Nikos (nikos)')
-      expect(items[0]).toHaveTextContent('readers see this one')
-      expect(items[0]).toHaveTextContent('shown to everyone again')
-      expect(items[1]).toHaveTextContent('10/12/2026 12:00, by Maria Papa (maria)')
-      expect(items[1]).not.toHaveTextContent('readers see this one')
-      expect(items[1]).toHaveTextContent('The first wording')
+      const first = present(items[0])
+      const second = present(items[1])
+      for (const part of ['12/12/2026', '12:00', 'Nikos (nikos)', 'Readers see this one', 'shown to everyone again']) {
+        expect(first).toHaveTextContent(part)
+      }
+      for (const part of ['10/12/2026', '12:00', 'Maria Papa (maria)']) expect(second).toHaveTextContent(part)
+      expect(second).not.toHaveTextContent('Readers see this one')
+      expect(second).not.toHaveTextContent('shown to everyone again')
+      // Both languages, closed until the admin opens them.
+      const details = present(second.querySelector('details'))
+      expect(details).not.toHaveAttribute('open')
+      expect(details).toHaveTextContent('Ελληνικό κείμενο')
+      expect(details).toHaveTextContent('The first wording')
+      fireEvent.click(within(second).getByText('Show the text'))
+      expect(details).toHaveAttribute('open')
     })
 
     it('saves a draft: both texts go to the server, with the draft’s updatedAt so another admin’s change is caught', async () => {
@@ -222,11 +272,12 @@ describe('the privacy notice editor (spec 0078, AC-22, AC-23)', () => {
     it('keeps Approve off while there are unsaved changes, so only saved text is approved', async () => {
       renderEditor('riders')
       await loaded()
-      const approve = screen.getByRole('button', { name: 'Approve' })
-      expect(approve).toBeEnabled()
+      expectOn('Approve')
       fireEvent.change(englishBox(), { target: { value: 'something else' } })
-      expect(approve).toBeDisabled()
+      expectOff('Approve')
       expect(screen.getByText('Save before approving.')).toBeInTheDocument()
+      fireEvent.click(button('Approve'))
+      expect(screen.queryByRole('dialog')).toBeNull()
     })
 
     describe('approving', () => {
@@ -337,9 +388,9 @@ describe('the privacy notice editor (spec 0078, AC-22, AC-23)', () => {
           ...emptyNotice('RIDER'),
           draft: version({ contentEn: 'THEIR TEXT', updatedAt: '2026-12-03T08:00:00.000Z' }),
         })
-        const button = screen.getByRole('button', { name: 'Load the latest (your changes here are dropped)' })
+        const latest = screen.getByRole('button', { name: 'Load the latest (your changes here are dropped)' })
         expect(englishBox().value).toBe('MY OWN EDIT')
-        fireEvent.click(button)
+        fireEvent.click(latest)
         await waitFor(() => expect(englishBox().value).toBe('THEIR TEXT'))
         expect(screen.queryByRole('alert')).toBeNull()
       })
@@ -513,7 +564,8 @@ describe('the privacy notice editor (spec 0078, AC-22, AC-23)', () => {
     })
 
     describe('after a successful approval', () => {
-      it('puts focus on the status card, not on the body of the page', async () => {
+      it('puts focus on the versions card, not on the body of the page', async () => {
+        slowFrames()
         routes['POST /RIDER/approve'] = () => reply(200, approvedVersion({ id: 'v-1' }))
         renderEditor('riders')
         await loaded()
@@ -522,12 +574,7 @@ describe('the privacy notice editor (spec 0078, AC-22, AC-23)', () => {
         fireEvent.click(within(dialog).getByRole('button', { name: 'Approve' }))
         await waitFor(() => expect(mockToast).toHaveBeenCalled())
         await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-        await waitFor(() => {
-          const focused = document.activeElement as HTMLElement
-          expect(focused).not.toBe(document.body)
-          expect(focused).toHaveAttribute('tabindex', '-1')
-          expect(focused).toHaveTextContent(/Approved|Not approved yet/)
-        })
+        await waitFor(() => expect(versionsCard()).toHaveFocus())
       })
     })
 
@@ -562,7 +609,7 @@ describe('the privacy notice editor (spec 0078, AC-22, AC-23)', () => {
       await loaded()
       // The preview starts in Greek.
       expect(screen.getByTestId('markdown')).toHaveTextContent('Γράψτε στο privacy@volos.coop — Συνεταιρισμός Βόλου')
-      fireEvent.click(screen.getByRole('button', { name: 'English' }))
+      showTab(/^English/)
       expect(screen.getByTestId('markdown')).toHaveTextContent('Write to privacy@volos.coop — Volos Co-op')
     })
 
@@ -580,10 +627,11 @@ describe('the privacy notice editor (spec 0078, AC-22, AC-23)', () => {
       const status = screen.getByRole('status')
       expect(status).toHaveTextContent('{{privacyEmial}} does not exist. Correct it or remove it.')
       expect(status).toHaveTextContent('{{privacyPhone}} has no value yet.')
-      expect(within(status).getByRole('link', { name: 'Fill it in on Instance configuration' })).toHaveAttribute(
+      expect(within(status).getByRole('link', { name: 'Fill it in on Instance configuration (opens in a new tab)' })).toHaveAttribute(
         'href',
         '/instance-configuration#privacy',
       )
+      expect(within(status).getByRole('link', { name: /^Fill it in/ })).toHaveAttribute('target', '_blank')
     })
 
     it('does not warn when every marker exists and has a value', async () => {
@@ -599,10 +647,11 @@ describe('the privacy notice editor (spec 0078, AC-22, AC-23)', () => {
       expect(screen.getByText('{{privacyEmail}}')).toBeInTheDocument()
       expect(screen.getByText('{{privacyPhone}}').nextElementSibling).toHaveTextContent('Empty')
       expect(screen.getByText('{{privacyControllerName}}').nextElementSibling).toHaveTextContent('Συνεταιρισμός Βόλου')
-      expect(screen.getByRole('link', { name: 'Change the values on Instance configuration' })).toHaveAttribute(
+      expect(screen.getByRole('link', { name: 'Change the values on Instance configuration (opens in a new tab)' })).toHaveAttribute(
         'href',
         '/instance-configuration#privacy',
       )
+      expect(screen.getByRole('link', { name: /^Change the values/ })).toHaveAttribute('target', '_blank')
     })
 
     describe('approval refused (400): the page shows the server’s reason, naming the marker, in the admin’s language', () => {
@@ -643,6 +692,367 @@ describe('the privacy notice editor (spec 0078, AC-22, AC-23)', () => {
         expect(screen.getByRole('dialog')).toBeInTheDocument()
         expect(mockToast).not.toHaveBeenCalled()
       })
+    })
+  })
+
+  describe('spec 0104, AC-6: the head of the page and its loading', () => {
+    it('has the way back to Privacy, the title, who approved it under it, then Save draft and Approve', async () => {
+      setNotice({ ...emptyNotice('RIDER'), published: approvedVersion(), versions: [approvedVersion()] })
+      renderEditor('riders')
+      await loaded()
+      expect(screen.getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/privacy')
+      const title = screen.getByRole('heading', { level: 1 })
+      const line = screen.getByText('Approved 10/12/2026 12:00 by Maria Papa (maria)')
+      const follows = (a: Element, b: Element) =>
+        Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+      expect(follows(title, line)).toBe(true)
+      expect(follows(line, button('Save draft'))).toBe(true)
+      expect(follows(button('Save draft'), button('Approve'))).toBe(true)
+      expect(follows(button('Approve'), greekBox())).toBe(true)
+    })
+
+    it('names the approval without an admin when that admin is gone', async () => {
+      const gone = approvedVersion({ approvedBy: null })
+      setNotice({ ...emptyNotice('RIDER'), published: gone, versions: [gone] })
+      renderEditor('riders')
+      await loaded()
+      expect(screen.getByText('Approved 10/12/2026 12:00')).toBeInTheDocument()
+      expect(within(versionsCard()).getAllByRole('listitem')).toHaveLength(1)
+      expect(versionsCard()).not.toHaveTextContent('null')
+    })
+
+    it('says there is no approved version yet', async () => {
+      renderEditor('riders')
+      await loaded()
+      expect(versionsCard()).toHaveTextContent('None yet.')
+    })
+
+    it.each([
+      ['en', 'There is no such notice.', 'Privacy', /Try again/],
+      ['el', 'Δεν υπάρχει τέτοια ενημέρωση.', 'Απόρρητο', /Δοκιμάστε ξανά|Δοκιμή ξανά|Ξανά/],
+    ] as const)('a wrong address says so without Try again (%s)', async (language, sentence, _back, retry) => {
+      renderEditor('nope', language)
+      expect(await screen.findByText(sentence)).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: retry })).toBeNull()
+      expect(screen.queryByRole('button')).toBeNull()
+      expect(screen.queryByRole('textbox')).toBeNull()
+    })
+
+    it('a failed load says so with Try again, and after it works the keyboard’s place is not lost', async () => {
+      routes['GET '] = fails
+      renderEditor('riders')
+      expect(await screen.findByRole('alert')).toHaveTextContent('The notices could not be loaded.')
+      expect(screen.queryByRole('textbox')).toBeNull()
+      delete routes['GET ']
+      button('Try again').focus()
+      fireEvent.click(button('Try again'))
+      await loaded()
+      await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+      expect(document.activeElement).not.toBe(document.body)
+      expect(document.activeElement).toContainElement(screen.getByLabelText('Greek (Markdown)'))
+    })
+
+    it('when the fresh load fails, an older answer in memory never opens the editor', async () => {
+      const first = renderEditor('riders')
+      await loaded()
+      first.unmount()
+      routes['GET '] = fails
+      await pause()
+      renderEditor('riders', 'en', first.store)
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('The notices could not be loaded.')
+      expect(button('Try again')).toBeInTheDocument()
+      expect(screen.queryByRole('textbox')).toBeNull()
+      expect(screen.queryByRole('tab')).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
+      // Not the yellow line over an old answer.
+      expect(screen.queryByRole('status')).toBeNull()
+
+      delete routes['GET ']
+      setNotice({ ...emptyNotice('RIDER'), draft: version({ contentEl: 'ΝΕΟ' }) })
+      fireEvent.click(button('Try again'))
+      await loaded()
+      expect(greekBox().value).toBe('ΝΕΟ')
+    })
+
+    it('a refresh that fails after the editor opened keeps the editor and the typed text, with a yellow line', async () => {
+      renderEditor('riders')
+      await loaded()
+      fireEvent.change(greekBox(), { target: { value: 'ΔΙΚΟ ΜΟΥ' } })
+      routes['GET '] = fails
+      leaveAndComeBack()
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument())
+      expect(screen.getByRole('status')).toContainElement(button('Try again'))
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(greekBox().value).toBe('ΔΙΚΟ ΜΟΥ')
+
+      delete routes['GET ']
+      button('Try again').focus()
+      fireEvent.click(button('Try again'))
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull())
+      expect(document.activeElement).not.toBe(document.body)
+      expect(greekBox().value).toBe('ΔΙΚΟ ΜΟΥ')
+    })
+  })
+
+  describe('spec 0104, AC-7: changes that wait for approval', () => {
+    const note = () => screen.queryByRole('note')
+
+    it('are said in a note when there is a draft over an approved text', async () => {
+      setNotice({ ...emptyNotice('RIDER'), draft: version({ id: 'd' }), published: approvedVersion(), versions: [approvedVersion()] })
+      renderEditor('riders')
+      await loaded()
+      expect(note()).toHaveTextContent('Changes wait for approval.')
+    })
+
+    it('are not said for a first draft', async () => {
+      renderEditor('riders')
+      await loaded()
+      expect(note()).toBeNull()
+    })
+
+    it('are not said when nothing waits', async () => {
+      setNotice({ ...emptyNotice('RIDER'), published: approvedVersion(), versions: [approvedVersion()] })
+      renderEditor('riders')
+      await loaded()
+      expect(note()).toBeNull()
+    })
+  })
+
+  describe('spec 0104, AC-8: one set of tabs', () => {
+    it('turns the text box and the preview together, and keeps what was typed in both', async () => {
+      routes['PUT /RIDER/draft'] = () => reply(200, version())
+      renderEditor('riders')
+      await loaded()
+      expect(screen.getAllByRole('tablist')).toHaveLength(1)
+      expect(screen.queryByLabelText('English (Markdown)')).toBeNull()
+
+      fireEvent.change(greekBox(), { target: { value: 'ΝΕΑ ΕΛΛΗΝΙΚΑ' } })
+      expect(screen.getByTestId('markdown')).toHaveTextContent('ΝΕΑ ΕΛΛΗΝΙΚΑ')
+      fireEvent.change(englishBox(), { target: { value: 'NEW ENGLISH' } })
+      expect(screen.queryByLabelText('Greek (Markdown)')).toBeNull()
+      expect(screen.getByTestId('markdown')).toHaveTextContent('NEW ENGLISH')
+      expect(screen.getByTestId('markdown')).not.toHaveTextContent('ΝΕΑ ΕΛΛΗΝΙΚΑ')
+      expect(greekBox().value).toBe('ΝΕΑ ΕΛΛΗΝΙΚΑ')
+      expect(screen.getByTestId('markdown')).toHaveTextContent('ΝΕΑ ΕΛΛΗΝΙΚΑ')
+      expect(englishBox().value).toBe('NEW ENGLISH')
+
+      fireEvent.click(button('Save draft'))
+      await waitFor(() => expect(callsTo('PUT /RIDER/draft')).toHaveLength(1))
+      expect(callsTo('PUT /RIDER/draft')[0]).toMatchObject({ contentEl: 'ΝΕΑ ΕΛΛΗΝΙΚΑ', contentEn: 'NEW ENGLISH' })
+    })
+
+    it.each([
+      ['a blank text', '   '],
+      ['a marker that does not exist', 'A {{nope}}'],
+      ['a marker without a value', 'A {{privacyPhone}}'],
+    ])('marks the tab that is not on show for %s, in words too', async (_what, english) => {
+      setNotice({ ...emptyNotice('RIDER'), draft: version({ contentEn: english }) })
+      renderEditor('riders')
+      await loaded()
+      const englishTab = screen.getByRole('tab', { name: /^English ?, has something to correct$/ })
+      expect(englishTab.querySelector('svg')).not.toBeNull()
+      expect(screen.getByRole('tab', { name: 'Greek' }).querySelector('svg')).toBeNull()
+      // On show, the text speaks for itself.
+      showTab(/^English/)
+      expect(screen.getByRole('tab', { name: 'English' }).querySelector('svg')).toBeNull()
+      expect(screen.getByRole('tab', { name: 'Greek' })).toBeInTheDocument()
+    })
+
+    it('says the tab warning in Greek', async () => {
+      setNotice({ ...emptyNotice('RIDER'), draft: version({ contentEn: '' }) })
+      renderEditor('riders', 'el')
+      await screen.findByLabelText('Ελληνικά (Markdown)')
+      expect(screen.getByRole('tab', { name: /^Αγγλικά ?, έχει κάτι για διόρθωση$/ })).toBeInTheDocument()
+    })
+  })
+
+  describe('spec 0104, AC-9: what stops an approval', () => {
+    const box = () => screen.getByRole('status')
+    const withText = (contentEl: string, contentEn: string) =>
+      setNotice({ ...emptyNotice('RIDER'), draft: version({ contentEl, contentEn }) })
+
+    it.each([
+      ['a blank language', 'Α', '  ', 'The English text is empty.'],
+      ['a marker that does not exist', 'Α {{nope}}', 'B', '{{nope}} does not exist.'],
+      ['a marker without a value', 'Α', 'B {{privacyPhone}}', '{{privacyPhone}} has no value yet.'],
+    ])('%s: said in the yellow box above the text, and Approve refuses', async (_what, el, en, words) => {
+      withText(el, en)
+      renderEditor('riders')
+      await loaded()
+      expect(box()).toHaveTextContent(words)
+      expect(box().compareDocumentPosition(screen.getByLabelText('Greek (Markdown)'))).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      )
+      expectOff('Approve')
+      fireEvent.click(button('Approve'))
+      await pause()
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(callsTo('POST /RIDER/approve')).toHaveLength(0)
+    })
+
+    it('names the language of a problem only when its text is not on show', async () => {
+      withText('Α {{greekOnly}}', 'B {{englishOnly}}')
+      renderEditor('riders')
+      await loaded()
+      const line = (marker: string) => within(box()).getByText(new RegExp(marker))
+      expect(line('greekOnly')).not.toHaveTextContent('(Greek)')
+      expect(line('englishOnly')).toHaveTextContent('{{englishOnly}} does not exist. Correct it or remove it. (English)')
+      showTab(/^English/)
+      expect(line('greekOnly')).toHaveTextContent('(Greek)')
+      expect(line('englishOnly')).not.toHaveTextContent('(English)')
+    })
+
+    it('names a blank language in Greek', async () => {
+      withText('Α', '')
+      renderEditor('riders', 'el')
+      await screen.findByLabelText('Ελληνικά (Markdown)')
+      expect(box()).toHaveTextContent('Το κείμενο στα Αγγλικά είναι κενό. (Αγγλικά)')
+    })
+
+    it('follows the typing: it comes and goes as the text changes', async () => {
+      renderEditor('riders')
+      await loaded()
+      expect(screen.queryByRole('status')).toBeNull()
+      fireEvent.change(greekBox(), { target: { value: '' } })
+      expect(box()).toHaveTextContent('The Greek text is empty.')
+      fireEvent.change(greekBox(), { target: { value: 'Πάλι' } })
+      expect(screen.queryByRole('status')).toBeNull()
+    })
+
+    it('reads the values again when the browser tab comes back, and leaves the typed text alone', async () => {
+      withText('Α {{privacyPhone}}', 'B')
+      renderEditor('riders')
+      await loaded()
+      fireEvent.change(englishBox(), { target: { value: 'MY OWN EDIT' } })
+      showTab(/^Greek/)
+      expect(box()).toHaveTextContent('has no value yet.')
+      expect(callsTo('GET ')).toHaveLength(1)
+
+      // Meanwhile the number was filled in under Settings, and a colleague saved another draft.
+      withText('ΑΛΛΟ', 'THEIR TEXT')
+      answer.markers = markers.map((marker) =>
+        marker.name === 'privacyPhone' ? { name: marker.name, el: '24210 00000', en: '24210 00000' } : marker,
+      )
+      setVisibility('hidden')
+      await pause()
+      expect(callsTo('GET ')).toHaveLength(1)
+      setVisibility('visible')
+      await waitFor(() => expect(screen.getByTestId('markdown')).toHaveTextContent('Α 24210 00000'))
+      expect(callsTo('GET ')).toHaveLength(2)
+      expect(greekBox().value).toBe('Α {{privacyPhone}}')
+      expect(englishBox().value).toBe('MY OWN EDIT')
+    })
+  })
+
+  describe('spec 0104, AC-10: Approve and Save when they are off', () => {
+    it('Save with nothing to save is off and sends nothing', async () => {
+      renderEditor('riders')
+      await loaded()
+      expectOff('Save draft')
+      fireEvent.click(button('Save draft'))
+      await pause()
+      expect(callsTo('PUT /RIDER/draft')).toHaveLength(0)
+      fireEvent.change(englishBox(), { target: { value: 'changed' } })
+      expectOn('Save draft')
+    })
+
+    it('says under the head that there is nothing to approve, and refuses', async () => {
+      setNotice({ ...emptyNotice('RIDER'), published: approvedVersion(), versions: [approvedVersion()] })
+      renderEditor('riders')
+      await loaded()
+      expect(screen.getByText('No changes since the last approval.')).toBeInTheDocument()
+      expectOff('Approve')
+      fireEvent.click(button('Approve'))
+      expect(screen.queryByRole('dialog')).toBeNull()
+    })
+
+    it('says neither line when the draft can be approved', async () => {
+      renderEditor('riders')
+      await loaded()
+      expect(screen.queryByText('Save before approving.')).toBeNull()
+      expect(screen.queryByText('No changes since the last approval.')).toBeNull()
+      expectOn('Approve')
+    })
+
+    it('Save keeps the keyboard’s place while it saves and after, and cannot be pressed twice', async () => {
+      let release: () => void = () => undefined
+      const gate = new Promise<void>((resolve) => (release = resolve))
+      routes['PUT /RIDER/draft'] = () => gate.then(() => reply(200, version({ contentEn: 'changed' })))
+      renderEditor('riders')
+      await loaded()
+      fireEvent.change(englishBox(), { target: { value: 'changed' } })
+      const save = button('Save draft')
+      save.focus()
+      fireEvent.click(save)
+      await waitFor(() => expect(save).toHaveTextContent('Saving'))
+      expect(save).toHaveAttribute('aria-disabled', 'true')
+      expect(save).toHaveFocus()
+      expectOff('Approve')
+      fireEvent.click(save)
+      await pause()
+      expect(callsTo('PUT /RIDER/draft')).toHaveLength(1)
+      release()
+      await waitFor(() => expect(save).toHaveTextContent('Save draft'))
+      expect(save).toHaveAttribute('aria-disabled', 'true')
+      expect(save).toHaveFocus()
+    })
+
+    it('Approve keeps the keyboard’s place when typing turns it off', async () => {
+      renderEditor('riders')
+      await loaded()
+      const approve = button('Approve')
+      approve.focus()
+      fireEvent.change(greekBox(), { target: { value: 'άλλο' } })
+      expectOff('Approve')
+      expect(approve).toHaveFocus()
+    })
+  })
+
+  describe('spec 0104, AC-11: two columns', () => {
+    it('has the text and the markers in one, the preview and the approved versions in the other', async () => {
+      renderEditor('riders')
+      await loaded()
+      const main = present(screen.getByRole('tablist').closest('.flex-col'))
+      expect(main).toContainElement(screen.getByLabelText('Greek (Markdown)'))
+      expect(main).toHaveTextContent('{{privacyEmail}}')
+      const side = present(versionsCard().parentElement)
+      expect(side).not.toBe(main)
+      expect(side).toContainElement(screen.getByTestId('markdown'))
+      expect(main).not.toContainElement(screen.getByTestId('markdown'))
+      expect(main).not.toContainElement(versionsCard())
+    })
+  })
+
+  describe('spec 0104, AC-12: the keyboard’s place after a 409', () => {
+    const refuseApproval = async () => {
+      slowFrames()
+      routes['POST /RIDER/approve'] = () => refusal(409, 'NOTICE_CHANGED')
+      renderEditor('riders')
+      await loaded()
+      showTab(/^English/)
+      fireEvent.click(button('Approve'))
+      const dialog = await screen.findByRole('dialog')
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Approve' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    }
+
+    it('moves to the red box after a 409 on approval', async () => {
+      await refuseApproval()
+      await waitFor(() => expect(screen.getByRole('alert')).toHaveFocus())
+      expect(screen.getByRole('alert')).toHaveTextContent('Someone else changed or approved this notice meanwhile.')
+    })
+
+    it('moves to the text box on show after "Load the latest"', async () => {
+      await refuseApproval()
+      setNotice({ ...emptyNotice('RIDER'), draft: version({ contentEn: 'THEIR TEXT', updatedAt: '2026-12-03T08:00:00.000Z' }) })
+      const latest = screen.getByRole('button', { name: /Load the latest/ })
+      latest.focus()
+      fireEvent.click(latest)
+      await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+      const box = screen.getByLabelText('English (Markdown)')
+      expect(box).toHaveValue('THEIR TEXT')
+      expect(box).toHaveFocus()
     })
   })
 })

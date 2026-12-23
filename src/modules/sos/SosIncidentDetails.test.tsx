@@ -196,6 +196,7 @@ describe('SosIncidentDetails (spec 0022, AC-9, AC-10)', () => {
   })
 
   // Row 73 review: the close dialog starts from how the rider ended it, never from an outcome nobody chose.
+  // Spec 0104 (AC-21): the choices are rows, each a radio.
   describe('the close dialog starts from the rider\'s own end', () => {
     const openDialogFor = (incident: SosIncidentDetailAdminDto) => {
       mockUseGetSosIncidentQuery.mockReturnValue({
@@ -206,30 +207,33 @@ describe('SosIncidentDetails (spec 0022, AC-9, AC-10)', () => {
       })
       render(<SosIncidentDetails incidentId={incident.id} />)
       fireEvent.click(screen.getByRole('button', { name: 'Close SOS' }))
-      return screen.getByLabelText('What happened') as HTMLSelectElement
+      return within(screen.getByRole('radiogroup', { name: 'What happened' }))
     }
 
     it('rider pressed "False alarm" (falseAlarmAt set): starts on False alarm', () => {
-      const select = openDialogFor({
+      const rows = openDialogFor({
         ...activeIncident,
         state: 'AWAITING_CLOSE',
         falseAlarmAt: '2026-11-03T10:05:00.000Z',
       })
-      expect(select.value).toBe('FALSE_ALARM')
+      expect(rows.getByRole('radio', { name: 'False alarm' })).toBeChecked()
+      expect(rows.getAllByRole('radio', { checked: true })).toHaveLength(1)
     })
 
     it('rider pressed "I\'m safe" (safeAt set): starts on Rider safe', () => {
-      const select = openDialogFor({
+      const rows = openDialogFor({
         ...activeIncident,
         state: 'AWAITING_CLOSE',
         safeAt: '2026-11-03T10:05:00.000Z',
       })
-      expect(select.value).toBe('RIDER_SAFE')
+      expect(rows.getByRole('radio', { name: 'Rider safe' })).toBeChecked()
+      expect(rows.getAllByRole('radio', { checked: true })).toHaveLength(1)
     })
 
-    it('still active, the rider ended nothing: starts on "Choose…"', () => {
-      const select = openDialogFor(activeIncident)
-      expect(select.value).toBe('')
+    it('still active, the rider ended nothing: nothing is chosen', () => {
+      const rows = openDialogFor(activeIncident)
+      expect(rows.getAllByRole('radio')).toHaveLength(4)
+      expect(rows.queryAllByRole('radio', { checked: true })).toHaveLength(0)
     })
   })
 

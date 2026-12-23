@@ -4,14 +4,14 @@
 // The parity check reads the backend beside this repo (or OPENCOURIER_BACKEND_DIR; REQUIRE_BACKEND=1 makes absence a failure).
 import React from 'react'
 import path from 'path'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { makeStore } from '@/redux/store'
 import { setAccessToken } from '@/modules/auth/slices/authSlice'
 import { createI18n } from '@/i18n/createI18n'
 import { BackendAdminSdk } from '@/backend-admin-sdk/src/backend-admin-sdk'
 import { getBackendPaths, loadBackendSharedFile, warnBackendAbsentOnce } from '@/test-utils/backendCopies'
-import { ErasingJobsCard } from './ErasingJobsCard'
+import { ErasingJobsCard, StoppedJobsAlert } from './ErasingJobsCard'
 import { PrivacyBadge } from './PrivacyBadge'
 
 const mockGet = jest.fn()
@@ -51,6 +51,7 @@ function renderBoth() {
   return render(
     <Provider store={store}>
       <PrivacyBadge />
+      <StoppedJobsAlert />
       <ErasingJobsCard />
     </Provider>
   )
@@ -63,7 +64,7 @@ describe('the erasing jobs through the real store and SDK (spec 0078, AC-12)', (
   })
   afterEach(() => jest.restoreAllMocks())
 
-  it('asks GET /api/admin/v1/retention-runs once for both, signed in, and both warn', async () => {
+  it('asks GET /api/admin/v1/retention-runs once for all three, signed in, and they warn', async () => {
     mockGet.mockResolvedValue(reply(200, late))
     renderBoth()
 
@@ -86,6 +87,22 @@ describe('the erasing jobs through the real store and SDK (spec 0078, AC-12)', (
       expect(screen.getByRole('alert')).toHaveTextContent('The erasing jobs could not be loaded. Try again in a moment.')
     )
     expect(screen.queryByRole('table')).toBeNull()
+  })
+
+  // Spec 0104, AC-5 and AC-27: the real request behind Try again.
+  it('Try again after a failed load asks again, shows the table and keeps the keyboard\'s place', async () => {
+    mockGet.mockResolvedValueOnce(reply(500, { statusCode: 500 })).mockResolvedValue(reply(200, late))
+    renderBoth()
+
+    const button = await screen.findByRole('button', { name: 'Try again' })
+    button.focus()
+    fireEvent.click(button)
+
+    expect(await screen.findByRole('table', { name: 'Automatic erasing' })).toBeInTheDocument()
+    expect(mockGet).toHaveBeenCalledTimes(2)
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+    const section = screen.getByRole('heading', { name: 'Automatic erasing' }).closest('section')
+    expect(section).toContainElement(document.activeElement as HTMLElement)
   })
 })
 
@@ -119,7 +136,14 @@ describe('when the erasing jobs are asked for again (spec 0078, AC-12)', () => {
       <Provider store={store}>
         <div key={name}>
           <PrivacyBadge />
-          {name === 'privacy' ? <ErasingJobsCard /> : <p>{name}</p>}
+          {name === 'privacy' ? (
+            <>
+              <StoppedJobsAlert />
+              <ErasingJobsCard />
+            </>
+          ) : (
+            <p>{name}</p>
+          )}
         </div>
       </Provider>
     )

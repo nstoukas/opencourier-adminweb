@@ -1,5 +1,7 @@
 import React from 'react'
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react'
+import { I18nextProvider } from 'react-i18next'
+import { createI18n } from '../../i18n/createI18n'
 import { CloseSosDialog } from './CloseSosDialog'
 import { useCloseSosMutation } from '../../api/sosApi'
 
@@ -20,12 +22,19 @@ jest.mock('../../admin-web-components', () => {
 
 const mockUseCloseSosMutation = useCloseSosMutation as jest.Mock
 
-// The dialog's <form>, found from a field inside it.
-function formOf(field: HTMLElement): HTMLFormElement {
-  const form = field.closest('form')
-  if (!form) throw new Error('the field is not inside a form')
-  return form
+function present<T>(value: T | null | undefined): T {
+  if (value === null || value === undefined) throw new Error('expected a value')
+  return value
 }
+
+// Spec 0104 (AC-21): what happened is one of four rows, inside a named group.
+const rows = () => screen.getByRole('radiogroup', { name: 'What happened' })
+const row = (name: string) => screen.getByRole('radio', { name })
+const chosen = () => within(rows()).queryAllByRole('radio', { checked: true })
+const note = () => screen.getByLabelText(/^Note/i)
+const closeButton = () => screen.getByRole('button', { name: 'Close SOS' })
+// The dialog's <form>, found from the rows inside it.
+const form = () => present(rows().closest('form'))
 
 describe('CloseSosDialog (spec 0022, AC-10)', () => {
   let mockCloseSos: jest.Mock
@@ -49,25 +58,29 @@ describe('CloseSosDialog (spec 0022, AC-10)', () => {
     returnFocusButton.remove()
   })
 
-  it('offers the four outcomes in order (Rider safe, Help arrived, False alarm, Other) after a disabled "Choose…"', () => {
-    const focusRef = { current: returnFocusButton }
-    render(
-      <CloseSosDialog
-        open={true}
-        onOpenChange={onOpenChange}
-        incidentId="sos-123"
-        riderName="Nikos P"
-        active={true}
-        riderOutcome={null}
-        returnFocusTo={focusRef}
-      />,
-    )
+  const show = (props: Partial<React.ComponentProps<typeof CloseSosDialog>> = {}) => {
+    const all = {
+      open: true,
+      onOpenChange,
+      incidentId: 'sos-123',
+      riderName: 'Nikos P',
+      active: true,
+      riderOutcome: null,
+      returnFocusTo: { current: returnFocusButton },
+      ...props,
+    }
+    const view = render(<CloseSosDialog {...all} />)
+    return { ...view, again: (more: Partial<typeof all> = {}) => view.rerender(<CloseSosDialog {...all} {...more} />) }
+  }
 
-    const select = screen.getByLabelText('What happened') as HTMLSelectElement
-    const options = Array.from(select.querySelectorAll('option'))
-    expect(options.map((opt) => opt.textContent)).toEqual(['Choose…', 'Rider safe', 'Help arrived', 'False alarm', 'Other'])
-    // "Choose…" is a prompt, never an outcome the admin can pick back.
-    expect(options[0]).toBeDisabled()
+  it('offers the four outcomes in order as rows, with no select and nothing chosen (spec 0104, AC-21)', () => {
+    show()
+
+    const radios = within(rows()).getAllByRole('radio')
+    expect(radios).toHaveLength(4)
+    ;['Rider safe', 'Help arrived', 'False alarm', 'Other'].forEach((name, at) => expect(radios[at]).toBe(row(name)))
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+    expect(chosen()).toHaveLength(0)
   })
 
   it('submits {id, outcome, note} with note trimmed', async () => {
@@ -86,8 +99,8 @@ describe('CloseSosDialog (spec 0022, AC-10)', () => {
       />,
     )
 
-    fireEvent.change(screen.getByLabelText('What happened'), { target: { value: 'HELP_ARRIVED' } })
-    fireEvent.change(screen.getByLabelText(/Note/i), { target: { value: '  Ambulance arrived on site.  ' } })
+    fireEvent.click(screen.getByText('Help arrived'))
+    fireEvent.change(note(), { target: { value: '  Ambulance arrived on site.  ' } })
     fireEvent.click(screen.getByRole('button', { name: 'Close SOS' }))
 
     await waitFor(() => {
@@ -115,7 +128,7 @@ describe('CloseSosDialog (spec 0022, AC-10)', () => {
       />,
     )
 
-    fireEvent.change(screen.getByLabelText(/Note/i), { target: { value: '   ' } })
+    fireEvent.change(note(), { target: { value: '   ' } })
     fireEvent.click(screen.getByRole('button', { name: 'Close SOS' }))
 
     await waitFor(() => {
@@ -127,34 +140,83 @@ describe('CloseSosDialog (spec 0022, AC-10)', () => {
     })
   })
 
-  it('a note over 500 characters disables Close SOS and marks the field invalid with the counter', () => {
-    const focusRef = { current: returnFocusButton }
+  it('a note of 500 characters is sent', async () => {
+    mockUnwrap.mockResolvedValueOnce({})
+    show({ riderOutcome: 'RIDER_SAFE' })
+
+    fireEvent.change(note(), { target: { value: 'a'.repeat(500) } })
+    expect(note()).toHaveAttribute('aria-invalid', 'false')
+    expect(screen.getByText('500 / 500')).not.toHaveClass('text-destructive')
+    fireEvent.click(closeButton())
+
+    await waitFor(() => expect(mockCloseSos).toHaveBeenCalledTimes(1))
+    expect(mockCloseSos).toHaveBeenCalledWith({ id: 'sos-123', outcome: 'RIDER_SAFE', note: 'a'.repeat(500) })
+  })
+
+  it('a note over 500 characters leaves the button on, sends nothing, says so and takes the focus (AC-22)', () => {
+    show({ riderOutcome: 'RIDER_SAFE' })
+    fireEvent.change(note(), { target: { value: 'a'.repeat(501) } })
+
+    expect(note()).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByText('501 / 500')).toHaveClass('text-destructive')
+    expect(closeButton()).toBeEnabled()
+    fireEvent.click(closeButton())
+
+    expect(mockCloseSos).not.toHaveBeenCalled()
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(note()).toHaveAccessibleDescription(/At most 500 characters\./)
+    expect(note()).toHaveFocus()
+    expect(note()).toHaveValue('a'.repeat(501))
+  })
+
+  it('with nothing chosen and a note too long, says both and focuses the choice, which comes first (AC-22)', () => {
+    show()
+    fireEvent.change(note(), { target: { value: 'a'.repeat(501) } })
+    fireEvent.click(closeButton())
+
+    expect(mockCloseSos).not.toHaveBeenCalled()
+    expect(screen.getByText('Choose what happened.')).toBeInTheDocument()
+    expect(screen.getByText('At most 500 characters.')).toBeInTheDocument()
+    expect(row('Rider safe')).toHaveFocus()
+  })
+
+  it('a failure stands in a red box above the buttons, and the choice and the note stay (AC-23)', async () => {
+    mockUnwrap.mockRejectedValueOnce({ statusCode: 500 })
+    show()
+    fireEvent.click(row('Other'))
+    fireEvent.change(note(), { target: { value: 'Kept words' } })
+    fireEvent.click(closeButton())
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('The SOS could not be closed. Please try again.')
+    expect(alert).toHaveClass('text-destructive')
+    expect(alert.compareDocumentPosition(closeButton()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(note().compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(row('Other')).toBeChecked()
+    expect(note()).toHaveValue('Kept words')
+    expect(onOpenChange).not.toHaveBeenCalled()
+  })
+
+  it('says what is missing and names the rows in Greek too', () => {
     render(
-      <CloseSosDialog
-        open={true}
-        onOpenChange={onOpenChange}
-        incidentId="sos-123"
-        riderName="Nikos P"
-        active={true}
-        riderOutcome="RIDER_SAFE"
-        returnFocusTo={focusRef}
-      />,
+      <I18nextProvider i18n={createI18n('el')}>
+        <CloseSosDialog
+          open={true}
+          onOpenChange={onOpenChange}
+          incidentId="sos-123"
+          riderName="Nikos P"
+          active={true}
+          riderOutcome={null}
+          returnFocusTo={{ current: returnFocusButton }}
+        />
+      </I18nextProvider>,
     )
 
-    const textarea = screen.getByLabelText(/Note/i)
-    const submitBtn = screen.getByRole('button', { name: 'Close SOS' })
+    const group = screen.getByRole('radiogroup', { name: 'Τι συνέβη' })
+    fireEvent.click(screen.getByRole('button', { name: 'Κλείσιμο SOS' }))
 
-    // Within limit: 500 chars
-    fireEvent.change(textarea, { target: { value: 'a'.repeat(500) } })
-    expect(textarea).toHaveAttribute('aria-invalid', 'false')
-    expect(screen.getByText('500 / 500')).not.toHaveClass('text-destructive')
-    expect(submitBtn).not.toBeDisabled()
-
-    // Exceeds limit: 501 chars
-    fireEvent.change(textarea, { target: { value: 'a'.repeat(501) } })
-    expect(textarea).toHaveAttribute('aria-invalid', 'true')
-    expect(screen.getByText('501 / 500')).toHaveClass('text-destructive')
-    expect(submitBtn).toBeDisabled()
+    expect(group).toHaveAccessibleDescription('Επιλέξτε τι συνέβη.')
+    expect(mockCloseSos).not.toHaveBeenCalled()
   })
 
   it('a backend error (409 "This SOS has already been closed.") is shown in an alert and the dialog stays open', async () => {
@@ -211,83 +273,63 @@ describe('CloseSosDialog (spec 0022, AC-10)', () => {
     })
   })
 
-  it('focus returns to the opening button on close auto focus', () => {
-    const focusSpy = jest.spyOn(returnFocusButton, 'focus')
-    const focusRef = { current: returnFocusButton }
+  it('Cancel asks to close, sends nothing, and focus returns to the opening button', async () => {
+    const view = show({ riderOutcome: 'RIDER_SAFE' })
 
-    const { unmount } = render(
-      <CloseSosDialog
-        open={true}
-        onOpenChange={onOpenChange}
-        incidentId="sos-123"
-        riderName="Nikos P"
-        active={true}
-        riderOutcome="RIDER_SAFE"
-        returnFocusTo={focusRef}
-      />,
-    )
-
-    // Radix DialogContent onCloseAutoFocus
-    const dialogContent = document.querySelector('[role="dialog"]')
-    expect(dialogContent).toBeInTheDocument()
-
-    // Simulate close autofocus event
-    const preventDefault = jest.fn()
-    const autoFocusEvent = new CustomEvent('closeAutoFocus', { cancelable: true })
-    ;(autoFocusEvent as any).preventDefault = preventDefault
-
-    // Close button click
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(mockCloseSos).not.toHaveBeenCalled()
+    view.again({ open: false })
+
+    await waitFor(() => expect(returnFocusButton).toHaveFocus())
   })
 
   // Row 73 review: no outcome is recorded that nobody chose. The dialog starts from how the rider
-  // ended it, or from "Choose…" with Close SOS disabled.
+  // ended it, or with nothing chosen.
   describe('the starting outcome', () => {
-    const renderWith = (riderOutcome: 'RIDER_SAFE' | 'FALSE_ALARM' | null, active = true) =>
-      render(
-        <CloseSosDialog
-          open={true}
-          onOpenChange={onOpenChange}
-          incidentId="sos-123"
-          riderName="Nikos P"
-          active={active}
-          riderOutcome={riderOutcome}
-          returnFocusTo={{ current: returnFocusButton }}
-        />,
-      )
+    it('with no rider outcome, nothing is chosen, the button is not grey and no problem is said yet', () => {
+      show()
 
-    it('with no rider outcome, starts on "Choose…" with Close SOS disabled', () => {
-      renderWith(null)
-
-      const select = screen.getByLabelText('What happened') as HTMLSelectElement
-      expect(select.value).toBe('')
-      expect(select.selectedOptions[0]).toHaveTextContent('Choose…')
-      expect(screen.getByRole('button', { name: 'Close SOS' })).toBeDisabled()
+      expect(chosen()).toHaveLength(0)
+      expect(closeButton()).toBeEnabled()
+      expect(screen.queryByText('Choose what happened.')).not.toBeInTheDocument()
     })
 
-    it('with no rider outcome, submitting the form sends nothing', async () => {
-      mockUnwrap.mockResolvedValue({})
-      renderWith(null)
+    it('pressing with nothing chosen sends nothing, says it under the rows and focuses the first (AC-22)', () => {
+      show()
+      fireEvent.change(note(), { target: { value: 'Already typed' } })
+      fireEvent.click(closeButton())
 
-      // Submits the form itself, past the disabled button (Enter in the note does the same).
+      expect(mockCloseSos).not.toHaveBeenCalled()
+      expect(onOpenChange).not.toHaveBeenCalled()
+      expect(rows()).toHaveAccessibleDescription('Choose what happened.')
+      expect(rows()).toHaveAttribute('aria-invalid', 'true')
+      expect(row('Rider safe')).toHaveFocus()
+      expect(chosen()).toHaveLength(0)
+      expect(note()).toHaveValue('Already typed')
+    })
+
+    it('submitting the form itself with nothing chosen sends nothing', async () => {
+      mockUnwrap.mockResolvedValue({})
+      show()
+
+      // Enter in a field does the same.
       // eslint-disable-next-line @typescript-eslint/require-await
       await act(async () => {
-        fireEvent.submit(formOf(screen.getByLabelText('What happened')))
+        fireEvent.submit(form())
       })
 
       expect(mockCloseSos).not.toHaveBeenCalled()
-      expect(onOpenChange).not.toHaveBeenCalledWith(false)
+      expect(onOpenChange).not.toHaveBeenCalled()
     })
 
-    it('choosing an outcome enables Close SOS and sends that outcome', async () => {
+    it('choosing a row takes the problem away and sends that outcome', async () => {
       mockUnwrap.mockResolvedValueOnce({})
-      renderWith(null)
-
-      fireEvent.change(screen.getByLabelText('What happened'), { target: { value: 'OTHER' } })
-      const button = screen.getByRole('button', { name: 'Close SOS' })
-      expect(button).not.toBeDisabled()
-      fireEvent.click(button)
+      show()
+      fireEvent.click(closeButton())
+      fireEvent.click(row('Other'))
+      expect(screen.queryByText('Choose what happened.')).not.toBeInTheDocument()
+      fireEvent.click(closeButton())
 
       await waitFor(() => {
         expect(mockCloseSos).toHaveBeenCalledWith({ id: 'sos-123', outcome: 'OTHER', note: null })
@@ -295,20 +337,28 @@ describe('CloseSosDialog (spec 0022, AC-10)', () => {
     })
 
     it('after the rider pressed "False alarm", starts on False alarm', () => {
-      renderWith('FALSE_ALARM', false)
+      show({ riderOutcome: 'FALSE_ALARM', active: false })
 
-      const select = screen.getByLabelText('What happened') as HTMLSelectElement
-      expect(select.value).toBe('FALSE_ALARM')
-      expect(select.selectedOptions[0]).toHaveTextContent('False alarm')
-      expect(screen.getByRole('button', { name: 'Close SOS' })).not.toBeDisabled()
+      expect(row('False alarm')).toBeChecked()
+      expect(chosen()).toHaveLength(1)
     })
 
     it('after the rider pressed "I\'m safe", starts on Rider safe', () => {
-      renderWith('RIDER_SAFE', false)
+      show({ riderOutcome: 'RIDER_SAFE', active: false })
 
-      const select = screen.getByLabelText('What happened') as HTMLSelectElement
-      expect(select.value).toBe('RIDER_SAFE')
-      expect(select.selectedOptions[0]).toHaveTextContent('Rider safe')
+      expect(row('Rider safe')).toBeChecked()
+      expect(chosen()).toHaveLength(1)
+    })
+
+    it('a dialog opened again starts clean', () => {
+      const view = show()
+      fireEvent.change(note(), { target: { value: 'Old words' } })
+      fireEvent.click(closeButton())
+      view.again({ open: false })
+      view.again({ open: true })
+
+      expect(note()).toHaveValue('')
+      expect(screen.queryByText('Choose what happened.')).not.toBeInTheDocument()
     })
   })
 
@@ -339,10 +389,17 @@ describe('CloseSosDialog (spec 0022, AC-10)', () => {
       expect(screen.getByRole('button', { name: /Close SOS/ })).toBeDisabled()
       // eslint-disable-next-line @typescript-eslint/require-await
       await act(async () => {
-        fireEvent.submit(formOf(screen.getByLabelText('What happened')))
+        fireEvent.submit(form())
       })
 
       expect(mockCloseSos).toHaveBeenCalledTimes(0)
+    })
+
+    it('the rows are off and the note cannot be typed in', () => {
+      renderLoading()
+
+      expect(row('Other')).toBeDisabled()
+      expect(note()).toHaveAttribute('readonly')
     })
 
     it('Escape does not close it', () => {

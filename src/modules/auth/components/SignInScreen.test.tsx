@@ -1,5 +1,5 @@
 import React from 'react'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { I18nextProvider } from 'react-i18next'
 import { createI18n } from '../../../i18n/createI18n'
@@ -24,6 +24,12 @@ jest.mock('../../../hooks/useAdminPageNavigator', () => ({
     goHome: mockGoHome,
   }),
 }))
+
+// Fails with words when something that must be there is not.
+function present<T>(value: T | null | undefined): T {
+  if (value === null || value === undefined) throw new Error('not there')
+  return value
+}
 
 describe('SignInScreen and signInErrorMessage (row 86)', () => {
   beforeEach(() => {
@@ -237,15 +243,114 @@ describe('SignInScreen and signInErrorMessage (row 86)', () => {
       })
     })
 
-    it('disables button and shows spinner with "Signing in…" while loading', () => {
+    // Fills both boxes, then draws the card again as it looks while the request runs.
+    const whileSigningIn = (language: 'en' | 'el' = 'en') => {
+      const shown = renderSignInScreen(undefined, language)
+      const email = screen.getByRole('textbox')
+      const password = present(shown.container.querySelector<HTMLInputElement>('input[type="password"]'))
+      fireEvent.change(email, { target: { value: 'admin@coop.gr' } })
+      fireEvent.change(password, { target: { value: 'mysecret' } })
+      password.focus()
       mockIsLoading = true
-      renderSignInScreen()
+      shown.rerender(
+        <I18nextProvider i18n={shown.i18n}>
+          <Provider store={shown.store}>
+            <SignInScreen />
+          </Provider>
+        </I18nextProvider>
+      )
+      return { ...shown, email, password }
+    }
 
-      const button = screen.getByRole('button', { name: /Signing in…/ })
-      expect(button).toBeDisabled()
-      expect(button).toHaveTextContent('Signing in…')
+    it.each([
+      ['en', 'Signing in…'],
+      ['el', 'Σύνδεση…'],
+    ] as const)('while it signs in the boxes are read only, not disabled, and the button says so (%s) (spec 0104, AC-20)', (language, words) => {
+      const { email, password } = whileSigningIn(language)
+
+      for (const box of [email, password]) {
+        expect(box).toHaveAttribute('readonly')
+        expect(box).toBeEnabled()
+      }
+      // The keyboard's place stays in the box it was in.
+      expect(document.activeElement).toBe(password)
+      const button = screen.getByRole('button', { name: words })
+      expect(button).toHaveAttribute('aria-disabled', 'true')
       // Spinner must be rendered inside button
       expect(button.querySelector('svg')).toBeInTheDocument()
+    })
+
+    it('sends nothing more while it signs in, by the button or by Enter', () => {
+      const { password } = whileSigningIn()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Signing in…' }))
+      fireEvent.submit(present(password.closest('form')))
+
+      expect(mockLogin).not.toHaveBeenCalled()
+    })
+
+    it('the boxes can be typed in when nothing is running', () => {
+      renderSignInScreen()
+
+      expect(screen.getByLabelText('Email')).not.toHaveAttribute('readonly')
+      expect(screen.getByLabelText('Password')).not.toHaveAttribute('readonly')
+    })
+
+    it.each([401, 429, 500])('after a %s the red box is an alert and both boxes keep what was typed (spec 0104, AC-20)', async (statusCode) => {
+      mockLogin.mockReturnValueOnce({ unwrap: () => Promise.reject({ statusCode }) })
+      renderSignInScreen()
+
+      fireEvent.change(screen.getByLabelText('Email'), { target: { value: ' admin@coop.gr ' } })
+      fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'kept password' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Sign In' }))
+
+      const alert = await screen.findByRole('alert')
+      expect(alert.className).toContain('text-destructive')
+      // A box of type email shows its value without the outer spaces.
+      expect(screen.getByLabelText('Email')).toHaveValue('admin@coop.gr')
+      expect(screen.getByLabelText('Password')).toHaveValue('kept password')
+      expect(screen.getByRole('button', { name: 'Sign In' })).toHaveAttribute('aria-disabled', 'false')
+    })
+
+    it('says the failure in Greek, and a switch of language changes words already on screen', async () => {
+      mockLogin.mockReturnValueOnce({ unwrap: () => Promise.reject({ statusCode: 401 }) })
+      const { i18n } = renderSignInScreen(undefined, 'el')
+
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Διαχείριση συνεταιρισμού')
+      fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'admin@coop.gr' } })
+      fireEvent.change(screen.getByLabelText('Κωδικός πρόσβασης'), { target: { value: 'wrong' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Σύνδεση' }))
+
+      const alert = await screen.findByRole('alert')
+      expect(alert).toHaveTextContent('Η σύνδεση δεν έγινε')
+      expect(alert).toHaveTextContent('δεν ταιριάζουν')
+
+      await act(async () => {
+        await i18n.changeLanguage('en')
+      })
+      expect(screen.getByRole('alert')).toHaveTextContent('Could not sign in')
+    })
+
+    it('the card reads in the drawn order, with the language switch in it (spec 0104, AC-19)', async () => {
+      renderSignInScreen()
+      fireEvent.click(screen.getByRole('button', { name: 'Sign In' }))
+
+      const order = [
+        screen.getByAltText('OpenCourier'),
+        screen.getByRole('heading', { level: 1 }),
+        screen.getByText('Sign in with the email and password the co-op gave you.'),
+        await screen.findByRole('alert'),
+        screen.getByLabelText('Email'),
+        screen.getByLabelText('Password'),
+        screen.getByRole('button', { name: 'Sign In' }),
+      ]
+      order.slice(1).forEach((next, index) => {
+        expect(present(order[index]).compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      })
+      const language = screen.getByRole('group', { name: 'Language' })
+      // Beside the sign, above the title, and inside the same card.
+      expect(language.parentElement).toContainElement(screen.getByAltText('OpenCourier'))
+      expect(language.compareDocumentPosition(screen.getByRole('heading', { level: 1 })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     })
 
     it('successful sign in trims email, stores accessToken in Redux, and navigates home', async () => {

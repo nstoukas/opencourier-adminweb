@@ -1,5 +1,5 @@
 import React from 'react'
-import { render, screen, fireEvent, act, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, act } from '@testing-library/react'
 import CouriersPage from '@/pages/couriers'
 import { EnumCourierStatus } from '@/shared-types'
 import type { CourierAdminDto } from '@/backend-admin-sdk'
@@ -14,6 +14,8 @@ jest.mock('../../components/layouts/DefaultLayout', () => ({
 // Mock admin page navigator
 const mockGoToCourierDetails = jest.fn()
 jest.mock('../../hooks/useAdminPageNavigator', () => ({
+  // The real route names, so the Add courier link has its real address.
+  ...jest.requireActual('../../hooks/useAdminPageNavigator'),
   useAdminPageNavigator: () => ({
     goToCourierDetails: mockGoToCourierDetails,
   }),
@@ -27,17 +29,14 @@ jest.mock('../../hooks/usePageVisible', () => ({
 
 // Mock RTK Query couriersApi
 const mockUseGetCouriersQuery = jest.fn()
-const mockUseCreateCourierMutation = jest.fn()
 jest.mock('../../api/couriersApi', () => ({
   useGetCouriersQuery: (args: any, options: any) => require('../../test-utils/listQuery').listQuery(mockUseGetCouriersQuery(args, options)),
-  useCreateCourierMutation: () => mockUseCreateCourierMutation(),
 }))
 
 describe('Couriers list page (CouriersPage) (spec 0012, AC-1)', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     mockUsePageVisible.mockReturnValue(true)
-    mockUseCreateCourierMutation.mockReturnValue([jest.fn(), { isLoading: false }])
   })
 
   it('renders Couriers title (h1), redesign columns, and no vehicle column (AC-1)', () => {
@@ -671,53 +670,23 @@ describe('Couriers list page (CouriersPage) (spec 0012, AC-1)', () => {
     })
   })
 
-  describe('"Add courier" button and AddCourierDialog (spec 0013, AC-1)', () => {
-    it('renders "Add courier" header button and opens dialog when clicked', () => {
+  // Spec 0104 (AC-13): adding a rider is a page of its own now, not a dialog over the list.
+  describe('"Add courier" leads to its own page (spec 0104, AC-13)', () => {
+    it.each([
+      ['with no riders', [], 0],
+      ['with riders', [{ id: 'c0', firstName: 'Nikos', lastName: 'P.', status: EnumCourierStatus.ONLINE, createdAt: new Date('2026-01-10T10:00:00Z') }], 1],
+    ])('is a link to /couriers/new %s, and opens no dialog', (_, riders, total) => {
       mockUseGetCouriersQuery.mockReturnValue({
-        data: {
-          data: [],
-          pagination: { totalItems: 0, page: 1, perPage: 10, totalPages: 1 },
-        },
+        data: { data: riders, pagination: { totalItems: total, page: 1, perPage: 10, totalPages: 1 } },
         isLoading: false,
       })
 
       render(<CouriersPage />)
 
-      const addBtn = screen.getByRole('button', { name: /add courier/i })
-      expect(addBtn).toBeInTheDocument()
-
-      fireEvent.click(addBtn)
-
-      // Dialog opens
-      expect(screen.getByRole('dialog')).toBeInTheDocument()
-      expect(
-        screen.getByText('Creates the rider and their login. You will see the password once, to pass on to them.')
-      ).toBeInTheDocument()
-    })
-
-    it('returns focus to "Add courier" button after dialog is cancelled (AC-11)', async () => {
-      mockUseGetCouriersQuery.mockReturnValue({
-        data: {
-          data: [],
-          pagination: { totalItems: 0, page: 1, perPage: 10, totalPages: 1 },
-        },
-        isLoading: false,
-      })
-
-      render(<CouriersPage />)
-
-      const addBtn = screen.getByRole('button', { name: /add courier/i })
-      fireEvent.click(addBtn)
-
-      expect(screen.getByRole('dialog')).toBeInTheDocument()
-
-      const cancelBtn = screen.getByRole('button', { name: 'Cancel' })
-      fireEvent.click(cancelBtn)
-
-      await waitFor(() => {
-        expect(screen.queryByRole('dialog')).toBeNull()
-        expect(document.activeElement).toBe(addBtn)
-      })
+      const add = screen.getByRole('link', { name: 'Add courier' })
+      expect(add).toHaveAttribute('href', '/couriers/new')
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(screen.queryByLabelText('Password')).not.toBeInTheDocument()
     })
   })
 })
