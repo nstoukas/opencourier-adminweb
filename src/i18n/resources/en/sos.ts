@@ -58,7 +58,7 @@ export const sos = {
   },
   details: {
     loadFailed: 'This SOS could not be loaded.',
-    back: 'Back to SOS',
+    notFound: 'There is no such SOS.',
     close: 'Close SOS',
     trailTitle: 'Where the rider was',
     positions_one: '{{count}} position from {{from}} to {{to}}.',

@@ -1,7 +1,7 @@
+import { DetailCard } from '@/components/details/DetailCard'
 import React from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
-import { Card, CardContent, CardHeader, CardTitle } from '@/admin-web-components'
 import { useGetDeliveryRemovalRequestsQuery } from '@/api/removalRequestApi'
 import { usePageVisible } from '@/hooks/usePageVisible'
 import { EnumRemovalRequestStatus } from '@/shared-types'
@@ -23,7 +23,9 @@ function decisionWords(request: RemovalRequestAdminDto, t: TFunction, f: Formats
     adminLabel(request.decidedBy?.displayName, request.decidedBy?.username || request.decidedBy?.email) ||
     t('deliveries.removal.anAdmin')
   const key =
-    request.status === EnumRemovalRequestStatus.APPROVED ? 'deliveries.removal.approvedBy' : 'deliveries.removal.declinedBy'
+    request.status === EnumRemovalRequestStatus.APPROVED
+      ? 'deliveries.removal.approvedBy'
+      : 'deliveries.removal.declinedBy'
   // f.atTime is "at 13:05", with the right Greek word for "at" at one o'clock.
   return t(key, { who, at: f.atTime(request.decidedAt) })
 }
@@ -40,58 +42,57 @@ export function DeliveryRemovalRequests({ deliveryId }: { deliveryId: string }) 
   // never shows the previous one's requests under this delivery.
   const requestsQuery = useGetDeliveryRemovalRequestsQuery(
     { deliveryId },
-    { skip: !deliveryId, pollingInterval: pageVisible ? 30_000 : 0 }
+    { skip: !deliveryId, pollingInterval: pageVisible ? 30_000 : 0 },
   )
   const { currentData: requests, isError } = requestsQuery
 
   return (
-    <Card className="mt-4">
-      <CardHeader className="pb-3">
-        <CardTitle>{t('deliveries.removal.title')}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3 text-sm">
-        {isError ? (
-          <div className="text-destructive">{t('deliveries.removal.loadFailed')}</div>
-        ) : requests === undefined ? (
-          <div className="text-muted-foreground">{t('deliveries.removal.loading')}</div>
-        ) : requests.length === 0 ? (
-          <div className="text-muted-foreground">{t('deliveries.removal.empty')}</div>
-        ) : (
-          requests.map((request) => {
-            const decision = decisionWords(request, t, f)
-            return (
-              <div
-                key={request.id}
-                data-testid="removal-request-row"
-                className="p-3 rounded-lg border border-border bg-card space-y-1"
-              >
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <span className="font-semibold">
-                    {t('deliveries.removal.labelAndPay', {
-                      label: removalLabelText(request, f.language),
-                      pay: request.paidToRider ? t('deliveries.removal.paid') : t('deliveries.removal.notPaid'),
-                    })}
-                  </span>
-                  <span className="text-xs text-muted-foreground">{f.dateTime(request.createdAt)}</span>
-                </div>
-                <div className="text-xs">
-                  <span className="text-muted-foreground">{t('deliveries.removal.from')} </span>
-                  <span className="font-medium">{request.courierName || request.courierId}</span>
-                  <span className="text-muted-foreground">{` · ${enumLabel(t, 'removalRequestStatus', request.status)}`}</span>
-                </div>
-                <CaseNote note={request.note} textErasedAt={request.textErasedAt} />
-                {decision ? <p className="text-xs text-muted-foreground">{decision}</p> : null}
-                {request.decisionNote ? (
-                  <p className="text-xs whitespace-pre-wrap break-words">
-                    <span className="text-muted-foreground">{t('deliveries.removal.dispatchAnswer')} </span>
-                    {request.decisionNote}
-                  </p>
-                ) : null}
+    <DetailCard title={t('deliveries.removal.title')}>
+      {isError ? (
+        <div className="text-destructive">{t('deliveries.removal.loadFailed')}</div>
+      ) : requests === undefined ? (
+        <div className="text-muted-foreground">{t('deliveries.removal.loading')}</div>
+      ) : requests.length === 0 ? (
+        <div className="text-muted-foreground">{t('deliveries.removal.empty')}</div>
+      ) : (
+        requests.map((request) => {
+          const decision = decisionWords(request, t, f)
+          return (
+            <div
+              key={request.id}
+              data-testid="removal-request-row"
+              className="p-3 rounded-lg border border-border bg-card space-y-1"
+            >
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="font-semibold">
+                  {t('deliveries.removal.labelAndPay', {
+                    label: removalLabelText(request, f.language),
+                    pay: request.paidToRider ? t('deliveries.removal.paid') : t('deliveries.removal.notPaid'),
+                  })}
+                </span>
+                <span className="text-xs text-muted-foreground">{f.dateTime(request.createdAt)}</span>
               </div>
-            )
-          })
-        )}
-      </CardContent>
-    </Card>
+              <div className="text-xs">
+                <span className="text-muted-foreground">{t('deliveries.removal.from')} </span>
+                <span className="font-medium">{request.courierName || request.courierId}</span>
+                <span className="text-muted-foreground">{` · ${enumLabel(
+                  t,
+                  'removalRequestStatus',
+                  request.status,
+                )}`}</span>
+              </div>
+              <CaseNote note={request.note} textErasedAt={request.textErasedAt} />
+              {decision ? <p className="text-xs text-muted-foreground">{decision}</p> : null}
+              {request.decisionNote ? (
+                <p className="text-xs whitespace-pre-wrap break-words">
+                  <span className="text-muted-foreground">{t('deliveries.removal.dispatchAnswer')} </span>
+                  {request.decisionNote}
+                </p>
+              ) : null}
+            </div>
+          )
+        })
+      )}
+    </DetailCard>
   )
 }

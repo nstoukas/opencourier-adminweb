@@ -1,12 +1,11 @@
+import { CardActions, DetailCard } from '@/components/details/DetailCard'
+import { PhoneLink } from '@/components/details/PhoneLink'
+import { Timeline } from '@/components/details/Timeline'
 import React, { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import {
   Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   DetailList,
   Dialog,
   DialogContent,
@@ -98,93 +97,81 @@ function actorText(change: CourierAccountChangeAdminDto, t: TFunction): string {
   return who ? t('couriers.account.byWho', { who }) : t('couriers.account.byAdmin')
 }
 
-type Props = { courier: CourierAdminDto; name: string }
+// `passwordButton`: the page's Change password button, beside this card's own (spec 0100).
+type Props = { courier: CourierAdminDto; name: string; passwordButton?: React.ReactNode }
 
-export function CourierAccountCard({ courier, name }: Props) {
+export function CourierAccountCard({ courier, name, passwordButton }: Props) {
   // useTranslation gives t, which looks a key up in the reader's language; useFormat formats dates in it.
   const { t } = useTranslation()
   const f = useFormat()
   const accountQuery = useGetCourierAccountQuery({ id: courier.id })
-  const changesQuery = useGetCourierAccountChangesQuery({ id: courier.id })
   const [dialog, setDialog] = useState<'deactivate' | 'reactivate' | 'edit' | null>(null)
   const actionRef = useRef<HTMLButtonElement>(null)
   const editRef = useRef<HTMLButtonElement>(null)
   const account = accountQuery.data
   const deactivated = Boolean(courier.deactivatedAt ?? account?.deactivatedAt)
-  const changes = changesQuery.data ?? []
   const erased = isErasedRider(courier)
   const loginErased = isRiderLoginErased(courier, account)
   const emergencyContact = [account?.emergencyContactName, account?.emergencyContactPhone].filter(Boolean).join(', ')
 
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <CardTitle>{t('couriers.account.title')}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4 text-sm">
-        {accountQuery.isError ? (
-          <p className="text-destructive">{t('couriers.account.loadFailed')}</p>
-        ) : (
-          <DetailList
-            items={[
-              {
-                label: t('couriers.account.title'),
-                value: deactivated
-                  ? account?.deactivatedAt
-                    ? t('couriers.account.deactivatedOn', { date: f.dateTime(account.deactivatedAt) })
-                    : t('couriers.account.deactivated')
-                  : t('couriers.account.active'),
-              },
-              ...(erased ? [] : [{ label: t('couriers.field.email'), value: account?.email ?? t('common.dash') }]),
-              // Spec 0078 (AC-11): the contact is erased when a rider leaves, so "None given" would not be true of them.
-              ...(emergencyContact || !deactivated
-                ? [
-                    {
-                      label: t('couriers.account.emergencyContact'),
-                      value: emergencyContact || t('couriers.account.noneGiven'),
-                    },
-                  ]
-                : []),
-            ]}
-          />
-        )}
-        <ErasedNote erased={erased} loginErased={loginErased} />
-        {/* Once the name was erased there is nobody to bring back, and an edit would write a name where one was erased. */}
-        {erased ? null : (
-          <div className="flex flex-wrap gap-2">
-            <Button ref={editRef} type="button" variant="outline" disabled={!account} onClick={() => setDialog('edit')}>
-              {t('couriers.account.editDetails')}
-            </Button>
-            <Button
-              ref={actionRef}
-              type="button"
-              variant={deactivated ? 'outline' : 'destructive'}
-              onClick={() => setDialog(deactivated ? 'reactivate' : 'deactivate')}
-            >
-              {deactivated ? t('couriers.account.reactivate') : t('couriers.account.deactivate')}
-            </Button>
-          </div>
-        )}
-
-        <div>
-          <h3 className="mb-2 font-medium">{t('couriers.account.history')}</h3>
-          {changesQuery.isError ? (
-            <p className="text-destructive">{t('couriers.account.historyFailed')}</p>
-          ) : changes.length === 0 ? (
-            <p className="text-muted-foreground">{t('couriers.account.noChanges')}</p>
-          ) : (
-            <ul className="space-y-1">
-              {changes.map((change) => (
-                <li key={change.id}>
-                  <span className="text-muted-foreground">{f.dateTime(change.createdAt)}</span>
-                  {` · ${accountChangeText(change, t)} `}
-                  <span className="text-muted-foreground">{actorText(change, t)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </CardContent>
+    <DetailCard title={t('couriers.account.title')}>
+      {accountQuery.isError ? (
+        <p className="text-destructive">{t('couriers.account.loadFailed')}</p>
+      ) : (
+        <DetailList
+          items={[
+            {
+              label: t('couriers.account.title'),
+              value: deactivated
+                ? account?.deactivatedAt
+                  ? t('couriers.account.deactivatedOn', { date: f.dateTime(account.deactivatedAt) })
+                  : t('couriers.account.deactivated')
+                : t('couriers.account.active'),
+            },
+            ...(erased
+              ? []
+              : [
+                  {
+                    label: t('couriers.field.phoneNumber'),
+                    value: courier.phoneNumber ? (
+                      <PhoneLink phone={courier.phoneNumber} />
+                    ) : (
+                      t('couriers.details.noPhone')
+                    ),
+                  },
+                ]),
+            ...(erased ? [] : [{ label: t('couriers.field.email'), value: account?.email ?? t('common.dash') }]),
+            // Spec 0078 (AC-11): the contact is erased when a rider leaves, so "None given" would not be true of them.
+            ...(emergencyContact || !deactivated
+              ? [
+                  {
+                    label: t('couriers.account.emergencyContact'),
+                    value: emergencyContact || t('couriers.account.noneGiven'),
+                  },
+                ]
+              : []),
+          ]}
+        />
+      )}
+      <ErasedNote erased={erased} loginErased={loginErased} />
+      {/* Once the name was erased there is nobody to bring back, and an edit would write a name where one was erased. */}
+      {erased ? null : (
+        <CardActions>
+          <Button ref={editRef} type="button" variant="outline" disabled={!account} onClick={() => setDialog('edit')}>
+            {t('couriers.account.editDetails')}
+          </Button>
+          {passwordButton}
+          <Button
+            ref={actionRef}
+            type="button"
+            variant="outline"
+            onClick={() => setDialog(deactivated ? 'reactivate' : 'deactivate')}
+          >
+            {deactivated ? t('couriers.account.reactivate') : t('couriers.account.deactivate')}
+          </Button>
+        </CardActions>
+      )}
 
       <DeactivationDialog
         mode={dialog === 'deactivate' || dialog === 'reactivate' ? dialog : null}
@@ -205,7 +192,37 @@ export function CourierAccountCard({ courier, name }: Props) {
           returnFocusTo={editRef}
         />
       ) : null}
-    </Card>
+    </DetailCard>
+  )
+}
+
+// Spec 0051 (AC-6): who changed what on this rider's account, newest first as the server sends it.
+export function CourierAccountHistoryCard({ courierId }: { courierId: string }) {
+  const { t } = useTranslation()
+  const query = useGetCourierAccountChangesQuery({ id: courierId })
+  const changes = query.currentData
+  return (
+    <DetailCard title={t('couriers.account.history')}>
+      {changes === undefined ? (
+        query.isError ? (
+          <p className="text-destructive">{t('couriers.account.historyFailed')}</p>
+        ) : (
+          <p className="text-muted-foreground">{t('common.loading')}</p>
+        )
+      ) : changes.length === 0 ? (
+        <p className="text-muted-foreground">{t('couriers.account.noChanges')}</p>
+      ) : (
+        <Timeline
+          spread="days"
+          items={changes.map((change) => ({
+            id: change.id,
+            at: change.createdAt,
+            title: accountChangeText(change, t),
+            by: actorText(change, t),
+          }))}
+        />
+      )}
+    </DetailCard>
   )
 }
 
@@ -316,7 +333,11 @@ function DeactivationDialog({
             </DialogTitle>
             <DialogDescription>
               {mode === 'reactivate'
-                ? t(needsEmail ? 'couriers.account.reactivateNewLoginDescription' : 'couriers.account.reactivateDescription')
+                ? t(
+                    needsEmail
+                      ? 'couriers.account.reactivateNewLoginDescription'
+                      : 'couriers.account.reactivateDescription',
+                  )
                 : t('couriers.account.deactivateDescription')}
             </DialogDescription>
           </DialogHeader>
@@ -368,7 +389,11 @@ function DeactivationDialog({
             <Button type="button" variant="ghost" onClick={onClose}>
               {t('common.cancel')}
             </Button>
-            <Button type="submit" variant={mode === 'reactivate' ? 'default' : 'destructive'} disabled={!canSubmit || busy}>
+            <Button
+              type="submit"
+              variant={mode === 'reactivate' ? 'default' : 'destructive'}
+              disabled={!canSubmit || busy}
+            >
               {busy ? <Spinner className="mr-2" /> : null}
               {mode === 'reactivate' ? t('couriers.account.reactivate') : t('couriers.account.deactivate')}
             </Button>
@@ -433,9 +458,13 @@ function EditDetailsDialog({
         ? t('couriers.add.phoneProblem')
         : undefined,
     email:
-      changed('email') && form.email.trim() !== '' && !isValidEmail(form.email) ? t('couriers.add.emailProblem') : undefined,
+      changed('email') && form.email.trim() !== '' && !isValidEmail(form.email)
+        ? t('couriers.add.emailProblem')
+        : undefined,
     emergencyContactPhone:
-      changed('emergencyContactPhone') && emergencyPhone === null ? t('couriers.account.emergencyPhoneProblem') : undefined,
+      changed('emergencyContactPhone') && emergencyPhone === null
+        ? t('couriers.account.emergencyPhoneProblem')
+        : undefined,
   }
   // A name or email the admin emptied cannot be saved; one left as it opened never blocks Save.
   const emptied = (['firstName', 'lastName', 'email'] as const).some((key) => changed(key) && form[key].trim() === '')

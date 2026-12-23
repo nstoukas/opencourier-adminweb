@@ -3,18 +3,19 @@ import { useTranslation } from 'react-i18next'
 import { useGetCourierAccountQuery } from '@/api/courierAccountApi'
 import { useGetCourierQuery } from '@/api/couriersApi'
 import { useGetDeliveriesQuery } from '@/api/deliveriesApi'
-import { PageHeader } from '@/components/layouts/PageHeader'
+import { DetailCard } from '@/components/details/DetailCard'
+import { DetailColumns, DetailPage } from '@/components/details/DetailPage'
 import { useAdminPageNavigator } from '@/hooks/useAdminPageNavigator'
 import { usePageVisible } from '@/hooks/usePageVisible'
 import { useFormat } from '@/i18n/useFormat'
-import { Key, PhoneCall } from '@phosphor-icons/react'
-import { Breadcrumb, Button, Card, CardContent, CardHeader, CardTitle, DetailList, StatusBadge } from '@/admin-web-components'
+import { PhoneCall } from '@phosphor-icons/react'
+import { Button, DetailList, StatusBadge } from '@/admin-web-components'
 import { DeliveryRow } from '@/modules/deliveries/components/DeliveryRow'
 import { courierName, deliverySettingLabel, isErasedRider, isRiderLoginErased } from './courierDisplay'
 import { RotateCourierPasswordDialog } from './RotateCourierPasswordDialog'
 import { MessageButton, RIDER_LOGIN_ERASED_REASON } from '@/modules/chat/MessageButton'
 import { CourierTimeWorkedCard } from '@/modules/time-worked/CourierTimeWorkedCard'
-import { CourierAccountCard } from './CourierAccountCard'
+import { CourierAccountCard, CourierAccountHistoryCard } from './CourierAccountCard'
 import { CourierStatementsCard } from './CourierStatementsCard'
 import Link from 'next/link'
 import type { CourierOpenOfferAdmin } from '@/backend-admin-sdk'
@@ -31,8 +32,8 @@ function OpenOfferRow({ offer, courierId }: { offer: CourierOpenOfferAdmin; cour
     minutes === null
       ? null
       : minutes < 24 * 60
-        ? t('couriers.details.offeredMinutesAgo', { minutes })
-        : t('couriers.details.offeredOn', { date: f.dateTime(offer.offeredAt as string) })
+      ? t('couriers.details.offeredMinutesAgo', { minutes })
+      : t('couriers.details.offeredOn', { date: f.dateTime(offer.offeredAt as string) })
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 py-1" data-testid="open-offer">
       <span className="min-w-0">
@@ -91,100 +92,57 @@ export function CourierDetails({ courierId }: { courierId: string }) {
   // The two delivery lists wait for the courier, so a wrong id asks for nothing more.
   const nowQuery = useGetDeliveriesQuery(
     { courierId, state: 'active', page: 1, perPage: DELIVERIES_PER_CARD },
-    { skip: !courier, pollingInterval }
+    { skip: !courier, pollingInterval },
   )
   const recentQuery = useGetDeliveriesQuery(
     { courierId, page: 1, perPage: DELIVERIES_PER_CARD },
-    { skip: !courier, pollingInterval }
+    { skip: !courier, pollingInterval },
   )
 
-  // The h1 is there in every state ("Courier" while loading or on an error).
-  if (courierQuery.isLoading || (!courier && !courierQuery.isError && courierId)) {
-    return (
-      <>
-        <PageHeader title={t('couriers.fallbackName')} />
-        <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
-      </>
-    )
+  const frame = {
+    list: { label: t('couriers.list.title'), href: '/couriers', onClick: () => goToCouriers() },
+    query: courierQuery,
+    failed: t('couriers.details.failed'),
+    notFound: t('couriers.details.notFound'),
   }
-  if (!courier) {
-    return (
-      <>
-        <PageHeader title={t('couriers.fallbackName')} />
-        <p className="text-sm text-muted-foreground">{t('couriers.details.notFound')}</p>
-      </>
-    )
-  }
+  if (!courier) return <DetailPage {...frame} title={t('couriers.fallbackName')} />
 
   const name = courierName(courier, t)
   const firstName = courier.firstName.trim()
 
   return (
-    <>
-      <Breadcrumb
-        steps={[
-          {
-            label: t('couriers.list.title'),
-            href: '/couriers',
-            onClick: () => goToCouriers(),
-          },
-          { label: name },
-        ]}
-      />
-      <PageHeader
-        title={name}
-        action={
-          erased ? undefined : (
-            <div className="flex flex-wrap items-center gap-2">
-              {/* Their chat thread with dispatch (spec 0034, AC-15). With no login they could never read it, so the
+    <DetailPage
+      {...frame}
+      title={name}
+      badge={<StatusBadge kind="courier" status={courier.status} />}
+      line={t('couriers.details.memberSince', { date: f.monthYear(courier.createdAt) })}
+      actions={
+        erased ? undefined : (
+          <>
+            {/* Their chat thread with dispatch (spec 0034, AC-15). With no login they could never read it, so the
                   button is off and says why. */}
-              <MessageButton
-                party={{ courierId: courier.id }}
-                name={name}
-                disabledReason={loginErased ? RIDER_LOGIN_ERASED_REASON : undefined}
-              />
-              {/* A password set before the new email would be cleared when Reactivate saves that email. */}
-              {loginErased ? null : (
-                <Button ref={passwordButtonRef} type="button" variant="outline" onClick={() => setPasswordDialogOpen(true)}>
-                  <Key aria-hidden="true" className="mr-2 h-4 w-4" />
-                  {t('couriers.rotate.title')}
-                </Button>
-              )}
-              {courier.phoneNumber ? (
-                // A plain link styled as the design system's default button: the phone dials it.
-                <a
-                  href={`tel:${courier.phoneNumber}`}
-                  className="inline-flex h-9 items-center gap-2 rounded-md border border-transparent bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 active:scale-[.98] focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                >
-                  <PhoneCall aria-hidden="true" className="h-4 w-4" />
+            <MessageButton
+              party={{ courierId: courier.id }}
+              name={name}
+              disabledReason={loginErased ? RIDER_LOGIN_ERASED_REASON : undefined}
+            />
+            {courier.phoneNumber ? (
+              // `asChild` makes the Button style the link instead of drawing its own <button>: the phone dials it.
+              <Button asChild>
+                <a href={`tel:${courier.phoneNumber.replace(/\s+/g, '')}`}>
+                  <PhoneCall aria-hidden="true" className="mr-2 h-4 w-4" />
                   {firstName ? t('couriers.details.callNamed', { name: firstName }) : t('couriers.details.call')}
                 </a>
-              ) : null}
-            </div>
-          )
-        }
-      />
-      <RotateCourierPasswordDialog
-        open={passwordDialogOpen}
-        onOpenChange={setPasswordDialogOpen}
-        courierId={courier.id}
-        firstName={firstName}
-        carryingDelivery={(nowQuery.data?.data ?? []).length > 0}
-        returnFocusTo={passwordButtonRef}
-      />
-      <div className="mb-6 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-        <StatusBadge kind="courier" status={courier.status} />
-        {erased ? null : <span>{courier.phoneNumber ?? t('couriers.details.noPhone')}</span>}
-        <span>{t('couriers.details.memberSince', { date: f.monthYear(courier.createdAt) })}</span>
-      </div>
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <div className="flex min-w-0 flex-col gap-6">
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle>{t('couriers.details.rightNow')}</CardTitle>
-            </CardHeader>
-            <CardContent className="text-sm">
+              </Button>
+            ) : null}
+          </>
+        )
+      }
+    >
+      <DetailColumns
+        main={
+          <>
+            <DetailCard title={t('couriers.details.rightNow')}>
               {nowQuery.isLoading ? (
                 <p className="text-muted-foreground">{t('common.loading')}</p>
               ) : nowQuery.isError ? (
@@ -208,14 +166,8 @@ export function CourierDetails({ courierId }: { courierId: string }) {
                   ) : null}
                 </>
               )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle>{t('couriers.details.recent')}</CardTitle>
-            </CardHeader>
-            <CardContent className="text-sm">
+            </DetailCard>
+            <DetailCard title={t('couriers.details.recent')}>
               {recentQuery.isLoading ? (
                 <p className="text-muted-foreground">{t('common.loading')}</p>
               ) : recentQuery.isError ? (
@@ -241,16 +193,36 @@ export function CourierDetails({ courierId }: { courierId: string }) {
                   ))}
                 </ul>
               )}
-            </CardContent>
-          </Card>
-        </div>
-
-        <div className="flex min-w-0 flex-col gap-6">
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle>{t('couriers.details.setup')}</CardTitle>
-            </CardHeader>
-            <CardContent className="text-sm">
+            </DetailCard>
+            {/* Spec 0050 (AC-9): the rider's monthly statements, each download recorded. */}
+            <CourierStatementsCard courierId={courier.id} />
+            {/* Last: a busy week makes it longer than all the rest together. */}
+            <CourierTimeWorkedCard courierId={courierId} pollingInterval={pollingInterval} />
+          </>
+        }
+        side={
+          <>
+            {/* Spec 0051 (AC-6): deactivate or reactivate, edit every detail. */}
+            {/* key: another rider's page starts the card afresh, so one rider's account never decides for the next. */}
+            <CourierAccountCard
+              key={courier.id}
+              courier={courier}
+              name={name}
+              // A password set before the new email would be cleared when Reactivate saves that email.
+              passwordButton={
+                erased || loginErased ? null : (
+                  <Button
+                    ref={passwordButtonRef}
+                    type="button"
+                    variant="outline"
+                    onClick={() => setPasswordDialogOpen(true)}
+                  >
+                    {t('couriers.rotate.title')}
+                  </Button>
+                )
+              }
+            />
+            <DetailCard title={t('couriers.details.setup')}>
               <DetailList
                 items={[
                   {
@@ -259,18 +231,19 @@ export function CourierDetails({ courierId }: { courierId: string }) {
                   },
                 ]}
               />
-            </CardContent>
-          </Card>
-          {/* Spec 0051 (AC-6): deactivate or reactivate, edit every detail, and the account history. */}
-          {/* key: another rider's page starts the card afresh, so one rider's account never decides for the next. */}
-          <CourierAccountCard key={courier.id} courier={courier} name={name} />
-          {/* Spec 0050 (AC-9): the rider's monthly statements, each download recorded. */}
-          <CourierStatementsCard courierId={courier.id} />
-        </div>
-      </div>
-      <div className="mt-6">
-        <CourierTimeWorkedCard courierId={courierId} pollingInterval={pollingInterval} />
-      </div>
-    </>
+            </DetailCard>
+            <CourierAccountHistoryCard key={`history-${courier.id}`} courierId={courier.id} />
+          </>
+        }
+      />
+      <RotateCourierPasswordDialog
+        open={passwordDialogOpen}
+        onOpenChange={setPasswordDialogOpen}
+        courierId={courier.id}
+        firstName={firstName}
+        carryingDelivery={(nowQuery.data?.data ?? []).length > 0}
+        returnFocusTo={passwordButtonRef}
+      />
+    </DetailPage>
   )
 }

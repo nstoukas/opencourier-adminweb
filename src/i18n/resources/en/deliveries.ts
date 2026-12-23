@@ -136,9 +136,12 @@ export const deliveries = {
     pageTitle: 'Delivery',
     title: 'Delivery {{id}}',
     titleWithReference: 'Delivery {{reference}} · {{id}}',
-    loading: 'Loading delivery data.',
     loadFailed: 'There was a problem loading data.',
+    notFound: 'There is no such delivery.',
     changeStatus: 'Change status',
+    // {{name}} is a rider: who an Accepted is for.
+    confirmEventFor: 'Rider: {{name}}.',
+    movedMeanwhile: 'It changed meanwhile, so nothing was sent. Check it and try again.',
     confirmEvent: 'Sure you want to trigger "{{event}}" event?',
     transitionFailed: 'Delivery status transition failed',
     transitionFailedDescription: 'Failed to change delivery status',
@@ -183,6 +186,13 @@ export const deliveries = {
     orderItems: 'Order items',
     item: 'Item {{number}}',
   },
+  // Who has the delivery (RiderCard, spec 0100).
+  rider: {
+    title: 'Rider',
+    name: 'Name',
+    phone: 'Phone',
+    none: 'No rider',
+  },
   technical: {
     title: 'Technical details',
     deliveryId: 'Delivery ID',
@@ -208,7 +218,6 @@ export const deliveries = {
     notOfferedYet: 'Rider pay, co-op fee and what the customer pays are set when the delivery is first offered to a rider.',
   },
   offerCard: {
-    title: 'Offer',
     offeredTo: 'Offered to',
     offeredAt: 'Offered at',
     // {{ago}} is a duration such as "2 min".
@@ -231,10 +240,7 @@ export const deliveries = {
     arrived_other: 'arrived {{time}}, {{count}} min later',
     // Spec 0081 (AC-15): an admin's own record of an earlier moment, which is not a late step.
     recorded: 'recorded {{time}}',
-    actorAndSource: 'Actor & Source',
     rider: 'Rider',
-    transition: 'Transition',
-    message: 'Message',
     footnote:
       "Recorded DeliveryEvents, in the order the server received them. A step a rider sent late shows the time it happened, and when it arrived. An event the state machine rejects outright is not written, except a rider's late step, which is kept as not applied.",
   },
@@ -463,8 +469,6 @@ export const deliveries = {
     leftOutNoRecentPosition_one: 'No recent position: {{count}} rider in range left out',
     leftOutNoRecentPosition_other: 'No recent position: {{count}} riders in range left out',
     empty: 'No offer has a recorded reason.',
-    // Spec 0078 (AC-8).
-    comparedErased: 'The list of riders compared is no longer kept.',
     sectionLabel: 'Offer to {{name}}, {{date}}',
     courierFallback: 'Courier {{id}}',
     twoTogether: 'Two orders together',
@@ -515,20 +519,6 @@ export const deliveries = {
     noFreeRider: 'No free rider was found for this order',
     weights: 'Weights: road time {{road}}, pay per hour {{earnings}}, waiting {{waiting}}',
     weightShift: ', booked shift {{shift}}',
-    table: {
-      caption: 'Riders compared for this offer, lowest matching cost first',
-      rider: 'Rider',
-      roadTime: 'Road time',
-      payPerHour: 'Pay per hour today',
-      waiting: 'Waiting',
-      onShift: 'On a shift',
-      // Row 258: the column heading too says cost, never "score" (value 5).
-      score: 'Matching cost',
-      offered: '(offered)',
-      estimated: '(estimated)',
-      equal: 'equal',
-      coopAverage: '(co-op average)',
-    },
   },
   statusPage: {
     back: 'Back to delivery',

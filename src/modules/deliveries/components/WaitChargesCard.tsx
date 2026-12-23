@@ -1,6 +1,6 @@
+import { DetailCard } from '@/components/details/DetailCard'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
-import { Card, CardContent, CardHeader, CardTitle } from '@/admin-web-components'
 import type { DeliveryAdminDto } from '@/backend-admin-sdk'
 import { useFormat } from '@/i18n/useFormat'
 import { optionalDateTime } from '../utils/optionalDate'
@@ -17,22 +17,15 @@ export const WaitChargesCard: React.FC<{ delivery: DeliveryAdminDto }> = ({ deli
   if (charges.length === 0) return null
 
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <CardTitle>{t('deliveries.waitCharges.title')}</CardTitle>
-      </CardHeader>
-      <CardContent className="text-sm">
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
-          {charges.map((charge, index) => (
-            <React.Fragment key={`${charge.createdAt}-${index}`}>
-              <dt className="text-muted-foreground">{optionalDateTime(f, charge.createdAt)}</dt>
-              <dd className="font-medium break-words">
-                {f.money(charge.amount, charge.currencyCode)}
-              </dd>
-            </React.Fragment>
-          ))}
-        </dl>
-      </CardContent>
-    </Card>
+    <DetailCard title={t('deliveries.waitCharges.title')}>
+      <dl className="grid grid-cols-[min(11rem,40%)_minmax(0,1fr)] gap-x-4 gap-y-2">
+        {charges.map((charge, index) => (
+          <React.Fragment key={`${charge.createdAt}-${index}`}>
+            <dt className="min-w-0 break-words text-muted-foreground">{optionalDateTime(f, charge.createdAt)}</dt>
+            <dd className="font-medium break-words">{f.money(charge.amount, charge.currencyCode)}</dd>
+          </React.Fragment>
+        ))}
+      </dl>
+    </DetailCard>
   )
 }

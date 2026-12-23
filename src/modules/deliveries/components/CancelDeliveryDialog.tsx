@@ -28,7 +28,11 @@ export const CANCEL_REASON_MAX_LENGTH = 300
 
 // Spec 0015, AC-5: an admin's cancel always says who asked, because it decides whether the
 // restaurant is charged. The rider who holds the job is paid whichever it is.
-export const CancelDeliveryDialog: React.FC<{ delivery: DeliveryAdminDto }> = ({ delivery }) => {
+// `show` false takes the button away, but never an open dialog (spec 0100, AC-11): the server refuses a late send.
+export const CancelDeliveryDialog: React.FC<{ delivery: DeliveryAdminDto; show?: boolean }> = ({
+  delivery,
+  show = true,
+}) => {
   const [open, setOpen] = useState(false)
   const [cancelledBy, setCancelledBy] = useState<CancelledBy>('COOP')
   // Row 253: why, in the admin's words; optional. It goes on the cancel's record.
@@ -79,10 +83,12 @@ export const CancelDeliveryDialog: React.FC<{ delivery: DeliveryAdminDto }> = ({
     }
   }
 
+  if (!show && !open) return null
+
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
-        <Button ref={triggerRef} type="button" variant="outline" size="sm" className="shrink-0">
+        <Button ref={triggerRef} type="button" variant="destructive" className="shrink-0">
           {t('deliveries.cancelDialog.button')}
         </Button>
       </DialogTrigger>

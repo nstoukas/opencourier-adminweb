@@ -24,7 +24,12 @@ export const partners = {
   // A restaurant's page (RestaurantDetails).
   details: {
     title: 'Restaurant',
-    notFound: 'Restaurant not found or could not be loaded.',
+    notFound: 'There is no such restaurant.',
+    failed: 'Could not load the restaurant.',
+    accepting: 'Accepting orders',
+    notAccepting: 'Not accepting',
+    // The pickup phone in the head: press to call.
+    call: 'Call',
     memberSince: 'Member since {{date}}',
     seeOrders: 'See its orders',
     setNewPassword: 'Set New Password',
@@ -171,7 +176,7 @@ export const partners = {
     busyMode: 'Busy mode: +{{minutes}} min on new orders.',
     enable: 'Enable',
     disable: 'Disable',
-    history: 'History',
+    history: 'Availability history',
     historyFailed: 'Could not load the history.',
     noChanges: 'No changes yet.',
     reasonRequired: 'Give a reason, up to {{max}} characters.',

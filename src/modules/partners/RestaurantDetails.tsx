@@ -1,23 +1,15 @@
 import React, { useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
-import { ListBullets, PencilSimple, Key, Warning } from '@phosphor-icons/react'
+import { PhoneCall, Warning } from '@phosphor-icons/react'
 import { useGetPartnerQuery } from '@/api/partnersApi'
 import { useGetDeliveriesQuery } from '@/api/deliveriesApi'
-import { PageHeader } from '@/components/layouts/PageHeader'
+import { CardActions, DetailCard } from '@/components/details/DetailCard'
+import { DetailColumns, DetailPage } from '@/components/details/DetailPage'
+import { PhoneLink } from '@/components/details/PhoneLink'
 import { useAdminPageNavigator } from '@/hooks/useAdminPageNavigator'
 import { usePageVisible } from '@/hooks/usePageVisible'
-import {
-  Alert,
-  AlertDescription,
-  Breadcrumb,
-  Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  DetailList,
-} from '@/admin-web-components'
+import { Alert, AlertDescription, Badge, Button, DetailList } from '@/admin-web-components'
 import { useTranslation } from 'react-i18next'
 import { useFormat } from '@/i18n/useFormat'
 import { formatPickupAddressForDisplay } from '@/utils/partnerPickupAddress'
@@ -28,6 +20,7 @@ import { PartnerFormDialog } from './components/PartnerFormDialog'
 import { RotateCredentialsDialog } from './components/RotateCredentialsDialog'
 import { MessageButton, NO_LOGIN_REASON } from '@/modules/chat/MessageButton'
 import { PartnerAvailabilityCard } from './components/PartnerAvailabilityCard'
+import { PartnerAvailabilityHistoryCard } from './components/PartnerAvailabilityHistoryCard'
 import { PartnerWaitRecordCard } from './components/PartnerWaitRecordCard'
 import { PartnerApiKeyCard } from './components/PartnerApiKeyCard'
 import { PartnerWebhookCard } from './components/PartnerWebhookCard'
@@ -91,24 +84,14 @@ export function RestaurantDetails({ partnerId }: { partnerId: string }) {
     { skip: !partner, pollingInterval },
   )
 
-  // The h1 is there in every state ("Restaurant" while loading or on an error). No id yet means
-  // Next.js has not read the URL: still loading, not "not found" (row 91 review).
-  if (!partnerId || partnerQuery.isLoading || (!partner && !partnerQuery.isError)) {
-    return (
-      <>
-        <PageHeader title={t('partners.details.title')} />
-        <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
-      </>
-    )
+  const frame = {
+    list: { label: t('partners.list.title'), href: '/partners', onClick: () => goToPartners() },
+    query: partnerQuery,
+    failed: t('partners.details.failed'),
+    notFound: t('partners.details.notFound'),
   }
-  if (!partner) {
-    return (
-      <>
-        <PageHeader title={t('partners.details.title')} />
-        <p className="text-sm text-muted-foreground">{t('partners.details.notFound')}</p>
-      </>
-    )
-  }
+  // No id yet means Next.js has not read the URL: still loading, not "not found" (row 91 review).
+  if (!partner) return <DetailPage {...frame} title={t('partners.details.title')} />
 
   const pickup = partner.pickupAddress
   // Row 297: once its name was erased the server refuses every change, so the page offers none.
@@ -121,112 +104,66 @@ export function RestaurantDetails({ partnerId }: { partnerId: string }) {
   const recent = recentQuery.currentData?.data ?? []
 
   return (
-    <>
-      <Breadcrumb
-        steps={[
-          { label: t('partners.list.title'), href: '/partners', onClick: () => goToPartners() },
-          { label: partner.name },
-        ]}
-      />
-      <PageHeader
-        title={partner.name}
-        description={t('partners.details.memberSince', { date: f.monthYear(partner.createdAt) })}
-        action={
+    <DetailPage
+      {...frame}
+      title={partner.name}
+      badge={
+        erased || !partner.availability ? null : partner.availability.acceptingOrders ? (
+          <Badge variant="success">{t('partners.details.accepting')}</Badge>
+        ) : (
+          <Badge variant="warning">{t('partners.details.notAccepting')}</Badge>
+        )
+      }
+      line={t('partners.details.memberSince', { date: f.monthYear(partner.createdAt) })}
+      actions={
+        erased ? null : (
           <>
-            {/* Its whole order history, on the deliveries list filtered to it (spec 0017, AC-7).
-                `asChild` makes the Button style the link instead of drawing its own <button>. */}
-            <Button variant="outline" asChild>
-              <Link href={{ pathname: '/deliveries', query: { partnerId: partner.id } }}>
-                <ListBullets aria-hidden="true" className="mr-2 h-4 w-4" />
-                {t('partners.details.seeOrders')}
-              </Link>
-            </Button>
             {/* Its chat thread with dispatch (spec 0034, AC-15). With no sign in it could never read a
-                reply, so the button is off and says why. */}
-            {erased ? null : (
-              <>
-                <MessageButton
-                  party={{ partnerId: partner.id }}
-                  name={partner.name}
-                  disabledReason={partner.userId && !loginErased ? undefined : NO_LOGIN_REASON}
-                />
-                {/* A password before the email would be cleared when the email is given. */}
-                {loginErased ? null : (
-                  <Button ref={passwordButtonRef} type="button" variant="outline" onClick={openPasswordDialog}>
-                    <Key aria-hidden="true" className="mr-2 h-4 w-4" />
-                    {t('partners.details.setNewPassword')}
-                  </Button>
-                )}
-                <Button ref={editButtonRef} type="button" onClick={() => setEditDialogOpen(true)}>
-                  <PencilSimple aria-hidden="true" className="mr-2 h-4 w-4" />
-                  {t('partners.details.editDetails')}
-                </Button>
-              </>
-            )}
+                    reply, so the button is off and says why. */}
+            <MessageButton
+              party={{ partnerId: partner.id }}
+              name={partner.name}
+              disabledReason={partner.userId && !loginErased ? undefined : NO_LOGIN_REASON}
+            />
+            {partner.phoneNumber ? (
+              <Button asChild>
+                <a href={`tel:${partner.phoneNumber.replace(/\s+/g, '')}`}>
+                  <PhoneCall aria-hidden="true" className="mr-2 h-4 w-4" />
+                  {t('partners.details.call')}
+                </a>
+              </Button>
+            ) : null}
           </>
-        }
-      />
-
-      <div className="flex flex-col gap-6">
-        <Card className="max-w-xs">
-          <CardContent className="p-4">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t('partners.details.liveNow')}</p>
-            <p className="mt-1 text-3xl font-semibold tabular-nums" data-testid="live-now-count">
-              {liveQuery.isError ? (
-                <span className="text-base font-normal text-destructive">{t('partners.details.couldNotLoad')}</span>
-              ) : liveCount === undefined ? (
-                t('common.dash')
-              ) : (
-                liveCount
-              )}
-            </p>
-          </CardContent>
-        </Card>
-
-        {/* What this restaurant still owes for this month, linking to its charges (spec 0036, AC-11). */}
-        <PartnerUnbilledLine partnerId={partner.id} />
-
-        {/* Busy mode, pause, disable, and who changed them (spec 0029). */}
-        <PartnerAvailabilityCard partner={partner} />
-        {/* How long riders wait, how often it runs late, and the real prep time (spec 0030). */}
-        <PartnerWaitRecordCard partnerId={partner.id} partnerName={partner.name} erased={erased} />
-
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <Card className="min-w-0">
-            <CardHeader className="pb-3">
-              <CardTitle>{t('partners.details.pickupAndContact')}</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {pickup ? (
-                <PickupPinMap latitude={pickup.latitude} longitude={pickup.longitude} />
-              ) : (
-                <Alert variant="warning">
-                  <Warning aria-hidden="true" className="h-4 w-4" />
-                  <AlertDescription>{t('partners.details.noPickupAlert')}</AlertDescription>
-                </Alert>
-              )}
-              {/* DetailList shows an em dash for a missing value. */}
-              <DetailList
-                items={[
-                  { label: t('partners.details.pickupAddress'), value: pickup ? formatPickupAddressForDisplay(pickup) : null },
-                  { label: t('partners.details.pin'), value: pickup ? `${pickup.latitude}, ${pickup.longitude}` : null, mono: true },
-                  { label: t('partners.details.phone'), value: partner.phoneNumber },
-                  { label: t('partners.details.signInEmail'), value: partner.email, mono: true },
-                  {
-                    label: t('partners.details.statusUpdates'),
-                    value: partner.webhookUrl || t('partners.details.noWebhook'),
-                    mono: !!partner.webhookUrl,
-                  },
-                ]}
-              />
-            </CardContent>
-          </Card>
-
-          <Card className="min-w-0">
-            <CardHeader className="pb-3">
-              <CardTitle>{t('partners.details.recentDeliveries')}</CardTitle>
-            </CardHeader>
-            <CardContent className="text-sm">
+        )
+      }
+    >
+      <DetailColumns
+        main={
+          <>
+            <DetailCard
+              title={t('partners.details.liveNow')}
+              action={
+                // Its whole order history, on the deliveries list filtered to it (spec 0017, AC-7).
+                <Button variant="outline" size="sm" className="max-md:min-h-12" asChild>
+                  <Link href={{ pathname: '/deliveries', query: { partnerId: partner.id } }}>
+                    {t('partners.details.seeOrders')}
+                  </Link>
+                </Button>
+              }
+            >
+              <p className="text-3xl font-semibold tabular-nums" data-testid="live-now-count">
+                {liveQuery.isError ? (
+                  <span className="text-base font-normal text-destructive">{t('partners.details.couldNotLoad')}</span>
+                ) : liveCount === undefined ? (
+                  t('common.dash')
+                ) : (
+                  liveCount
+                )}
+              </p>
+              {/* What this restaurant still owes for this month, linking to its charges (spec 0036, AC-11). */}
+              <PartnerUnbilledLine partnerId={partner.id} />
+            </DetailCard>
+            <DetailCard title={t('partners.details.recentDeliveries')}>
               {recentQuery.isLoading ? (
                 <p className="text-muted-foreground">{t('common.loading')}</p>
               ) : recentQuery.isError ? (
@@ -251,25 +188,76 @@ export function RestaurantDetails({ partnerId }: { partnerId: string }) {
                   ))}
                 </ul>
               )}
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* key: another restaurant's page starts the card afresh (Next keeps it mounted otherwise),
-            so a search typed for one restaurant never carries over to the next. */}
-        <PartnerCustomersCard key={partner.id} partnerId={partner.id} restaurantName={partner.name} />
-
-        {/* Whether the restaurant has an API key and since when; an admin makes or removes it (spec 0037). */}
-        {/* key: another restaurant's page starts the card afresh, so a key shown for one restaurant can
-            never appear under the next one's name (Fable review, minor 3). Prefixed, since the customers
-            card beside it already uses the bare id and React keys must differ between siblings. */}
-        <PartnerApiKeyCard key={`api-key-${partner.id}`} partner={partner} />
-
-        {/* Messages to the restaurant's own system: signing, the last delivered, given up ones (spec 0079). Its own
-            key, so a secret shown for one restaurant never appears under the next one's name. */}
-        <PartnerWebhookCard key={`webhook-${partner.id}`} partner={partner} />
-      </div>
-
+            </DetailCard>
+            {/* key: another restaurant's page starts the card afresh (Next keeps it mounted otherwise),
+                so a search typed for one restaurant never carries over to the next. */}
+            <PartnerCustomersCard key={partner.id} partnerId={partner.id} restaurantName={partner.name} />
+            <DetailCard title={t('partners.details.pickupAndContact')}>
+              {pickup ? (
+                <PickupPinMap latitude={pickup.latitude} longitude={pickup.longitude} />
+              ) : (
+                <Alert variant="warning">
+                  <Warning aria-hidden="true" className="h-4 w-4" />
+                  <AlertDescription>{t('partners.details.noPickupAlert')}</AlertDescription>
+                </Alert>
+              )}
+              {/* DetailList shows an em dash for a missing value. */}
+              <DetailList
+                items={[
+                  {
+                    label: t('partners.details.pickupAddress'),
+                    value: pickup ? formatPickupAddressForDisplay(pickup) : null,
+                  },
+                  {
+                    label: t('partners.details.pin'),
+                    value: pickup ? `${pickup.latitude}, ${pickup.longitude}` : null,
+                    mono: true,
+                  },
+                  {
+                    label: t('partners.details.phone'),
+                    value: partner.phoneNumber ? <PhoneLink phone={partner.phoneNumber} /> : null,
+                  },
+                  { label: t('partners.details.signInEmail'), value: partner.email, mono: true },
+                  {
+                    label: t('partners.details.statusUpdates'),
+                    value: partner.webhookUrl || t('partners.details.noWebhook'),
+                    mono: !!partner.webhookUrl,
+                  },
+                ]}
+              />
+              {erased ? null : (
+                <CardActions>
+                  <Button ref={editButtonRef} type="button" variant="outline" onClick={() => setEditDialogOpen(true)}>
+                    {t('partners.details.editDetails')}
+                  </Button>
+                  {/* A password before the email would be cleared when the email is given. */}
+                  {loginErased ? null : (
+                    <Button ref={passwordButtonRef} type="button" variant="outline" onClick={openPasswordDialog}>
+                      {t('partners.details.setNewPassword')}
+                    </Button>
+                  )}
+                </CardActions>
+              )}
+            </DetailCard>
+            {/* How long riders wait, how often it runs late, and the real prep time (spec 0030). */}
+            <PartnerWaitRecordCard partnerId={partner.id} partnerName={partner.name} erased={erased} />
+          </>
+        }
+        side={
+          <>
+            {/* Busy mode, pause, disable (spec 0029). */}
+            <PartnerAvailabilityCard partner={partner} />
+            {/* Whether the restaurant has an API key and since when; an admin makes or removes it (spec 0037). */}
+            {/* key: another restaurant's page starts the card afresh, so a key shown for one restaurant can
+                never appear under the next one's name (Fable review, minor 3). */}
+            <PartnerApiKeyCard key={`api-key-${partner.id}`} partner={partner} />
+            {/* Messages to the restaurant's own system: signing, the last delivered, given up ones (spec 0079). Its own
+                key, so a secret shown for one restaurant never appears under the next one's name. */}
+            <PartnerWebhookCard key={`webhook-${partner.id}`} partner={partner} />
+            <PartnerAvailabilityHistoryCard partnerId={partner.id} />
+          </>
+        }
+      />
       <PartnerFormDialog
         open={editDialogOpen}
         onOpenChange={setEditDialogOpen}
@@ -287,6 +275,6 @@ export function RestaurantDetails({ partnerId }: { partnerId: string }) {
         // Same test as the API key card's: a key exists when it has a date (spec 0037, row 257).
         hasApiKey={partner.apiKeyCreatedAt != null}
       />
-    </>
+    </DetailPage>
   )
 }

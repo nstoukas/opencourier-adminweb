@@ -1,3 +1,4 @@
+import { DetailCard } from '@/components/details/DetailCard'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { formatDistanceToNow } from 'date-fns'
 // date-fns's Greek words for "3 days ago"; English uses date-fns's own default, as before.
@@ -9,10 +10,6 @@ import {
   Alert,
   AlertDescription,
   Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   Input,
   Skeleton,
   Spinner,
@@ -141,130 +138,131 @@ export const PartnerCustomersCard: React.FC<PartnerCustomersCardProps> = ({ part
   const total = list.status === 'ready' ? list.total : null
 
   return (
-    <Card>
-      <CardHeader className="space-y-3">
-        <CardTitle>
-          {total !== null ? t('partners.customers.titleWithCount', { total }) : t('partners.customers.title')}
-        </CardTitle>
-        <div className="relative max-w-sm">
-          <MagnifyingGlass
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={t('partners.customers.searchPlaceholder')}
-            aria-label={t('partners.customers.searchLabel', { name: restaurantName })}
-            className="pl-9"
-          />
-        </div>
-      </CardHeader>
-      <CardContent>
-        {/* tabIndex -1: focus can be moved here after a delete, without adding a tab stop. */}
-        <div ref={tableRef} tabIndex={-1} className="outline-none" aria-busy={list.status === 'loading'}>
-          {list.status === 'loading' ? (
-            <div className="space-y-2" aria-label={t('partners.customers.loading')}>
-              {[0, 1, 2].map((key) => (
-                <Skeleton key={key} className="h-10 w-full" />
-              ))}
-            </div>
-          ) : list.status === 'error' ? (
-            <Alert variant="destructive">
-              <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-                <span>{t('partners.customers.loadFailed')}</span>
-                <Button variant="outline" size="sm" onClick={() => setReloadCount((count) => count + 1)}>
-                  {t('common.tryAgain')}
-                </Button>
-              </AlertDescription>
-            </Alert>
-          ) : list.items.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">
-              {search ? t('partners.customers.noMatch') : t('partners.customers.none')}
-            </p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t('partners.customers.columns.name')}</TableHead>
-                  <TableHead>{t('partners.customers.columns.phone')}</TableHead>
-                  <TableHead>{t('partners.customers.columns.address')}</TableHead>
-                  <TableHead>{t('partners.customers.columns.lastUsed')}</TableHead>
-                  <TableHead>
-                    <span className="sr-only">{t('partners.customers.columns.actions')}</span>
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {list.items.map((customer) => (
-                  <TableRow key={customer.id}>
-                    <TableCell className="font-medium">{customer.name}</TableCell>
-                    <TableCell className="whitespace-nowrap">{customer.phone}</TableCell>
-                    <TableCell className="max-w-[16rem] truncate" title={customer.formattedAddress || customer.addressLine1}>
-                      {customer.formattedAddress || customer.addressLine1}
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap">
-                      {/* Row 245: null means no order has used the customer yet. new Date(null) would
-                          read as 1970 ("55 years ago"), so say it in words instead. */}
-                      {customer.lastUsedAt === null ? (
-                        <span>{t('partners.customers.notUsedYet')}</span>
-                      ) : (
-                        // <time> gives the exact moment to assistive tech; the text is the friendly form.
-                        <time dateTime={customer.lastUsedAt}>
-                          {formatDistanceToNow(new Date(customer.lastUsedAt), {
-                            addSuffix: true,
-                            locale: f.language === 'el' ? el : undefined,
-                          })}
-                        </time>
-                      )}
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap text-right">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={(event) => {
-                          openedFrom.current = event.currentTarget
-                          setEditing(customer)
-                        }}
-                        aria-label={t('partners.customers.editLabel', { name: customer.name })}
-                      >
-                        <PencilSimple className="h-4 w-4" aria-hidden="true" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={(event) => {
-                          openedFrom.current = event.currentTarget
-                          setDeleting(customer)
-                        }}
-                        aria-label={t('partners.customers.deleteLabel', { name: customer.name })}
-                      >
-                        <Trash className="h-4 w-4 text-destructive" aria-hidden="true" />
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </div>
-
-        {list.status === 'ready' && list.items.length > 0 ? (
-          <div className="mt-4 flex flex-col items-center gap-2">
-            {list.items.length < list.total ? (
-              <Button variant="outline" size="sm" onClick={showMore} disabled={isLoadingMore}>
-                {isLoadingMore ? <Spinner className="mr-2 h-4 w-4" /> : null}
-                {t('partners.customers.showMore')}
-              </Button>
-            ) : null}
-            {/* aria-live: a screen reader hears the new count after Show more, without moving focus. */}
-            <p className="text-sm text-muted-foreground" aria-live="polite">
-              {t('partners.customers.shownOfTotal', { shown: list.items.length, total: list.total })}
-            </p>
+    <DetailCard
+      title={total !== null ? t('partners.customers.titleWithCount', { total }) : t('partners.customers.title')}
+    >
+      <div className="relative max-w-sm">
+        <MagnifyingGlass
+          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+          aria-hidden="true"
+        />
+        <Input
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder={t('partners.customers.searchPlaceholder')}
+          aria-label={t('partners.customers.searchLabel', { name: restaurantName })}
+          className="pl-9"
+        />
+      </div>
+      {/* tabIndex -1: focus can be moved here after a delete, without adding a tab stop. */}
+      <div ref={tableRef} tabIndex={-1} className="outline-none" aria-busy={list.status === 'loading'}>
+        {list.status === 'loading' ? (
+          <div className="space-y-2" aria-label={t('partners.customers.loading')}>
+            {[0, 1, 2].map((key) => (
+              <Skeleton key={key} className="h-10 w-full" />
+            ))}
           </div>
-        ) : null}
-      </CardContent>
+        ) : list.status === 'error' ? (
+          <Alert variant="destructive">
+            <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+              <span>{t('partners.customers.loadFailed')}</span>
+              <Button variant="outline" size="sm" onClick={() => setReloadCount((count) => count + 1)}>
+                {t('common.tryAgain')}
+              </Button>
+            </AlertDescription>
+          </Alert>
+        ) : list.items.length === 0 ? (
+          <p className="py-6 text-center text-sm text-muted-foreground">
+            {search ? t('partners.customers.noMatch') : t('partners.customers.none')}
+          </p>
+        ) : (
+          <Table stacked aria-label={t('partners.customers.title')}>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t('partners.customers.columns.name')}</TableHead>
+                <TableHead>{t('partners.customers.columns.phone')}</TableHead>
+                <TableHead>{t('partners.customers.columns.address')}</TableHead>
+                <TableHead>{t('partners.customers.columns.lastUsed')}</TableHead>
+                <TableHead>
+                  <span className="sr-only">{t('partners.customers.columns.actions')}</span>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {list.items.map((customer) => (
+                <TableRow key={customer.id}>
+                  <TableCell className="font-medium">{customer.name}</TableCell>
+                  <TableCell label={t('partners.customers.columns.phone')} className="whitespace-nowrap">
+                    {customer.phone}
+                  </TableCell>
+                  <TableCell
+                    label={t('partners.customers.columns.address')}
+                    className="md:max-w-[16rem] md:truncate"
+                    title={customer.formattedAddress || customer.addressLine1}
+                  >
+                    {customer.formattedAddress || customer.addressLine1}
+                  </TableCell>
+                  <TableCell label={t('partners.customers.columns.lastUsed')} className="whitespace-nowrap">
+                    {/* Row 245: null means no order has used the customer yet. new Date(null) would
+                          read as 1970 ("55 years ago"), so say it in words instead. */}
+                    {customer.lastUsedAt === null ? (
+                      <span>{t('partners.customers.notUsedYet')}</span>
+                    ) : (
+                      // <time> gives the exact moment to assistive tech; the text is the friendly form.
+                      <time dateTime={customer.lastUsedAt}>
+                        {formatDistanceToNow(new Date(customer.lastUsedAt), {
+                          addSuffix: true,
+                          locale: f.language === 'el' ? el : undefined,
+                        })}
+                      </time>
+                    )}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap text-right">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={(event) => {
+                        openedFrom.current = event.currentTarget
+                        setEditing(customer)
+                      }}
+                      aria-label={t('partners.customers.editLabel', { name: customer.name })}
+                    >
+                      <PencilSimple className="h-4 w-4" aria-hidden="true" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={(event) => {
+                        openedFrom.current = event.currentTarget
+                        setDeleting(customer)
+                      }}
+                      aria-label={t('partners.customers.deleteLabel', { name: customer.name })}
+                    >
+                      <Trash className="h-4 w-4 text-destructive" aria-hidden="true" />
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </div>
+
+      {list.status === 'ready' && list.items.length > 0 ? (
+        <div className="mt-4 flex flex-col items-center gap-2">
+          {list.items.length < list.total ? (
+            <Button variant="outline" size="sm" onClick={showMore} disabled={isLoadingMore}>
+              {isLoadingMore ? <Spinner className="mr-2 h-4 w-4" /> : null}
+              {t('partners.customers.showMore')}
+            </Button>
+          ) : null}
+          {/* aria-live: a screen reader hears the new count after Show more, without moving focus. */}
+          <p className="text-sm text-muted-foreground" aria-live="polite">
+            {t('partners.customers.shownOfTotal', { shown: list.items.length, total: list.total })}
+          </p>
+        </div>
+      ) : null}
 
       {editing ? (
         <EditSavedCustomerDialog
@@ -304,6 +302,6 @@ export const PartnerCustomersCard: React.FC<PartnerCustomersCardProps> = ({ part
           }}
         />
       ) : null}
-    </Card>
+    </DetailCard>
   )
 }

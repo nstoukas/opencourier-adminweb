@@ -135,8 +135,14 @@ export const privacy: Translations['privacy'] = {
       failed: 'Το αίτημα δεν άνοιξε.',
     },
     details: {
-      back: 'Πίσω στα αιτήματα',
-      loadFailed: 'Το αίτημα δεν φορτώθηκε. Δοκιμάστε ξανά σε λίγο.',
+      title: 'Αίτημα για δεδομένα',
+      notFound: 'Δεν υπάρχει τέτοιο αίτημα.',
+      loadFailed: 'Το αίτημα δεν φορτώθηκε.',
+      state: {
+        OPEN: 'Ανοιχτό',
+        OVERDUE: 'Εκπρόθεσμο',
+        CLOSED: 'Κλειστό',
+      },
       received: 'Ήρθε',
       due: 'Προθεσμία',
       closed: 'Έκλεισε από {{admin}} στις {{date}}',

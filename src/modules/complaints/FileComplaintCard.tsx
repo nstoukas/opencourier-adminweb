@@ -1,12 +1,9 @@
+import { DetailCard } from '@/components/details/DetailCard'
 import React, { useState } from 'react'
 import { useRouter } from 'next/router'
 import { useTranslation } from 'react-i18next'
 import {
   Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   Label,
   Select,
   SelectContent,
@@ -64,89 +61,84 @@ export function FileComplaintCard({ deliveryId }: { deliveryId: string }) {
   }
 
   return (
-    <Card data-testid="file-complaint">
-      <CardHeader className="pb-3">
-        <CardTitle>{t('complaints.file.title')}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3 text-sm">
-        {!open ? (
-          <>
-            <p className="text-muted-foreground">{t('complaints.file.intro')}</p>
-            <Button type="button" size="sm" variant="outline" onClick={() => setOpen(true)}>
-              {t('complaints.file.start')}
-            </Button>
-          </>
-        ) : riders.isError ? (
-          <p role="alert" className="text-destructive">
-            {t('complaints.file.ridersFailed')}
-          </p>
-        ) : !riders.currentData ? (
-          <p className="text-muted-foreground">{t('common.loading')}</p>
-        ) : riderList.length === 0 ? (
-          <p className="text-muted-foreground">{t('complaints.file.noRider')}</p>
-        ) : (
-          <div className="space-y-3">
-            {onlyRider ? (
-              <p>
-                {t('complaints.file.about')} <span className="font-medium">{onlyRider.name}</span>
-              </p>
-            ) : (
-              <div className="space-y-1">
-                <Label>{t('complaints.file.whichRider')}</Label>
-                <Select value={chosenRider} onValueChange={setChosenRider}>
-                  <SelectTrigger aria-label={t('complaints.file.whichRiderShort')}>
-                    <SelectValue placeholder={t('complaints.file.pickRider')} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {riderList.map((rider) => (
-                      <SelectItem key={rider.id} value={rider.id}>
-                        {rider.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-            {/* role="radiogroup" tells a screen reader these buttons are one choice. */}
-            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t('complaints.file.whatHappened')}>
-              {RIDER_CATEGORIES.map((value) => (
-                <Button
-                  key={value}
-                  type="button"
-                  size="sm"
-                  role="radio"
-                  aria-checked={category === value}
-                  variant={category === value ? 'default' : 'outline'}
-                  onClick={() => setCategory(value)}
-                >
-                  {categoryText(t, value)}
-                </Button>
-              ))}
-            </div>
+    <DetailCard data-testid="file-complaint" title={t('complaints.file.title')}>
+      {!open ? (
+        <>
+          <p className="text-muted-foreground">{t('complaints.file.intro')}</p>
+          <Button type="button" size="sm" variant="outline" onClick={() => setOpen(true)}>
+            {t('complaints.file.start')}
+          </Button>
+        </>
+      ) : riders.isError ? (
+        <p role="alert" className="text-destructive">
+          {t('complaints.file.ridersFailed')}
+        </p>
+      ) : !riders.currentData ? (
+        <p className="text-muted-foreground">{t('common.loading')}</p>
+      ) : riderList.length === 0 ? (
+        <p className="text-muted-foreground">{t('complaints.file.noRider')}</p>
+      ) : (
+        <div className="space-y-3">
+          {onlyRider ? (
+            <p>
+              {t('complaints.file.about')} <span className="font-medium">{onlyRider.name}</span>
+            </p>
+          ) : (
             <div className="space-y-1">
-              <Label htmlFor="file-complaint-text">{t('complaints.file.text')}</Label>
-              <p className="text-xs text-muted-foreground">{t('complaints.file.textHint')}</p>
-              <Textarea
-                id="file-complaint-text"
-                value={text}
-                maxLength={COMPLAINT_TEXT_MAX}
-                onChange={(event) => setText(event.target.value)}
-              />
-              <p className="text-right text-xs text-muted-foreground">
-                {text.length}/{COMPLAINT_TEXT_MAX}
-              </p>
+              <Label>{t('complaints.file.whichRider')}</Label>
+              <Select value={chosenRider} onValueChange={setChosenRider}>
+                <SelectTrigger aria-label={t('complaints.file.whichRiderShort')}>
+                  <SelectValue placeholder={t('complaints.file.pickRider')} />
+                </SelectTrigger>
+                <SelectContent>
+                  {riderList.map((rider) => (
+                    <SelectItem key={rider.id} value={rider.id}>
+                      {rider.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <Button type="button" size="sm" disabled={!canSave} onClick={save}>
-                {t('complaints.file.save')}
+          )}
+          {/* role="radiogroup" tells a screen reader these buttons are one choice. */}
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t('complaints.file.whatHappened')}>
+            {RIDER_CATEGORIES.map((value) => (
+              <Button
+                key={value}
+                type="button"
+                size="sm"
+                role="radio"
+                aria-checked={category === value}
+                variant={category === value ? 'default' : 'outline'}
+                onClick={() => setCategory(value)}
+              >
+                {categoryText(t, value)}
               </Button>
-              <Button type="button" size="sm" variant="ghost" onClick={() => setOpen(false)}>
-                {t('common.cancel')}
-              </Button>
-            </div>
+            ))}
           </div>
-        )}
-      </CardContent>
-    </Card>
+          <div className="space-y-1">
+            <Label htmlFor="file-complaint-text">{t('complaints.file.text')}</Label>
+            <p className="text-xs text-muted-foreground">{t('complaints.file.textHint')}</p>
+            <Textarea
+              id="file-complaint-text"
+              value={text}
+              maxLength={COMPLAINT_TEXT_MAX}
+              onChange={(event) => setText(event.target.value)}
+            />
+            <p className="text-right text-xs text-muted-foreground">
+              {text.length}/{COMPLAINT_TEXT_MAX}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" size="sm" disabled={!canSave} onClick={save}>
+              {t('complaints.file.save')}
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setOpen(false)}>
+              {t('common.cancel')}
+            </Button>
+          </div>
+        </div>
+      )}
+    </DetailCard>
   )
 }

@@ -132,8 +132,14 @@ export const privacy = {
       failed: 'The request could not be opened.',
     },
     details: {
-      back: 'Back to data requests',
-      loadFailed: 'This request could not be loaded. Try again in a moment.',
+      title: 'Data request',
+      notFound: 'There is no such data request.',
+      loadFailed: 'This request could not be loaded.',
+      state: {
+        OPEN: 'Open',
+        OVERDUE: 'Overdue',
+        CLOSED: 'Closed',
+      },
       received: 'Arrived',
       due: 'Due',
       closed: 'Closed by {{admin}} on {{date}}',

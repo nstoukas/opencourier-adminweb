@@ -1,5 +1,5 @@
+import { DetailCard } from '@/components/details/DetailCard'
 import React from 'react'
-import { Card, CardContent, CardHeader, CardTitle } from '@/admin-web-components'
 import { useGetDeliveryWebhookMessagesQuery } from '@/api/deliveriesApi'
 import { usePageVisible } from '@/hooks/usePageVisible'
 import { useFormat } from '@/i18n/useFormat'
@@ -21,46 +21,36 @@ export function DeliveryWebhookMessagesCard({ deliveryId }: { deliveryId: string
   const messages = query.currentData
 
   if (query.isError) {
-    return (
-      <Card className="min-w-0">
-        <CardHeader className="pb-3">
-          <CardTitle>{t('deliveries.webhook.title')}</CardTitle>
-        </CardHeader>
-        <CardContent className="text-sm text-destructive">{t('deliveries.webhook.loadFailed')}</CardContent>
-      </Card>
-    )
+    return <DetailCard title={t('deliveries.webhook.title')}>{t('deliveries.webhook.loadFailed')}</DetailCard>
   }
   if (!messages || messages.length === 0) return null
 
   return (
-    <Card className="min-w-0">
-      <CardHeader className="pb-3">
-        <CardTitle>{t('deliveries.webhook.title')}</CardTitle>
-      </CardHeader>
-      <CardContent className="text-sm">
-        <ol className="divide-y" data-testid="delivery-webhook-messages">
-          {messages.map((message) => {
-            const when = message.deliveredAt ?? message.givenUpAt
-            return (
-              <li key={message.id} className="py-2 first:pt-0 last:pb-0">
-                <p>
-                  <span className="tabular-nums">#{message.sequence}</span> {eventTypeLabel(t, message.eventType)}
-                  {' · '}
-                  <span className={message.status === 'GIVEN_UP' ? 'font-medium text-destructive' : undefined}>
-                    {t(`deliveries.webhook.status.${message.status}`)}
-                  </span>
-                  {when ? ` ${f.dateTime(when)}` : null}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {t('deliveries.webhook.tries', { count: message.tries })}
-                  {message.lastAnswer ? ` · ${t('deliveries.webhook.lastAnswer', { answer: message.lastAnswer })}` : null}
-                  {message.resentAt ? ` · ${t('deliveries.webhook.resentAt', { date: f.dateTime(message.resentAt) })}` : null}
-                </p>
-              </li>
-            )
-          })}
-        </ol>
-      </CardContent>
-    </Card>
+    <DetailCard title={t('deliveries.webhook.title')}>
+      <ol className="divide-y" data-testid="delivery-webhook-messages">
+        {messages.map((message) => {
+          const when = message.deliveredAt ?? message.givenUpAt
+          return (
+            <li key={message.id} className="py-2 first:pt-0 last:pb-0">
+              <p>
+                <span className="tabular-nums">#{message.sequence}</span> {eventTypeLabel(t, message.eventType)}
+                {' · '}
+                <span className={message.status === 'GIVEN_UP' ? 'font-medium text-destructive' : undefined}>
+                  {t(`deliveries.webhook.status.${message.status}`)}
+                </span>
+                {when ? ` ${f.dateTime(when)}` : null}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {t('deliveries.webhook.tries', { count: message.tries })}
+                {message.lastAnswer ? ` · ${t('deliveries.webhook.lastAnswer', { answer: message.lastAnswer })}` : null}
+                {message.resentAt
+                  ? ` · ${t('deliveries.webhook.resentAt', { date: f.dateTime(message.resentAt) })}`
+                  : null}
+              </p>
+            </li>
+          )
+        })}
+      </ol>
+    </DetailCard>
   )
 }

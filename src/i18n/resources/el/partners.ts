@@ -24,7 +24,12 @@ export const partners: Translations['partners'] = {
   },
   details: {
     title: 'Κατάστημα',
-    notFound: 'Το κατάστημα δεν βρέθηκε ή δεν φορτώθηκε.',
+    notFound: 'Δεν υπάρχει τέτοιο κατάστημα.',
+    failed: 'Το κατάστημα δεν φορτώθηκε.',
+    accepting: 'Δέχεται παραγγελίες',
+    notAccepting: 'Δεν δέχεται',
+    // The pickup phone in the head: press to call.
+    call: 'Κλήση',
     memberSince: 'Μέλος από {{date}}',
     seeOrders: 'Οι παραγγελίες του',
     setNewPassword: 'Νέος κωδικός πρόσβασης',
@@ -166,7 +171,7 @@ export const partners: Translations['partners'] = {
     busyMode: 'Λειτουργία φόρτου: +{{minutes}} λεπτά στις νέες παραγγελίες.',
     enable: 'Ενεργοποίηση',
     disable: 'Απενεργοποίηση',
-    history: 'Ιστορικό',
+    history: 'Ιστορικό διαθεσιμότητας',
     historyFailed: 'Το ιστορικό δεν φορτώθηκε.',
     noChanges: 'Καμία αλλαγή ακόμη.',
     reasonRequired: 'Γράψτε έναν λόγο, έως {{max}} χαρακτήρες.',

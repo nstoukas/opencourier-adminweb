@@ -1,10 +1,7 @@
+import { DetailCard } from '@/components/details/DetailCard'
 import React, { useId, useRef, useState } from 'react'
 import {
   Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -161,44 +158,39 @@ export function PartnerApiKeyCard({ partner }: { partner: PartnerAdminDto }) {
   }
 
   return (
-    <Card className="min-w-0">
-      <CardHeader className="pb-3">
-        <CardTitle>{t('partners.apiKey.title')}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3 text-sm">
-        <p id={reasonId} data-testid="api-key-state">
-          {keyStateText(partner, t, f)}
-        </p>
-        <p className="text-muted-foreground">{t('partners.apiKey.explainer')}</p>
-        <div className="flex flex-wrap gap-2">
-          {/* Row 297: no new key once its name was erased (the server refuses) or its login was (Enable clears it). Removing
+    <DetailCard title={t('partners.apiKey.title')}>
+      <p id={reasonId} data-testid="api-key-state">
+        {keyStateText(partner, t, f)}
+      </p>
+      <p className="text-muted-foreground">{t('partners.apiKey.explainer')}</p>
+      <div className="flex flex-wrap gap-2">
+        {/* Row 297: no new key once its name was erased (the server refuses) or its login was (Enable clears it). Removing
               one still works. */}
-          {isErasedRestaurant(partner) || isLoginErased(partner) ? null : (
-            <Button
-              ref={newButtonRef}
-              type="button"
-              variant="outline"
-              disabled={noLogin || busy}
-              aria-describedby={noLogin ? reasonId : undefined}
-              onClick={onNewKey}
-            >
-              {createState.isLoading && !open ? <Spinner className="mr-2" /> : null}
-              {t('partners.apiKey.newKey')}
-            </Button>
-          )}
+        {isErasedRestaurant(partner) || isLoginErased(partner) ? null : (
           <Button
-            ref={removeButtonRef}
+            ref={newButtonRef}
             type="button"
             variant="outline"
-            disabled={noLogin || !hasKey || busy}
-            // Off with no login or no key: the sentence above says which.
-            aria-describedby={noLogin || !hasKey ? reasonId : undefined}
-            onClick={() => openDialog('confirm-remove', removeButtonRef)}
+            disabled={noLogin || busy}
+            aria-describedby={noLogin ? reasonId : undefined}
+            onClick={onNewKey}
           >
-            {t('partners.apiKey.removeKey')}
+            {createState.isLoading && !open ? <Spinner className="mr-2" /> : null}
+            {t('partners.apiKey.newKey')}
           </Button>
-        </div>
-      </CardContent>
+        )}
+        <Button
+          ref={removeButtonRef}
+          type="button"
+          variant="outline"
+          disabled={noLogin || !hasKey || busy}
+          // Off with no login or no key: the sentence above says which.
+          aria-describedby={noLogin || !hasKey ? reasonId : undefined}
+          onClick={() => openDialog('confirm-remove', removeButtonRef)}
+        >
+          {t('partners.apiKey.removeKey')}
+        </Button>
+      </div>
 
       <Dialog
         open={open}
@@ -262,6 +254,6 @@ export function PartnerApiKeyCard({ partner }: { partner: PartnerAdminDto }) {
           )}
         </DialogContent>
       </Dialog>
-    </Card>
+    </DetailCard>
   )
 }

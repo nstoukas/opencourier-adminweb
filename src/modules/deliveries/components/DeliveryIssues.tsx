@@ -1,6 +1,6 @@
+import { DetailCard } from '@/components/details/DetailCard'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
-import { Card, CardContent, CardHeader, CardTitle } from '@/admin-web-components'
 import { useGetDeliveryIssuesQuery } from '@/api/deliveriesApi'
 import { usePageVisible } from '@/hooks/usePageVisible'
 import { enumLabel } from '@/i18n/enumLabel'
@@ -24,7 +24,7 @@ export function DeliveryIssues({ deliveryId }: DeliveryIssuesProps) {
   const pageVisible = usePageVisible()
   const issuesQuery = useGetDeliveryIssuesQuery(
     { deliveryId },
-    { skip: !deliveryId, pollingInterval: pageVisible ? 30_000 : 0 }
+    { skip: !deliveryId, pollingInterval: pageVisible ? 30_000 : 0 },
   )
   const { data: issues, isLoading, isError } = issuesQuery
   // Typed `unknown` for the same reason as in DeliveryEventTimeline: the base query's
@@ -32,49 +32,44 @@ export function DeliveryIssues({ deliveryId }: DeliveryIssuesProps) {
   const error: unknown = issuesQuery.error
 
   return (
-    <Card className="mt-4">
-      <CardHeader className="pb-3">
-        <CardTitle>{t('deliveries.issues.title')}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3 text-sm">
-        {isLoading ? (
-          <div className="text-muted-foreground">{t('deliveries.issues.loading')}</div>
-        ) : isError || error ? (
-          <div className="text-destructive">{t('deliveries.issues.loadFailed')}</div>
-        ) : !issues || issues.length === 0 ? (
-          <div className="text-muted-foreground">{t('deliveries.issues.empty')}</div>
-        ) : (
-          issues.map((issue) => (
-            <div
-              key={issue.id}
-              data-testid="delivery-issue-row"
-              className="p-3 rounded-lg border border-border bg-card space-y-1"
-            >
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <span className="font-semibold">{enumLabel(t, 'deliveryIssueReason', issue.reason)}</span>
-                <span className="text-xs text-muted-foreground">{f.dateTime(issue.createdAt)}</span>
-              </div>
-              <div className="text-xs">
-                <span className="text-muted-foreground">{t('deliveries.removal.from')} </span>
-                <span className="font-medium">{issue.courierName || issue.courierId}</span>
-              </div>
-              <CaseNote note={issue.note} textErasedAt={issue.textErasedAt} />
-              {issue.handledAt ? (
-                <p className="text-xs text-muted-foreground">
-                  {t('deliveries.issues.handledBy', {
-                    // Row 268: "Name (login)" when the admin set a name, else their login alone.
-                    who:
-                      adminLabel(issue.handledBy?.displayName, issue.handledBy?.username || issue.handledBy?.email) ||
-                      t('deliveries.removal.anAdmin'),
-                    // "at 13:05", with the right Greek word for "at" at one o'clock.
-                    at: f.atTime(issue.handledAt),
-                  })}
-                </p>
-              ) : null}
+    <DetailCard title={t('deliveries.issues.title')}>
+      {isLoading ? (
+        <div className="text-muted-foreground">{t('deliveries.issues.loading')}</div>
+      ) : isError || error ? (
+        <div className="text-destructive">{t('deliveries.issues.loadFailed')}</div>
+      ) : !issues || issues.length === 0 ? (
+        <div className="text-muted-foreground">{t('deliveries.issues.empty')}</div>
+      ) : (
+        issues.map((issue) => (
+          <div
+            key={issue.id}
+            data-testid="delivery-issue-row"
+            className="p-3 rounded-lg border border-border bg-card space-y-1"
+          >
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="font-semibold">{enumLabel(t, 'deliveryIssueReason', issue.reason)}</span>
+              <span className="text-xs text-muted-foreground">{f.dateTime(issue.createdAt)}</span>
             </div>
-          ))
-        )}
-      </CardContent>
-    </Card>
+            <div className="text-xs">
+              <span className="text-muted-foreground">{t('deliveries.removal.from')} </span>
+              <span className="font-medium">{issue.courierName || issue.courierId}</span>
+            </div>
+            <CaseNote note={issue.note} textErasedAt={issue.textErasedAt} />
+            {issue.handledAt ? (
+              <p className="text-xs text-muted-foreground">
+                {t('deliveries.issues.handledBy', {
+                  // Row 268: "Name (login)" when the admin set a name, else their login alone.
+                  who:
+                    adminLabel(issue.handledBy?.displayName, issue.handledBy?.username || issue.handledBy?.email) ||
+                    t('deliveries.removal.anAdmin'),
+                  // "at 13:05", with the right Greek word for "at" at one o'clock.
+                  at: f.atTime(issue.handledAt),
+                })}
+              </p>
+            ) : null}
+          </div>
+        ))
+      )}
+    </DetailCard>
   )
 }

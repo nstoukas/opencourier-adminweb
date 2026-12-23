@@ -128,9 +128,12 @@ export const deliveries: Translations['deliveries'] = {
     pageTitle: 'Παραγγελία',
     title: 'Παραγγελία {{id}}',
     titleWithReference: 'Παραγγελία {{reference}} · {{id}}',
-    loading: 'Φόρτωση της παραγγελίας.',
     loadFailed: 'Υπήρξε πρόβλημα στη φόρτωση.',
+    notFound: 'Δεν υπάρχει τέτοια παραγγελία.',
     changeStatus: 'Αλλαγή κατάστασης',
+    // {{name}} is a rider: who an Accepted is for.
+    confirmEventFor: 'Διανομέας: {{name}}.',
+    movedMeanwhile: 'Άλλαξε στο μεταξύ και δεν στάλθηκε τίποτα. Δείτε το και δοκιμάστε ξανά.',
     confirmEvent: 'Σίγουρα θέλετε να καταχωρίσετε το συμβάν «{{event}}»;',
     transitionFailed: 'Η αλλαγή κατάστασης απέτυχε',
     transitionFailedDescription: 'Δεν ήταν δυνατή η αλλαγή κατάστασης της παραγγελίας',
@@ -175,6 +178,13 @@ export const deliveries: Translations['deliveries'] = {
     orderItems: 'Είδη παραγγελίας',
     item: 'Είδος {{number}}',
   },
+  // Who has the delivery (RiderCard, spec 0100).
+  rider: {
+    title: 'Διανομέας',
+    name: 'Όνομα',
+    phone: 'Τηλέφωνο',
+    none: 'Χωρίς διανομέα',
+  },
   technical: {
     title: 'Τεχνικά στοιχεία',
     deliveryId: 'ID παραγγελίας',
@@ -201,7 +211,6 @@ export const deliveries: Translations['deliveries'] = {
       'Η αμοιβή του διανομέα, η προμήθεια του συνεταιρισμού και το ποσό του πελάτη ορίζονται όταν η παραγγελία προταθεί πρώτη φορά σε διανομέα.',
   },
   offerCard: {
-    title: 'Πρόταση',
     offeredTo: 'Προτάθηκε σε',
     offeredAt: 'Ώρα πρότασης',
     timeAgo: '{{time}} (πριν από {{ago}})',
@@ -221,10 +230,7 @@ export const deliveries: Translations['deliveries'] = {
     arrived_one: 'έφτασε {{time}}, {{count}} λεπτό αργότερα',
     arrived_other: 'έφτασε {{time}}, {{count}} λεπτά αργότερα',
     recorded: 'καταγράφηκε {{time}}',
-    actorAndSource: 'Ποιος και από πού',
     rider: 'Διανομέας',
-    transition: 'Αλλαγή',
-    message: 'Μήνυμα',
     footnote:
       'Τα καταγεγραμμένα συμβάντα, με τη σειρά που τα έλαβε ο διακομιστής. Ένα βήμα που ο διανομέας έστειλε καθυστερημένα δείχνει την ώρα που έγινε και πότε έφτασε. Ένα συμβάν που η μηχανή καταστάσεων απορρίπτει εξαρχής δεν καταγράφεται, εκτός από καθυστερημένο βήμα διανομέα, που κρατιέται ως μη εφαρμοσμένο.',
   },
@@ -442,7 +448,6 @@ export const deliveries: Translations['deliveries'] = {
     leftOutNoRecentPosition_one: 'Χωρίς πρόσφατη θέση: {{count}} διανομέας εντός εμβέλειας παραλείφθηκε',
     leftOutNoRecentPosition_other: 'Χωρίς πρόσφατη θέση: {{count}} διανομείς εντός εμβέλειας παραλείφθηκαν',
     empty: 'Καμία πρόταση δεν έχει καταγεγραμμένο λόγο.',
-    comparedErased: 'Οι διανομείς που συγκρίθηκαν δεν κρατιούνται πια.',
     sectionLabel: 'Πρόταση σε {{name}}, {{date}}',
     courierFallback: 'Διανομέας {{id}}',
     twoTogether: 'Δύο παραγγελίες μαζί',
@@ -491,20 +496,6 @@ export const deliveries: Translations['deliveries'] = {
     noFreeRider: 'Δεν βρέθηκε ελεύθερος διανομέας για αυτή την παραγγελία',
     weights: 'Βάρη: χρόνος διαδρομής {{road}}, αμοιβή ανά ώρα {{earnings}}, αναμονή {{waiting}}',
     weightShift: ', κλεισμένη βάρδια {{shift}}',
-    table: {
-      caption: 'Διανομείς που συγκρίθηκαν για αυτή την πρόταση, με το χαμηλότερο κόστος αντιστοίχισης πρώτα',
-      rider: 'Διανομέας',
-      roadTime: 'Χρόνος διαδρομής',
-      payPerHour: 'Αμοιβή ανά ώρα σήμερα',
-      waiting: 'Αναμονή',
-      onShift: 'Σε βάρδια',
-      // Row 258: και η επικεφαλίδα λέει κόστος, ποτέ «Βαθμολογία» (value 5).
-      score: 'Κόστος αντιστοίχισης',
-      offered: '(του προτάθηκε)',
-      estimated: '(εκτίμηση)',
-      equal: 'ίση',
-      coopAverage: '(μέσος όρος συνεταιρισμού)',
-    },
   },
   statusPage: {
     back: 'Πίσω στην παραγγελία',

@@ -104,7 +104,7 @@ export const complaints = {
     title: 'Complaint',
     titleWithCategory: 'Complaint: {{category}}',
     loadFailed: 'The complaint could not be loaded.',
-    allComplaints: 'All complaints',
+    notFound: 'There is no such complaint.',
     complaint: 'The complaint',
     reply: "The rider's reply",
     replyEnteredBy: "Entered from a phone call by {{name}} (the rider's account was deactivated)",

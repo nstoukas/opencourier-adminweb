@@ -62,8 +62,8 @@ export function SosEmergencyContact({ courierId }: { courierId: string }) {
   }
 
   return (
-    <section aria-labelledby="sos-emergency-contact" className="mb-6 flex flex-col gap-1 rounded-md border p-4">
-      <h2 id="sos-emergency-contact" className="text-lg font-semibold">
+    <section aria-labelledby="sos-emergency-contact" className="mb-4 flex flex-col gap-2 rounded-xl border bg-card p-5">
+      <h2 id="sos-emergency-contact" className="text-base font-semibold">
         {t('sos.contact.title')}
       </h2>
       {body}

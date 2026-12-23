@@ -98,7 +98,7 @@ export const complaints: Translations['complaints'] = {
     title: 'Παράπονο',
     titleWithCategory: 'Παράπονο: {{category}}',
     loadFailed: 'Δεν φορτώθηκε το παράπονο.',
-    allComplaints: 'Όλα τα παράπονα',
+    notFound: 'Δεν υπάρχει τέτοιο παράπονο.',
     complaint: 'Το παράπονο',
     reply: 'Η απάντηση του διανομέα',
     replyEnteredBy: 'Καταχωρίστηκε από τηλεφώνημα από {{name}} (ο λογαριασμός του διανομέα είχε απενεργοποιηθεί)',

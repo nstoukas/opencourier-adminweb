@@ -9,3 +9,8 @@ export function errorCode(error: unknown): string | undefined {
 export function isBadInput(error: unknown): boolean {
   return typeof error === 'object' && error !== null && (error as { statusCode?: unknown }).statusCode === 400
 }
+
+// True when the server said there is no such record (404), and not only that it failed.
+export function isNotFound(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && (error as { statusCode?: unknown }).statusCode === 404
+}

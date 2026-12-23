@@ -77,7 +77,8 @@ export const couriers: Translations['couriers'] = {
     submit: 'Ορισμός νέου κωδικού',
   },
   details: {
-    notFound: 'Ο διανομέας δεν βρέθηκε ή δεν φορτώθηκε.',
+    notFound: 'Δεν υπάρχει τέτοιος διανομέας.',
+    failed: 'Ο διανομέας δεν φορτώθηκε.',
     callNamed: 'Κλήση: {{name}}',
     call: 'Κλήση',
     noPhone: 'Χωρίς τηλέφωνο',

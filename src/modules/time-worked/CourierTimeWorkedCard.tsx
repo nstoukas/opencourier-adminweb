@@ -1,8 +1,8 @@
+import { DetailCard } from '@/components/details/DetailCard'
 import React, { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { Card, CardContent, CardHeader, CardTitle } from '@/admin-web-components'
 import { useGetCourierTimeWorkedQuery } from '@/api/timeWorkedApi'
 import type { EarningsFiguresDto, WorkedDayDto, WorkedJobDto, WorkedShiftDto } from '@/backend-admin-sdk'
 import { athensToday } from '@/modules/dispatch-stop/dispatchStopDisplay'
@@ -250,7 +250,7 @@ export function CourierTimeWorkedCard({
     {
       skip: !courierId,
       pollingInterval: range.to >= today ? pollingInterval : 0,
-    }
+    },
   )
   const data = query.currentData
   // Spec 0078 (AC-9): the server says the first day it still keeps. `data` (not currentData) also holds the last good
@@ -293,74 +293,69 @@ export function CourierTimeWorkedCard({
   const weeks = [...(data?.weeks ?? [])].reverse()
 
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <CardTitle>{t('timeWorked.page.title')}</CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3 text-sm">
-        <p className="text-muted-foreground">{t('timeWorked.card.intro')}</p>
-        <DayRangeForm
-          idPrefix="courier-time-worked"
-          value={range}
-          maxDays={RIDER_MAX_DAYS}
-          keptFrom={keptFrom}
-          onChange={setRange}
-        />
-        {query.isLoading || (query.isFetching && !data) ? (
-          <p className="text-muted-foreground">{t('common.loading')}</p>
-        ) : query.isError ? (
-          <p role="alert" className="text-destructive">
-            {errorText(query.error, t('timeWorked.page.loadFailed'))}
+    <DetailCard title={t('timeWorked.page.title')}>
+      <p className="text-muted-foreground">{t('timeWorked.card.intro')}</p>
+      <DayRangeForm
+        idPrefix="courier-time-worked"
+        value={range}
+        maxDays={RIDER_MAX_DAYS}
+        keptFrom={keptFrom}
+        onChange={setRange}
+      />
+      {query.isLoading || (query.isFetching && !data) ? (
+        <p className="text-muted-foreground">{t('common.loading')}</p>
+      ) : query.isError ? (
+        <p role="alert" className="text-destructive">
+          {errorText(query.error, t('timeWorked.page.loadFailed'))}
+        </p>
+      ) : data ? (
+        <>
+          <p className="text-muted-foreground">
+            {recordedDay === null
+              ? t('timeWorked.card.recordedFromToday')
+              : keptFrom && recordedDay < keptFrom
+              ? // Older records were deleted, so the first day to name is the first one the form takes.
+                t('timeWorked.card.keptFrom', { day: dayTitle(keptFrom) })
+              : t('timeWorked.card.recordedFrom', { day: dayTitle(recordedDay) })}
           </p>
-        ) : data ? (
-          <>
-            <p className="text-muted-foreground">
-              {recordedDay === null
-                ? t('timeWorked.card.recordedFromToday')
-                : keptFrom && recordedDay < keptFrom
-                ? // Older records were deleted, so the first day to name is the first one the form takes.
-                  t('timeWorked.card.keptFrom', { day: dayTitle(keptFrom) })
-                : t('timeWorked.card.recordedFrom', { day: dayTitle(recordedDay) })}
-            </p>
-            {shownDays.length === 0 && earlier.length === 0 ? (
-              <p className="text-muted-foreground">{t('timeWorked.card.none')}</p>
-            ) : (
-              <ul className="flex flex-col gap-3">
-                {weeks.map((week) => (
-                  <li key={week.weekStart} className="pt-1">
-                    <h3 className="font-semibold">
-                      {t(week.soFar ? 'timeWorked.card.weekSoFar' : 'timeWorked.card.week', {
-                        from: dayTitle(week.weekStart),
-                        to: dayTitle(addDays(week.weekStart, 6)),
-                      })}
-                    </h3>
-                    <Figures figures={week} currencyCode={data.currencyCode} />
-                  </li>
-                ))}
-                {shownDays.map((day) => (
-                  <DayItem
-                    key={day.date}
-                    day={day}
-                    shifts={shiftsOn(day.date)}
-                    jobs={jobsOn(day.date)}
-                    currencyCode={data.currencyCode}
-                  />
-                ))}
-                {earlier.length > 0 ? (
-                  <li className="border-t border-border pt-3">
-                    <h3 className="font-semibold">{t('timeWorked.card.earlier')}</h3>
-                    <ul className="mt-2 flex flex-col gap-2">
-                      {earlier.map((s) => (
-                        <ShiftItem key={s.startedAt} shift={s} />
-                      ))}
-                    </ul>
-                  </li>
-                ) : null}
-              </ul>
-            )}
-          </>
-        ) : null}
-      </CardContent>
-    </Card>
+          {shownDays.length === 0 && earlier.length === 0 ? (
+            <p className="text-muted-foreground">{t('timeWorked.card.none')}</p>
+          ) : (
+            <ul className="flex flex-col gap-3">
+              {weeks.map((week) => (
+                <li key={week.weekStart} className="pt-1">
+                  <h3 className="font-semibold">
+                    {t(week.soFar ? 'timeWorked.card.weekSoFar' : 'timeWorked.card.week', {
+                      from: dayTitle(week.weekStart),
+                      to: dayTitle(addDays(week.weekStart, 6)),
+                    })}
+                  </h3>
+                  <Figures figures={week} currencyCode={data.currencyCode} />
+                </li>
+              ))}
+              {shownDays.map((day) => (
+                <DayItem
+                  key={day.date}
+                  day={day}
+                  shifts={shiftsOn(day.date)}
+                  jobs={jobsOn(day.date)}
+                  currencyCode={data.currencyCode}
+                />
+              ))}
+              {earlier.length > 0 ? (
+                <li className="border-t border-border pt-3">
+                  <h3 className="font-semibold">{t('timeWorked.card.earlier')}</h3>
+                  <ul className="mt-2 flex flex-col gap-2">
+                    {earlier.map((s) => (
+                      <ShiftItem key={s.startedAt} shift={s} />
+                    ))}
+                  </ul>
+                </li>
+              ) : null}
+            </ul>
+          )}
+        </>
+      ) : null}
+    </DetailCard>
   )
 }

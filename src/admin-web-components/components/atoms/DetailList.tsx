@@ -24,31 +24,31 @@ function isEmpty(value: React.ReactNode) {
 
 /**
  * Label and value pairs for the facts of one delivery, restaurant or courier
- * (design-system-new, DetailList in components.css). Labels muted, values in ink, two
- * columns with 11rem labels from 480px wide and stacked below that. An empty value shows an
+ * (design-system-new, DetailList in components.css). Labels muted, values in ink, always side
+ * by side: the label takes 11rem, or 40% of a narrow card, and wraps (spec 0100, AC-5). An empty value shows an
  * em dash, never "N/A" or "null".
  */
 function DetailList({ items, className }: DetailListProps) {
   return (
     <dl
       className={cn(
-        // `min-[480px]:` is Tailwind 3's arbitrary breakpoint: these classes apply from 480px up.
-        'grid gap-y-2 text-sm min-[480px]:grid-cols-[11rem_minmax(0,1fr)] min-[480px]:gap-x-4',
-        className
+        // `min()` takes the smaller of the two, so the label never crowds out the value.
+        'grid grid-cols-[min(11rem,40%)_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm',
+        className,
       )}
     >
       {items.map(({ label, value, mono }) => (
         // A Fragment groups the <dt> and <dd> without adding a wrapper element, which a
         // <dl> grid needs so each pair lands in its own two cells.
         <React.Fragment key={label}>
-          <dt className="text-muted-foreground">{label}</dt>
+          <dt className="min-w-0 break-words text-muted-foreground">{label}</dt>
           <dd
             className={cn(
               // Row 235: `whitespace-pre-line` keeps the line breaks a note was written with (the restaurant's note is
               // typed in a box that takes Enter); runs of spaces still fold into one, as in any other text.
               'min-w-0 whitespace-pre-line break-words text-foreground',
               mono && 'font-mono',
-              isEmpty(value) && 'text-muted-foreground'
+              isEmpty(value) && 'text-muted-foreground',
             )}
           >
             {isEmpty(value) ? '—' : value}

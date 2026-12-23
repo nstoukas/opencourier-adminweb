@@ -61,9 +61,7 @@ interface ReassignCourierDialogProps {
 }
 
 // Modal dialog allowing admins to reassign an ongoing delivery to a new rider and calculate compensation.
-export const ReassignCourierDialog: React.FC<ReassignCourierDialogProps> = ({
-  delivery,
-}) => {
+export const ReassignCourierDialog: React.FC<ReassignCourierDialogProps> = ({ delivery }) => {
   const [open, setOpen] = useState(false)
   const [newCourierId, setNewCourierId] = useState<string>('')
   const [selectedPolicy, setSelectedPolicy] = useState<string>('')
@@ -93,10 +91,7 @@ export const ReassignCourierDialog: React.FC<ReassignCourierDialogProps> = ({
 
   const { data: config } = useGetInstanceConfigQuery({}, { skip: !open })
 
-  const policyOptions = listPayoutPolicies(
-    config?.reassignmentPayoutPolicies,
-    config?.reassignmentPayoutDefaultPolicy,
-  )
+  const policyOptions = listPayoutPolicies(config?.reassignmentPayoutPolicies, config?.reassignmentPayoutDefaultPolicy)
 
   useEffect(() => {
     if (open) {
@@ -104,23 +99,21 @@ export const ReassignCourierDialog: React.FC<ReassignCourierDialogProps> = ({
       setMessage('')
       setOverCapacity(null)
       setConfirmChecked(false)
-      const options = listPayoutPolicies(
-        config?.reassignmentPayoutPolicies,
-        config?.reassignmentPayoutDefaultPolicy,
-      )
+      const options = listPayoutPolicies(config?.reassignmentPayoutPolicies, config?.reassignmentPayoutDefaultPolicy)
       const defaultPol = options.find((p) => p.isDefault)?.key || options[0]?.key || ''
       setSelectedPolicy(defaultPol)
     }
   }, [open, config])
 
-  if (!canReassignDelivery(delivery)) {
+  // An open dialog stays (spec 0100, AC-11): the server refuses a send that came too late.
+  if (!canReassignDelivery(delivery) && !open) {
     return null
   }
 
   const currentCourier = couriers.find((c) => c.id === delivery.courierId)
   const currentCourierName = currentCourier
     ? `${currentCourier.firstName} ${currentCourier.lastName}`.trim()
-    : (delivery.courierId ?? '')
+    : delivery.courierId ?? ''
 
   // Spec 0051 (cross check 14, row 108 review): a deactivated rider is never offered as a choice.
   // Row 219: riders who can take the job first, Offline last; deactivated riders and the current one left out.
@@ -188,8 +181,7 @@ export const ReassignCourierDialog: React.FC<ReassignCourierDialogProps> = ({
           <DialogHeader>
             <DialogTitle>{t('deliveries.reassign.button')}</DialogTitle>
             <DialogDescription>
-              {t('deliveries.reassign.descriptionBefore')}{' '}
-              <span className="font-mono text-xs">{delivery.id}</span>{' '}
+              {t('deliveries.reassign.descriptionBefore')} <span className="font-mono text-xs">{delivery.id}</span>{' '}
               {t('deliveries.reassign.descriptionAfter')}
             </DialogDescription>
           </DialogHeader>
@@ -214,7 +206,11 @@ export const ReassignCourierDialog: React.FC<ReassignCourierDialogProps> = ({
                 }}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder={couriersLoading ? t('deliveries.reassign.loadingRiders') : t('deliveries.reassign.selectRider')} />
+                  <SelectValue
+                    placeholder={
+                      couriersLoading ? t('deliveries.reassign.loadingRiders') : t('deliveries.reassign.selectRider')
+                    }
+                  />
                 </SelectTrigger>
                 <SelectContent>
                   {availableCouriers.map((c) => (
@@ -239,7 +235,10 @@ export const ReassignCourierDialog: React.FC<ReassignCourierDialogProps> = ({
                 <SelectContent>
                   {policyOptions.map((opt) => (
                     <SelectItem key={opt.key} value={opt.key}>
-                      {t('deliveries.reassign.policyOption', { policy: payoutPolicyName(t, opt.key), percent: opt.percent })}{' '}
+                      {t('deliveries.reassign.policyOption', {
+                        policy: payoutPolicyName(t, opt.key),
+                        percent: opt.percent,
+                      })}{' '}
                       {opt.isDefault ? t('deliveries.reassign.default') : ''}
                     </SelectItem>
                   ))}
@@ -248,7 +247,9 @@ export const ReassignCourierDialog: React.FC<ReassignCourierDialogProps> = ({
             </div>
 
             <div className="bg-muted/40 p-3 rounded-md text-sm border">
-              <Label className="text-xs text-muted-foreground block mb-1">{t('deliveries.reassign.previewTitle')}</Label>
+              <Label className="text-xs text-muted-foreground block mb-1">
+                {t('deliveries.reassign.previewTitle')}
+              </Label>
               {!preview.ok ? (
                 <div className="text-destructive font-medium">{showMessage(preview.reason, t)}</div>
               ) : totalCompensation === null || totalCompensation === undefined ? (

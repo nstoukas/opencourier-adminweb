@@ -1,6 +1,6 @@
+import { DetailCard } from '@/components/details/DetailCard'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
-import { Card, CardContent, CardHeader, CardTitle } from '@/admin-web-components'
 import type { DeliveryAdminDto, DeliveryEventAdminDto } from '@/backend-admin-sdk'
 import { useFormat } from '@/i18n/useFormat'
 import { statusText } from '@/utils/deliveryEventDisplay'
@@ -43,8 +43,14 @@ export const CancellationCard: React.FC<{
   const moneyRows: { label: string; lines: string[] }[] =
     delivery.payments && delivery.charges
       ? [
-          { label: t('deliveries.cancellation.riderPayments'), lines: orNone(paymentLines(delivery.payments, t, f), none) },
-          { label: t('deliveries.cancellation.restaurantCharges'), lines: orNone(chargeLines(delivery.charges, t, f), none) },
+          {
+            label: t('deliveries.cancellation.riderPayments'),
+            lines: orNone(paymentLines(delivery.payments, t, f), none),
+          },
+          {
+            label: t('deliveries.cancellation.restaurantCharges'),
+            lines: orNone(chargeLines(delivery.charges, t, f), none),
+          },
         ]
       : [
           {
@@ -71,28 +77,23 @@ export const CancellationCard: React.FC<{
   ]
 
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <CardTitle>{t('deliveries.cancellation.title')}</CardTitle>
-      </CardHeader>
-      <CardContent className="text-sm">
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
-          {rows.map((row) => (
-            <React.Fragment key={row.label}>
-              <dt className="text-muted-foreground">{row.label}</dt>
-              <dd className="font-medium break-words">
-                {row.lines.map((line, index) => (
-                  <div key={index}>{line}</div>
-                ))}
-              </dd>
-            </React.Fragment>
-          ))}
-        </dl>
-        {afterPickup ? (
-          <RecordFoodOutcomeDialog delivery={delivery} riderName={riderNameOf(delivery, courierNameById)} />
-        ) : null}
-      </CardContent>
-    </Card>
+    <DetailCard title={t('deliveries.cancellation.title')}>
+      <dl className="grid grid-cols-[min(11rem,40%)_minmax(0,1fr)] gap-x-4 gap-y-2">
+        {rows.map((row) => (
+          <React.Fragment key={row.label}>
+            <dt className="min-w-0 break-words text-muted-foreground">{row.label}</dt>
+            <dd className="font-medium break-words">
+              {row.lines.map((line, index) => (
+                <div key={index}>{line}</div>
+              ))}
+            </dd>
+          </React.Fragment>
+        ))}
+      </dl>
+      {afterPickup ? (
+        <RecordFoodOutcomeDialog delivery={delivery} riderName={riderNameOf(delivery, courierNameById)} />
+      ) : null}
+    </DetailCard>
   )
 }
 

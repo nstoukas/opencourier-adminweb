@@ -1,16 +1,8 @@
+import { DetailCard } from "@/components/details/DetailCard";
 import React from "react";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "../../../admin-web-components";
-import type {
-  OfferReasonAdmin,
-  StackStopAdmin,
-} from "../../../backend-admin-sdk/src/models/DeliveryAdminDto";
+import type { OfferReasonAdmin, StackStopAdmin } from "../../../backend-admin-sdk/src/models/DeliveryAdminDto";
 import { shortId } from "@/utils/shortId";
 import { useFormat } from "@/i18n/useFormat";
 import { NODE_MARK, withNode } from "../utils/withNode";
@@ -95,59 +87,70 @@ export function StackedOrderCard(props: Props) {
       </Link>
     );
   return (
-    <Card data-testid="stacked-order">
-      <CardHeader className="pb-3">
-        <CardTitle>
-          {addOn
-            ? t("deliveries.offerReasons.oneMore")
-            : joined
-              ? t("deliveries.stacked.oneMoreAdded")
-              : t("deliveries.offerReasons.twoTogether")}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-2 text-sm">
-        {joined ? (
-          <p>
-            {withNode(
-              t("deliveries.stacked.joined", { partner: NODE_MARK }),
-              partnerId ? link(partnerId) : <span className="text-muted-foreground">{t("deliveries.stacked.anotherDelivery")}</span>
-            )}
-          </p>
-        ) : addOn ? (
-          <p>
-            {withNode(
-              t("deliveries.stacked.addOn", {
-                partner: NODE_MARK,
-                extra:
-                  typeof addOnExtraKm === "number" && typeof addOnExtraMinutes === "number"
-                    ? t("deliveries.stacked.adding", { km: f.number(addOnExtraKm), minutes: f.number(addOnExtraMinutes) })
-                    : "",
-              }),
-              partnerId ? link(partnerId) : <span className="text-muted-foreground">{t("deliveries.stacked.theirJob")}</span>
-            )}
-          </p>
-        ) : (
-          <p>
-            {withNode(
-              t("deliveries.stacked.together", { partner: NODE_MARK }),
-              partnerId ? link(partnerId) : <span className="text-muted-foreground">{t("deliveries.stacked.anotherDelivery")}</span>
-            )}
-          </p>
-        )}
-        {stackStops && stackStops.length > 0 ? (
-          <ol className="list-decimal space-y-1 pl-5">
-            {stackStops.map((stop) => (
-              <li key={`${stop.deliveryId}-${stop.stop}`}>
-                {stop.stop === "PICKUP" ? t("deliveries.stacked.pickUp") : t("deliveries.stacked.dropOff")} {link(stop.deliveryId)}
-              </li>
-            ))}
-          </ol>
-        ) : (
-          // agy review of row 80: the stop order is cleared once the two are not both open with one rider,
-          // which includes a pair delivered together, so this says only what is known.
-          <p className="text-muted-foreground">{t("deliveries.stacked.noStopOrder")}</p>
-        )}
-      </CardContent>
-    </Card>
+    <DetailCard
+      data-testid="stacked-order"
+      title={
+        addOn
+          ? t("deliveries.offerReasons.oneMore")
+          : joined
+          ? t("deliveries.stacked.oneMoreAdded")
+          : t("deliveries.offerReasons.twoTogether")
+      }
+    >
+      {joined ? (
+        <p>
+          {withNode(
+            t("deliveries.stacked.joined", { partner: NODE_MARK }),
+            partnerId ? (
+              link(partnerId)
+            ) : (
+              <span className="text-muted-foreground">{t("deliveries.stacked.anotherDelivery")}</span>
+            )
+          )}
+        </p>
+      ) : addOn ? (
+        <p>
+          {withNode(
+            t("deliveries.stacked.addOn", {
+              partner: NODE_MARK,
+              extra:
+                typeof addOnExtraKm === "number" && typeof addOnExtraMinutes === "number"
+                  ? t("deliveries.stacked.adding", { km: f.number(addOnExtraKm), minutes: f.number(addOnExtraMinutes) })
+                  : "",
+            }),
+            partnerId ? (
+              link(partnerId)
+            ) : (
+              <span className="text-muted-foreground">{t("deliveries.stacked.theirJob")}</span>
+            )
+          )}
+        </p>
+      ) : (
+        <p>
+          {withNode(
+            t("deliveries.stacked.together", { partner: NODE_MARK }),
+            partnerId ? (
+              link(partnerId)
+            ) : (
+              <span className="text-muted-foreground">{t("deliveries.stacked.anotherDelivery")}</span>
+            )
+          )}
+        </p>
+      )}
+      {stackStops && stackStops.length > 0 ? (
+        <ol className="list-decimal space-y-1 pl-5">
+          {stackStops.map((stop) => (
+            <li key={`${stop.deliveryId}-${stop.stop}`}>
+              {stop.stop === "PICKUP" ? t("deliveries.stacked.pickUp") : t("deliveries.stacked.dropOff")}{" "}
+              {link(stop.deliveryId)}
+            </li>
+          ))}
+        </ol>
+      ) : (
+        // agy review of row 80: the stop order is cleared once the two are not both open with one rider,
+        // which includes a pair delivered together, so this says only what is known.
+        <p className="text-muted-foreground">{t("deliveries.stacked.noStopOrder")}</p>
+      )}
+    </DetailCard>
   );
 }

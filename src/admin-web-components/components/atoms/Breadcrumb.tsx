@@ -1,4 +1,5 @@
 import * as React from 'react'
+import Link from 'next/link'
 // useTranslation gives t, which looks a key up in the reader's language.
 import { useTranslation } from 'react-i18next'
 
@@ -22,8 +23,8 @@ export function Breadcrumb({ steps, className }: { steps: BreadcrumbStep[]; clas
                   {step.label}
                 </span>
               ) : (
-                <a
-                  href={step.href}
+                <Link
+                  href={step.href ?? '#'}
                   onClick={(event) => {
                     // A ctrl, cmd, shift or middle click opens a new tab as the browser normally does.
                     const plainClick = event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey
@@ -35,7 +36,7 @@ export function Breadcrumb({ steps, className }: { steps: BreadcrumbStep[]; clas
                   className="rounded-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 >
                   {step.label}
-                </a>
+                </Link>
               )}
               {!last && <span aria-hidden="true">›</span>}
             </li>

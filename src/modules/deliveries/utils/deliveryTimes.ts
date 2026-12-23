@@ -78,7 +78,12 @@ const ENDED_STATUSES: string[] = [
   EnumDeliveryStatus.FAILED,
 ]
 
+// Whether the delivery is over, however it ended.
+export function isEnded(status: string): boolean {
+  return ENDED_STATUSES.includes(status)
+}
+
 // Whether the drop off card shows the estimated delivery time: only while the delivery is still under way.
 export function estimateShown(status: string): boolean {
-  return !ENDED_STATUSES.includes(status)
+  return !isEnded(status)
 }

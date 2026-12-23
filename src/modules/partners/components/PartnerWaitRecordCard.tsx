@@ -1,5 +1,6 @@
+import { DetailCard } from '@/components/details/DetailCard'
 import React, { useState } from 'react'
-import { Button, Card, CardContent, CardHeader, CardTitle, useToast } from '@/admin-web-components'
+import { Button, useToast } from '@/admin-web-components'
 import { useGetPartnerWaitRecordQuery, useUpdatePartnerMutation } from '@/api/partnersApi'
 import { useTranslation } from 'react-i18next'
 import { useServerText } from '@/i18n/useServerText'
@@ -7,7 +8,6 @@ import { useFormat } from '@/i18n/useFormat'
 
 const PERIODS = [7, 30, 90]
 const USUAL_PREP_MAX = 90
-
 
 // Spec 0030 (AC-7): how this restaurant is doing, in figures about it and never about a rider.
 export function PartnerWaitRecordCard({
@@ -37,7 +37,13 @@ export function PartnerWaitRecordCard({
     value === null ? t('partners.waitRecord.notEnough') : render(value)
 
   const median = record?.medianPrepMinutes ?? null
-  const canAdopt = !erased && record !== undefined && median !== null && median >= 0 && median <= USUAL_PREP_MAX && median !== record.usualPrepMinutes
+  const canAdopt =
+    !erased &&
+    record !== undefined &&
+    median !== null &&
+    median >= 0 &&
+    median <= USUAL_PREP_MAX &&
+    median !== record.usualPrepMinutes
 
   const handleAdopt = async () => {
     if (median === null) return
@@ -50,47 +56,54 @@ export function PartnerWaitRecordCard({
   }
 
   return (
-    <Card className="min-w-0" data-testid="wait-record">
-      <CardHeader className="pb-3">
-        <CardTitle>{t('partners.waitRecord.title')}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3 text-sm">
-        <div className="flex gap-2">
-          {PERIODS.map((period) => (
-            <Button
-              key={period}
-              type="button"
-              size="sm"
-              variant={period === days ? 'default' : 'outline'}
-              onClick={() => setDays(period)}
-            >
-              {t('partners.waitRecord.days', { count: period })}
-            </Button>
-          ))}
-        </div>
-        {recordQuery.isError ? <p className="text-destructive">{t('partners.waitRecord.loadFailed')}</p> : null}
-        {record ? (
-          <dl className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            <div>
-              <dt className="text-muted-foreground">{t('partners.waitRecord.ridersWaited')}</dt>
-              <dd className="font-medium">{orNotEnough(record.averageWaitMinutes, (value) => t('partners.waitRecord.averageWait', { minutes: f.number(value) }))}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">{t('partners.waitRecord.ranLate')}</dt>
-              <dd className="font-medium">{orNotEnough(record.lateShare, (value) => t('partners.waitRecord.lateShare', { percent: Math.round(value * 100) }))}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">{t('partners.waitRecord.realPrep')}</dt>
-              <dd className="font-medium">{orNotEnough(record.medianPrepMinutes, (value) => t('partners.waitRecord.prepMinutes', { minutes: f.number(value) }))}</dd>
-            </div>
-          </dl>
-        ) : null}
-        {canAdopt ? (
-          <Button type="button" variant="outline" disabled={updateState.isLoading} onClick={handleAdopt}>
-            {t('partners.waitRecord.adopt', { minutes: median })}
+    <DetailCard data-testid="wait-record" title={t('partners.waitRecord.title')}>
+      <div className="flex gap-2">
+        {PERIODS.map((period) => (
+          <Button
+            key={period}
+            type="button"
+            size="sm"
+            variant={period === days ? 'default' : 'outline'}
+            onClick={() => setDays(period)}
+          >
+            {t('partners.waitRecord.days', { count: period })}
           </Button>
-        ) : null}
-      </CardContent>
-    </Card>
+        ))}
+      </div>
+      {recordQuery.isError ? <p className="text-destructive">{t('partners.waitRecord.loadFailed')}</p> : null}
+      {record ? (
+        <dl className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <div>
+            <dt className="text-muted-foreground">{t('partners.waitRecord.ridersWaited')}</dt>
+            <dd className="font-medium">
+              {orNotEnough(record.averageWaitMinutes, (value) =>
+                t('partners.waitRecord.averageWait', { minutes: f.number(value) }),
+              )}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground">{t('partners.waitRecord.ranLate')}</dt>
+            <dd className="font-medium">
+              {orNotEnough(record.lateShare, (value) =>
+                t('partners.waitRecord.lateShare', { percent: Math.round(value * 100) }),
+              )}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground">{t('partners.waitRecord.realPrep')}</dt>
+            <dd className="font-medium">
+              {orNotEnough(record.medianPrepMinutes, (value) =>
+                t('partners.waitRecord.prepMinutes', { minutes: f.number(value) }),
+              )}
+            </dd>
+          </div>
+        </dl>
+      ) : null}
+      {canAdopt ? (
+        <Button type="button" variant="outline" disabled={updateState.isLoading} onClick={handleAdopt}>
+          {t('partners.waitRecord.adopt', { minutes: median })}
+        </Button>
+      ) : null}
+    </DetailCard>
   )
 }

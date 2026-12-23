@@ -1,3 +1,4 @@
+import { DetailCard } from '@/components/details/DetailCard'
 import React, { useState } from 'react'
 import Link from 'next/link'
 import { useTranslation } from 'react-i18next'
@@ -9,11 +10,8 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  Badge,
   Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   DetailList,
   Label,
   RadioGroup,
@@ -28,7 +26,7 @@ import {
   useReplyForRiderMutation,
   useWithdrawComplaintMutation,
 } from '@/api/complaintApi'
-import { PageHeader } from '@/components/layouts/PageHeader'
+import { DetailColumns, DetailPage } from '@/components/details/DetailPage'
 import { EAdminRoutes } from '@/hooks/useAdminPageNavigator'
 import { usePageVisible } from '@/hooks/usePageVisible'
 import { useServerText } from '@/i18n/useServerText'
@@ -46,8 +44,7 @@ import {
 } from './complaintDisplay'
 import { ComplaintPhoto } from './ComplaintPhoto'
 
-const isOpen = (complaint: ComplaintAdminDto) =>
-  complaint.status === 'OPEN' || complaint.status === 'AWAITING_REPLY'
+const isOpen = (complaint: ComplaintAdminDto) => complaint.status === 'OPEN' || complaint.status === 'AWAITING_REPLY'
 
 // A text box with its label, counter and one button, used by the three forms on this page.
 function TextForm({
@@ -157,8 +154,8 @@ function DecideForm({
     finding === ''
       ? t('complaints.details.needsFinding')
       : finding === 'UPHELD' && trimmed.length === 0
-        ? t('complaints.details.needsNote')
-        : null
+      ? t('complaints.details.needsNote')
+      : null
   const save = async () => {
     if (finding !== '' && (await onSave(finding, trimmed))) {
       setFinding('')
@@ -176,10 +173,14 @@ function DecideForm({
           value={finding}
           onValueChange={(value) => setFinding(value as ComplaintFinding)}
           disabled={disabled || busy}
-          className="flex flex-wrap gap-4"
+          className="flex flex-col gap-0"
         >
           {COMPLAINT_FINDINGS.map((option) => (
-            <label key={option} htmlFor={`finding-${option}`} className="flex cursor-pointer items-center gap-2">
+            <label
+              key={option}
+              htmlFor={`finding-${option}`}
+              className="flex min-h-12 cursor-pointer items-center gap-3 border-b last:border-b-0"
+            >
               <RadioGroupItem id={`finding-${option}`} value={option} />
               <span>{findingText(t, option)}</span>
             </label>
@@ -254,7 +255,7 @@ export function ComplaintDetails({ complaintId }: { complaintId: string }) {
   // replies from the phone, which invalidates nothing here, so the page polls while visible.
   const query = useGetComplaintQuery(
     { id: complaintId },
-    { skip: !complaintId, pollingInterval: pageVisible ? 30_000 : 0 }
+    { skip: !complaintId, pollingInterval: pageVisible ? 30_000 : 0 },
   )
   const complaint = query.currentData
   const [decide, decideState] = useDecideComplaintMutation()
@@ -274,16 +275,13 @@ export function ComplaintDetails({ complaintId }: { complaintId: string }) {
     }
   }
 
-  if (!complaint) {
-    return (
-      <>
-        <PageHeader title={t('complaints.details.title')} />
-        <p className="text-sm text-muted-foreground" role={query.isError ? 'alert' : undefined}>
-          {query.isError ? t('complaints.details.loadFailed') : t('common.loading')}
-        </p>
-      </>
-    )
+  const frame = {
+    list: { label: t('complaints.title'), href: EAdminRoutes.COMPLAINTS },
+    query,
+    failed: t('complaints.details.loadFailed'),
+    notFound: t('complaints.details.notFound'),
   }
+  if (!complaint) return <DetailPage {...frame} title={t('complaints.details.title')} />
 
   const aboutRider = complaint.about === 'RIDER'
   const awaitingReply = complaint.status === 'AWAITING_REPLY'
@@ -296,35 +294,23 @@ export function ComplaintDetails({ complaintId }: { complaintId: string }) {
   const outcome = caseText(complaint.outcome, noteWasRequired ? erasedAt : null, t)
 
   return (
-    <>
-      <PageHeader
-        title={t('complaints.details.titleWithCategory', { category: categoryText(t, complaint.category) })}
-        description={statusText(t, complaint.status)}
-      />
-      <div className="mb-4">
-        <Link href={EAdminRoutes.COMPLAINTS} className="text-sm underline underline-offset-2">
-          {t('complaints.details.allComplaints')}
-        </Link>
-      </div>
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <div className="flex min-w-0 flex-col gap-6">
-          <Card data-testid="complaint-text">
-            <CardHeader className="pb-3">
-              <CardTitle>{t('complaints.details.complaint')}</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4 text-sm">
+    <DetailPage
+      {...frame}
+      title={t('complaints.details.titleWithCategory', { category: categoryText(t, complaint.category) })}
+      badge={<Badge variant={isOpen(complaint) ? 'warning' : 'outline'}>{statusText(t, complaint.status)}</Badge>}
+      line={`${t('complaints.fields.made')}: ${athensDayTime(complaint.createdAt)}`}
+    >
+      <DetailColumns
+        main={
+          <>
+            <DetailCard data-testid="complaint-text" title={t('complaints.details.complaint')}>
               <p className="whitespace-pre-wrap break-words">{caseText(complaint.text, erasedAt, t)}</p>
               {/* The photo is erased together with the words. */}
               {complaint.hasPhoto && !erasedAt ? <ComplaintPhoto complaintId={complaint.id} /> : null}
-            </CardContent>
-          </Card>
+            </DetailCard>
 
-          {aboutRider ? (
-            <Card data-testid="complaint-reply">
-              <CardHeader className="pb-3">
-                <CardTitle>{t('complaints.details.reply')}</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3 text-sm">
+            {aboutRider ? (
+              <DetailCard data-testid="complaint-reply" title={t('complaints.details.reply')}>
                 {riderReply !== null ? (
                   <>
                     <p className="whitespace-pre-wrap break-words">{riderReply}</p>
@@ -357,25 +343,25 @@ export function ComplaintDetails({ complaintId }: { complaintId: string }) {
                       run(
                         () => replyForRider({ id: complaint.id, text }).unwrap(),
                         t('complaints.details.replySaved'),
-                        t('complaints.details.replyFailed')
+                        t('complaints.details.replyFailed'),
                       )
                     }
                     extra={(setText) => (
-                      <Button type="button" size="sm" variant="outline" onClick={() => setText(t(RIDER_COULD_NOT_REPLY_KEY))}>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setText(t(RIDER_COULD_NOT_REPLY_KEY))}
+                      >
                         {t('complaints.details.riderCouldNotReplyButton')}
                       </Button>
                     )}
                   />
                 ) : null}
-              </CardContent>
-            </Card>
-          ) : null}
+              </DetailCard>
+            ) : null}
 
-          <Card data-testid="complaint-decision">
-            <CardHeader className="pb-3">
-              <CardTitle>{t('complaints.details.decision')}</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4 text-sm">
+            <DetailCard data-testid="complaint-decision" title={t('complaints.details.decision')}>
               {complaint.status === 'DECIDED' ? (
                 <>
                   {/* Spec 0075: the finding word, with the note under it when there is one. A decision made
@@ -397,9 +383,7 @@ export function ComplaintDetails({ complaintId }: { complaintId: string }) {
               {complaint.status === 'WITHDRAWN' ? (
                 <>
                   <p className="font-medium">{t('complaints.details.withdrawnNoFinding')}</p>
-                  <p className="whitespace-pre-wrap break-words">
-                    {caseText(complaint.withdrawnReason, erasedAt, t)}
-                  </p>
+                  <p className="whitespace-pre-wrap break-words">{caseText(complaint.withdrawnReason, erasedAt, t)}</p>
                   <p className="text-xs text-muted-foreground">
                     {t('complaints.details.withdrawnBy', {
                       when: complaint.withdrawnAt ? athensDayTime(complaint.withdrawnAt) : '',
@@ -415,8 +399,8 @@ export function ComplaintDetails({ complaintId }: { complaintId: string }) {
                       awaitingReply
                         ? t('complaints.details.outcomeHintWaiting')
                         : complaint.filedBy === 'RIDER'
-                          ? t('complaints.details.outcomeHintRider')
-                          : t('complaints.details.outcomeHintOthers')
+                        ? t('complaints.details.outcomeHintRider')
+                        : t('complaints.details.outcomeHintOthers')
                     }
                     busy={decideState.isLoading}
                     disabled={awaitingReply}
@@ -432,7 +416,7 @@ export function ComplaintDetails({ complaintId }: { complaintId: string }) {
                         // An empty note goes as undefined, which the SDK leaves out of the request (AC-5).
                         () => decide({ id: complaint.id, finding, outcome: note || undefined }).unwrap(),
                         t('complaints.details.decisionRecorded'),
-                        t('complaints.details.decisionFailed')
+                        t('complaints.details.decisionFailed'),
                       )
                     }
                   />
@@ -451,7 +435,7 @@ export function ComplaintDetails({ complaintId }: { complaintId: string }) {
                         run(
                           () => withdraw({ id: complaint.id, reason }).unwrap(),
                           t('complaints.details.withdrawn'),
-                          t('complaints.details.withdrawFailed')
+                          t('complaints.details.withdrawFailed'),
                         )
                       }
                       extra={() => (
@@ -467,49 +451,43 @@ export function ComplaintDetails({ complaintId }: { complaintId: string }) {
                   )}
                 </>
               ) : null}
-            </CardContent>
-          </Card>
-        </div>
-
-        <div className="flex min-w-0 flex-col gap-6">
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle>{t('complaints.details.details')}</CardTitle>
-            </CardHeader>
-            <CardContent className="text-sm">
-              <DetailList
-                items={[
-                  { label: t('complaints.fields.made'), value: athensDayTime(complaint.createdAt) },
-                  { label: t('complaints.fields.from'), value: filerText(t, complaint) },
-                  { label: t('complaints.fields.about'), value: aboutText(t, complaint) },
-                  { label: t('complaints.fields.what'), value: categoryText(t, complaint.category) },
-                  { label: t('complaints.fields.status'), value: statusText(t, complaint.status) },
-                ]}
-              />
-              <div className="mt-4 flex flex-col gap-2">
+            </DetailCard>
+          </>
+        }
+        side={
+          <DetailCard title={t('complaints.details.details')}>
+            <DetailList
+              items={[
+                { label: t('complaints.fields.made'), value: athensDayTime(complaint.createdAt) },
+                { label: t('complaints.fields.from'), value: filerText(t, complaint) },
+                { label: t('complaints.fields.about'), value: aboutText(t, complaint) },
+                { label: t('complaints.fields.what'), value: categoryText(t, complaint.category) },
+                { label: t('complaints.fields.status'), value: statusText(t, complaint.status) },
+              ]}
+            />
+            <div className="mt-4 flex flex-col gap-2">
+              <Link
+                href={{ pathname: EAdminRoutes.DELIVERY_DETAILS, query: { deliveryId: complaint.delivery.id } }}
+                className="underline underline-offset-2"
+              >
+                {t('complaints.details.deliveryLink', {
+                  name: complaint.delivery.pickupName,
+                  when: athensDayTime(complaint.delivery.createdAt),
+                })}
+              </Link>
+              {complaint.aboutCourierId ? (
                 <Link
-                  href={{ pathname: EAdminRoutes.DELIVERY_DETAILS, query: { deliveryId: complaint.delivery.id } }}
+                  href={{ pathname: EAdminRoutes.COURIER_DETAILS, query: { courierId: complaint.aboutCourierId } }}
                   className="underline underline-offset-2"
                 >
-                  {t('complaints.details.deliveryLink', {
-                    name: complaint.delivery.pickupName,
-                    when: athensDayTime(complaint.delivery.createdAt),
-                  })}
+                  {t('complaints.details.riderLink', { name: complaint.aboutCourierName ?? complaint.aboutCourierId })}
+                  {complaint.aboutCourierDeactivated ? t('complaints.details.deactivatedSuffix') : ''}
                 </Link>
-                {complaint.aboutCourierId ? (
-                  <Link
-                    href={{ pathname: EAdminRoutes.COURIER_DETAILS, query: { courierId: complaint.aboutCourierId } }}
-                    className="underline underline-offset-2"
-                  >
-                    {t('complaints.details.riderLink', { name: complaint.aboutCourierName ?? complaint.aboutCourierId })}
-                    {complaint.aboutCourierDeactivated ? t('complaints.details.deactivatedSuffix') : ''}
-                  </Link>
-                ) : null}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-    </>
+              ) : null}
+            </div>
+          </DetailCard>
+        }
+      />
+    </DetailPage>
   )
 }

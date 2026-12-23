@@ -1,6 +1,10 @@
-import React from 'react'
+import React, { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Card, CardContent, CardHeader, CardTitle, Badge } from '@/admin-web-components'
+import { Badge } from '@/admin-web-components'
+import { LoadNotice } from '@/components/LoadNotice'
+import { DetailCard } from '@/components/details/DetailCard'
+import { Timeline, type TimelineItem } from '@/components/details/Timeline'
+import type { DeliveryEventAdminDto } from '@/backend-admin-sdk'
 import { useGetDeliveryEventsQuery } from '@/api/deliveriesApi'
 import { usePageVisible } from '@/hooks/usePageVisible'
 import { eventTypeLabel, describeTransition, lateStepOf, leftOutNoRecentPositionOf } from '@/utils/deliveryEventDisplay'
@@ -34,14 +38,11 @@ export function DeliveryEventTimeline({ deliveryId, courierNameById, restaurant 
   const pageVisible = usePageVisible()
   const eventsQuery = useGetDeliveryEventsQuery(
     { deliveryId },
-    { skip: !deliveryId, pollingInterval: pageVisible ? 30_000 : 0 }
+    { skip: !deliveryId, pollingInterval: pageVisible ? 30_000 : 0 },
   )
-  const { data: events, isLoading, isError } = eventsQuery
-  // Typed `unknown` deliberately. The base query is declared through a `@ts-expect-error`
-  // (src/api/index.ts:7), which leaves this inferred as a type that can never hold a value —
-  // so TypeScript reads the `error` checks below as dead code. At runtime RTK Query really
-  // does put the rejected request's ApiError here.
-  const error: unknown = eventsQuery.error
+  // `currentData`: never another delivery's events. A failed refresh keeps them, with LoadNotice's line above.
+  const events = eventsQuery.currentData
+  const box = useRef<HTMLDivElement>(null)
   // Row 255: the admins the lines name by id (a split), by email or username.
   const adminLabel = useAdminLabels((events ?? []).flatMap((event) => adminIdsIn(event.messageParams)))
   // Row 255: each line names people, not ids: riders from the courier list, the restaurant by its name, admins by
@@ -53,140 +54,123 @@ export function DeliveryEventTimeline({ deliveryId, courierNameById, restaurant 
     policy: (name) => payoutPolicyName(t, name),
   }
 
+  // One event as a line of the timeline, with everything the record holds about it.
+  const toItem = (event: DeliveryEventAdminDto): TimelineItem => {
+    const isFailed = event.transitionSuccessful === false
+    // A step a rider sent late from a dead spot (spec 0011, AC-4): shown at the time it
+    // happened, with when it arrived under it.
+    const late = lateStepOf(event)
+    // Spec 0081 (AC-15): an admin writes down an earlier moment (cancelled food, a finish for the rider), so
+    // the gap is when they recorded it, not a step that arrived late.
+    const recordedByAdmin = event.actor === 'ADMIN'
+    // The same day on Athens time, where the times are shown.
+    const sameDay = late !== null && f.date(late.occurredAt) === f.date(late.arrivedAt)
+    // "Not applied" only for the backend's no transition path (decision 20.13), which is
+    // the one failed row stored without a new status; a late step that failed for another
+    // reason keeps "Did not take effect" and its message (row 88 review).
+    const notApplied = isFailed && late !== null && !event.newStatus
+    // The line in the reader's language, or the stored English of an older row (AC-4).
+    const message = eventText(
+      event.messageParams ? { ...event, messageParams: namedEventParams(event.messageParams, names) } : event,
+    )
+    const leftOut = leftOutNoRecentPositionOf(event)
+    return {
+      id: event.id,
+      at: late ? late.occurredAt : event.createdAt,
+      testId: 'delivery-event-row',
+      tone: isFailed ? 'failed' : event.type === 'DROPPED_OFF' ? 'done' : undefined,
+      title: (
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          {eventTypeLabel(t, event.type)}
+          {isFailed ? (
+            <Badge variant="destructive">
+              {notApplied ? t('deliveries.timeline.notApplied') : t('deliveries.timeline.didNotTakeEffect')}
+            </Badge>
+          ) : null}
+        </span>
+      ),
+      by: (
+        <>
+          {`${enumLabel(t, 'eventActor', event.actor)} · ${enumLabel(t, 'eventSource', event.eventSource)}`}
+          {/* Only OFFERED and OFFER_EXPIRED name a rider: the one this offer went to, on
+              this delivery's own timeline. Never a count per rider (value 5). */}
+          {event.courierId ? (
+            <span className="block">
+              {t('deliveries.timeline.rider')}{' '}
+              {courierNameById?.get(event.courierId) ? (
+                <span>{courierNameById.get(event.courierId)}</span>
+              ) : (
+                <span className="break-all font-mono">{event.courierId}</span>
+              )}
+            </span>
+          ) : null}
+        </>
+      ),
+      children: (
+        <>
+          <p className="text-xs text-muted-foreground">{describeTransition(event, t)}</p>
+          {late ? (
+            <p
+              data-testid="late-step"
+              className={recordedByAdmin ? 'text-xs text-muted-foreground' : 'text-xs text-warning-foreground'}
+            >
+              {t(recordedByAdmin ? 'deliveries.timeline.recorded' : 'deliveries.timeline.arrived', {
+                time: sameDay ? f.time(late.arrivedAt) : f.dateTime(late.arrivedAt),
+                count: late.minutesLater,
+              })}
+            </p>
+          ) : null}
+          {message.text || leftOut !== null ? (
+            <div className="rounded-md bg-muted px-3 py-2">
+              {message.recordedInEnglish ? (
+                <p className="whitespace-pre-wrap">
+                  {/* lang="en": the stored English is read out in English by a screen reader. */}
+                  <span lang="en">{message.text}</span>
+                  {/* The note tells a reader in another language why this line is English; to an English reader it says nothing new. */}
+                  {f.language !== 'en' ? (
+                    <>
+                      {' '}
+                      <span className="text-xs text-muted-foreground">({t('common.recordedInEnglish')})</span>
+                    </>
+                  ) : null}
+                </p>
+              ) : message.text ? (
+                <p className="whitespace-pre-wrap">{message.text}</p>
+              ) : null}
+              {leftOut !== null ? (
+                <p className="text-xs text-muted-foreground">
+                  {t('deliveries.offerReasons.leftOutNoRecentPosition', { count: leftOut })}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+        </>
+      ),
+    }
+  }
+
   return (
-    <Card className="mt-4">
-      <CardHeader className="pb-3">
-        <CardTitle>{t('deliveries.timeline.title')}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4 text-sm">
-        {isLoading ? (
-          <div className="text-muted-foreground">{t('deliveries.timeline.loading')}</div>
-        ) : isError || error ? (
-          <div className="text-destructive">{t('deliveries.timeline.loadFailed')}</div>
-        ) : !events || events.length === 0 ? (
-          <div className="text-muted-foreground">{t('deliveries.timeline.empty')}</div>
+    <DetailCard title={t('deliveries.timeline.title')}>
+      <div ref={box} tabIndex={-1} className="space-y-4 focus:outline-none">
+        <LoadNotice
+          query={eventsQuery}
+          failed={t('deliveries.timeline.loadFailed')}
+          onRetry={() => box.current?.focus({ preventScroll: true })}
+        />
+        {events === undefined ? (
+          eventsQuery.error === undefined ? (
+            <p className="text-muted-foreground">{t('deliveries.timeline.loading')}</p>
+          ) : null
+        ) : events.length === 0 ? (
+          <p className="text-muted-foreground">{t('deliveries.timeline.empty')}</p>
         ) : (
-          <div className="space-y-3">
-            {events.map((event) => {
-              const isFailed = event.transitionSuccessful === false
-              // A step a rider sent late from a dead spot (spec 0011, AC-4): shown at the time it
-              // happened, with when it arrived under it.
-              const late = lateStepOf(event)
-              // Spec 0081 (AC-15): an admin writes down an earlier moment (cancelled food, a finish for the rider), so
-              // the gap is when they recorded it, not a step that arrived late.
-              const recordedByAdmin = event.actor === 'ADMIN'
-              // The same day on Athens time, where the times are shown.
-              const sameDay = late !== null && f.date(late.occurredAt) === f.date(late.arrivedAt)
-              // "Not applied" only for the backend's no transition path (decision 20.13), which is
-              // the one failed row stored without a new status; a late step that failed for another
-              // reason keeps "Did not take effect" and its message (row 88 review).
-              const notApplied = isFailed && late !== null && !event.newStatus
-              // The line in the reader's language, or the stored English of an older row (AC-4).
-              const message = eventText(
-                event.messageParams ? { ...event, messageParams: namedEventParams(event.messageParams, names) } : event,
-              )
-              const leftOut = leftOutNoRecentPositionOf(event)
-
-              return (
-                <div
-                  key={event.id}
-                  data-testid="delivery-event-row"
-                  className={`p-3 rounded-lg border text-sm space-y-2 ${
-                    isFailed
-                      ? 'border-destructive/40 bg-destructive/5'
-                      : 'border-border bg-card'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold">{eventTypeLabel(t, event.type)}</span>
-                      {notApplied && (
-                        <Badge variant="destructive">{t('deliveries.timeline.notApplied')}</Badge>
-                      )}
-                      {isFailed && !notApplied && <Badge variant="destructive">{t('deliveries.timeline.didNotTakeEffect')}</Badge>}
-                    </div>
-                    <span className="text-right text-xs text-muted-foreground">
-                      {f.dateTime(late ? late.occurredAt : event.createdAt)}
-                      {late && (
-                        <span
-                          data-testid="late-step"
-                          className={recordedByAdmin ? 'block' : 'block text-warning-foreground'}
-                        >
-                          {t(recordedByAdmin ? 'deliveries.timeline.recorded' : 'deliveries.timeline.arrived', {
-                            time: sameDay ? f.time(late.arrivedAt) : f.dateTime(late.arrivedAt),
-                            count: late.minutesLater,
-                          })}
-                        </span>
-                      )}
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                    <div>
-                      <span className="text-muted-foreground block">{t('deliveries.timeline.actorAndSource')}</span>
-                      <span className="font-medium">
-                        {`${enumLabel(t, 'eventActor', event.actor)} · ${enumLabel(t, 'eventSource', event.eventSource)}`}
-                      </span>
-                    </div>
-
-                    {/* Only OFFERED and OFFER_EXPIRED name a rider: the one this offer went to, on
-                        this delivery's own timeline. Never a count per rider (value 5). */}
-                    {event.courierId ? (
-                      <div>
-                        <span className="text-muted-foreground block">{t('deliveries.timeline.rider')}</span>
-                        {courierNameById?.get(event.courierId) ? (
-                          <span className="font-medium">{courierNameById.get(event.courierId)}</span>
-                        ) : (
-                          <span className="font-mono break-all">{event.courierId}</span>
-                        )}
-                      </div>
-                    ) : null}
-
-                    <div>
-                      <span className="text-muted-foreground block">{t('deliveries.timeline.transition')}</span>
-                      <span className="font-medium">{describeTransition(event, t)}</span>
-                    </div>
-                  </div>
-
-                  <div>
-                    <span className="text-xs text-muted-foreground block">{t('deliveries.timeline.message')}</span>
-                    <p className="text-xs whitespace-pre-wrap break-words mt-0.5">
-                      {message.recordedInEnglish ? (
-                        <>
-                          {/* lang="en": the stored English is read out in English by a screen reader. */}
-                          <span lang="en">{message.text}</span>
-                          {/* The note tells a reader in another language why this line is English; to an English reader it says nothing new. */}
-                          {f.language !== 'en' ? (
-                            <>
-                              {' '}
-                              <span className="text-xs text-muted-foreground">({t('common.recordedInEnglish')})</span>
-                            </>
-                          ) : null}
-                        </>
-                      ) : (
-                        (message.text ?? t('common.dash'))
-                      )}
-                    </p>
-                    {leftOut !== null ? (
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        {t('deliveries.offerReasons.leftOutNoRecentPosition', { count: leftOut })}
-                      </p>
-                    ) : null}
-                  </div>
-                </div>
-              )
-            })}
-          </div>
+          <>
+            <Timeline spread="hours" items={events.map(toItem)} />
+            {/* Only beside a list: next to a load error it would claim we retrieved something we did not. */}
+            <p className="text-xs text-muted-foreground">{t('deliveries.timeline.footnote')}</p>
+          </>
         )}
-
-        {/* Only describe the list when there is a list; saying "oldest first" beside a
-            load error would claim we retrieved something we did not. */}
-        {!isLoading && !isError && !error && events && events.length > 0 ? (
-          <div className="border-t pt-3 text-xs text-muted-foreground">
-            {t('deliveries.timeline.footnote')}
-          </div>
-        ) : null}
-      </CardContent>
-    </Card>
+      </div>
+    </DetailCard>
   )
 }

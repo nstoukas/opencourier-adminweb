@@ -1,5 +1,6 @@
+import { DetailCard } from '@/components/details/DetailCard'
 import React, { useState } from 'react'
-import { Button, Card, CardContent, CardHeader, CardTitle, Label, NativeSelect } from '@/admin-web-components'
+import { Button, Label, NativeSelect } from '@/admin-web-components'
 import type { StatementFormat, StatementLang } from '@/backend-admin-sdk'
 import { downloadStatement, refreshCourierStatements, useGetCourierStatementsQuery } from '@/api/statementApi'
 import useAppSelector from '@/hooks/useAppSelector'
@@ -56,81 +57,86 @@ export function CourierStatementsCard({ courierId }: { courierId: string }) {
   }
 
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <CardTitle>{t('couriers.statements.title')}</CardTitle>
-        <p className="text-sm text-muted-foreground">{t('couriers.statements.description')}</p>
-      </CardHeader>
-      <CardContent className="space-y-4 text-sm">
-        {query.isError ? (
-          <p className="text-destructive">{t('couriers.statements.loadFailed')}</p>
-        ) : months.length === 0 && !query.isLoading ? (
-          <p className="text-muted-foreground">{t('couriers.statements.noMonth')}</p>
-        ) : (
-          <div className="flex flex-wrap items-end gap-3">
-            <div className="space-y-1">
-              <Label htmlFor="statement-month">{t('couriers.statements.month')}</Label>
-              <NativeSelect
-                id="statement-month"
-                className="block w-auto"
-                value={chosen}
-                onChange={(e) => setMonth(e.target.value)}
-              >
-                {months.map((value) => (
-                  <option key={value} value={value}>
-                    {value}
-                  </option>
-                ))}
-              </NativeSelect>
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="statement-lang">{t('couriers.statements.language')}</Label>
-              <NativeSelect
-                id="statement-lang"
-                className="block w-auto"
-                value={lang}
-                onChange={(e) => setLang(e.target.value === 'en' ? 'en' : 'el')}
-              >
-                <option value="el">{t('couriers.statements.greek')}</option>
-                <option value="en">{t('couriers.statements.english')}</option>
-              </NativeSelect>
-            </div>
-            <Button type="button" variant="outline" disabled={!chosen || busy !== null} onClick={() => void download('pdf')}>
-              {busy === 'pdf' ? t('couriers.statements.downloading') : 'PDF'}
-            </Button>
-            <Button type="button" variant="outline" disabled={!chosen || busy !== null} onClick={() => void download('csv')}>
-              {busy === 'csv' ? t('couriers.statements.downloading') : 'CSV'}
-            </Button>
-          </div>
-        )}
-        {problem ? (
-          <p role="alert" className="font-medium text-destructive">
-            {t(problem)}
-          </p>
-        ) : null}
-        <div>
-          <h3 className="mb-2 font-medium">{t('couriers.statements.downloadedBy')}</h3>
-          {downloads.length === 0 ? (
-            <p className="text-muted-foreground">{t('couriers.statements.noneYet')}</p>
-          ) : (
-            <ul className="space-y-1">
-              {downloads.map((row) => (
-                <li key={row.id}>
-                  <span className="text-muted-foreground">{f.dateTime(row.createdAt)}</span>
-                  {` · ${row.month} ${row.format.toUpperCase()}`}
-                  {/* Row 268: "Name (login email)" when the admin set a name, else the login email alone. */}
-                  {row.adminName || row.adminEmail ? (
-                    <span className="text-muted-foreground">
-                      {' '}
-                      {t('couriers.statements.by', { who: adminLabel(row.adminName, row.adminEmail) })}
-                    </span>
-                  ) : null}
-                </li>
+    <DetailCard title={t('couriers.statements.title')}>
+      <p className="text-sm text-muted-foreground">{t('couriers.statements.description')}</p>
+      {query.isError ? (
+        <p className="text-destructive">{t('couriers.statements.loadFailed')}</p>
+      ) : months.length === 0 && !query.isLoading ? (
+        <p className="text-muted-foreground">{t('couriers.statements.noMonth')}</p>
+      ) : (
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="space-y-1">
+            <Label htmlFor="statement-month">{t('couriers.statements.month')}</Label>
+            <NativeSelect
+              id="statement-month"
+              className="block w-auto"
+              value={chosen}
+              onChange={(e) => setMonth(e.target.value)}
+            >
+              {months.map((value) => (
+                <option key={value} value={value}>
+                  {value}
+                </option>
               ))}
-            </ul>
-          )}
+            </NativeSelect>
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="statement-lang">{t('couriers.statements.language')}</Label>
+            <NativeSelect
+              id="statement-lang"
+              className="block w-auto"
+              value={lang}
+              onChange={(e) => setLang(e.target.value === 'en' ? 'en' : 'el')}
+            >
+              <option value="el">{t('couriers.statements.greek')}</option>
+              <option value="en">{t('couriers.statements.english')}</option>
+            </NativeSelect>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!chosen || busy !== null}
+            onClick={() => void download('pdf')}
+          >
+            {busy === 'pdf' ? t('couriers.statements.downloading') : 'PDF'}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!chosen || busy !== null}
+            onClick={() => void download('csv')}
+          >
+            {busy === 'csv' ? t('couriers.statements.downloading') : 'CSV'}
+          </Button>
         </div>
-      </CardContent>
-    </Card>
+      )}
+      {problem ? (
+        <p role="alert" className="font-medium text-destructive">
+          {t(problem)}
+        </p>
+      ) : null}
+      <div>
+        <h3 className="mb-2 font-medium">{t('couriers.statements.downloadedBy')}</h3>
+        {downloads.length === 0 ? (
+          <p className="text-muted-foreground">{t('couriers.statements.noneYet')}</p>
+        ) : (
+          <ul className="space-y-1">
+            {downloads.map((row) => (
+              <li key={row.id}>
+                <span className="text-muted-foreground">{f.dateTime(row.createdAt)}</span>
+                {` · ${row.month} ${row.format.toUpperCase()}`}
+                {/* Row 268: "Name (login email)" when the admin set a name, else the login email alone. */}
+                {row.adminName || row.adminEmail ? (
+                  <span className="text-muted-foreground">
+                    {' '}
+                    {t('couriers.statements.by', { who: adminLabel(row.adminName, row.adminEmail) })}
+                  </span>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </DetailCard>
   )
 }

@@ -61,7 +61,7 @@ export const sos: Translations['sos'] = {
   },
   details: {
     loadFailed: 'Αυτό το SOS δεν φορτώθηκε.',
-    back: 'Πίσω στα SOS',
+    notFound: 'Δεν υπάρχει τέτοιο SOS.',
     close: 'Κλείσιμο SOS',
     trailTitle: 'Πού βρισκόταν ο διανομέας',
     positions_one: '{{count}} θέση από {{from}} έως {{to}}.',

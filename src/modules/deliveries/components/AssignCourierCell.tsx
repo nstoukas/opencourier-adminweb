@@ -38,9 +38,7 @@ import {
 type AssignableDelivery = Pick<DeliveryAdminDto, 'id' | 'status' | 'courierId'>
 
 export function isDeliveryAwaitingCourierAssignment(delivery: AssignableDelivery): boolean {
-  return (
-    delivery.status === DeliveryAdminDtoStatusEnum.AssigningCourier && !delivery.courierId
-  )
+  return delivery.status === DeliveryAdminDtoStatusEnum.AssigningCourier && !delivery.courierId
 }
 
 export function AssignCourierCell({ delivery }: { delivery: AssignableDelivery }) {
@@ -104,7 +102,8 @@ export function AssignCourierCell({ delivery }: { delivery: AssignableDelivery }
     }
   }
 
-  if (!canAssign) {
+  // An open dialog stays (spec 0100, AC-11): the server refuses a send that came too late.
+  if (!canAssign && !open) {
     return null
   }
 
@@ -126,8 +125,7 @@ export function AssignCourierCell({ delivery }: { delivery: AssignableDelivery }
           <DialogHeader>
             <DialogTitle>{t('deliveries.assign.button')}</DialogTitle>
             <DialogDescription>
-              {t('deliveries.assign.description')}{' '}
-              <span className="font-mono text-xs">{delivery.id}</span>.
+              {t('deliveries.assign.description')} <span className="font-mono text-xs">{delivery.id}</span>.
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-2 py-2">
@@ -144,7 +142,9 @@ export function AssignCourierCell({ delivery }: { delivery: AssignableDelivery }
               }}
             >
               <SelectTrigger>
-                <SelectValue placeholder={couriersLoading ? t('common.loading') : t('deliveries.assign.selectCourier')} />
+                <SelectValue
+                  placeholder={couriersLoading ? t('common.loading') : t('deliveries.assign.selectCourier')}
+                />
               </SelectTrigger>
               <SelectContent>
                 {/* Spec 0051: a deactivated rider is never offered as a choice. Row 219: riders who can take the job

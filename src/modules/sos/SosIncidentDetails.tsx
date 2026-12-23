@@ -1,9 +1,11 @@
 import { useGetSosIncidentQuery } from '@/api/sosApi'
-import { PageHeader } from '@/components/layouts/PageHeader'
+import { useGetCourierQuery } from '@/api/couriersApi'
+import { DetailCard } from '@/components/details/DetailCard'
+import { DetailColumns, DetailPage } from '@/components/details/DetailPage'
 import { useFormat } from '@/i18n/useFormat'
 import { caseText } from '@/utils/caseText'
-import { Button, DetailList, Spinner } from '../../admin-web-components'
-import { CheckCircle } from '@phosphor-icons/react'
+import { Button, DetailList } from '../../admin-web-components'
+import { CheckCircle, PhoneCall } from '@phosphor-icons/react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useRef, useState } from 'react'
@@ -45,26 +47,19 @@ export function SosIncidentDetails({ incidentId }: { incidentId: string }) {
     { skip: incidentId === '' || !polling, pollingInterval: polling ? ACTIVE_POLL_MS : 0 },
   )
 
-  if (query.isError) {
-    return (
-      <>
-        <PageHeader title="SOS" />
-        <p role="alert" className="text-sm text-destructive">
-          {t('sos.details.loadFailed')}{' '}
-          <Link href="/sos" className="underline">
-            {t('sos.details.back')}
-          </Link>
-        </p>
-      </>
-    )
+  // Row 318: who to ring. The SOS holds no phone, so it is read from the rider's record, and only while the SOS is open.
+  const riderQuery = useGetCourierQuery({ id: incident?.courier.id ?? '' }, { skip: !polling })
+  const riderPhone = polling ? riderQuery.currentData?.phoneNumber : null
+
+  const frame = {
+    list: { label: t('layout.nav.sos'), href: '/sos' },
+    query,
+    failed: t('sos.details.loadFailed'),
+    notFound: t('sos.details.notFound'),
+    // A failed refresh of an SOS is as loud as a failed load.
+    urgent: true,
   }
-  if (!incident) {
-    return (
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Spinner className="h-4 w-4" /> {t('common.loading')}
-      </div>
-    )
-  }
+  if (!incident) return <DetailPage {...frame} title="SOS" />
 
   const name = riderName(incident)
   const open = incident.state !== 'CLOSED'
@@ -72,22 +67,30 @@ export function SosIncidentDetails({ incidentId }: { incidentId: string }) {
   const lastPoint = incident.points[incident.points.length - 1]
 
   return (
-    <>
-      <PageHeader
-        title={t('sos.titleNamed', { name })}
-        action={
-          // The header's description is a <p>, which a badge (a <div>) may not sit in: it goes here.
+    <DetailPage
+      {...frame}
+      title={t('sos.titleNamed', { name })}
+      badge={<SosStateBadge state={incident.state} />}
+      line={`${t('sos.details.started')}: ${sosTime(f, incident.startedAt)}`}
+      actions={
+        open ? (
           <>
-            <SosStateBadge state={incident.state} />
-            {open ? (
-              <Button ref={closeButtonRef} type="button" variant="destructive" onClick={() => setCloseOpen(true)}>
-                <CheckCircle aria-hidden="true" className="mr-2 h-4 w-4" />
-                {t('sos.details.close')}
+            {riderPhone ? (
+              <Button asChild>
+                <a href={`tel:${riderPhone.replace(/\s+/g, '')}`}>
+                  <PhoneCall aria-hidden="true" className="mr-2 h-4 w-4" />
+                  {t('couriers.details.callNamed', { name: incident.courier.firstName })}
+                </a>
               </Button>
             ) : null}
+            <Button ref={closeButtonRef} type="button" variant="outline" onClick={() => setCloseOpen(true)}>
+              <CheckCircle aria-hidden="true" className="mr-2 h-4 w-4" />
+              {t('sos.details.close')}
+            </Button>
           </>
-        }
-      />
+        ) : null
+      }
+    >
       <CloseSosDialog
         open={closeOpen}
         onOpenChange={setCloseOpen}
@@ -103,64 +106,61 @@ export function SosIncidentDetails({ incidentId }: { incidentId: string }) {
           not as it was during the SOS. */}
       {open ? <SosEmergencyContact courierId={incident.courier.id} /> : null}
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1fr_360px]">
-        <section aria-labelledby="sos-trail" className="flex flex-col gap-2">
-          <h2 id="sos-trail" className="text-lg font-semibold">
-            {t('sos.details.trailTitle')}
-          </h2>
-          {firstPoint && lastPoint ? (
-            <>
-              <SosTrailMap points={incident.points} />
-              <p className="text-xs text-muted-foreground">
-                {t('sos.details.positions', {
-                  count: incident.points.length,
-                  from: sosTime(f, firstPoint.recordedAt),
-                  to: sosTime(f, lastPoint.recordedAt),
-                })}
-                {active ? ` ${t('sos.details.updates')}` : ''}
+      <DetailColumns
+        main={
+          <DetailCard title={t('sos.details.trailTitle')}>
+            {firstPoint && lastPoint ? (
+              <>
+                <SosTrailMap points={incident.points} />
+                <p className="text-xs text-muted-foreground">
+                  {t('sos.details.positions', {
+                    count: incident.points.length,
+                    from: sosTime(f, firstPoint.recordedAt),
+                    to: sosTime(f, lastPoint.recordedAt),
+                  })}
+                  {active ? ` ${t('sos.details.updates')}` : ''}
+                </p>
+              </>
+            ) : (
+              <p className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
+                {incident.pointsDeletedAt
+                  ? t('sos.details.pointsDeleted', { time: sosTime(f, incident.pointsDeletedAt) })
+                  : t('sos.details.noPoints')}
               </p>
-            </>
-          ) : (
-            <p className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
-              {incident.pointsDeletedAt
-                ? t('sos.details.pointsDeleted', { time: sosTime(f, incident.pointsDeletedAt) })
-                : t('sos.details.noPoints')}
-            </p>
-          )}
-        </section>
-
-        <section aria-labelledby="sos-facts" className="flex flex-col gap-2">
-          <h2 id="sos-facts" className="text-lg font-semibold">
-            {t('sos.details.record')}
-          </h2>
-          <DetailList
-            items={[
-              {
-                label: t('sos.details.rider'),
-                value: (
-                  <Link className="underline" href={`/couriers/${incident.courier.id}`}>
-                    {name}
-                  </Link>
-                ),
-              },
-              { label: t('sos.details.started'), value: sosTime(f, incident.startedAt) },
-              {
-                label: t('sos.details.jobHeld'),
-                value: incident.deliveryId ? (
-                  <Link className="underline" href={`/deliveries/${incident.deliveryId}`}>
-                    {t('sos.details.openDelivery')}
-                  </Link>
-                ) : null,
-              },
-              { label: t('sos.details.riderEnded'), value: riderEnd(incident, t, f) },
-              { label: t('sos.details.closed'), value: incident.closedAt ? sosTime(f, incident.closedAt) : null },
-              { label: t('sos.details.closedBy'), value: closedByName(incident, t) },
-              { label: t('sos.details.outcome'), value: incident.outcome ? outcomeLabel(incident.outcome, t) : null },
-              { label: t('sos.details.note'), value: caseText(incident.note, incident.textErasedAt, t) },
-            ]}
-          />
-        </section>
-      </div>
-    </>
+            )}
+          </DetailCard>
+        }
+        side={
+          <DetailCard title={t('sos.details.record')}>
+            <DetailList
+              items={[
+                {
+                  label: t('sos.details.rider'),
+                  value: (
+                    <Link className="underline" href={`/couriers/${incident.courier.id}`}>
+                      {name}
+                    </Link>
+                  ),
+                },
+                { label: t('sos.details.started'), value: sosTime(f, incident.startedAt) },
+                {
+                  label: t('sos.details.jobHeld'),
+                  value: incident.deliveryId ? (
+                    <Link className="underline" href={`/deliveries/${incident.deliveryId}`}>
+                      {t('sos.details.openDelivery')}
+                    </Link>
+                  ) : null,
+                },
+                { label: t('sos.details.riderEnded'), value: riderEnd(incident, t, f) },
+                { label: t('sos.details.closed'), value: incident.closedAt ? sosTime(f, incident.closedAt) : null },
+                { label: t('sos.details.closedBy'), value: closedByName(incident, t) },
+                { label: t('sos.details.outcome'), value: incident.outcome ? outcomeLabel(incident.outcome, t) : null },
+                { label: t('sos.details.note'), value: caseText(incident.note, incident.textErasedAt, t) },
+              ]}
+            />
+          </DetailCard>
+        }
+      />
+    </DetailPage>
   )
 }

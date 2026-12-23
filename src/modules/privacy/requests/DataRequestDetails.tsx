@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react'
-import Link from 'next/link'
 import { useDispatch } from 'react-redux'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
@@ -11,11 +10,8 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  Badge,
   Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   Input,
   Label,
   NativeSelect,
@@ -36,7 +32,9 @@ import {
   useEraseDataRequestMutation,
   useGetDataRequestQuery,
 } from '@/api/dataRequestApi'
-import { PageHeader } from '@/components/layouts/PageHeader'
+import { DetailCard } from '@/components/details/DetailCard'
+import { DetailColumns, DetailPage } from '@/components/details/DetailPage'
+import { Timeline } from '@/components/details/Timeline'
 import { EAdminRoutes } from '@/hooks/useAdminPageNavigator'
 import useAppSelector from '@/hooks/useAppSelector'
 import { useServerText } from '@/i18n/useServerText'
@@ -57,23 +55,39 @@ export function DataRequestDetails({ requestId }: { requestId: string }) {
   const query = useGetDataRequestQuery({ id: requestId }, { skip: !requestId })
   const details = query.currentData
 
+  const frame = {
+    list: { label: t('privacy.requests.title'), href: EAdminRoutes.DATA_REQUESTS },
+    query,
+    // The server may say why it refuses.
+    failed: errorText(query.error, t('privacy.requests.details.loadFailed')),
+    notFound: t('privacy.requests.details.notFound'),
+  }
+  if (!details) return <DetailPage {...frame} title={t('privacy.requests.details.title')} />
+
+  const { request } = details
+  const isOpen = request.status === 'OPEN'
+  const due = dueText(t, request.dueAt)
+  const overdue = isOpen && due.overdue
   return (
-    <div className="space-y-6">
-      <Link href={EAdminRoutes.DATA_REQUESTS} className="text-sm underline-offset-4 hover:underline">
-        {t('privacy.requests.details.back')}
-      </Link>
-      {!details ? (
-        query.isError ? (
-          <p role="alert" className="text-sm text-destructive">
-            {errorText(query.error, t('privacy.requests.details.loadFailed'))}
-          </p>
-        ) : (
-          <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
-        )
-      ) : (
-        <RequestBody details={details} />
-      )}
-    </div>
+    <DetailPage
+      {...frame}
+      title={kindText(t, request.kind)}
+      badge={
+        <Badge variant={overdue ? 'destructive' : isOpen ? 'warning' : 'outline'}>
+          {t(`privacy.requests.details.state.${overdue ? 'OVERDUE' : isOpen ? 'OPEN' : 'CLOSED'}`)}
+        </Badge>
+      }
+      // Due stands in the head: on a phone the facts come last.
+      line={
+        isOpen
+          ? `${subjectText(t, request)} · ${t('privacy.requests.details.due')}: ${athensDayTime(request.dueAt)} (${
+              due.text
+            })`
+          : subjectText(t, request)
+      }
+    >
+      <RequestBody details={details} />
+    </DetailPage>
   )
 }
 
@@ -81,7 +95,10 @@ export function DataRequestDetails({ requestId }: { requestId: string }) {
 // because a server from before this row sends no such field.
 function cameBack({ request, records }: DataRequestDetailsAdminDto): boolean {
   return (
-    request.subjectKind !== 'CUSTOMER' && request.subjectErasedAt === null && records.erased > 0 && records.waiting === 0
+    request.subjectKind !== 'CUSTOMER' &&
+    request.subjectErasedAt === null &&
+    records.erased > 0 &&
+    records.waiting === 0
   )
 }
 
@@ -93,11 +110,21 @@ function RequestBody({ details }: { details: DataRequestDetailsAdminDto }) {
   const due = dueText(t, request.dueAt)
 
   return (
-    <>
-      <PageHeader title={kindText(t, request.kind)} description={subjectText(t, request)} />
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardContent className="space-y-1 pt-6 text-sm">
+    <DetailColumns
+      main={
+        <>
+          {isOpen ? <IdentityCard details={details} /> : null}
+          {/* Before the erase, on a phone too: it says what the erase will not reach yet. */}
+          {isOpen ? <HoldsCard details={details} /> : null}
+          {isOpen && confirmed ? <CopyCard requestId={request.id} /> : null}
+          {isOpen && confirmed ? <EraseCard details={details} /> : null}
+          {isOpen ? <CloseCard details={details} /> : null}
+          {isOpen ? null : <RecordCard details={details} />}
+        </>
+      }
+      side={
+        <>
+          <DetailCard title={t('privacy.requests.details.title')}>
             <p>
               {t('privacy.requests.details.received')}: {athensDayTime(request.receivedAt)}
             </p>
@@ -112,12 +139,17 @@ function RequestBody({ details }: { details: DataRequestDetailsAdminDto }) {
               <p>
                 {request.outcome ? outcomeText(t, request.outcome) : null}
                 {request.refusalReason
-                  ? ` · ${t(`privacy.requests.details.refusal.${request.refusalReason}`, { defaultValue: request.refusalReason })}`
+                  ? ` · ${t(`privacy.requests.details.refusal.${request.refusalReason}`, {
+                      defaultValue: request.refusalReason,
+                    })}`
                   : null}
                 {request.closedAt
                   ? ` · ${
                       request.closedBy
-                        ? t('privacy.requests.details.closed', { admin: request.closedBy, date: athensDayTime(request.closedAt) })
+                        ? t('privacy.requests.details.closed', {
+                            admin: request.closedBy,
+                            date: athensDayTime(request.closedAt),
+                          })
                         : t('privacy.requests.details.closedNoAdmin', { date: athensDayTime(request.closedAt) })
                     }`
                   : null}
@@ -129,18 +161,16 @@ function RequestBody({ details }: { details: DataRequestDetailsAdminDto }) {
             ) : null}
             {cameBack(details) ? <p>{t('privacy.requests.details.cameBack')}</p> : null}
             <p className="text-muted-foreground">
-              {t('privacy.requests.details.records', { erased: details.records.erased, waiting: details.records.waiting })}
+              {t('privacy.requests.details.records', {
+                erased: details.records.erased,
+                waiting: details.records.waiting,
+              })}
             </p>
-          </CardContent>
-        </Card>
-        {isOpen ? <IdentityCard details={details} /> : null}
-        {isOpen ? <HoldsCard details={details} /> : null}
-        {isOpen && confirmed ? <CopyCard requestId={request.id} /> : null}
-        {isOpen && confirmed ? <EraseCard details={details} /> : null}
-        {isOpen ? <CloseCard details={details} /> : null}
-      </div>
-      <RecordCard details={details} />
-    </>
+          </DetailCard>
+          {isOpen ? <RecordCard details={details} /> : null}
+        </>
+      }
+    />
   )
 }
 
@@ -159,24 +189,19 @@ function IdentityCard({ details }: { details: DataRequestDetailsAdminDto }) {
     }
   }
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('privacy.requests.details.identity.title')}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3 text-sm">
-        {request.identityConfirmedAt ? (
-          <p>{t('privacy.requests.details.identity.checked', { date: athensDayTime(request.identityConfirmedAt) })}</p>
-        ) : (
-          <>
-            <p>{t(`privacy.requests.details.identity.help.${request.subjectKind}`, { defaultValue: '' })}</p>
-            <p className="text-muted-foreground">{t('privacy.requests.details.identity.notChecked')}</p>
-            <Button type="button" disabled={isLoading} onClick={run}>
-              {t('privacy.requests.details.identity.button')}
-            </Button>
-          </>
-        )}
-      </CardContent>
-    </Card>
+    <DetailCard title={t('privacy.requests.details.identity.title')}>
+      {request.identityConfirmedAt ? (
+        <p>{t('privacy.requests.details.identity.checked', { date: athensDayTime(request.identityConfirmedAt) })}</p>
+      ) : (
+        <>
+          <p>{t(`privacy.requests.details.identity.help.${request.subjectKind}`, { defaultValue: '' })}</p>
+          <p className="text-muted-foreground">{t('privacy.requests.details.identity.notChecked')}</p>
+          <Button type="button" disabled={isLoading} onClick={run}>
+            {t('privacy.requests.details.identity.button')}
+          </Button>
+        </>
+      )}
+    </DetailCard>
   )
 }
 
@@ -188,36 +213,34 @@ function HoldsCard({ details }: { details: DataRequestDetailsAdminDto }) {
   if (!details.matches && blocked.length === 0) return null
   const matches = details.matches
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('privacy.requests.details.matches.title')}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3 text-sm">
-        {matches ? (
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-1">
-            {(['deliveries', 'quotes', 'savedCustomers', 'complaintsAboutThem'] as const).map((key) => (
-              <div key={key} className="contents">
-                <dt className="text-muted-foreground">{t(`privacy.requests.details.matches.${key}`)}</dt>
-                <dd>{matches[key]}</dd>
-              </div>
+    <DetailCard title={t('privacy.requests.details.matches.title')}>
+      {matches ? (
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-1">
+          {(['deliveries', 'quotes', 'savedCustomers', 'complaintsAboutThem'] as const).map((key) => (
+            <div key={key} className="contents">
+              <dt className="text-muted-foreground">{t(`privacy.requests.details.matches.${key}`)}</dt>
+              <dd>{matches[key]}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+      {blocked.length > 0 ? (
+        <div>
+          <p className="font-medium">{t('privacy.requests.details.blocked.title')}</p>
+          <ul className="list-disc pl-5">
+            {blocked.map((block) => (
+              <li key={block.reason}>
+                {t(`privacy.requests.details.blocked.${block.reason}`, {
+                  count: block.count,
+                  defaultValue: block.reason,
+                })}
+              </li>
             ))}
-          </dl>
-        ) : null}
-        {blocked.length > 0 ? (
-          <div>
-            <p className="font-medium">{t('privacy.requests.details.blocked.title')}</p>
-            <ul className="list-disc pl-5">
-              {blocked.map((block) => (
-                <li key={block.reason}>
-                  {t(`privacy.requests.details.blocked.${block.reason}`, { count: block.count, defaultValue: block.reason })}
-                </li>
-              ))}
-            </ul>
-            <p className="text-muted-foreground">{t('privacy.requests.details.blocked.later')}</p>
-          </div>
-        ) : null}
-      </CardContent>
-    </Card>
+          </ul>
+          <p className="text-muted-foreground">{t('privacy.requests.details.blocked.later')}</p>
+        </div>
+      ) : null}
+    </DetailCard>
   )
 }
 
@@ -250,42 +273,41 @@ function CopyCard({ requestId }: { requestId: string }) {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('privacy.requests.details.copy.title')}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3 text-sm">
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="space-y-1">
-            <Label htmlFor="data-copy-format">{t('privacy.requests.details.copy.format')}</Label>
-            <NativeSelect id="data-copy-format" value={format} onChange={(e) => setFormat(e.target.value as DataCopyFormat)}>
-              <option value="pdf">{t('privacy.requests.details.copy.pdf')}</option>
-              <option value="json">{t('privacy.requests.details.copy.json')}</option>
-            </NativeSelect>
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="data-copy-language">{t('privacy.requests.details.copy.language')}</Label>
-            <NativeSelect
-              id="data-copy-language"
-              value={language}
-              onChange={(e) => setLanguage(e.target.value as DataCopyLanguage)}
-            >
-              <option value="el">{t('privacy.requests.details.copy.el')}</option>
-              <option value="en">{t('privacy.requests.details.copy.en')}</option>
-            </NativeSelect>
-          </div>
-          <Button type="button" variant="outline" disabled={busy} onClick={download}>
-            {t('privacy.requests.details.copy.download')}
-          </Button>
+    <DetailCard title={t('privacy.requests.details.copy.title')}>
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="space-y-1">
+          <Label htmlFor="data-copy-format">{t('privacy.requests.details.copy.format')}</Label>
+          <NativeSelect
+            id="data-copy-format"
+            value={format}
+            onChange={(e) => setFormat(e.target.value as DataCopyFormat)}
+          >
+            <option value="pdf">{t('privacy.requests.details.copy.pdf')}</option>
+            <option value="json">{t('privacy.requests.details.copy.json')}</option>
+          </NativeSelect>
         </div>
-        <p className="text-muted-foreground">{t('privacy.requests.details.copy.readFirst')}</p>
-        {problem ? (
-          <p role="alert" className="text-destructive">
-            {problem}
-          </p>
-        ) : null}
-      </CardContent>
-    </Card>
+        <div className="space-y-1">
+          <Label htmlFor="data-copy-language">{t('privacy.requests.details.copy.language')}</Label>
+          <NativeSelect
+            id="data-copy-language"
+            value={language}
+            onChange={(e) => setLanguage(e.target.value as DataCopyLanguage)}
+          >
+            <option value="el">{t('privacy.requests.details.copy.el')}</option>
+            <option value="en">{t('privacy.requests.details.copy.en')}</option>
+          </NativeSelect>
+        </div>
+        <Button type="button" variant="outline" disabled={busy} onClick={download}>
+          {t('privacy.requests.details.copy.download')}
+        </Button>
+      </div>
+      <p className="text-muted-foreground">{t('privacy.requests.details.copy.readFirst')}</p>
+      {problem ? (
+        <p role="alert" className="text-destructive">
+          {problem}
+        </p>
+      ) : null}
+    </DetailCard>
   )
 }
 
@@ -303,7 +325,7 @@ function EraseCard({ details }: { details: DataRequestDetailsAdminDto }) {
   // Focus goes back to the button that opened the dialog when it closes.
   const opener = useRef<HTMLButtonElement>(null)
   const blockedByMembership = details.blocked.some(
-    (block) => block.reason === 'MEMBERSHIP_ACTIVE' || block.reason === 'RESTAURANT_ENABLED'
+    (block) => block.reason === 'MEMBERSHIP_ACTIVE' || block.reason === 'RESTAURANT_ENABLED',
   )
 
   const run = async () => {
@@ -318,45 +340,42 @@ function EraseCard({ details }: { details: DataRequestDetailsAdminDto }) {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('privacy.requests.details.erase.title')}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3 text-sm">
-        {request.kind !== 'ERASURE' ? (
-          <p className="text-muted-foreground">{t('privacy.requests.details.erase.notErasure')}</p>
-        ) : (
-          <>
-            <p>
-              {request.subjectErasedAt
-                ? t('privacy.requests.details.erase.explainNameGone')
-                : t(`privacy.requests.details.erase.explain.${request.subjectKind}`, { defaultValue: '' })}
+    <DetailCard title={t('privacy.requests.details.erase.title')}>
+      {request.kind !== 'ERASURE' ? (
+        <p className="text-muted-foreground">{t('privacy.requests.details.erase.notErasure')}</p>
+      ) : (
+        <>
+          <p>
+            {request.subjectErasedAt
+              ? t('privacy.requests.details.erase.explainNameGone')
+              : t(`privacy.requests.details.erase.explain.${request.subjectKind}`, { defaultValue: '' })}
+          </p>
+          <Button
+            type="button"
+            ref={opener}
+            variant="destructive"
+            disabled={blockedByMembership}
+            aria-describedby={blockedByMembership ? 'data-request-erase-blocked' : undefined}
+            onClick={() => {
+              setTyped('')
+              setProblem(null)
+              setAsking(true)
+            }}
+          >
+            {t('privacy.requests.details.erase.button')}
+          </Button>
+          {blockedByMembership ? (
+            <p id="data-request-erase-blocked" className="text-muted-foreground">
+              {t(
+                `privacy.requests.details.blocked.${
+                  request.subjectKind === 'RIDER' ? 'MEMBERSHIP_ACTIVE' : 'RESTAURANT_ENABLED'
+                }`,
+              )}{' '}
+              {t('privacy.requests.details.blocked.stillPossible')}
             </p>
-            <Button
-              type="button"
-              ref={opener}
-              variant="destructive"
-              disabled={blockedByMembership}
-              aria-describedby={blockedByMembership ? 'data-request-erase-blocked' : undefined}
-              onClick={() => {
-                setTyped('')
-                setProblem(null)
-                setAsking(true)
-              }}
-            >
-              {t('privacy.requests.details.erase.button')}
-            </Button>
-            {blockedByMembership ? (
-              <p id="data-request-erase-blocked" className="text-muted-foreground">
-                {t(
-                  `privacy.requests.details.blocked.${request.subjectKind === 'RIDER' ? 'MEMBERSHIP_ACTIVE' : 'RESTAURANT_ENABLED'}`
-                )}{' '}
-                {t('privacy.requests.details.blocked.stillPossible')}
-              </p>
-            ) : null}
-          </>
-        )}
-      </CardContent>
+          ) : null}
+        </>
+      )}
       <AlertDialog open={asking} onOpenChange={(open) => !open && !busy && setAsking(false)}>
         <AlertDialogContent
           onCloseAutoFocus={(event) => {
@@ -396,7 +415,7 @@ function EraseCard({ details }: { details: DataRequestDetailsAdminDto }) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </Card>
+    </DetailCard>
   )
 }
 
@@ -425,27 +444,22 @@ function CloseCard({ details }: { details: DataRequestDetailsAdminDto }) {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('privacy.requests.details.close.title')}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3 text-sm">
-        {request.subjectKind === 'CUSTOMER' ? (
-          <p className="text-muted-foreground">{t('privacy.requests.details.close.phoneNote')}</p>
-        ) : null}
-        <Button
-          ref={opener}
-          type="button"
-          variant="outline"
-          onClick={() => {
-            setProblem(null)
-            setOutcome(details.records.waiting > 0 ? 'PARTLY_DONE' : 'DONE')
-            setAsking(true)
-          }}
-        >
-          {t('privacy.requests.details.close.button')}
-        </Button>
-      </CardContent>
+    <DetailCard title={t('privacy.requests.details.close.title')}>
+      {request.subjectKind === 'CUSTOMER' ? (
+        <p className="text-muted-foreground">{t('privacy.requests.details.close.phoneNote')}</p>
+      ) : null}
+      <Button
+        ref={opener}
+        type="button"
+        variant="outline"
+        onClick={() => {
+          setProblem(null)
+          setOutcome(details.records.waiting > 0 ? 'PARTLY_DONE' : 'DONE')
+          setAsking(true)
+        }}
+      >
+        {t('privacy.requests.details.close.button')}
+      </Button>
       <AlertDialog open={asking} onOpenChange={(open) => !open && !busy && setAsking(false)}>
         <AlertDialogContent
           onCloseAutoFocus={(event) => {
@@ -502,14 +516,18 @@ function CloseCard({ details }: { details: DataRequestDetailsAdminDto }) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </Card>
+    </DetailCard>
   )
 }
 
 // The typed word, in lower case and without accents: «ΔΙΑΓΡΑΦΗ» and «διαγραφη» both match «διαγραφή».
 // `normalize('NFD')` splits each accent off its letter, and the pattern then drops the accents.
 function plainWord(text: string): string {
-  return text.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase()
+  return text
+    .trim()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLocaleLowerCase()
 }
 
 // An act's numbers: a download as its rows in total, any other act by what it counted.
@@ -527,22 +545,17 @@ function countsText(t: TFunction, action: string, counts: Record<string, number>
 function RecordCard({ details }: { details: DataRequestDetailsAdminDto }) {
   const { t } = useTranslation()
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('privacy.requests.details.history.title')}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <ol className="space-y-1 text-sm">
-          {details.actions.map((action, index) => (
-            <li key={`${action.createdAt}-${index}`}>
-              <span className="text-muted-foreground">{athensDayTime(action.createdAt)}</span>{' '}
-              {t(`privacy.requests.details.history.${action.action}`, { defaultValue: action.action })}
-              {action.admin ? ` ${t('privacy.requests.details.history.by', { admin: action.admin })}` : null}
-              {action.counts ? ` · ${countsText(t, action.action, action.counts)}` : null}
-            </li>
-          ))}
-        </ol>
-      </CardContent>
-    </Card>
+    <DetailCard title={t('privacy.requests.details.history.title')}>
+      <Timeline
+        spread="days"
+        items={details.actions.map((action, index) => ({
+          id: `${action.createdAt}-${index}`,
+          at: action.createdAt,
+          title: t(`privacy.requests.details.history.${action.action}`, { defaultValue: action.action }),
+          by: action.admin ? t('privacy.requests.details.history.by', { admin: action.admin }) : null,
+          children: action.counts ? <p>{countsText(t, action.action, action.counts)}</p> : null,
+        }))}
+      />
+    </DetailCard>
   )
 }

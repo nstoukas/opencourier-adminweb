@@ -1,5 +1,6 @@
+import { DetailCard } from '@/components/details/DetailCard'
 import React, { useState } from 'react'
-import { Button, Card, CardContent, CardHeader, CardTitle, Input, Textarea, useToast } from '@/admin-web-components'
+import { Button, Input, Textarea, useToast } from '@/admin-web-components'
 import { useCreateDeliveryProductReportMutation, useGetDeliveryProductReportsQuery } from '@/api/deliveriesApi'
 import { usePageVisible } from '@/hooks/usePageVisible'
 import { KINDS, ProductReportRow } from './ProductReportRow'
@@ -50,53 +51,51 @@ export function ProductReportsCard({ deliveryId, canAdd = true }: { deliveryId: 
   const reports = reportsQuery.currentData ?? []
 
   return (
-    <Card className="mt-4" data-testid="product-reports">
-      <CardHeader className="pb-3">
-        <CardTitle>{t('productReports.card.title')}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3 text-sm">
-        {reportsQuery.isError ? <div className="text-destructive">{t('productReports.card.loadFailed')}</div> : null}
-        {!reportsQuery.isError && reports.length === 0 ? (
-          <div className="text-muted-foreground">{t('productReports.card.none')}</div>
-        ) : null}
-        {reports.map((report) => (
-          <ProductReportRow key={report.id} report={report} />
-        ))}
-        {!canAdd ? null : adding ? (
-          <div className="space-y-2">
-            <div className="flex gap-2">
-              {KINDS.map((value) => (
-                <Button
-                  key={value}
-                  type="button"
-                  size="sm"
-                  variant={kind === value ? 'default' : 'outline'}
-                  onClick={() => setKind(value)}
-                >
-                  {t(`productReports.kind.${value}`)}
-                </Button>
-              ))}
-            </div>
-            <Input
-              aria-label={t('productReports.card.item')}
-              placeholder={t('productReports.card.item')}
-              value={itemName}
-              maxLength={120}
-              onChange={(event) => setItemName(event.target.value)}
-            />
-            <Textarea
-              aria-label={t('productReports.card.note')}
-              value={note} maxLength={500} onChange={(event) => setNote(event.target.value)} />
-            <Button type="button" size="sm" disabled={createState.isLoading} onClick={add}>
-              {t('productReports.card.saveReport')}
-            </Button>
+    <DetailCard data-testid="product-reports" title={t('productReports.card.title')}>
+      {reportsQuery.isError ? <div className="text-destructive">{t('productReports.card.loadFailed')}</div> : null}
+      {!reportsQuery.isError && reports.length === 0 ? (
+        <div className="text-muted-foreground">{t('productReports.card.none')}</div>
+      ) : null}
+      {reports.map((report) => (
+        <ProductReportRow key={report.id} report={report} />
+      ))}
+      {!canAdd ? null : adding ? (
+        <div className="space-y-2">
+          <div className="flex gap-2">
+            {KINDS.map((value) => (
+              <Button
+                key={value}
+                type="button"
+                size="sm"
+                variant={kind === value ? 'default' : 'outline'}
+                onClick={() => setKind(value)}
+              >
+                {t(`productReports.kind.${value}`)}
+              </Button>
+            ))}
           </div>
-        ) : (
-          <Button type="button" variant="outline" size="sm" onClick={() => setAdding(true)}>
-            {t('productReports.card.addReport')}
+          <Input
+            aria-label={t('productReports.card.item')}
+            placeholder={t('productReports.card.item')}
+            value={itemName}
+            maxLength={120}
+            onChange={(event) => setItemName(event.target.value)}
+          />
+          <Textarea
+            aria-label={t('productReports.card.note')}
+            value={note}
+            maxLength={500}
+            onChange={(event) => setNote(event.target.value)}
+          />
+          <Button type="button" size="sm" disabled={createState.isLoading} onClick={add}>
+            {t('productReports.card.saveReport')}
           </Button>
-        )}
-      </CardContent>
-    </Card>
+        </div>
+      ) : (
+        <Button type="button" variant="outline" size="sm" onClick={() => setAdding(true)}>
+          {t('productReports.card.addReport')}
+        </Button>
+      )}
+    </DetailCard>
   )
 }

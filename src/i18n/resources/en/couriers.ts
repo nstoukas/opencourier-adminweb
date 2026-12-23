@@ -76,7 +76,8 @@ export const couriers = {
     submit: 'Set new password',
   },
   details: {
-    notFound: 'Courier not found or could not be loaded.',
+    notFound: 'There is no such courier.',
+    failed: 'Could not load the courier.',
     callNamed: 'Call {{name}}',
     call: 'Call',
     noPhone: 'No phone',

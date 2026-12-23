@@ -1,11 +1,8 @@
+import { DetailCard } from '@/components/details/DetailCard'
 import React, { useRef, useState } from 'react'
 import Link from 'next/link'
 import {
   Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -144,53 +141,50 @@ export function PartnerWebhookCard({ partner }: { partner: PartnerAdminDto }) {
       : t('partners.webhook.replaceDescription', { name: partner.name })
 
   return (
-    <Card className="min-w-0">
-      <CardHeader className="pb-3">
-        <CardTitle>{t('partners.webhook.title')}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3 text-sm">
-        <p id={`webhook-signing-${partner.id}`} data-testid="webhook-signing">{signingText(partner, t, f)}</p>
-        {/* Only while messages are signed: with the server's key missing, no secret signs anything (AC-9). */}
-        {partner.webhookSigning === 'SIGNED' && partner.webhookPreviousSecretUntil ? (
-          <p className="text-muted-foreground">
-            {t('partners.webhook.previousUntil', { date: f.dateTime(partner.webhookPreviousSecretUntil) })}
-          </p>
-        ) : null}
+    <DetailCard title={t('partners.webhook.title')}>
+      <p id={`webhook-signing-${partner.id}`} data-testid="webhook-signing">
+        {signingText(partner, t, f)}
+      </p>
+      {/* Only while messages are signed: with the server's key missing, no secret signs anything (AC-9). */}
+      {partner.webhookSigning === 'SIGNED' && partner.webhookPreviousSecretUntil ? (
+        <p className="text-muted-foreground">
+          {t('partners.webhook.previousUntil', { date: f.dateTime(partner.webhookPreviousSecretUntil) })}
+        </p>
+      ) : null}
 
-        {messagesQuery.isError ? (
-          <p className="text-destructive">{t('partners.webhook.loadFailed')}</p>
-        ) : !messages ? (
-          <p className="text-muted-foreground">{t('common.loading')}</p>
-        ) : (
-          <>
-            <WebhookFigures messages={messages} />
-            <GivenUpList
-              messages={messages}
-              onResend={(message) => void onResend(message)}
-              resending={resendState.isLoading}
-              // With no address the server would give the message up again at once (AC-6).
-              canResend={Boolean(partner.webhookUrl)}
-            />
-          </>
-        )}
+      {messagesQuery.isError ? (
+        <p className="text-destructive">{t('partners.webhook.loadFailed')}</p>
+      ) : !messages ? (
+        <p className="text-muted-foreground">{t('common.loading')}</p>
+      ) : (
+        <>
+          <WebhookFigures messages={messages} />
+          <GivenUpList
+            messages={messages}
+            onResend={(message) => void onResend(message)}
+            resending={resendState.isLoading}
+            // With no address the server would give the message up again at once (AC-6).
+            canResend={Boolean(partner.webhookUrl)}
+          />
+        </>
+      )}
 
-        <p className="text-muted-foreground">{t('partners.webhook.explainer')}</p>
-        {/* No new secret once its name was erased: the server refuses it (row 296), as it does a new API key. */}
-        {isErasedRestaurant(partner) ? null : (
-          <Button
-            ref={newButtonRef}
-            type="button"
-            variant="outline"
-            disabled={!canMake || createState.isLoading}
-            // When the button is off, the card's first sentence says why; a screen reader reads it with the button.
-            aria-describedby={canMake ? undefined : `webhook-signing-${partner.id}`}
-            onClick={onNewSecret}
-          >
-            {createState.isLoading && !open ? <Spinner className="mr-2" /> : null}
-            {t('partners.webhook.newSecret')}
-          </Button>
-        )}
-      </CardContent>
+      <p className="text-muted-foreground">{t('partners.webhook.explainer')}</p>
+      {/* No new secret once its name was erased: the server refuses it (row 296), as it does a new API key. */}
+      {isErasedRestaurant(partner) ? null : (
+        <Button
+          ref={newButtonRef}
+          type="button"
+          variant="outline"
+          disabled={!canMake || createState.isLoading}
+          // When the button is off, the card's first sentence says why; a screen reader reads it with the button.
+          aria-describedby={canMake ? undefined : `webhook-signing-${partner.id}`}
+          onClick={onNewSecret}
+        >
+          {createState.isLoading && !open ? <Spinner className="mr-2" /> : null}
+          {t('partners.webhook.newSecret')}
+        </Button>
+      )}
 
       <Dialog
         open={open}
@@ -250,7 +244,7 @@ export function PartnerWebhookCard({ partner }: { partner: PartnerAdminDto }) {
           )}
         </DialogContent>
       </Dialog>
-    </Card>
+    </DetailCard>
   )
 }
 
@@ -283,7 +277,11 @@ function GivenUpList({
           <li key={message.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
             <div className="min-w-0 space-y-0.5">
               <p>
-                <Link href={`/deliveries/${message.deliveryId}`} className="font-mono underline" title={message.deliveryId}>
+                <Link
+                  href={`/deliveries/${message.deliveryId}`}
+                  className="font-mono underline"
+                  title={message.deliveryId}
+                >
                   {shortId(message.deliveryId)}
                 </Link>{' '}
                 {t('partners.webhook.messageLine', {
