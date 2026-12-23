@@ -113,5 +113,9 @@ Yarn 1.22, **not Corepack**: run `node node_modules/.bin/next dev -p 3080` and
 - The frame (spec 0098): `navGroups.ts` is the one list of pages for the menu, "Go to page" and the phone's bar, so a new page
   goes there. `AlertArea` in `DefaultLayout` measures the SOS strips into `--alerts-height` on the document; anything sticky or
   one screen tall subtracts it (`calc(100svh_-_var(--alerts-height,0px))`, with the underscores). A menu count is a `NavBadge`, never red.
+- Lists (spec 0099, `src/components/lists`): a list page is `useListPage` (page 1 again when a filter changes), its query,
+  `useListPager`, then `<ListBody>` (the states) around `<DataTable>`, and `<ListPager>` after it. Pass the query's result whole:
+  `ListBody` reads `currentData` and `error`. `DataTable` calls `cell(row)` as a plain function, so no hooks inside a cell; use a
+  component there. `<Table stacked>` makes rows into blocks on a phone; other tables scroll sideways.
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._

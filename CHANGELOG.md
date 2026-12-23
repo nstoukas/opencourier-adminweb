@@ -10,6 +10,8 @@ its commit, and the commit message has the full reasoning and verification notes
 
 Scope row 316 (the menu and page frame in the new design, spec 0098) was built on the branch `feat/admin-frame` on 23 December. All 17 links stand in three groups, with Shift slots, Complaints, Reviews and Address notes now under People. "Go to page" opens any of them by typing its name (Ctrl K, or ⌘K on a Mac), with or without accents and also with the other keyboard on. SOS strips stand over the whole page and stay in sight while it scrolls. The numbers in the menu are no longer red; an overdue one, and every split request, carries "!". No backend change.
 
+Scope row 317 (the lists in the new design, spec 0099) was built on the branch `feat/admin-lists` on 23 December. The twelve list pages share one table, one filter row, one pager and one set of states. On a phone each row is a block with all its facts and buttons, and no list scrolls sideways. A list says whether it loads, failed, is empty or matches nothing, where Deliveries, Couriers and Restaurants said "No results." for all of them; a failed refresh keeps the rows and says from when they are. The Assign dialog no longer closes by itself every 30 seconds. `@tanstack/react-table` is removed. No backend change.
+
 The test suite went from **no test runner** to **141 passing tests**, and lint went from
 **impossible to run** to **74 problems, then 2**.
 

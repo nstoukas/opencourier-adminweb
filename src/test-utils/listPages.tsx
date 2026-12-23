@@ -106,7 +106,7 @@ jest.mock('../components/layouts/DefaultLayout', () => ({
 jest.mock('../modules/dispatch-stop/DispatchPanel', () => ({ DispatchPanel: () => null }))
 
 /** The moment every test starts at: 20:14 on 23 December in Athens. */
-export const NOW = new Date('2026-12-23T18:14:00Z')
+const NOW = new Date('2026-12-23T18:14:00Z')
 
 export function resetListPages(): void {
   server.answers = {}

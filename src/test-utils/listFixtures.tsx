@@ -202,7 +202,7 @@ export const timeRow = (over: Fixture = {}): Fixture => ({
   ...over,
 })
 
-export const restaurantCharge = (over: Fixture = {}): Fixture => ({
+const restaurantCharge = (over: Fixture = {}): Fixture => ({
   partnerId: 'p1',
   partnerName: 'Global Bistro',
   count: 3,
@@ -213,7 +213,7 @@ export const restaurantCharge = (over: Fixture = {}): Fixture => ({
   ...over,
 })
 
-export const chargeMonth = (restaurants: unknown[]): Fixture => ({ restaurants, charges: [], earlierUnbilled: [] })
+const chargeMonth = (restaurants: unknown[]): Fixture => ({ restaurants, charges: [], earlierUnbilled: [] })
 
 /** Answers that let every page draw its surroundings, whatever its list does. */
 export const AROUND: Record<string, () => unknown> = {
