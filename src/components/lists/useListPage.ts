@@ -23,7 +23,7 @@ export function useListSearch() {
   return { text, setText, search, clear }
 }
 
-export type ListPage = { page: number; setPage: (page: number) => void; perPage: number; filters: string }
+type ListPage = { page: number; setPage: (page: number) => void; perPage: number; filters: string }
 
 // The open page of a list. `filters` is every filter in one text: when it changes the list is another one, so page 1.
 // State set while drawing makes React draw again at once with the new value, before anything is asked with the old

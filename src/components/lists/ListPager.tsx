@@ -13,7 +13,7 @@ import type { ListPagerState } from './useListPage'
 
 // How many page numbers show at most, around the open page (row 256): 46 numbered buttons made the deliveries list
 // 2271 px wide.
-export const PAGE_WINDOW = 5
+const PAGE_WINDOW = 5
 
 // The page numbers shown: at most `size`, the open page in the middle where it can be. First and Last reach the rest.
 export function pageWindow(page: number, pageCount: number, size: number = PAGE_WINDOW): number[] {

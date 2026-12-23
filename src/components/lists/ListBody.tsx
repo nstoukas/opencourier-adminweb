@@ -6,7 +6,7 @@ import { cn } from '@/ui-shared-utils'
 import { useFormat } from '@/i18n/useFormat'
 
 // What a list needs to know of its question to the server. Every RTK Query hook's result fits.
-export type ListQuery = {
+type ListQuery = {
   // The answer to this very question, undefined while it loads. Never `data`, which may be another filter's.
   currentData?: unknown
   // Stays set while a new try runs, so the message does not blink at each 30 second refresh; `isError` would.
