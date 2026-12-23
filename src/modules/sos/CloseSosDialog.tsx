@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
+  Alert,
+  AlertDescription,
   Button,
   Dialog,
   DialogContent,
@@ -9,13 +11,13 @@ import {
   DialogHeader,
   DialogTitle,
   Label,
-  NativeSelect,
   Spinner,
   Textarea,
   useToast,
 } from '@/admin-web-components'
 import { useCloseSosMutation } from '@/api/sosApi'
 import type { SosOutcome } from '@/backend-admin-sdk'
+import { ChoiceRows } from '@/components/ChoiceRows'
 import { useServerText } from '@/i18n/useServerText'
 import { SOS_NOTE_MAX, SOS_OUTCOMES, outcomeLabel } from './sosDisplay'
 
@@ -50,9 +52,11 @@ export function CloseSosDialog({
   const { errorText } = useServerText()
   const { toast } = useToast()
   const [closeSos, { isLoading }] = useCloseSosMutation()
-  // '' while nothing is chosen yet: Close SOS stays disabled until it is.
+  // '' while nothing is chosen yet: pressing Close SOS then says so.
   const [outcome, setOutcome] = useState<SosOutcome | ''>(riderOutcome ?? '')
   const [note, setNote] = useState('')
+  // Close SOS was pressed with nothing chosen, or a note too long.
+  const [checked, setChecked] = useState(false)
   // What the server threw, kept as it came: its words are worked out when drawn, in the current language.
   const [failure, setFailure] = useState<{ error: unknown } | null>(null)
 
@@ -60,6 +64,7 @@ export function CloseSosDialog({
     if (open) {
       setOutcome(riderOutcome ?? '')
       setNote('')
+      setChecked(false)
       setFailure(null)
     }
   }, [open, riderOutcome])
@@ -68,8 +73,13 @@ export function CloseSosDialog({
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (isLoading || tooLong || outcome === '') return
+    if (isLoading) return
     setFailure(null)
+    setChecked(true)
+    if (outcome === '' || tooLong) {
+      document.getElementById(outcome === '' ? `sos-outcome-${SOS_OUTCOMES[0]}` : 'sos-note')?.focus()
+      return
+    }
     try {
       await closeSos({ id: incidentId, outcome, note: note.trim() === '' ? null : note.trim() }).unwrap()
       toast({ title: t('sos.close.done') })
@@ -89,7 +99,7 @@ export function CloseSosDialog({
       }}
     >
       <DialogContent
-        className="sm:max-w-md"
+        className="max-h-[90svh] overflow-y-auto sm:max-w-md"
         onCloseAutoFocus={(event) => {
           event.preventDefault()
           returnFocusTo.current?.focus()
@@ -103,51 +113,48 @@ export function CloseSosDialog({
             </DialogDescription>
           </DialogHeader>
 
-          {failure ? (
-            <p role="alert" className="mt-3 text-sm font-medium text-destructive">
-              {errorText(failure.error, t('sos.close.failed'))}
-            </p>
-          ) : null}
-
-          <div className="space-y-3 py-4">
-            <div className="space-y-1">
-              <Label htmlFor="sos-outcome">{t('sos.close.whatHappened')}</Label>
-              <NativeSelect
-                id="sos-outcome"
-                value={outcome}
-                onChange={(e) => setOutcome(e.target.value as SosOutcome | '')}
-              >
-                <option value="" disabled>
-                  {t('sos.close.choose')}
-                </option>
-                {SOS_OUTCOMES.map((value) => (
-                  <option key={value} value={value}>
-                    {outcomeLabel(value, t)}
-                  </option>
-                ))}
-              </NativeSelect>
-            </div>
-            <div className="space-y-1">
+          <div className="space-y-4 py-4">
+            <ChoiceRows
+              id="sos-outcome"
+              label={t('sos.close.whatHappened')}
+              options={SOS_OUTCOMES.map((value) => ({ value, label: outcomeLabel(value, t) }))}
+              value={outcome}
+              onChange={setOutcome}
+              problem={checked && outcome === '' ? t('sos.close.chooseProblem') : null}
+              disabled={isLoading}
+            />
+            <div className="space-y-2">
               <Label htmlFor="sos-note">{t('sos.close.note')}</Label>
               <Textarea
                 id="sos-note"
                 value={note}
                 rows={4}
-                aria-describedby="sos-note-count"
+                readOnly={isLoading}
+                aria-describedby={tooLong ? 'sos-note-problem sos-note-count' : 'sos-note-count'}
                 aria-invalid={tooLong}
                 onChange={(e) => setNote(e.target.value)}
               />
               <p id="sos-note-count" className={tooLong ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}>
                 {`${note.length} / ${SOS_NOTE_MAX}`}
               </p>
+              {tooLong ? (
+                <p id="sos-note-problem" className="text-sm text-destructive">
+                  {t('sos.close.noteTooLong', { max: SOS_NOTE_MAX })}
+                </p>
+              ) : null}
             </div>
+            {failure ? (
+              <Alert variant="destructive">
+                <AlertDescription>{errorText(failure.error, t('sos.close.failed'))}</AlertDescription>
+              </Alert>
+            ) : null}
           </div>
 
-          <DialogFooter>
+          <DialogFooter className="max-md:[&_button]:min-h-12">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isLoading}>
               {t('common.cancel')}
             </Button>
-            <Button type="submit" disabled={isLoading || tooLong || outcome === ''}>
+            <Button type="submit" disabled={isLoading}>
               {isLoading ? <Spinner className="mr-2 h-4 w-4" /> : null}
               {t('sos.details.close')}
             </Button>

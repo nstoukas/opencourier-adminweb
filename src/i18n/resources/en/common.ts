@@ -16,6 +16,8 @@ export const common = {
   add: 'Add',
   back: 'Back',
   confirm: 'Confirm',
+  // After a link's own words, for a screen reader.
+  newTab: 'opens in a new tab',
   tryAgain: 'Try again',
   retry: 'Retry',
   reload: 'Reload',

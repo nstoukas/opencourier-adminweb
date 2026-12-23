@@ -10,6 +10,7 @@ export enum EAdminRoutes {
   DELIVERIES = '/deliveries',
   DELIVERY_DETAILS = '/deliveries/[deliveryId]',
   COURIERS = '/couriers',
+  COURIER_NEW = '/couriers/new',
   COURIER_DETAILS = '/couriers/[courierId]',
   // Riders' SOS incidents (spec 0022).
   SOS = '/sos',

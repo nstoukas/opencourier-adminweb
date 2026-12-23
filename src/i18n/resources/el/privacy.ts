@@ -22,11 +22,15 @@ export const privacy: Translations['privacy'] = {
     publicPage: 'Δημόσια σελίδα',
     loadFailed: 'Δεν φορτώθηκαν οι ενημερώσεις. Δοκιμάστε ξανά σε λίγο.',
     noSuchNotice: 'Δεν υπάρχει τέτοια ενημέρωση.',
-    back: 'Πίσω στο Απόρρητο',
+    // The title while the address names no notice.
+    oneNotice: 'Ενημέρωση απορρήτου',
     greek: 'Ελληνικά',
     english: 'Αγγλικά',
     contentOf: '{{language}} (Markdown)',
     unknownMarker: 'Το {{marker}} δεν υπάρχει. Διορθώστε το ή αφαιρέστε το.',
+    blankText: 'Το κείμενο στα {{language}} είναι κενό.',
+    // A problem of the text that is not on show, with its language.
+    problemIn: '{{problem}} ({{language}})',
     emptyMarker: 'Το {{marker}} δεν έχει ακόμη τιμή.',
     fillDetails: 'Συμπληρώστε το στις Ρυθμίσεις εγκατάστασης',
     saveDraft: 'Αποθήκευση προσχεδίου',
@@ -37,7 +41,6 @@ export const privacy: Translations['privacy'] = {
     unsaved: 'Αποθηκεύστε πριν την έγκριση.',
     nothingToApprove: 'Καμία αλλαγή από την τελευταία έγκριση.',
     preview: 'Τι βλέπουν οι αναγνώστες',
-    previewLanguage: 'Γλώσσα της προεπισκόπησης',
     previewNote: 'Γράψτε με επικεφαλίδες (#), παραγράφους, λίστες (-), έντονα (**…**) και συνδέσμους. Η πύλη και η εφαρμογή των διανομέων δείχνουν μόνο αυτά.',
     markersTitle: 'Πεδία',
     markersHelp: 'Γράψτε ένα σε διπλά άγκιστρα, όπως παρακάτω, και οι αναγνώστες βλέπουν την τωρινή τιμή του.',
@@ -45,9 +48,12 @@ export const privacy: Translations['privacy'] = {
     changeValues: 'Αλλάξτε τις τιμές στις Ρυθμίσεις εγκατάστασης',
     versions: 'Εγκεκριμένες εκδόσεις',
     noVersions: 'Καμία ακόμη.',
-    version: '{{date}}, από {{admin}}',
-    versionNoAdmin: '{{date}}',
-    current: 'αυτή βλέπουν οι αναγνώστες',
+    // The versions' own lines: the newest, and each one before it.
+    current: 'Αυτή βλέπουν οι αναγνώστες',
+    earlier: 'Εγκρίθηκε',
+    showText: 'Εμφάνιση κειμένου',
+    // After the name of the tab that is not on show.
+    tabProblem: 'έχει κάτι για διόρθωση',
     shownAgain: 'εμφανίστηκε ξανά σε όλους',
     approve: 'Έγκριση',
     approving: 'Έγκριση…',
@@ -63,7 +69,6 @@ export const privacy: Translations['privacy'] = {
     title: 'Αυτόματη διαγραφή',
     periodsLink: 'Αλλαγή διαστημάτων',
     loadFailed: 'Οι εργασίες διαγραφής δεν φορτώθηκαν. Δοκιμάστε ξανά σε λίγο.',
-    notRefreshed: 'Η ανανέωση απέτυχε. Όσα βλέπετε παρακάτω μπορεί να είναι παλιά.',
     what: 'Τι διαγράφεται',
     lastSuccess: 'Τελευταία επιτυχία',
     erased: 'Διαγράφηκαν τότε',
@@ -89,6 +94,8 @@ export const privacy: Translations['privacy'] = {
     late: 'Καμία επιτυχία εδώ και 48 ώρες',
     alertTitle_one: 'Μια εργασία διαγραφής έχει σταματήσει',
     alertTitle_other: '{{count}} εργασίες διαγραφής έχουν σταματήσει',
+    // More than three have stopped.
+    alertBodyMany: 'Καμία επιτυχία εδώ και 48 ώρες. Είναι πρώτες στον πίνακα παρακάτω. Αυτά τα δεδομένα μένουν περισσότερο από όσο πρέπει. Ενημερώστε όποιον φροντίζει τον διακομιστή.',
     alertBody:
       'Καμία επιτυχία εδώ και 48 ώρες: {{jobs}}. Αυτά τα δεδομένα μένουν περισσότερο από όσο πρέπει. Ενημερώστε όποιον φροντίζει τον διακομιστή.',
   },

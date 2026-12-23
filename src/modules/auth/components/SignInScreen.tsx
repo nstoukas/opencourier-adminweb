@@ -10,13 +10,8 @@ import {
   AlertTitle,
   Button,
   Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  Field,
-  FieldGroup,
-  FieldLabel,
   Input,
+  Label,
   Spinner,
   toast,
 } from '../../../admin-web-components'
@@ -51,10 +46,12 @@ export function signInErrorMessage(error: unknown): string {
   return 'auth.noAnswer'
 }
 
+// Grey while the box is locked; 48 px high on a phone.
+const BOX = 'read-only:opacity-50 max-md:min-h-12'
+
 /**
- * The admin sign in, after the redesign's "Sign in" board: a card on the muted ground with the
- * OpenCourier mark, "Co-op Admin", Email and Password, and a full width Sign In button. The red
- * Alert appears only after a failed attempt.
+ * The admin sign in (spec 0104, AC-19, AC-20): a card on the muted ground with the OpenCourier mark, "Co-op Admin",
+ * Email and Password, and a full width Sign In button. The red Alert appears only after a failed attempt.
  */
 export function SignInScreen() {
   const [login, { isLoading }] = useLoginMutation()
@@ -71,6 +68,7 @@ export function SignInScreen() {
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     // Stop the browser's own form post (a full page reload); we send the request ourselves.
     event.preventDefault()
+    if (isLoading) return
     if (!email.trim() || !password) {
       setError('auth.enterBoth')
       return
@@ -111,71 +109,74 @@ export function SignInScreen() {
         <title>{t('auth.pageTitle')}</title>
       </Head>
       <main className="flex min-h-svh items-center justify-center bg-muted px-4 py-10">
-        <Card className="w-full max-w-[400px] rounded-xl">
-          <CardHeader className="space-y-2">
-            {/* The language switch, so an admin can read the sign in in English (as request-web's card). */}
-            <LanguageSwitch className="self-end" />
+        <Card className="w-full max-w-md border-0 p-6 shadow-none sm:p-8">
+          <div className="flex items-start justify-between gap-4">
             {/* The design system's mark: black ink, for white or muted grounds, 48px tall or more. */}
             {/* A plain <img>: next/image on Next 13.5 hands React 18.2 a `fetchPriority` prop it warns about. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/opencourier-sign.png" alt="OpenCourier" width={42} height={48} className="h-12 w-auto self-start" />
-            <h1 className="pt-2 text-2xl font-semibold tracking-tight">{t('auth.heading')}</h1>
-            <CardDescription>{t('auth.description')}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {/* noValidate: we show our own message in the Alert instead of the browser's bubble,
-                which follows the computer's language and looks different in every browser. */}
-            <form onSubmit={handleSubmit} noValidate className="space-y-6">
-              <FieldGroup>
-                <Field>
-                  <FieldLabel htmlFor="admin-email">{t('auth.email')}</FieldLabel>
-                  <Input
-                    id="admin-email"
-                    type="email"
-                    autoComplete="username"
-                    autoCapitalize="none"
-                    spellCheck={false}
-                    required
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
-                    className="h-9"
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="admin-password">{t('auth.password')}</FieldLabel>
-                  <Input
-                    id="admin-password"
-                    type="password"
-                    autoComplete="current-password"
-                    required
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    className="h-9"
-                  />
-                </Field>
-              </FieldGroup>
+            <img src="/opencourier-sign.png" alt="OpenCourier" width={56} height={64} className="h-16 w-auto" />
+            {/* The language switch, so an admin can read the sign in in English (as request-web's card). */}
+            <LanguageSwitch className="max-md:[&_button]:h-12 max-md:[&_button]:min-w-12" />
+          </div>
+          <h1 className="mt-6 text-2xl font-bold tracking-tight">{t('auth.heading')}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{t('auth.description')}</p>
 
-              {error ? (
-                <Alert variant="destructive">
-                  <XCircle className="size-4" />
-                  <AlertTitle>{t('auth.failedTitle')}</AlertTitle>
-                  <AlertDescription>{t(error)}</AlertDescription>
-                </Alert>
-              ) : null}
+          {error ? (
+            <Alert variant="destructive" className="mt-6">
+              <XCircle className="size-4" />
+              <AlertTitle>{t('auth.failedTitle')}</AlertTitle>
+              <AlertDescription>{t(error)}</AlertDescription>
+            </Alert>
+          ) : null}
 
-              <Button type="submit" className="h-9 w-full" disabled={isLoading}>
-                {isLoading ? (
-                  <>
-                    {/* The button's own words say "Signing in…", so the spinner stays silent here. */}
-                    <Spinner className="mr-2" aria-hidden />
-                    {t('auth.submitting')}
-                  </>
-                ) : (
-                  t('auth.submit')
-                )}
-              </Button>
-            </form>
-          </CardContent>
+          {/* noValidate: we show our own message in the Alert instead of the browser's bubble,
+              which follows the computer's language and looks different in every browser. */}
+          <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-6">
+            <div className="space-y-2">
+              <Label htmlFor="admin-email">{t('auth.email')}</Label>
+              {/* readOnly while it signs in, not disabled, which would take the cursor out of the box. */}
+              <Input
+                id="admin-email"
+                type="email"
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
+                required
+                readOnly={isLoading}
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                className={BOX}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="admin-password">{t('auth.password')}</Label>
+              <Input
+                id="admin-password"
+                type="password"
+                autoComplete="current-password"
+                required
+                readOnly={isLoading}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                className={BOX}
+              />
+            </div>
+            <Button
+              type="submit"
+              aria-disabled={isLoading}
+              className="w-full aria-disabled:cursor-default aria-disabled:opacity-50 max-md:min-h-12"
+            >
+              {isLoading ? (
+                <>
+                  {/* The button's own words say "Signing in…", so the spinner stays silent here. */}
+                  <Spinner className="mr-2" aria-hidden />
+                  {t('auth.submitting')}
+                </>
+              ) : (
+                t('auth.submit')
+              )}
+            </Button>
+          </form>
         </Card>
       </main>
     </>

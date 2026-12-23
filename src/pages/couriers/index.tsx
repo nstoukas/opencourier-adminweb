@@ -1,7 +1,7 @@
 import { useGetCouriersQuery } from '@/api/couriersApi'
 import { DefaultLayout } from '@/components/layouts/DefaultLayout'
 import { PageHeader } from '@/components/layouts/PageHeader'
-import { useAdminPageNavigator } from '@/hooks/useAdminPageNavigator'
+import { EAdminRoutes, useAdminPageNavigator } from '@/hooks/useAdminPageNavigator'
 import { usePageVisible } from '@/hooks/usePageVisible'
 import { ListBody } from '@/components/lists/ListBody'
 import { ListPager } from '@/components/lists/ListPager'
@@ -11,10 +11,10 @@ import type { CourierAdminDto } from '../../backend-admin-sdk'
 import { courierName, deliverySettingLabel } from '@/modules/couriers/courierDisplay'
 import { useFormat } from '@/i18n/useFormat'
 import { CouriersListFilters, type CourierListStatus } from '@/modules/couriers/CouriersListFilters'
-import { AddCourierDialog } from '@/modules/couriers/AddCourierDialog'
 import { UserPlus } from '@phosphor-icons/react'
 import type { NextPage } from 'next'
-import { useRef, useState } from 'react'
+import Link from 'next/link'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 const CouriersPage: NextPage = () => {
@@ -22,9 +22,6 @@ const CouriersPage: NextPage = () => {
   const { t } = useTranslation()
   const f = useFormat()
   const { goToCourierDetails } = useAdminPageNavigator()
-  // The Add courier dialog (spec 0013), and its button, which gets focus back on close.
-  const [addOpen, setAddOpen] = useState(false)
-  const addButtonRef = useRef<HTMLButtonElement>(null)
   // Which riders to show and the search text, both sent to the backend (row 97).
   const [status, setStatus] = useState<CourierListStatus>('all')
   const { text, setText, search, clear: clearSearch } = useListSearch()
@@ -106,20 +103,15 @@ const CouriersPage: NextPage = () => {
       <PageHeader
         title={t('couriers.list.title')}
         action={
-          <Button ref={addButtonRef} type="button" onClick={() => setAddOpen(true)}>
-            <UserPlus aria-hidden="true" className="mr-2 h-4 w-4" />
-            {t('couriers.add.title')}
+          // The co-op issues every rider's login: there is no public sign up (spec 0013).
+          <Button asChild>
+            <Link href={EAdminRoutes.COURIER_NEW}>
+              <UserPlus aria-hidden="true" className="mr-2 h-4 w-4" />
+              {t('couriers.add.title')}
+            </Link>
           </Button>
         }
       />
-      {/* The co-op issues every rider's login here: there is no public sign up (spec 0013). */}
-      <AddCourierDialog
-        open={addOpen}
-        onOpenChange={setAddOpen}
-        returnFocusTo={addButtonRef}
-        onOpenCourier={(id) => goToCourierDetails(id)}
-      />
-
       <CouriersListFilters status={status} onStatusChange={setStatus} text={text} onTextChange={setText} />
 
       <ListBody

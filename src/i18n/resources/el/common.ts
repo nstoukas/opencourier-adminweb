@@ -17,6 +17,8 @@ export const common: Translations['common'] = {
   add: 'Προσθήκη',
   back: 'Πίσω',
   confirm: 'Επιβεβαίωση',
+  // After a link's own words, for a screen reader.
+  newTab: 'ανοίγει σε νέα καρτέλα',
   tryAgain: 'Δοκιμάστε ξανά',
   retry: 'Ξανά',
   reload: 'Ανανέωση',

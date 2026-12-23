@@ -19,11 +19,15 @@ export const privacy = {
     publicPage: 'Public page',
     loadFailed: 'The notices could not be loaded. Try again in a moment.',
     noSuchNotice: 'There is no such notice.',
-    back: 'Back to Privacy',
+    // The title while the address names no notice.
+    oneNotice: 'Privacy notice',
     greek: 'Greek',
     english: 'English',
     contentOf: '{{language}} (Markdown)',
     unknownMarker: '{{marker}} does not exist. Correct it or remove it.',
+    blankText: 'The {{language}} text is empty.',
+    // A problem of the text that is not on show, with its language.
+    problemIn: '{{problem}} ({{language}})',
     emptyMarker: '{{marker}} has no value yet.',
     fillDetails: 'Fill it in on Instance configuration',
     saveDraft: 'Save draft',
@@ -34,7 +38,6 @@ export const privacy = {
     unsaved: 'Save before approving.',
     nothingToApprove: 'No changes since the last approval.',
     preview: 'What readers see',
-    previewLanguage: 'Language of the preview',
     previewNote: 'Use headings (#), paragraphs, lists (-), bold (**…**) and links. The portal and the courier app show only these.',
     markersTitle: 'Markers',
     markersHelp: 'Write one in double braces, as below, and readers see its value now.',
@@ -42,9 +45,12 @@ export const privacy = {
     changeValues: 'Change the values on Instance configuration',
     versions: 'Approved versions',
     noVersions: 'None yet.',
-    version: '{{date}}, by {{admin}}',
-    versionNoAdmin: '{{date}}',
-    current: 'readers see this one',
+    // The versions' own lines: the newest, and each one before it.
+    current: 'Readers see this one',
+    earlier: 'Approved',
+    showText: 'Show the text',
+    // After the name of the tab that is not on show.
+    tabProblem: 'has something to correct',
     shownAgain: 'shown to everyone again',
     approve: 'Approve',
     approving: 'Approving…',
@@ -60,7 +66,6 @@ export const privacy = {
     title: 'Automatic erasing',
     periodsLink: 'Change the periods',
     loadFailed: 'The erasing jobs could not be loaded. Try again in a moment.',
-    notRefreshed: 'Could not be refreshed. What you see below may be out of date.',
     // The table's columns.
     what: 'What is erased',
     lastSuccess: 'Last success',
@@ -88,6 +93,8 @@ export const privacy = {
     late: 'No success for 48 hours',
     alertTitle_one: 'An erasing job has stopped',
     alertTitle_other: '{{count}} erasing jobs have stopped',
+    // More than three have stopped.
+    alertBodyMany: 'No success for 48 hours. They stand first in the table below. This data is kept longer than it should be. Tell whoever looks after the server.',
     alertBody: 'No success for 48 hours: {{jobs}}. This data is kept longer than it should be. Tell whoever looks after the server.',
   },
   waiting: {

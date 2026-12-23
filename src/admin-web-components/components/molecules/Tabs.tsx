@@ -6,10 +6,12 @@ import type { TabsProps } from '@radix-ui/react-tabs'
 import { cn } from '../../../ui-shared-utils'
 import { Separator } from '../atoms/Separator'
 
-const Tabs = ({ children, ...props }: TabsProps) => (
+// `panels`: what stands under the tabs' line, one TabsContent per tab, for tabs that own what they show.
+const Tabs = ({ children, panels, ...props }: TabsProps & { panels?: React.ReactNode }) => (
   <TabsPrimitive.Root {...props}>
     {children}
     <Separator />
+    {panels}
   </TabsPrimitive.Root>
 )
 
@@ -36,4 +38,7 @@ const TabsTrigger = React.forwardRef<
 ))
 TabsTrigger.displayName = TabsPrimitive.Trigger.displayName
 
-export { Tabs, TabsList, TabsTrigger }
+// What stands under one tab. Radix ties it to its tab for a screen reader.
+const TabsContent = TabsPrimitive.Content
+
+export { Tabs, TabsList, TabsTrigger, TabsContent }

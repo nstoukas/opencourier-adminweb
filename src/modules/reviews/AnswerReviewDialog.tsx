@@ -1,6 +1,9 @@
 import { useRef, useState } from 'react'
+import Link from 'next/link'
 import { useTranslation } from 'react-i18next'
 import {
+  Alert,
+  AlertDescription,
   Button,
   Dialog,
   DialogContent,
@@ -18,8 +21,11 @@ import {
 } from '@/admin-web-components'
 import type { ReviewOutcome, ReviewRequestAdminDto } from '@/backend-admin-sdk'
 import { refreshReviewRequests, useAnswerReviewRequestMutation } from '@/api/reviewRequestApi'
+import { ChoiceRows } from '@/components/ChoiceRows'
+import { EAdminRoutes } from '@/hooks/useAdminPageNavigator'
 import { useFormat } from '@/i18n/useFormat'
 import { useServerText } from '@/i18n/useServerText'
+import { athensDayTime } from '@/utils/athensMonth'
 import { useAppDispatch } from '@/ui-shared-utils'
 import { REVIEW_ANSWER_MAX, outcomeText, parseCorrectionCents } from './reviewDisplay'
 
@@ -63,6 +69,8 @@ export function AnswerReviewButton({
   const [correction, setCorrection] = useState('')
   // The failed request's error itself, not words, so the message is written in the language shown now.
   const [error, setError] = useState<unknown>(null)
+  // The main button was pressed: from then on what is missing is said.
+  const [checked, setChecked] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
   // True once the answer went (or someone else's did): the row and this button are about to leave the
   // list, so focus goes to the page's main area instead of a button that no longer exists.
@@ -83,7 +91,8 @@ export function AnswerReviewButton({
             ? t('reviews.answer.overCap', { max: f.money(correctionMaxCents, currencyCode) })
             : null
   const reasonText = reason.trim()
-  const ready = outcome !== null && reasonText.length > 0 && reasonText.length <= REVIEW_ANSWER_MAX && !correctionError
+  const reasonProblem = checked && reasonText === '' ? t('reviews.answer.reasonNeeded') : null
+  const choiceId = `review-outcome-${request.id}`
 
   const handleOpenChange = (next: boolean) => {
     if (isLoading) return
@@ -94,6 +103,7 @@ export function AnswerReviewButton({
       setReason('')
       setCorrection('')
       setError(null)
+      setChecked(false)
     }
     setOpen(next)
   }
@@ -136,7 +146,21 @@ export function AnswerReviewButton({
   }
 
   const next = () => {
-    if (!ready) return
+    if (isLoading) return
+    setChecked(true)
+    // What stops the answer, from the top: the first one takes the keyboard's place.
+    const missing =
+      outcome === null
+        ? `${choiceId}-${REVIEW_OUTCOMES[0]}`
+        : reasonText === ''
+          ? `review-answer-${request.id}`
+          : correctionError
+            ? `review-correction-${request.id}`
+            : null
+    if (missing) {
+      document.getElementById(missing)?.focus()
+      return
+    }
     if (correctionCents !== null) setStep('confirm')
     else void send()
   }
@@ -148,7 +172,7 @@ export function AnswerReviewButton({
       </Button>
       <Dialog open={open} onOpenChange={handleOpenChange}>
         <DialogContent
-          className="sm:max-w-lg"
+          className="max-h-[90svh] overflow-y-auto sm:max-w-lg"
           onCloseAutoFocus={(event) => {
             event.preventDefault()
             if (rowLeavingRef.current) document.getElementById('main')?.focus()
@@ -162,21 +186,29 @@ export function AnswerReviewButton({
                 <DialogDescription>{t('reviews.answer.description')}</DialogDescription>
               </DialogHeader>
               <blockquote className="whitespace-pre-wrap rounded-md border bg-muted p-3 text-sm">{request.note}</blockquote>
-              <fieldset className="space-y-2">
-                <legend className="text-sm font-medium">{t('reviews.answer.outcome')}</legend>
-                {REVIEW_OUTCOMES.map((value) => (
-                  <label key={value} className="flex items-center gap-2 text-sm">
-                    <input
-                      type="radio"
-                      name={`outcome-${request.id}`}
-                      value={value}
-                      checked={outcome === value}
-                      onChange={() => setOutcome(value)}
-                    />
-                    {outcomeText(t, value)}
-                  </label>
-                ))}
-              </fieldset>
+              {request.delivery ? (
+                <p className="text-sm">
+                  <span className="text-muted-foreground">{t('reviews.answer.delivery')}:</span>{' '}
+                  {/* A new tab, so looking at the delivery does not lose the answer being written. */}
+                  <Link
+                    href={{ pathname: EAdminRoutes.DELIVERY_DETAILS, query: { deliveryId: request.delivery.id } }}
+                    target="_blank"
+                    className="underline underline-offset-2"
+                  >
+                    {`${request.delivery.pickupName}, ${athensDayTime(request.delivery.createdAt)}`}
+                    <span className="sr-only"> ({t('common.newTab')})</span>
+                  </Link>
+                </p>
+              ) : null}
+              <ChoiceRows
+                id={choiceId}
+                label={t('reviews.answer.outcome')}
+                options={REVIEW_OUTCOMES.map((value) => ({ value, label: outcomeText(t, value) }))}
+                value={outcome ?? ''}
+                onChange={setOutcome}
+                problem={checked && outcome === null ? t('reviews.answer.outcomeNeeded') : null}
+                disabled={isLoading}
+              />
               <Field>
                 <FieldLabel htmlFor={`review-answer-${request.id}`}>{t('reviews.answer.reason')}</FieldLabel>
                 <Textarea
@@ -184,9 +216,15 @@ export function AnswerReviewButton({
                   rows={4}
                   value={reason}
                   maxLength={REVIEW_ANSWER_MAX}
+                  readOnly={isLoading}
+                  aria-invalid={reasonProblem ? true : undefined}
+                  aria-describedby={`${reasonProblem ? `review-answer-problem-${request.id} ` : ''}review-answer-hint-${request.id}`}
                   onChange={(event) => setReason(event.target.value)}
                 />
-                <FieldDescription>{t('reviews.answer.reasonHint', { max: REVIEW_ANSWER_MAX })}</FieldDescription>
+                {reasonProblem ? (
+                  <FieldError id={`review-answer-problem-${request.id}`}>{reasonProblem}</FieldError>
+                ) : null}
+                <FieldDescription id={`review-answer-hint-${request.id}`}>{t('reviews.answer.reasonHint', { max: REVIEW_ANSWER_MAX })}</FieldDescription>
               </Field>
               {canCorrect ? (
                 <Field>
@@ -194,6 +232,8 @@ export function AnswerReviewButton({
                   <Input
                     id={`review-correction-${request.id}`}
                     inputMode="decimal"
+                    className="max-md:min-h-12"
+                    readOnly={isLoading}
                     value={correction}
                     aria-invalid={correctionError ? true : undefined}
                     aria-describedby={
@@ -219,15 +259,15 @@ export function AnswerReviewButton({
                 </Field>
               ) : null}
               {error ? (
-                <p role="alert" className="text-sm text-destructive">
-                  {errorText(error, t('reviews.answer.failed'))}
-                </p>
+                <Alert variant="destructive">
+                  <AlertDescription>{errorText(error, t('reviews.answer.failed'))}</AlertDescription>
+                </Alert>
               ) : null}
-              <DialogFooter>
+              <DialogFooter className="max-md:[&_button]:min-h-12">
                 <Button type="button" variant="outline" disabled={isLoading} onClick={() => handleOpenChange(false)}>
                   {t('reviews.answer.notNow')}
                 </Button>
-                <Button type="button" disabled={!ready || isLoading} onClick={next}>
+                <Button type="button" disabled={isLoading} onClick={next}>
                   {isLoading
                     ? t('reviews.answer.sending')
                     : correctionCents !== null
@@ -251,11 +291,11 @@ export function AnswerReviewButton({
                 </DialogDescription>
               </DialogHeader>
               {error ? (
-                <p role="alert" className="text-sm text-destructive">
-                  {errorText(error, t('reviews.answer.failed'))}
-                </p>
+                <Alert variant="destructive">
+                  <AlertDescription>{errorText(error, t('reviews.answer.failed'))}</AlertDescription>
+                </Alert>
               ) : null}
-              <DialogFooter>
+              <DialogFooter className="max-md:[&_button]:min-h-12">
                 {/* Focus lands on Back, never on the button that pays, when this step opens. */}
                 <Button type="button" variant="outline" autoFocus disabled={isLoading} onClick={() => setStep('write')}>
                   {t('common.back')}
