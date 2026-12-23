@@ -29,23 +29,26 @@ export const chat = {
       ALL: 'No conversations yet. A courier or restaurant who writes to dispatch shows up here.',
     },
     noMatch: 'No conversation matches “{{search}}”.',
-    unreachable: "Conversations can't be reached right now. They will load again on their own.",
+    failed: "The conversations could not be loaded.",
     loading: 'Loading conversations…',
     newer: 'Newer',
     older: 'Older',
     page: 'Page {{current}} of {{total}}',
     // The preview of a thread whose last message dispatch wrote.
     you: 'You: {{body}}',
-    unread: 'Unread',
+    // Seen on the row, beside the red dot.
+    unread: 'New',
   },
   conversation: {
-    notShown: "This conversation can't be shown. It may not exist, or the server can't be reached.",
+    notFound: 'There is no such conversation.',
+    failed: 'The conversation could not be loaded.',
     backToMessages: 'Back to Messages',
     loading: 'Loading the conversation…',
     // Read out by a screen reader when a message arrives while the thread is open.
     newMessage: 'New message from {{name}}, {{time}}',
     them: 'them',
-    unreachable: "Messages can't be reached right now. They will load again on their own.",
+    messagesFailed: 'The messages could not be loaded.',
+    earlierFailed: 'The earlier messages could not be loaded.',
     showEarlier: 'Show earlier messages',
     empty: 'No messages yet. Write the first one below.',
     messagesWith: 'Messages with {{name}}',
@@ -55,7 +58,6 @@ export const chat = {
     call: 'Call {{name}}',
     offline: "{{name}} is Offline. A message waits until they next open the app, with no alert. Call if it can't wait.",
     activeDeliveries: 'Active deliveries',
-    openDelivery: 'Open Delivery',
     more: 'and {{number}} more',
     dispatch: 'Dispatch',
     // "Sent" means the server stored it, never that the rider read it.

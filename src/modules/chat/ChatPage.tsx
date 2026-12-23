@@ -23,7 +23,7 @@ export function ChatPage({ threadId }: { threadId: string | null }) {
           aria-label={t('chat.page.conversationsLabel')}
           className={cn('flex w-full flex-col border-r lg:w-96 lg:shrink-0', threadId ? 'hidden lg:flex' : 'flex')}
         >
-          <div className="px-4 pt-4 sm:px-6 sm:pt-6">
+          <div className="px-4 pt-4 [&_header]:mb-0">
             <PageHeader title={t('chat.page.title')} />
           </div>
           <div className="min-h-0 flex-1">

@@ -75,12 +75,23 @@ export function ApproveRemovalButton({ row }: { row: DispatchAttentionRowDto }) 
 }
 
 // Declining can carry one sentence, which the rider reads on the job (AC-7).
-export function DeclineRemovalButton({ row }: { row: DispatchAttentionRowDto }) {
+// `onOpenChange`: the board keeps the row on screen while the dialog is open (spec 0101, AC-7).
+export function DeclineRemovalButton({
+  row,
+  onOpenChange,
+}: {
+  row: DispatchAttentionRowDto
+  onOpenChange?: (open: boolean) => void
+}) {
   const { t } = useTranslation()
   const { errorText } = useServerText()
   const { toast } = useToast()
   const [decline, { isLoading }] = useDeclineRemovalRequestMutation()
-  const [open, setOpen] = useState(false)
+  const [open, setOpenState] = useState(false)
+  const setOpen = (next: boolean) => {
+    setOpenState(next)
+    onOpenChange?.(next)
+  }
   const [note, setNote] = useState('')
   // The refusal itself, not its words: they are made when it draws, so a language switch reaches it.
   const [error, setError] = useState<{ err: unknown } | null>(null)

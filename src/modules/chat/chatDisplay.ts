@@ -47,16 +47,6 @@ export function threadTime(iso: string | null, now: Date, language: Language): s
   return dayKey.format(date) === dayKey.format(now) ? clock.format(date) : day.format(date)
 }
 
-// "Ana Torres" -> "AT"; "Tiger Noodles" -> "TN"; one word -> its first two letters.
-export function initials(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean)
-  const first = words[0] ?? ''
-  const last = words[words.length - 1] ?? ''
-  if (first === '') return '?'
-  if (words.length === 1) return first.slice(0, 2).toUpperCase()
-  return (first.charAt(0) + last.charAt(0)).toUpperCase()
-}
-
 // Who a thread is with, in the reader's language. Takes `t` (i18next's translate function) because a
 // plain helper has no hook to read the language from.
 export function roleLabel(kind: 'COURIER' | 'PARTNER', t: TFunction): string {

@@ -1,6 +1,6 @@
 import { KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, PhoneCall, WarningCircle } from '@phosphor-icons/react'
+import { ArrowLeft, Package, PhoneCall } from '@phosphor-icons/react'
 // useTranslation gives t, which looks a key up in the reader's language.
 import { useTranslation } from 'react-i18next'
 import type { ChatMessageAdminDto, ChatThreadAdminDto } from '../../backend-admin-sdk'
@@ -14,11 +14,14 @@ import {
 import { usePageVisible } from '@/hooks/usePageVisible'
 import { useFormat } from '@/i18n/useFormat'
 import type { Language } from '@/i18n/language'
-import { Avatar, AvatarFallback, Button, StatusBadge, Textarea, statusLabel } from '../../admin-web-components'
+import { Button, Skeleton, StatusBadge, Textarea, statusLabel } from '../../admin-web-components'
 import { cn } from '../../ui-shared-utils'
+import { isNotFound } from '@/api/utils/errorCode'
+import { LoadNotice } from '@/components/LoadNotice'
+import { PartyIcon } from './PartyIcon'
 import { useChatLive } from './ChatLive'
 import { takeComposerFocus } from './composerFocus'
-import { CHAT_MESSAGE_MAX_LENGTH, initials, messageStamp, messageTime, newClientMessageId, orderLabel, roleLabel, sendableText } from './chatDisplay'
+import { CHAT_MESSAGE_MAX_LENGTH, messageStamp, messageTime, newClientMessageId, orderLabel, roleLabel, sendableText } from './chatDisplay'
 
 // Without the live connection, an open conversation asks again on this beat (AC-8).
 export const CONVERSATION_POLL_MS = 10_000
@@ -43,6 +46,7 @@ export function Conversation({ threadId }: { threadId: string }) {
 
   const [older, setOlder] = useState<ChatMessageAdminDto[]>([])
   const [noMoreOlder, setNoMoreOlder] = useState(false)
+  const [olderFailed, setOlderFailed] = useState(false)
   const [outgoing, setOutgoing] = useState<Outgoing[]>([])
   const [loadOlder, olderQuery] = useLazyGetChatMessagesQuery()
 
@@ -155,27 +159,38 @@ export function Conversation({ threadId }: { threadId: string }) {
     const oldest = messages[0]
     if (!oldest) return
     const result = await loadOlder({ threadId, before: oldest.id })
-    const page = result.data ?? []
+    // A failure is not "there are no more": the button stays, to try again (spec 0101, AC-15).
+    setOlderFailed(!result.data)
+    if (!result.data) return
+    const page = result.data
     if (page.length === 0) setNoMoreOlder(true)
     setOlder((list) => [...page, ...list])
   }
 
-  if (threadQuery.isError && !thread) {
+  if (!thread) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
-        <p className="text-sm text-muted-foreground">{t('chat.conversation.notShown')}</p>
-        <Button asChild variant="outline">
-          <Link href="/chat">{t('chat.conversation.backToMessages')}</Link>
-        </Button>
+      <div className="flex h-full flex-col gap-4 p-4 sm:p-6">
+        {/* The way back, always: below 1024 px the list is hidden (spec 0101, AC-16). */}
+        <Link href="/chat" className="flex min-h-12 items-center gap-2 self-start underline underline-offset-2">
+          <ArrowLeft aria-hidden="true" className="h-4 w-4" />
+          {t('chat.conversation.backToMessages')}
+        </Link>
+        {threadQuery.error === undefined ? (
+          <LoadingLines words={t('chat.conversation.loading')} />
+        ) : (
+          <LoadNotice
+            query={threadQuery}
+            // "There is no such" only when the server said so; any other failure may pass.
+            failed={t(isNotFound(threadQuery.error) ? 'chat.conversation.notFound' : 'chat.conversation.failed')}
+            canRetry={!isNotFound(threadQuery.error)}
+          />
+        )}
       </div>
     )
   }
-  if (!thread) {
-    return <p className="p-6 text-sm text-muted-foreground">{t('chat.conversation.loading')}</p>
-  }
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="flex h-full min-h-0 flex-col overflow-y-auto">
       <ConversationHeader thread={thread} />
 
       {/* role="status" is a polite live region: a screen reader reads out what is put in it. */}
@@ -188,15 +203,31 @@ export function Conversation({ threadId }: { threadId: string }) {
           : ''}
       </p>
 
-      <div ref={listRef} onScroll={onListScroll} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
-        {messagesQuery.isError ? (
-          <p role="status" className="text-sm text-destructive">
-            {t('chat.conversation.unreachable')}
-          </p>
+      <div
+        ref={listRef}
+        onScroll={onListScroll}
+        // Reached with Tab, so the arrow keys can scroll the messages.
+        tabIndex={0}
+        role="group"
+        aria-label={t('chat.conversation.messagesWith', { name: thread.name })}
+        className="min-h-32 flex-1 space-y-4 overflow-y-auto p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:p-6"
+      >
+        {newest === undefined && messagesQuery.error === undefined ? (
+          <LoadingLines words={t('common.loading')} />
         ) : null}
+        <LoadNotice
+          query={messagesQuery}
+          failed={t('chat.conversation.messagesFailed')}
+          onRetry={() => listRef.current?.focus({ preventScroll: true })}
+        />
         {messages.length >= 50 && !noMoreOlder ? (
-          <div className="flex justify-center">
-            <Button variant="ghost" size="sm" onClick={() => void showOlder()} disabled={olderQuery.isFetching}>
+          <div className="flex flex-col items-center gap-1">
+            {olderFailed ? (
+              <p role="alert" className="text-sm text-destructive">
+                {t('chat.conversation.earlierFailed')}
+              </p>
+            ) : null}
+            <Button variant="outline" size="sm" className="max-md:min-h-12" onClick={() => void showOlder()} disabled={olderQuery.isFetching}>
               {olderQuery.isFetching ? t('common.loading') : t('chat.conversation.showEarlier')}
             </Button>
           </div>
@@ -204,7 +235,7 @@ export function Conversation({ threadId }: { threadId: string }) {
         {messagesQuery.isSuccess && messages.length === 0 && pending.length === 0 ? (
           <p className="text-center text-sm text-muted-foreground">{t('chat.conversation.empty')}</p>
         ) : null}
-        <ol ref={contentRef} className="space-y-4" aria-label={t('chat.conversation.messagesWith', { name: thread.name })}>
+        <ol ref={contentRef} className="space-y-4">
           {messages.map((message) => (
             <MessageItem key={message.id} message={message} partyName={thread.name} language={f.language} />
           ))}
@@ -215,7 +246,7 @@ export function Conversation({ threadId }: { threadId: string }) {
                 <button
                   type="button"
                   onClick={() => void deliver(item)}
-                  className="text-xs font-medium text-destructive underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="text-xs font-medium text-destructive underline underline-offset-2 max-md:min-h-12 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {t('chat.conversation.retry')}
                 </button>
@@ -232,23 +263,50 @@ export function Conversation({ threadId }: { threadId: string }) {
   )
 }
 
+function LoadingLines({ words }: { words: string }) {
+  return (
+    <div role="status" className="space-y-3">
+      <span className="sr-only">{words}</span>
+      <Skeleton className="h-10 w-1/2" />
+      <Skeleton className="ml-auto h-10 w-1/2" />
+      <Skeleton className="h-10 w-1/3" />
+    </div>
+  )
+}
+
 function ConversationHeader({ thread }: { thread: ChatThreadAdminDto }) {
   const { t } = useTranslation()
   const firstName = thread.name.split(' ')[0] || thread.name
   const offline = thread.kind === 'COURIER' && thread.courierStatus === 'OFFLINE'
+  const page = thread.courierId
+    ? `/couriers/${thread.courierId}`
+    : thread.partnerId
+      ? `/partners/${thread.partnerId}`
+      : null
   return (
-    <div className="border-b">
+    <div className="shrink-0 border-b">
       <div className="flex flex-wrap items-center gap-3 p-4">
-        <Link href="/chat" className="rounded-md p-1 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden">
+        <Link
+          href="/chat"
+          className="flex size-12 items-center justify-center rounded-md hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:-ml-3 lg:hidden"
+        >
           <ArrowLeft aria-hidden="true" className="h-5 w-5" />
           <span className="sr-only">{t('chat.conversation.backToAll')}</span>
         </Link>
-        <Avatar className="h-10 w-10">
-          <AvatarFallback className="text-sm">{initials(thread.name)}</AvatarFallback>
-        </Avatar>
+        <span className="max-md:hidden">
+          <PartyIcon kind={thread.kind} />
+        </span>
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="truncate text-lg font-semibold">{thread.name}</h2>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <h2 className="min-w-0 break-words text-lg font-semibold">
+              {page ? (
+                <Link href={page} className="underline underline-offset-4">
+                  {thread.name}
+                </Link>
+              ) : (
+                thread.name
+              )}
+            </h2>
             {thread.courierStatus ? <StatusBadge status={thread.courierStatus} kind="courier" /> : null}
           </div>
           {/* The number never breaks or cuts: in a narrow pane it moves whole to its own line. */}
@@ -263,10 +321,11 @@ function ConversationHeader({ thread }: { thread: ChatThreadAdminDto }) {
           </p>
         </div>
         {thread.phoneNumber ? (
-          <Button asChild variant="outline">
+          <Button asChild variant="outline" className="max-md:size-12 max-md:p-0">
             <a href={`tel:${thread.phoneNumber}`}>
-              <PhoneCall aria-hidden="true" className="mr-2 h-4 w-4" />
-              {t('chat.conversation.call', { name: firstName })}
+              <PhoneCall aria-hidden="true" className="h-4 w-4 md:mr-2" />
+              {/* On a phone the icon alone, so the whole name fits; a screen reader still hears the words. */}
+              <span className="max-md:sr-only">{t('chat.conversation.call', { name: firstName })}</span>
             </a>
           </Button>
         ) : null}
@@ -279,26 +338,33 @@ function ConversationHeader({ thread }: { thread: ChatThreadAdminDto }) {
         </p>
       ) : null}
 
-      {/* AC-3: what they have going now, so dispatch can open it. No minutes and no position. */}
+      {/* AC-3: what they have going now, so dispatch can open it. No minutes and no position. On a phone the box scrolls
+          inside itself, so five orders never take the messages' room; Tab reaches it through its links. */}
       {thread.activeDeliveries.length > 0 ? (
-        <ul className="space-y-2 px-4 pb-4" aria-label={t('chat.conversation.activeDeliveries')}>
+        <ul
+          className="mx-4 mb-4 divide-y rounded-md bg-muted px-3 text-sm max-md:max-h-28 max-md:overflow-y-auto"
+          aria-label={t('chat.conversation.activeDeliveries')}
+        >
           {thread.activeDeliveries.map((delivery) => (
-            <li
-              key={delivery.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-warning-foreground/20 bg-warning-soft px-3 py-2"
-            >
-              <span className="flex items-center gap-2 text-sm">
-                <WarningCircle aria-hidden="true" className="h-4 w-4 shrink-0" />
+            <li key={delivery.id} className="flex items-center gap-2 py-2">
+              <Package aria-hidden="true" className="h-4 w-4 shrink-0" />
+              <span className="min-w-0 flex-1 break-words">
                 <span className="font-medium">{orderLabel(delivery.orderReference, delivery.id)}</span>
-                <span>{`· ${statusLabel(delivery.status, 'delivery', t)}`}</span>
+                {` · ${statusLabel(delivery.status, 'delivery', t)}`}
               </span>
-              <Button asChild size="sm">
-                <Link href={`/deliveries/${delivery.id}`}>{t('chat.conversation.openDelivery')}</Link>
+              <Button asChild size="sm" variant="outline" className="shrink-0 max-md:min-h-12">
+                <Link href={`/deliveries/${delivery.id}`}>
+                  {t('common.open')}
+                  {/* Which one, for a list of links read on its own. */}
+                  <span className="sr-only">{` ${orderLabel(delivery.orderReference, delivery.id)}`}</span>
+                </Link>
               </Button>
             </li>
           ))}
           {thread.moreActiveDeliveries > 0 ? (
-            <li className="text-sm text-muted-foreground">{t('chat.conversation.more', { number: thread.moreActiveDeliveries })}</li>
+            <li className="py-2 text-muted-foreground">
+              {t('chat.conversation.more', { number: thread.moreActiveDeliveries })}
+            </li>
           ) : null}
         </ul>
       ) : null}
@@ -318,7 +384,7 @@ function MessageItem({ message, partyName, language }: { message: ChatMessageAdm
   if (message.senderKind === 'SYSTEM') {
     return (
       <li className="flex justify-center">
-        <p className="max-w-[90%] whitespace-pre-wrap break-words rounded-full bg-destructive-soft px-3 py-1 text-center text-xs font-medium">
+        <p className="max-w-[90%] whitespace-pre-wrap break-words rounded-lg bg-muted px-3 py-1 text-center text-xs text-muted-foreground">
           {messageStamp(message.createdAt, new Date(), language)}
           {' · '}
           {message.body}
@@ -399,7 +465,7 @@ function Composer({ thread, onSend }: { thread: ChatThreadAdminDto; onSend: (tex
 
   return (
     <form
-      className="space-y-3 border-t p-4"
+      className="shrink-0 space-y-3 border-t p-4"
       onSubmit={(event) => {
         event.preventDefault()
         submit()
@@ -409,7 +475,7 @@ function Composer({ thread, onSend }: { thread: ChatThreadAdminDto; onSend: (tex
           (decision 111.6). One row that scrolls sideways inside itself, so the presets never take the
           messages' room however many the co-op saves (verify run, 2026-11-18). */}
       {quickReplies.length > 0 ? (
-        <div className="flex gap-2 overflow-x-auto pb-1" aria-label={t('chat.composer.quickReplies')} role="group">
+        <div className="flex gap-2 overflow-x-auto p-1 -m-1" aria-label={t('chat.composer.quickReplies')} role="group">
           {/* The index in the key too: the co-op may save the same preset twice. A long preset wraps inside
               a button at most 16rem wide instead of spilling out of it (presets may be 100 characters). */}
           {quickReplies.map((reply, index) => (
@@ -418,7 +484,7 @@ function Composer({ thread, onSend }: { thread: ChatThreadAdminDto; onSend: (tex
               type="button"
               variant="outline"
               size="sm"
-              className="h-auto min-h-9 max-w-[16rem] shrink-0 whitespace-normal break-words py-1.5 text-left"
+              className="h-auto min-h-9 max-w-[16rem] shrink-0 whitespace-normal max-md:min-h-12 max-md:max-w-none max-md:whitespace-nowrap break-words py-1.5 text-left"
               onClick={() => {
                 setText(reply)
                 boxRef.current?.focus()
@@ -443,11 +509,11 @@ function Composer({ thread, onSend }: { thread: ChatThreadAdminDto; onSend: (tex
           placeholder={t('chat.composer.placeholder', { name: firstName })}
           maxLength={CHAT_MESSAGE_MAX_LENGTH}
           rows={3}
-          className="resize-none border-0 shadow-none focus-visible:ring-0"
+          className="resize-none border-0 shadow-none focus-visible:ring-0 max-md:h-16 max-md:min-h-0"
         />
-        <div className="flex items-center justify-between gap-2 px-3 pb-3">
-          <span className="text-xs text-muted-foreground">{t('chat.composer.hint')}</span>
-          <Button type="submit" disabled={!canSend}>
+        <div className="flex items-center justify-between gap-2 px-3 pb-3 max-md:justify-end">
+          <span className="text-xs text-muted-foreground max-md:sr-only">{t('chat.composer.hint')}</span>
+          <Button type="submit" className="max-md:min-h-12" disabled={!canSend}>
             {t('chat.composer.send')}
           </Button>
         </div>

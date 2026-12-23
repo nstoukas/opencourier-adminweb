@@ -20,7 +20,12 @@ export const dispatchStop = {
     on: 'On',
     scheduled: 'Scheduled',
   },
+  // Spec 0101: the line on Deliveries while dispatch is stopped.
+  line: {
+    open: 'Open Dispatch',
+  },
   panel: {
+    label: 'Stopping dispatch',
     loading: 'Loading dispatch…',
     loadFailed: 'Could not load whether dispatch is stopped.',
     stoppedUntil: 'Dispatch is stopped until {{time}} ({{reason}}).',

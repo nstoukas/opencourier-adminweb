@@ -1,15 +1,28 @@
-import { useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 // useTranslation gives t, which looks a key up in the reader's language.
 import { useTranslation } from 'react-i18next'
+import {
+  ChatCircle,
+  CheckCircle,
+  HandPalm,
+  HourglassMedium,
+  Info,
+  Siren,
+  Storefront,
+  Warning,
+  WarningCircle,
+  type Icon,
+} from '@phosphor-icons/react'
 import { useMarkDeliveryIssueHandledMutation } from '@/api/deliveriesApi'
-import { Button, Card, CardContent, CardHeader, CardTitle, useToast } from '@/admin-web-components'
+import { Button, useToast } from '@/admin-web-components'
 import type { DispatchAttentionRowDto } from '@/backend-admin-sdk'
 import { AssignCourierCell } from '@/modules/deliveries/components/AssignCourierCell'
 import { WithdrawOfferDialog } from '@/modules/deliveries/components/WithdrawOfferDialog'
 import { shortId } from '@/utils/shortId'
 import { useServerText } from '@/i18n/useServerText'
 import { useFormat } from '@/i18n/useFormat'
+import { cn } from '@/ui-shared-utils'
 import { minutesText } from '@/utils/durationText'
 import { isRedRow, minutesSince, rowHref } from './dispatchDisplay'
 import { ApproveRemovalButton, DeclineRemovalButton } from './RemovalRequestActions'
@@ -17,7 +30,8 @@ import { ApproveRemovalButton, DeclineRemovalButton } from './RemovalRequestActi
 function OpenButton({ row }: { row: DispatchAttentionRowDto }) {
   const { t } = useTranslation()
   return (
-    <Button asChild size="sm" variant="outline">
+    // `text-foreground`: on the red SOS row the words around it are white.
+    <Button asChild size="sm" variant="outline" className="text-foreground">
       <Link href={rowHref(row)}>{t('common.open')}</Link>
     </Button>
   )
@@ -39,7 +53,13 @@ function MarkHandledButton({ row }: { row: DispatchAttentionRowDto }) {
     }
   }
   return (
-    <Button type="button" size="sm" disabled={isLoading || saved} onClick={onClick}>
+    <Button
+      type="button"
+      size="sm"
+      className="h-auto min-h-8 whitespace-normal"
+      disabled={isLoading || saved}
+      onClick={onClick}
+    >
       {t('dispatch.attention.markHandled')}
     </Button>
   )
@@ -47,19 +67,37 @@ function MarkHandledButton({ row }: { row: DispatchAttentionRowDto }) {
 
 // The buttons a row offers. One `switch` for every kind; a kind this page does not know yet (a
 // newer backend, rows 24 and 111) falls through to a plain Open, so an older tab never breaks.
-function RowActions({ row }: { row: DispatchAttentionRowDto }) {
+function RowActions({
+  row,
+  onDialog,
+}: {
+  row: DispatchAttentionRowDto
+  // Told when a dialog of this row opens or closes, so the list keeps the row until then.
+  onDialog: (open: boolean) => void
+}) {
   const { t } = useTranslation()
   switch (row.kind) {
     case 'WAITING_FOR_RIDER':
       return row.deliveryId && row.status ? (
-        <AssignCourierCell delivery={{ id: row.deliveryId, status: row.status, courierId: row.courierId }} />
+        <AssignCourierCell
+          delivery={{ id: row.deliveryId, status: row.status, courierId: row.courierId }}
+          onOpenChange={onDialog}
+        />
       ) : null
     // Spec 0069 (AC-3): an offer nobody answered can be withdrawn from the row; the dialog loads the order itself.
     case 'OFFER_UNANSWERED':
       return row.deliveryId && row.status ? (
         <>
-          <AssignCourierCell delivery={{ id: row.deliveryId, status: row.status, courierId: row.courierId }} />
-          <WithdrawOfferDialog deliveryId={row.deliveryId} expectedCourierId={row.offeredCourierId} show />
+          <AssignCourierCell
+            delivery={{ id: row.deliveryId, status: row.status, courierId: row.courierId }}
+            onOpenChange={onDialog}
+          />
+          <WithdrawOfferDialog
+            deliveryId={row.deliveryId}
+            expectedCourierId={row.offeredCourierId}
+            show
+            onOpenChange={onDialog}
+          />
         </>
       ) : null
     case 'RIDER_REPORT':
@@ -73,7 +111,7 @@ function RowActions({ row }: { row: DispatchAttentionRowDto }) {
       return (
         <>
           <OpenButton row={row} />
-          <DeclineRemovalButton row={row} />
+          <DeclineRemovalButton row={row} onOpenChange={onDialog} />
           <ApproveRemovalButton row={row} />
         </>
       )
@@ -90,7 +128,26 @@ function RowActions({ row }: { row: DispatchAttentionRowDto }) {
   }
 }
 
-function AttentionRow({ row, nowMs }: { row: DispatchAttentionRowDto; nowMs: number }) {
+// What a row is about, at a glance. A kind this page does not know yet gets `Info`.
+const KIND_ICON: Record<string, Icon> = {
+  SOS: Siren,
+  WAITING_FOR_RIDER: WarningCircle,
+  OFFER_UNANSWERED: HourglassMedium,
+  RESTAURANT_LATE: Storefront,
+  RIDER_REPORT: Warning,
+  REMOVAL_REQUEST: HandPalm,
+  UNREAD_MESSAGE: ChatCircle,
+}
+
+function AttentionRow({
+  row,
+  nowMs,
+  onDialog,
+}: {
+  row: DispatchAttentionRowDto
+  nowMs: number
+  onDialog: (open: boolean) => void
+}) {
   const { t } = useTranslation()
   const f = useFormat()
   const { sentenceText } = useServerText()
@@ -102,7 +159,10 @@ function AttentionRow({ row, nowMs }: { row: DispatchAttentionRowDto; nowMs: num
   const reference = row.orderReference ? `#${row.orderReference} · ` : ''
   // The offer row is the one kind that can arrive with no time (spec 0034, AC-5).
   const minutes = row.since === null ? null : minutesSince(row.since, nowMs)
-  const whoAndWhere = [row.customerLabel, row.restaurantName ? t('dispatch.attention.fromRestaurant', { name: row.restaurantName }) : null]
+  const whoAndWhere = [
+    row.customerLabel,
+    row.restaurantName ? t('dispatch.attention.fromRestaurant', { name: row.restaurantName }) : null,
+  ]
     .filter(Boolean)
     .join(' · ')
   // A report's note is its second line; a delivery still looking for a rider says who it is for.
@@ -111,30 +171,38 @@ function AttentionRow({ row, nowMs }: { row: DispatchAttentionRowDto; nowMs: num
 
   // Spec 0069 (AC-2): a stuck offer is red, like a delivery nobody has.
   const red = isRedRow(row.kind) || row.stuck === true
+  // An SOS stands out from every other red row: the whole row is red, its words white.
+  const sos = row.kind === 'SOS'
+  const muted = sos ? 'text-destructive-foreground' : 'text-muted-foreground'
+  const KindIcon = KIND_ICON[row.kind] ?? Info
   return (
     <li
       data-testid="attention-row"
       data-kind={row.kind}
       data-stuck={row.stuck === true ? 'true' : undefined}
-      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3"
+      className={cn('flex items-start gap-3 py-4', sos && 'rounded-lg bg-destructive px-4 text-destructive-foreground')}
     >
-      {/* Row 264: the words keep at least 16rem; when the buttons would leave less, they move to their own line
-          below instead of squeezing the sentence into a narrow column (the board's half width card at 1280 px). */}
-      <div className="flex min-w-0 flex-[1_1_16rem] items-start gap-3">
-        <span
-          aria-hidden="true"
-          className={`mt-1.5 size-2.5 shrink-0 rounded-full ${red ? 'bg-destructive' : 'bg-warning'}`}
-        />
-        {/* The dot's meaning for anyone who cannot see its colour. */}
-        <span className="sr-only">{red ? t('dispatch.attention.red') : t('dispatch.attention.yellow')}</span>
-        <div className="min-w-0 space-y-0.5 text-sm">
+      <span
+        aria-hidden="true"
+        data-testid="attention-icon"
+        className={cn(
+          'flex size-8 shrink-0 items-center justify-center rounded-full',
+          sos ? '' : red ? 'bg-destructive-soft text-destructive' : 'bg-warning-soft text-warning-foreground',
+        )}
+      >
+        <KindIcon className="size-5" />
+      </span>
+      <div className="min-w-0 flex-1 space-y-3">
+        <div className="min-w-0 pt-1.5 text-sm">
+          {/* The colour's meaning for anyone who cannot see it. */}
+          <span className="sr-only">{red ? t('dispatch.attention.red') : t('dispatch.attention.yellow')}</span>
           <p className="break-words font-medium">
             <Link href={rowHref(row)} className="hover:underline">
               {reference}
               {headline}
             </Link>
             {minutes !== null ? (
-              <span className="font-normal text-muted-foreground">
+              <span className={cn('font-normal', muted)}>
                 {/* Spec 0069 (AC-2): a stuck offer older than a day says since when, not thousands of minutes. */}
                 {row.stuck === true && minutes >= 24 * 60 && row.since
                   ? t('dispatch.attention.stuckSince', { date: f.dateTime(row.since) })
@@ -142,7 +210,7 @@ function AttentionRow({ row, nowMs }: { row: DispatchAttentionRowDto; nowMs: num
               </span>
             ) : null}
           </p>
-          {second ? <p className="whitespace-pre-wrap break-words text-muted-foreground">{second}</p> : null}
+          {second ? <p className={cn('whitespace-pre-wrap break-words', muted)}>{second}</p> : null}
           {/* Spec 0048 (AC-12): one of two orders offered together to one rider, answered together. */}
           {row.pairedDeliveryId ? (
             <p className="text-muted-foreground" data-testid="attention-pair">
@@ -158,9 +226,10 @@ function AttentionRow({ row, nowMs }: { row: DispatchAttentionRowDto; nowMs: num
             </p>
           ) : null}
         </div>
-      </div>
-      <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2">
-        <RowActions row={row} />
+        {/* 48 px high on a phone. */}
+        <div className="flex flex-wrap items-center gap-2 max-md:[&_:is(a,button)]:min-h-12">
+          <RowActions row={row} onDialog={onDialog} />
+        </div>
       </div>
     </li>
   )
@@ -175,23 +244,60 @@ type Props = {
 // Everything that needs a person, SOS first and then the oldest, in the order the backend sends.
 export function AttentionList({ rows, more, nowMs }: Props) {
   const { t } = useTranslation()
+  // Spec 0101 (AC-7): the row whose dialog is open, as the server last sent it, and its place. A row can leave the board
+  // any 10 seconds (or come back under another kind, which is another id), and would take its dialog and the admin's
+  // choice with it. Only one dialog can be open at a time, so one row is enough.
+  const [kept, setKept] = useState<{ row: DispatchAttentionRowDto; index: number } | null>(null)
+  useEffect(() => {
+    if (!kept) return
+    const index = rows.findIndex((row) => row.id === kept.row.id)
+    const sent = rows[index]
+    if (sent && sent !== kept.row) setKept({ row: sent, index })
+  }, [rows, kept])
+  const left = kept !== null && !rows.some((row) => row.id === kept.row.id)
+  const shown = left ? [...rows.slice(0, kept.index), kept.row, ...rows.slice(kept.index)] : rows
+
+  // When a row leaves with the keyboard's place on it (or in its dialog), that place goes to the heading.
+  const heading = useRef<HTMLHeadingElement>(null)
+  const lastFocused = useRef<Element | null>(null)
+  const shownIds = shown.map((row) => row.id).join(' ')
+  useEffect(() => {
+    const lost = lastFocused.current !== null && !lastFocused.current.isConnected
+    if (lost && document.activeElement === document.body) heading.current?.focus({ preventScroll: true })
+    if (lost) lastFocused.current = null
+  }, [shownIds])
+
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <CardTitle>{t('dispatch.attention.title', { number: rows.length + more })}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        {rows.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">{t('dispatch.attention.nothing')}</p>
-        ) : (
-          <ul className="space-y-2">
-            {rows.map((row) => (
-              <AttentionRow key={row.id} row={row} nowMs={nowMs} />
-            ))}
-          </ul>
-        )}
-        {more > 0 ? <p className="mt-3 text-sm text-muted-foreground">{t('dispatch.attention.more', { number: more })}</p> : null}
-      </CardContent>
-    </Card>
+    <section
+      aria-labelledby="attention-title"
+      // React passes on the focus of what is inside, the open dialog too.
+      onFocus={(event) => {
+        lastFocused.current = event.target
+      }}
+    >
+      <h2 ref={heading} id="attention-title" tabIndex={-1} className="mb-2 text-lg font-semibold focus:outline-none">
+        {t('dispatch.attention.title', { number: rows.length + more })}
+      </h2>
+      {shown.length === 0 ? (
+        <p className="flex items-center gap-2 border-y py-8 text-sm text-muted-foreground">
+          <CheckCircle aria-hidden="true" className="size-5" />
+          {t('dispatch.attention.nothing')}
+        </p>
+      ) : (
+        <ul className="divide-y border-y">
+          {shown.map((row, index) => (
+            <AttentionRow
+              key={row.id}
+              row={row}
+              nowMs={nowMs}
+              onDialog={(open) => setKept(open ? { row, index } : null)}
+            />
+          ))}
+        </ul>
+      )}
+      {more > 0 ? (
+        <p className="mt-3 text-sm text-muted-foreground">{t('dispatch.attention.more', { number: more })}</p>
+      ) : null}
+    </section>
   )
 }

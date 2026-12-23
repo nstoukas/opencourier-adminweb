@@ -5,23 +5,14 @@ import Link from 'next/link'
 import { useTranslation } from 'react-i18next'
 import { useGetInstanceConfigQuery } from '@/api/configApi'
 import { useGetDispatchBoardQuery } from '@/api/dispatchBoardApi'
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-  Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  Skeleton,
-} from '@/admin-web-components'
+import { Button, Skeleton } from '@/admin-web-components'
 import type { DispatchBoardDto } from '@/backend-admin-sdk'
 import { PageHeader } from '@/components/layouts/PageHeader'
 import { usePageVisible } from '@/hooks/usePageVisible'
-import { useFormat } from '@/i18n/useFormat'
 import { minutesText } from '@/utils/durationText'
-import { athensEnd } from '@/modules/dispatch-stop/dispatchStopDisplay'
+import { LoadNotice } from '@/components/LoadNotice'
+import { DispatchPanel } from '@/modules/dispatch-stop/DispatchPanel'
+import { cn } from '@/ui-shared-utils'
 import { AttentionList } from './AttentionList'
 import { BUSY_COLOR, FREE_COLOR, STALE_AFTER_SECONDS, WAITING_COLOR } from './dispatchDisplay'
 
@@ -30,17 +21,18 @@ const POLL_MS = 10_000
 // `ssr: false`: Leaflet needs `window`, which does not exist while the server draws the page.
 const DispatchMap = dynamic(() => import('./DispatchMap'), {
   ssr: false,
-  loading: () => <Skeleton className="h-[420px] w-full" />,
+  loading: () => <Skeleton className="h-[420px] w-full xl:h-[560px]" />,
 })
 
-// Each item's words are a translation key, looked up when the legend draws.
+// Each item's words are a translation key, looked up when the legend draws. The shapes are the map's own.
 const LEGEND = [
-  { label: 'dispatch.map.free', swatch: 'rounded-full', color: FREE_COLOR },
-  { label: 'dispatch.map.busy', swatch: 'rounded-full', color: BUSY_COLOR },
-  { label: 'dispatch.map.waiting', swatch: 'rounded-sm', color: WAITING_COLOR },
+  { label: 'dispatch.map.free', look: 'rounded-full border-2', style: { borderColor: FREE_COLOR } },
+  { label: 'dispatch.map.busy', look: 'rounded-full', style: { backgroundColor: BUSY_COLOR } },
+  { label: 'dispatch.map.waiting', look: 'rounded-[2px]', style: { backgroundColor: WAITING_COLOR } },
 ]
 
-function StatCard({
+// One of the four figures. A <div> may group a <dt> with its <dd>s inside a <dl>.
+function Figure({
   label,
   value,
   line,
@@ -52,27 +44,28 @@ function StatCard({
   warning?: boolean
 }) {
   return (
-    <Card className={warning ? 'bg-warning-soft' : undefined} data-testid={`stat-${label}`}>
-      <CardContent className="space-y-1 p-4">
-        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
-        <p className="text-3xl font-bold">{value}</p>
-        <p className="text-sm text-muted-foreground">{line}</p>
-      </CardContent>
-    </Card>
+    <div
+      className={cn('min-w-0 px-3 py-4 max-xl:odd:pl-0 xl:first:pl-0', warning && 'bg-warning-soft')}
+      data-testid={`stat-${label}`}
+    >
+      <dt className="text-sm text-muted-foreground">{label}</dt>
+      <dd className="text-2xl font-semibold tabular-nums">{value}</dd>
+      <dd className="text-sm text-muted-foreground">{line}</dd>
+    </div>
   )
 }
 
-function Cards({ cards }: { cards: DispatchBoardDto['cards'] }) {
+function Figures({ cards }: { cards: DispatchBoardDto['cards'] }) {
   const { t } = useTranslation()
   const { active, waiting, couriers, deliveredToday } = cards
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <StatCard
+    <dl className="grid grid-cols-2 border-y xl:grid-cols-4">
+      <Figure
         label={t('dispatch.cards.active')}
         value={active.total}
         line={t('dispatch.cards.activeLine', { toPickup: active.toPickup, toDropoff: active.toDropoff })}
       />
-      <StatCard
+      <Figure
         label={t('dispatch.cards.waiting')}
         value={waiting.total}
         line={
@@ -82,7 +75,7 @@ function Cards({ cards }: { cards: DispatchBoardDto['cards'] }) {
         }
         warning={waiting.total > 0}
       />
-      <StatCard
+      <Figure
         label={t('dispatch.cards.couriers')}
         value={couriers.total}
         // Row 221: Online riders matching cannot reach (no position, or too old) are said, not counted as free.
@@ -93,7 +86,7 @@ function Cards({ cards }: { cards: DispatchBoardDto['cards'] }) {
           .filter(Boolean)
           .join(' · ')}
       />
-      <StatCard
+      <Figure
         label={t('dispatch.cards.delivered')}
         value={deliveredToday.total}
         line={
@@ -102,18 +95,16 @@ function Cards({ cards }: { cards: DispatchBoardDto['cards'] }) {
             : t('dispatch.cards.median', { duration: minutesText(deliveredToday.medianMinutes, t) })
         }
       />
-    </div>
+    </dl>
   )
 }
 
 function DispatchSkeleton() {
+  const { t } = useTranslation()
   return (
-    <div className="space-y-4" data-testid="dispatch-skeleton">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} className="h-28 w-full" />
-        ))}
-      </div>
+    <div role="status" className="space-y-4" data-testid="dispatch-skeleton">
+      <span className="sr-only">{t('common.loading')}</span>
+      <Skeleton className="h-28 w-full" />
       <Skeleton className="h-96 w-full" />
     </div>
   )
@@ -123,16 +114,18 @@ function DispatchSkeleton() {
 // every 10 s. Nothing here times, counts or ranks a rider (AC-10).
 export function DispatchPage() {
   const { t } = useTranslation()
-  const f = useFormat()
   const pageVisible = usePageVisible()
   // RTK Query keeps the last good `data` when a poll fails, so the page stays on screen (AC-15).
   // `refetchOnMountOrArgChange`: coming back to this page asks at once, instead of showing the
   // cached board until the next poll. `fulfilledTimeStamp` is when the last good answer arrived,
   // so a cached board can never read as just updated (review of row 90).
-  const { data, isError, refetch, fulfilledTimeStamp } = useGetDispatchBoardQuery(undefined, {
+  const boardQuery = useGetDispatchBoardQuery(undefined, {
     pollingInterval: pageVisible ? POLL_MS : 0,
     refetchOnMountOrArgChange: true,
   })
+  const { data, refetch, fulfilledTimeStamp } = boardQuery
+  // `error` stays set while the next try runs; `isError` would drop for that moment, and the words would blink.
+  const isError = boardQuery.error !== undefined
   const { data: config } = useGetInstanceConfigQuery({})
   const region = (config?.details as { region?: unknown } | null | undefined)?.region
   const lastGoodAt = fulfilledTimeStamp ?? null
@@ -157,8 +150,8 @@ export function DispatchPage() {
   const description = unreachable
     ? t('dispatch.unreachable')
     : secondsAgo === null
-      ? t('dispatch.live')
-      : t('dispatch.liveUpdated', { seconds: secondsAgo })
+    ? t('dispatch.live')
+    : t('dispatch.liveUpdated', { seconds: secondsAgo })
 
   return (
     <>
@@ -171,51 +164,40 @@ export function DispatchPage() {
           </Button>
         }
       />
-      {data?.dispatchStop.active ? (
-        <Alert variant="warning" className="mb-4">
-          <AlertTitle>{t('dispatch.stopped')}</AlertTitle>
-          <AlertDescription>
-            {data.dispatchStop.until
-              ? t('dispatch.until', { time: athensEnd(data.generatedAt, data.dispatchStop.until, f.language) })
-              : t('dispatch.untilRestart')}
-          </AlertDescription>
-        </Alert>
-      ) : null}
-      {!data && isError ? (
-        <Alert variant="destructive">
-          <AlertTitle>{t('dispatch.unreachable')}</AlertTitle>
-          <AlertDescription>{t('dispatch.retrying')}</AlertDescription>
-        </Alert>
-      ) : !data ? (
-        <DispatchSkeleton />
+      <DispatchPanel board={data?.dispatchStop} />
+      {!data ? (
+        isError ? (
+          <LoadNotice query={boardQuery} failed={`${t('dispatch.unreachable')}. ${t('dispatch.retrying')}`} />
+        ) : (
+          <DispatchSkeleton />
+        )
       ) : (
-        <div className="space-y-4">
-          <Cards cards={data.cards} />
-          <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
+        <div className="space-y-6">
+          <Figures cards={data.cards} />
+          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 xl:grid-cols-2">
             <AttentionList rows={data.attention} more={data.attentionMore} nowMs={nowMs} />
-            <Card>
-              <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0 pb-3">
-                <CardTitle>{t('dispatch.map.title')}</CardTitle>
-                <ul className="flex items-center gap-3 text-xs text-muted-foreground" aria-label={t('dispatch.map.legendLabel')}>
+            <section aria-labelledby="map-title" className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 id="map-title" className="text-lg font-semibold">
+                  {t('dispatch.map.title')}
+                </h2>
+                <ul
+                  className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"
+                  aria-label={t('dispatch.map.legendLabel')}
+                >
                   {LEGEND.map((item) => (
                     <li key={item.label} className="flex items-center gap-1">
-                      <span
-                        aria-hidden="true"
-                        className={`inline-block size-2.5 ${item.swatch}`}
-                        style={{ backgroundColor: item.color }}
-                      />
+                      <span aria-hidden="true" className={cn('inline-block size-3', item.look)} style={item.style} />
                       {t(item.label)}
                     </li>
                   ))}
                 </ul>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                <DispatchMap map={data.map} region={region} />
-                {data.map.couriers.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">{t('dispatch.map.noRiders')}</p>
-                ) : null}
-              </CardContent>
-            </Card>
+              </div>
+              <DispatchMap map={data.map} region={region} />
+              {data.map.couriers.length === 0 ? (
+                <p className="text-sm text-muted-foreground">{t('dispatch.map.noRiders')}</p>
+              ) : null}
+            </section>
           </div>
         </div>
       )}

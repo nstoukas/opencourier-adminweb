@@ -51,8 +51,14 @@ export const WithdrawOfferDialog: React.FC<{
   delivery?: DeliveryAdminDto
   expectedCourierId?: string
   show: boolean
-}> = ({ deliveryId, delivery, expectedCourierId, show }) => {
-  const [open, setOpen] = useState(false)
+  // The Dispatch board keeps a row on screen while its dialog is open (spec 0101, AC-7).
+  onOpenChange?: (open: boolean) => void
+}> = ({ deliveryId, delivery, expectedCourierId, show, onOpenChange }) => {
+  const [open, setOpenState] = useState(false)
+  const setOpen = (next: boolean) => {
+    setOpenState(next)
+    onOpenChange?.(next)
+  }
   const [reason, setReason] = useState('')
   const [seen, setSeen] = useState<SeenOffer | null>(null)
   // Spec 0069 (AC-4): also set the rider Offline (off by default).

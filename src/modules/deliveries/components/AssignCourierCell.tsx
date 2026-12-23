@@ -41,7 +41,14 @@ export function isDeliveryAwaitingCourierAssignment(delivery: AssignableDelivery
   return delivery.status === DeliveryAdminDtoStatusEnum.AssigningCourier && !delivery.courierId
 }
 
-export function AssignCourierCell({ delivery }: { delivery: AssignableDelivery }) {
+// `onOpenChange`: the Dispatch board keeps a row on screen while its dialog is open (spec 0101, AC-7).
+export function AssignCourierCell({
+  delivery,
+  onOpenChange,
+}: {
+  delivery: AssignableDelivery
+  onOpenChange?: (open: boolean) => void
+}) {
   const [open, setOpen] = useState(false)
   const [courierId, setCourierId] = useState<string>()
   // Spec 0043 (AC-6): set when the backend said this rider's box would overfill; the next tap confirms.
@@ -68,6 +75,7 @@ export function AssignCourierCell({ delivery }: { delivery: AssignableDelivery }
   // Every way the dialog closes clears the choice and any warning, so reopening never confirms.
   const close = () => {
     setOpen(false)
+    onOpenChange?.(false)
     setCourierId(undefined)
     setOverCapacity(null)
     setConfirmChecked(false)
@@ -112,8 +120,10 @@ export function AssignCourierCell({ delivery }: { delivery: AssignableDelivery }
       <Dialog
         open={open}
         onOpenChange={(next) => {
-          if (next) setOpen(true)
-          else close()
+          if (next) {
+            setOpen(true)
+            onOpenChange?.(true)
+          } else close()
         }}
       >
         <DialogTrigger asChild>

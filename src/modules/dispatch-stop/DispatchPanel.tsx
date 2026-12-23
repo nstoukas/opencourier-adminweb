@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -8,8 +8,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   Button,
-  Card,
-  CardContent,
   Dialog,
   DialogContent,
   DialogHeader,
@@ -21,16 +19,19 @@ import { useEndDispatchStopMutation, useGetDispatchStopsQuery } from '@/api/disp
 import type { DispatchStopAdminDto } from '@/backend-admin-sdk'
 import { usePageVisible } from '@/hooks/usePageVisible'
 import { useTranslation } from 'react-i18next'
+import { StopCircle } from '@phosphor-icons/react'
+import { cn } from '@/ui-shared-utils'
 import { useFormat } from '@/i18n/useFormat'
 import { useServerText } from '@/i18n/useServerText'
 import { keyMessage, showMessage, textMessage, type ShownMessage } from '@/i18n/shownMessage'
-import { athensDateTime, athensEnd, effectiveEnd, reasonWithText, stopOutcome } from './dispatchStopDisplay'
+import { athensDateTime, athensEnd, reasonWithText, stopOutcome, stoppedSentence } from './dispatchStopDisplay'
 import { useAdminLabels } from '@/hooks/useAdminLabels'
 import { StopDispatchDialog } from './StopDispatchDialog'
 
 // Who sees this: any admin. It shows whether dispatch is on, the stop on now, and the next one, with
-// the buttons to stop, schedule, restart and cancel (spec 0014, AC-9).
-export function DispatchPanel() {
+// the buttons to stop, schedule, restart and cancel (spec 0014, AC-9). It stands on the Dispatch page (spec 0101, AC-2).
+// `board`: what the board's own answer says about the stop, undefined before its first answer.
+export function DispatchPanel({ board }: { board?: { active: boolean; until: string | null } }) {
   const { toast } = useToast()
   // useTranslation gives t, which looks a key up in the reader's language; the panel redraws on a switch.
   const { t } = useTranslation()
@@ -42,9 +43,23 @@ export function DispatchPanel() {
   // while the tab is visible, as the deliveries list does.
   const pageVisible = usePageVisible()
   const overview = useGetDispatchStopsQuery(undefined, { pollingInterval: pageVisible ? 30_000 : 0 })
+  // The board asks every 10 s: when its word on the stop changes, ask here at once. Not a shorter beat, which several
+  // open boards would push over the server's request limit.
+  const boardSays = board ? `${board.active} ${board.until}` : null
+  const lastBoardSays = useRef(boardSays)
+  const refetch = overview.refetch
+  useEffect(() => {
+    const before = lastBoardSays.current
+    lastBoardSays.current = boardSays
+    if (before !== null && boardSays !== null && before !== boardSays) void refetch()
+  }, [boardSays, refetch])
   // Row 255: the admins who started, restarted or cancelled each stop in the history, by name.
   const adminLabel = useAdminLabels(
-    (overview.data?.history ?? []).flatMap((stop) => [stop.createdByUserId, stop.cancelledByUserId, stop.endedByUserId]),
+    (overview.data?.history ?? []).flatMap((stop) => [
+      stop.createdByUserId,
+      stop.cancelledByUserId,
+      stop.endedByUserId,
+    ]),
   )
   const [endStop, { isLoading: ending }] = useEndDispatchStopMutation()
   // Open and mode are kept apart, so closing the dialog changes only `open`: Radix plays the closing
@@ -70,6 +85,11 @@ export function DispatchPanel() {
   const historyRef = useRef<HTMLButtonElement>(null)
 
   const current = overview.data?.current ?? null
+  // Only an answer whose last refresh worked decides (spec 0101, AC-2). Without one the board's answer does, and then
+  // neither Stop now nor Restart is offered: which stop is on is not known.
+  // `error` stays set while the next try runs; `isError` would drop for that moment, and the buttons would blink.
+  const failed = overview.error !== undefined
+  const stopped = failed ? board?.active === true : current !== null
   // Every scheduled stop, soonest first: a heat circular can cover several days (row 29 review).
   const scheduled = overview.data?.scheduled ?? []
 
@@ -114,22 +134,30 @@ export function DispatchPanel() {
   }
 
   return (
-    <Card className={`mb-4 ${current ? 'border-destructive' : ''}`}>
-      <CardContent className="flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between">
-        <div className="min-w-0 text-sm" aria-live="polite">
-          {overview.isLoading ? (
+    <section
+      aria-label={t('dispatchStop.panel.label')}
+      className={cn(
+        'mb-6 flex flex-col gap-3 md:flex-row md:items-center md:justify-between',
+        stopped && 'rounded-md border border-destructive/30 bg-destructive-soft p-4',
+      )}
+    >
+      <div className="flex min-w-0 items-start gap-3 text-sm">
+        {stopped ? <StopCircle aria-hidden="true" className="size-5 shrink-0 text-destructive" /> : null}
+        <div className="min-w-0" aria-live="polite">
+          {overview.data === undefined && !failed ? (
             <p className="text-muted-foreground">{t('dispatchStop.panel.loading')}</p>
-          ) : overview.isError ? (
+          ) : failed && board?.active ? (
+            <p className="font-medium">
+              {t('dispatch.stopped')}
+              {'. '}
+              {board.until
+                ? t('dispatch.until', { time: athensEnd(new Date().toISOString(), board.until, language) })
+                : t('dispatch.untilRestart')}
+            </p>
+          ) : failed ? (
             <p className="text-destructive">{t('dispatchStop.panel.loadFailed')}</p>
           ) : current ? (
-            <p className="font-medium text-destructive">
-              {effectiveEnd(current)
-                ? t('dispatchStop.panel.stoppedUntil', {
-                    time: athensEnd(new Date().toISOString(), effectiveEnd(current) as string, language),
-                    reason: reasonWithText(t, current),
-                  })
-                : t('dispatchStop.panel.stoppedUntilRestart', { reason: reasonWithText(t, current) })}
-            </p>
+            <p className="font-medium">{stoppedSentence(t, language, current)}</p>
           ) : (
             <p className="font-medium">{t('dispatchStop.panel.on')}</p>
           )}
@@ -161,24 +189,32 @@ export function DispatchPanel() {
             </ul>
           ) : null}
         </div>
-        <div className="flex flex-wrap gap-2">
-          {current ? (
-            <Button ref={restartRef} type="button" disabled={ending} onClick={() => changeRestartOpen(true)}>
-              {t('dispatchStop.panel.restartNow')}
-            </Button>
-          ) : (
-            <Button ref={stopNowRef} type="button" variant="destructive" onClick={() => openDialog('now')}>
-              {t('dispatchStop.panel.stopNow')}
-            </Button>
-          )}
-          <Button ref={scheduleRef} type="button" variant="outline" onClick={() => openDialog('schedule')}>
-            {t('dispatchStop.panel.schedule')}
+      </div>
+      <div className="flex shrink-0 flex-wrap gap-2 max-md:[&_button]:min-h-12">
+        {failed ? (
+          <Button type="button" variant="outline" disabled={overview.isFetching} onClick={() => void refetch()}>
+            {t('common.tryAgain')}
           </Button>
-          <Button ref={historyRef} type="button" variant="ghost" onClick={() => setHistoryOpen(true)}>
-            {t('dispatchStop.panel.history')}
+        ) : overview.data === undefined ? null : current ? (
+          <Button ref={restartRef} type="button" disabled={ending} onClick={() => changeRestartOpen(true)}>
+            {t('dispatchStop.panel.restartNow')}
           </Button>
-        </div>
-      </CardContent>
+        ) : (
+          <Button ref={stopNowRef} type="button" variant="destructive" onClick={() => openDialog('now')}>
+            {t('dispatchStop.panel.stopNow')}
+          </Button>
+        )}
+        {overview.data ? (
+          <>
+            <Button ref={scheduleRef} type="button" variant="outline" onClick={() => openDialog('schedule')}>
+              {t('dispatchStop.panel.schedule')}
+            </Button>
+            <Button ref={historyRef} type="button" variant="ghost" onClick={() => setHistoryOpen(true)}>
+              {t('dispatchStop.panel.history')}
+            </Button>
+          </>
+        ) : null}
+      </div>
 
       <StopDispatchDialog
         open={dialogOpen}
@@ -269,6 +305,6 @@ export function DispatchPanel() {
           )}
         </DialogContent>
       </Dialog>
-    </Card>
+    </section>
   )
 }

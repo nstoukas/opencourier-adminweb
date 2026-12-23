@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { MagnifyingGlass } from '@phosphor-icons/react'
 // useTranslation gives t, which looks a key up in the reader's language.
@@ -7,10 +7,12 @@ import type { ChatTab, ChatThreadRowAdminDto } from '../../backend-admin-sdk'
 import { useGetChatThreadsQuery, useGetChatUnreadCountQuery } from '@/api/chatApi'
 import { usePageVisible } from '@/hooks/usePageVisible'
 import { useFormat } from '@/i18n/useFormat'
-import { Avatar, AvatarFallback, Button, Input, Tabs, TabsList, TabsTrigger } from '../../admin-web-components'
+import { Button, Input, Skeleton, Tabs, TabsList, TabsTrigger } from '../../admin-web-components'
+import { LoadNotice } from '@/components/LoadNotice'
 import { cn } from '../../ui-shared-utils'
 import { useChatLive } from './ChatLive'
-import { initials, orderLabel, roleLabel, threadTime } from './chatDisplay'
+import { orderLabel, roleLabel, threadTime } from './chatDisplay'
+import { PartyIcon } from './PartyIcon'
 
 // Without the live connection the list refreshes on this beat while the tab is visible (AC-8).
 export const THREAD_LIST_POLL_MS = 30_000
@@ -54,13 +56,25 @@ export function ThreadList({ activeThreadId }: { activeThreadId: string | null }
     return () => clearTimeout(timer)
   }, [typed])
 
-  const { data, isLoading, isError, isFetching } = useGetChatThreadsQuery(
+  const query = useGetChatThreadsQuery(
     { tab, search: search || undefined, page },
     { pollingInterval: !live && pageVisible ? THREAD_LIST_POLL_MS : 0 }
   )
   const { data: unread } = useGetChatUnreadCountQuery()
   const unreadCount = unread?.count ?? 0
-  const pagination = data?.pagination
+  // Takes the keyboard's place when Try again goes away.
+  const noticeRef = useRef<HTMLDivElement>(null)
+  // `currentData`: the answer to this tab, search and page, never the previous one's under the new name (spec 0101).
+  const data = query.currentData
+  const { isFetching } = query
+  const loading = data === undefined && query.error === undefined
+  // The pager stays while another page of the same tab and search loads, and the keyboard's place in it with it.
+  const listKey = `${tab} ${search}`
+  const lastPager = useRef<{ key: string; pagination: NonNullable<typeof data>['pagination'] } | null>(null)
+  useEffect(() => {
+    if (data) lastPager.current = { key: listKey, pagination: data.pagination }
+  }, [data, listKey])
+  const pagination = data?.pagination ?? (lastPager.current?.key === listKey ? lastPager.current.pagination : undefined)
 
   // Row 115: on the Unread tab, opening a thread reads it, and the server then leaves it out of the
   // list. Keep the open thread in view, shown as read, so a search does not suddenly match nothing
@@ -69,8 +83,7 @@ export function ThreadList({ activeThreadId }: { activeThreadId: string | null }
   // them on every draw (decision 115.3), so no second effect can race to clear it.
   const [kept, setKept] = useState<KeptThread | null>(null)
   const listed = data?.data ?? []
-  // While a new search loads, `data` still holds the previous answer, so a row is only saved from
-  // an answer that has finished loading for what is on screen now.
+  // A row is only saved from an answer that has finished loading.
   const listedActive = isFetching ? undefined : listed.find((thread) => thread.id === activeThreadId)
   useEffect(() => {
     if (listedActive) setKept({ row: listedActive, tab, search, page })
@@ -79,7 +92,7 @@ export function ThreadList({ activeThreadId }: { activeThreadId: string | null }
     tab === 'UNREAD' && kept !== null && kept.row.id === activeThreadId && kept.tab === tab && kept.search === search && kept.page === page
   // Its preview and time stay as they were when it was last listed (a reply of your own does not
   // bring it back to the Unread list); it is only kept while you read it.
-  const threads = withKeptThread(listed, keepsRow ? kept.row : null)
+  const threads = data ? withKeptThread(listed, keepsRow ? kept.row : null) : []
 
   return (
     <div className="flex h-full flex-col">
@@ -103,12 +116,13 @@ export function ThreadList({ activeThreadId }: { activeThreadId: string | null }
             setPage(1)
           }}
         >
-          <TabsList className="w-full justify-start">
+          {/* One line at 360 px in both languages (spec 0101, AC-11); a longer word scrolls inside, never wraps. */}
+          <TabsList className="flex w-full justify-between overflow-x-auto overflow-y-hidden pb-0.5">
             {TABS.map((item) => (
-              <TabsTrigger key={item} value={item} className="gap-1.5">
+              <TabsTrigger key={item} value={item} className="gap-1.5 px-1.5 text-[13px] first:ml-0 after:left-1.5 after:w-[calc(100%-12px)] max-md:min-h-12">
                 {t(`chat.list.tabs.${item}`)}
                 {item === 'UNREAD' && unreadCount > 0 ? (
-                  <span className="rounded-full bg-destructive px-1.5 text-xs font-semibold text-destructive-foreground">{unreadCount}</span>
+                  <span className="rounded-full bg-foreground px-1.5 text-xs font-semibold text-background">{unreadCount}</span>
                 ) : null}
               </TabsTrigger>
             ))}
@@ -117,14 +131,26 @@ export function ThreadList({ activeThreadId }: { activeThreadId: string | null }
       </div>
 
       <div className="flex-1 overflow-y-auto">
-        {isError ? (
-          <p role="status" className="p-4 text-sm text-destructive">
-            {t('chat.list.unreachable')}
-          </p>
+        {loading ? (
+          <div role="status" className="space-y-2 p-4">
+            <span className="sr-only">{t('chat.list.loading')}</span>
+            {[1, 2, 3, 4, 5].map((bar) => (
+              <Skeleton key={bar} className="h-16 w-full" />
+            ))}
+          </div>
         ) : null}
-        {isLoading ? <p className="p-4 text-sm text-muted-foreground">{t('chat.list.loading')}</p> : null}
-        {!isLoading && !isError && threads.length === 0 ? (
-          <p className="p-4 text-sm text-muted-foreground">{search ? t('chat.list.noMatch', { search }) : t(`chat.list.empty.${tab}`)}</p>
+        <div ref={noticeRef} tabIndex={-1} className="focus:outline-none">
+          <LoadNotice
+            query={query}
+            failed={t('chat.list.failed')}
+            onRetry={() => noticeRef.current?.focus({ preventScroll: true })}
+            className="m-4"
+          />
+        </div>
+        {data && threads.length === 0 ? (
+          <p className="p-4 text-sm text-muted-foreground">
+            {search ? t('chat.list.noMatch', { search }) : t(`chat.list.empty.${tab}`)}
+          </p>
         ) : null}
         {/* No label of its own: the section around it is already named "Conversations". */}
         <ul>
@@ -134,11 +160,11 @@ export function ThreadList({ activeThreadId }: { activeThreadId: string | null }
         </ul>
         {pagination && pagination.totalPages > 1 ? (
           <div className="flex items-center justify-between gap-2 p-4 text-sm text-muted-foreground">
-            <Button variant="outline" size="sm" disabled={!pagination.prevPage} onClick={() => setPage((p) => Math.max(1, p - 1))}>
+            <Button variant="outline" size="sm" className="max-md:min-h-12" disabled={!pagination.prevPage} onClick={() => setPage((p) => Math.max(1, p - 1))}>
               {t('chat.list.newer')}
             </Button>
             <span>{t('chat.list.page', { current: pagination.currentPage, total: pagination.totalPages })}</span>
-            <Button variant="outline" size="sm" disabled={!pagination.nextPage} onClick={() => setPage((p) => p + 1)}>
+            <Button variant="outline" size="sm" className="max-md:min-h-12" disabled={!pagination.nextPage} onClick={() => setPage((p) => p + 1)}>
               {t('chat.list.older')}
             </Button>
           </div>
@@ -165,9 +191,7 @@ function ThreadRow({ thread, active }: { thread: ChatThreadRowAdminDto; active: 
           active && 'bg-muted'
         )}
       >
-        <Avatar className="h-10 w-10 shrink-0">
-          <AvatarFallback className="text-sm">{initials(thread.name)}</AvatarFallback>
-        </Avatar>
+        <PartyIcon kind={thread.kind} />
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline justify-between gap-2">
             <span className="truncate font-medium">{thread.name}</span>
@@ -181,8 +205,9 @@ function ThreadRow({ thread, active }: { thread: ChatThreadRowAdminDto; active: 
             <p className={cn('min-w-0 flex-1 truncate text-sm', thread.unread ? 'font-semibold' : 'text-muted-foreground')}>{preview}</p>
             {/* A mark, not a number: nothing counts one person's messages (AC-20). */}
             {thread.unread ? (
-              <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-destructive">
-                <span className="sr-only">{t('chat.list.unread')}</span>
+              <span className="flex shrink-0 items-center gap-1 text-xs font-semibold">
+                <span aria-hidden="true" className="size-2.5 rounded-full bg-destructive" />
+                {t('chat.list.unread')}
               </span>
             ) : null}
           </div>

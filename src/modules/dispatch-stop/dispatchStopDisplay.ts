@@ -99,3 +99,12 @@ export function stopOutcome(
 export function effectiveEnd(stop: DispatchStopAdminDto): string | null {
   return stop.endedAt ?? stop.endsAt
 }
+
+// "Dispatch is stopped until 21:30 (Storm)." for the panel on Dispatch and the line on Deliveries.
+export function stoppedSentence(t: TFunction, language: Language, stop: DispatchStopAdminDto): string {
+  const end = effectiveEnd(stop)
+  const reason = reasonWithText(t, stop)
+  return end
+    ? t('dispatchStop.panel.stoppedUntil', { time: athensEnd(new Date().toISOString(), end, language), reason })
+    : t('dispatchStop.panel.stoppedUntilRestart', { reason })
+}

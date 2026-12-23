@@ -64,7 +64,10 @@ type Props = {
 function DispatchMap({ map, region }: Props) {
   const { t } = useTranslation()
   return (
-    <div className="relative z-0 h-[420px] w-full overflow-hidden rounded-lg border" data-testid="dispatch-map">
+    <div
+      className="relative z-0 h-[420px] w-full overflow-hidden xl:h-[560px] rounded-lg border"
+      data-testid="dispatch-map"
+    >
       <MapContainer center={[39.3622, 22.9425]} zoom={13} style={{ height: '100%', width: '100%' }}>
         {/* The co-op's own map (spec 0077). Not held inside the area: a rider outside town stays on screen. */}
         <CoopTileLayer holdInsideArea={false} />
@@ -73,12 +76,13 @@ function DispatchMap({ map, region }: Props) {
             key={courier.id}
             center={[courier.latitude, courier.longitude]}
             radius={8}
-            pathOptions={{
-              color: '#ffffff',
-              weight: 2,
-              fillColor: courier.state === 'FREE' ? FREE_COLOR : BUSY_COLOR,
-              fillOpacity: 1,
-            }}
+            // Spec 0101 (AC-8): a free rider is a ring, a busy one a dot, so the two differ without colour. The ring is
+            // white inside, not empty: an empty one would open its popup only on the line.
+            pathOptions={
+              courier.state === 'FREE'
+                ? { color: FREE_COLOR, weight: 4, fillColor: '#ffffff', fillOpacity: 1 }
+                : { color: '#ffffff', weight: 2, fillColor: BUSY_COLOR, fillOpacity: 1 }
+            }
           >
             <Popup>
               <CourierPopup courier={courier} />

@@ -20,7 +20,12 @@ export const dispatchStop: Translations['dispatchStop'] = {
     on: 'Σε ισχύ',
     scheduled: 'Προγραμματισμένη',
   },
+  // Spec 0101: the line on Deliveries while dispatch is stopped.
+  line: {
+    open: 'Άνοιγμα συντονισμού',
+  },
   panel: {
+    label: 'Παύση διανομών',
     loading: 'Φόρτωση συντονισμού…',
     loadFailed: 'Δεν φορτώθηκε αν οι διανομές είναι σε παύση.',
     stoppedUntil: 'Οι διανομές είναι σε παύση έως {{time}} ({{reason}}).',
