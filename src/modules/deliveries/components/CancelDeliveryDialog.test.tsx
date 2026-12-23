@@ -199,6 +199,40 @@ describe('CancelDeliveryDialog component (spec 0015, AC-5)', () => {
     expect(screen.getByRole('heading', { name: 'Cancel delivery' })).toBeInTheDocument()
   })
 
+  // Row 347: the server can answer 200 and cancel nothing.
+  it.each(['DROPPED_OFF', 'DISPATCHED'])(
+    'stays open and says it was not cancelled when the server answers 200 with %s',
+    async (status) => {
+      mockSubmitDeliveryEvent.mockReturnValue({
+        unwrap: () => Promise.resolve({ id: 'del-held-1', status }),
+      })
+
+      render(<CancelDeliveryDialog delivery={sampleHeldDelivery} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel delivery' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel delivery' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'It was not cancelled, because it changed meanwhile. Close this and check it.'
+      )
+      expect(screen.getByRole('heading', { name: 'Cancel delivery' })).toBeInTheDocument()
+      expect(mockToast).not.toHaveBeenCalled()
+    }
+  )
+
+  it('closes and shows no alert when the server answers with a cancelled delivery', async () => {
+    mockSubmitDeliveryEvent.mockReturnValue({
+      unwrap: () => Promise.resolve({ id: 'del-held-1', status: 'CANCELED' }),
+    })
+
+    render(<CancelDeliveryDialog delivery={sampleHeldDelivery} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel delivery' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel delivery' }))
+
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Cancel delivery' })).toBeNull())
+    expect(mockToast).toHaveBeenCalledWith({ title: 'Delivery cancelled.' })
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
   it('falls back to generic error message when rejection has no message property', async () => {
     mockSubmitDeliveryEvent.mockReturnValue({
       unwrap: () => Promise.reject(new Error()),
