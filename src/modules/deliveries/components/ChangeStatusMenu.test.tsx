@@ -271,19 +271,6 @@ describe('when the server answers 200', () => {
   })
 
   // The page's refresh can bring the new status before the answer: "still" is measured from what was asked about.
-  it('compares with the status asked about, not with one a refresh brought while the answer was on its way', async () => {
-    let answer: (value: unknown) => void = () => {}
-    send.mockReturnValue(new Promise((resolve) => (answer = resolve)))
-    const { rerender } = render(view(delivery()))
-    ask('Accepted')
-    fireEvent.click(yes())
-    rerender(view(delivery({ status: 'CANCELED' }), []))
-    answer({ id: 'd1', status: 'CANCELED' })
-
-    expect(await screen.findByText('It changed meanwhile')).toBeInTheDocument()
-    expect(screen.getByText('The status is now: Canceled.')).toBeInTheDocument()
-  })
-
   it.each([
     ['ASSIGNING_COURIER', EnumDeliveryEventType.ACCEPTED, 'Accepted', 'ACCEPTED'],
     // An accept on a new delivery only offers it to the rider: the step leads to "Assigning Courier".

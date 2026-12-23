@@ -138,6 +138,8 @@ export const deliveries: Translations['deliveries'] = {
     transitionFailed: 'Η αλλαγή κατάστασης απέτυχε',
     transitionFailedDescription: 'Δεν ήταν δυνατή η αλλαγή κατάστασης της παραγγελίας',
     // Row 347: the server answered, but the step asked for is not where the delivery stands.
+    notAcceptedYet: 'Δεν έγινε ακόμη αποδεκτή',
+    offerOpenTo: 'Η πρόταση είναι ανοιχτή για: {{name}}.',
     statusUnchanged: 'Η κατάσταση δεν άλλαξε',
     statusStill: 'Παραμένει: {{status}}.',
     statusMovedMeanwhile: 'Άλλαξε στο μεταξύ',
@@ -381,7 +383,9 @@ export const deliveries: Translations['deliveries'] = {
     cancelling: 'Ακύρωση…',
     done: 'Η παραγγελία ακυρώθηκε.',
     failed: 'Δεν ήταν δυνατή η ακύρωση της παραγγελίας. Δοκιμάστε ξανά.',
-    notCancelled: 'Η παραγγελία δεν ακυρώθηκε, γιατί άλλαξε στο μεταξύ. Κλείστε το παράθυρο και δείτε την.',
+    notCancelled: 'Η παραγγελία δεν ακυρώθηκε. Κλείστε το παράθυρο και δείτε την.',
+    alreadyCancelled:
+      'Η παραγγελία είχε ήδη ακυρωθεί, με άλλη απάντηση στο ποιος το ζήτησε. Η επιλογή σας εδώ δεν κρατήθηκε.',
   },
   assign: {
     button: 'Ανάθεση διανομέα',

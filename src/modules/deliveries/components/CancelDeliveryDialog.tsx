@@ -78,6 +78,11 @@ export const CancelDeliveryDialog: React.FC<{ delivery: DeliveryAdminDto; show?:
         setFailure(keyMessage('deliveries.cancelDialog.notCancelled'))
         return
       }
+      // Someone else's cancel came first, with another answer to who asked: that one stands, and decides any charge.
+      if (updated.cancelledBy && updated.cancelledBy !== cancelledBy) {
+        setFailure(keyMessage('deliveries.cancelDialog.alreadyCancelled'))
+        return
+      }
       toast({ title: t('deliveries.cancelDialog.done') })
       setOpen(false)
     } catch (error: any) {

@@ -146,6 +146,9 @@ export const deliveries = {
     transitionFailed: 'Delivery status transition failed',
     transitionFailedDescription: 'Failed to change delivery status',
     // Row 347: the server answered, but the step asked for is not where the delivery stands.
+    notAcceptedYet: 'Not accepted yet',
+    // {{name}} is a rider.
+    offerOpenTo: 'The offer is open to {{name}}.',
     statusUnchanged: 'The status did not change',
     statusStill: 'It is still: {{status}}.',
     statusMovedMeanwhile: 'It changed meanwhile',
@@ -395,7 +398,8 @@ export const deliveries = {
     cancelling: 'Cancelling…',
     done: 'Delivery cancelled.',
     failed: 'The delivery could not be cancelled. Try again.',
-    notCancelled: 'It was not cancelled, because it changed meanwhile. Close this and check it.',
+    notCancelled: 'It was not cancelled. Close this and check it.',
+    alreadyCancelled: 'It was already cancelled, with another answer to who asked. What you chose here was not kept.',
   },
   assign: {
     button: 'Assign courier',

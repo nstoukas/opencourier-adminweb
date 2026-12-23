@@ -84,7 +84,14 @@ export function ChangeStatusMenu({
       }).unwrap()
       // Row 347: when two people act at once the server can answer 200 and leave our step out, so its answer is read.
       // The words say only where the delivery stands now: a rider's next tap can also have moved it on already.
-      if (updated.status !== transitionsForStatus(asked.status)[asked.eventType]) {
+      const reached = updated.status === transitionsForStatus(asked.status)[asked.eventType]
+      if (!reached && asked.courierId && updated.status === asked.status && updated.matchedCourierId === asked.courierId) {
+        // An accept whose offer had just ended: the server then sends that rider a new offer instead.
+        toast({
+          title: t('deliveries.details.notAcceptedYet'),
+          description: t('deliveries.details.offerOpenTo', { name: riderName(asked.courierId) }),
+        })
+      } else if (!reached) {
         const status = statusText(t, updated.status)
         const unchanged = updated.status === asked.status
         toast({
@@ -92,7 +99,7 @@ export function ChangeStatusMenu({
           description: unchanged
             ? t('deliveries.details.statusStill', { status })
             : t('deliveries.details.statusNow', { status }),
-          variant: 'destructive',
+          variant: unchanged ? 'destructive' : undefined,
         })
       }
     } catch (error) {
