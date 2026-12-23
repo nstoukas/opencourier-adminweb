@@ -20,6 +20,21 @@ export function formatAmounts(totals: AmountTotalDto[], language: Language): str
   return totals.map((total) => formatMoney(total.amount, total.currencyCode, language)).join(' · ')
 }
 
+// The lines' sums, one per currency in the order of their codes, never added across currencies.
+export function amountsOf(lines: { amount: number; currencyCode: string }[]): AmountTotalDto[] {
+  const byCurrency = new Map<string, number>()
+  for (const line of lines) byCurrency.set(line.currencyCode, (byCurrency.get(line.currencyCode) ?? 0) + line.amount)
+  return Array.from(byCurrency.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([currencyCode, amount]) => ({ currencyCode, amount }))
+}
+
+// How many of a month's lines stand behind each of its three totals (spec 0103, AC-13).
+export function lineCounts(lines: { billId: string | null }[]): Record<'charged' | 'billed' | 'unbilled', number> {
+  const unbilled = lines.filter((line) => line.billId === null).length
+  return { charged: lines.length, billed: lines.length - unbilled, unbilled }
+}
+
 // The line on a restaurant's own page (AC-11), from its current month's lines. Whether a line is
 // billed decides the wording, not its amount: a charge of 0 is still an unbilled charge.
 export function unbilledThisMonthText(
@@ -30,10 +45,5 @@ export function unbilledThisMonthText(
   if (lines.length === 0) return t('charges.unbilledLine.none')
   const unbilled = lines.filter((line) => line.billId === null)
   if (unbilled.length === 0) return t('charges.unbilledLine.noneUnbilled')
-  const byCurrency = new Map<string, number>()
-  for (const line of unbilled) byCurrency.set(line.currencyCode, (byCurrency.get(line.currencyCode) ?? 0) + line.amount)
-  const figures = Array.from(byCurrency.entries())
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([currencyCode, amount]) => formatMoney(amount, currencyCode, language))
-  return t('charges.unbilledLine.unbilled', { amounts: figures.join(' · ') })
+  return t('charges.unbilledLine.unbilled', { amounts: formatAmounts(amountsOf(unbilled), language) })
 }

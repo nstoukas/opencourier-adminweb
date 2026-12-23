@@ -2,18 +2,19 @@ import React from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { useTranslation } from 'react-i18next'
-import { CaretLeft, CaretRight, DownloadSimple } from '@phosphor-icons/react'
-import { Button, DataTable, type DataTableColumn } from '@/admin-web-components'
+import { DownloadSimple, Receipt } from '@phosphor-icons/react'
+import { Alert, AlertDescription, Button, DataTable, type DataTableColumn } from '@/admin-web-components'
 import { useGetPartnerChargeMonthQuery } from '@/api/partnerChargeApi'
 import { ListBody } from '@/components/lists/ListBody'
 import type { PartnerChargeMonthDto } from '@/backend-admin-sdk'
 import { PageHeader } from '@/components/layouts/PageHeader'
 import { EAdminRoutes } from '@/hooks/useAdminPageNavigator'
 import { toLanguage } from '@/i18n/language'
-import { FIRST_MONTH, currentAthensMonth, isMonth, monthTitle, shiftMonth } from '@/utils/athensMonth'
+import { currentAthensMonth, isMonth, monthTitle } from '@/utils/athensMonth'
 import { buildChargesCsv, downloadCsv } from './chargesCsv'
 import { formatTotals } from './chargeTotals'
 import { DELIVERY_FEE_NOTE_KEY } from './chargeWording'
+import { MonthNav } from './MonthNav'
 
 type RestaurantRow = PartnerChargeMonthDto['restaurants'][number]
 
@@ -100,49 +101,27 @@ export function ChargesOverviewPage() {
         }
       />
 
-      <nav aria-label={t('charges.overview.monthNav')} className="mb-4 flex items-center gap-2 max-md:justify-between">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="max-md:size-12 max-md:p-0"
-          disabled={month <= FIRST_MONTH}
-          onClick={() => goToMonth(shiftMonth(month, -1))}
-        >
-          <CaretLeft aria-hidden="true" className="h-4 w-4 md:mr-1" />
-          {/* On a phone the arrow alone, so the month fits between the two; the word is still read out. */}
-          <span className="max-md:sr-only">{t('charges.previous')}</span>
-        </Button>
-        <h2 className="md:min-w-[10rem] text-center text-lg font-semibold" aria-live="polite">
-          {title}
-        </h2>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="max-md:size-12 max-md:p-0"
-          onClick={() => goToMonth(shiftMonth(month, 1))}
-        >
-          <span className="max-md:sr-only">{t('charges.next')}</span>
-          <CaretRight aria-hidden="true" className="h-4 w-4 md:ml-1" />
-        </Button>
-      </nav>
+      <MonthNav month={month} onMonth={goToMonth} />
 
       {data && data.earlierUnbilled.length > 0 ? (
-        <p className="mb-4 text-sm">
-          {t('charges.overview.earlierUnbilled', { count: earlierCount(data.earlierUnbilled) })}{' '}
-          {data.earlierUnbilled.map((earlier, index) => (
-            <React.Fragment key={earlier.month}>
-              {index > 0 ? ', ' : null}
-              <Link
-                className="underline underline-offset-2"
-                href={{ pathname: EAdminRoutes.CHARGES, query: { month: earlier.month } }}
-              >
-                {monthTitle(earlier.month, language)}
-              </Link>
-            </React.Fragment>
-          ))}
-        </p>
+        // Not an alert: it is part of the page and interrupts nobody.
+        <Alert variant="info" role="note" className="mb-6">
+          <Receipt aria-hidden="true" className="size-4" />
+          <AlertDescription>
+            {t('charges.overview.earlierUnbilled', { count: earlierCount(data.earlierUnbilled) })}{' '}
+            {data.earlierUnbilled.map((earlier, index) => (
+              <React.Fragment key={earlier.month}>
+                {index > 0 ? ', ' : null}
+                <Link
+                  className="underline underline-offset-2"
+                  href={{ pathname: EAdminRoutes.CHARGES, query: { month: earlier.month } }}
+                >
+                  {monthTitle(earlier.month, language)}
+                </Link>
+              </React.Fragment>
+            ))}
+          </AlertDescription>
+        </Alert>
       ) : null}
 
       <ListBody
@@ -158,8 +137,8 @@ export function ChargesOverviewPage() {
           data={data?.restaurants ?? []}
           rowKey={(restaurant) => restaurant.partnerId}
         />
-        <p className="mt-4 text-sm text-muted-foreground">{t(DELIVERY_FEE_NOTE_KEY)}</p>
       </ListBody>
+      {data ? <p className="mt-4 text-sm text-muted-foreground">{t(DELIVERY_FEE_NOTE_KEY)}</p> : null}
     </>
   )
 }

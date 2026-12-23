@@ -29,6 +29,8 @@ export const charges = {
     charged: 'Charged',
     billed: 'Billed',
     unbilled: 'Unbilled',
+    // The head over a line's bill, or "Not billed".
+    billing: 'Billing',
     when: 'When',
     order: 'Order',
     reason: 'Reason',
@@ -42,6 +44,12 @@ export const charges = {
     earlierUnbilled_other: '{{count}} unbilled charges in earlier months:',
   },
   partnerMonth: {
+    // The title while there is no name to show.
+    restaurant: 'Restaurant',
+    // Under each total. `_zero` is what i18next takes for a count of 0.
+    lineCount_zero: 'none',
+    lineCount_one: '{{count}} line',
+    lineCount_other: '{{count}} lines',
     notAMonth: 'This address does not name a month (YYYY-MM).',
     description: 'Charges in {{month}}, Athens time.',
     markAsBilled: 'Mark as billed',
@@ -61,6 +69,7 @@ export const charges = {
     undoLabel: 'Undo {{bill}}',
   },
   markBilled: {
+    total: 'Total',
     description: 'Tick the lines your invoice covers. Lines you untick stay unbilled and can go in a later bill.',
     allBilled: 'Every line of this month is billed.',
     reference: 'Invoice number (optional)',

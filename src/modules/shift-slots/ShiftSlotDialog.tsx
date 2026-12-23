@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
+  Alert,
+  AlertDescription,
   Button,
   Dialog,
   DialogContent,
@@ -23,9 +25,27 @@ import { useFormat } from '@/i18n/useFormat'
 import { useServerText } from '@/i18n/useServerText'
 import { WEEKDAYS, clockToMinutes, minutesToClock, weekdayLabel } from './shiftSlotDisplay'
 
-// What is wrong, kept until shown: a translation key for a check made here, or what the server threw.
-// Either way the words are worked out when drawn, so they follow the reader's language.
-type Problem = { key: string } | { error: unknown }
+// The boxes that can be wrong, in the order they stand, each with its id on the page.
+const BOXES = { start: 'shift-slot-start', end: 'shift-slot-end', cap: 'shift-slot-cap' } as const
+// `keyof typeof BOXES` is the type 'start' | 'end' | 'cap', read off the object above.
+type Box = keyof typeof BOXES
+// What is wrong in each box, as a translation key: the words are worked out when drawn, in the reader's language.
+type Problems = Partial<Record<Box, string>>
+
+// AC-6: everything that is wrong with what was typed, all at once.
+function problemsOf(start: string, end: string, cap: string): Problems {
+  const startMinute = clockToMinutes(start, false)
+  const endMinute = clockToMinutes(end, true)
+  const riders = Number(cap.trim())
+  const problems: Problems = {}
+  if (startMinute === null) problems.start = 'shiftSlots.dialog.startProblem'
+  if (endMinute === null) problems.end = 'shiftSlots.dialog.endProblem'
+  else if (startMinute !== null && endMinute <= startMinute) problems.end = 'shiftSlots.dialog.orderProblem'
+  if (cap.trim() === '' || !Number.isInteger(riders) || riders < 1 || riders > 50) {
+    problems.cap = 'shiftSlots.dialog.capProblem'
+  }
+  return problems
+}
 
 type Props = {
   open: boolean
@@ -52,7 +72,9 @@ export function ShiftSlotDialog({ open, slot, onOpenChange, returnFocusTo, fallb
   const [start, setStart] = useState('')
   const [end, setEnd] = useState('')
   const [cap, setCap] = useState('')
-  const [error, setError] = useState<Problem | null>(null)
+  const [problems, setProblems] = useState<Problems>({})
+  // What the server threw, kept as it came: its words are worked out when drawn.
+  const [failure, setFailure] = useState<{ error: unknown } | null>(null)
   const saving = creating || updating
 
   // Each open starts from the slot being edited, or empty for a new one.
@@ -62,35 +84,60 @@ export function ShiftSlotDialog({ open, slot, onOpenChange, returnFocusTo, fallb
     setStart(slot ? minutesToClock(slot.startMinute) : '')
     setEnd(slot ? minutesToClock(slot.endMinute) : '')
     setCap(slot ? String(slot.riderCap) : '')
-    setError(null)
+    setProblems({})
+    setFailure(null)
   }, [open, slot])
 
   const save = async () => {
+    setFailure(null)
+    const found = problemsOf(start, end, cap)
+    setProblems(found)
+    const first = (Object.keys(BOXES) as Box[]).find((box) => found[box])
     const startMinute = clockToMinutes(start, false)
     const endMinute = clockToMinutes(end, true)
-    const riderCap = Number(cap.trim())
-    if (startMinute === null) return setError({ key: 'shiftSlots.dialog.startProblem' })
-    if (endMinute === null) return setError({ key: 'shiftSlots.dialog.endProblem' })
-    if (endMinute <= startMinute) return setError({ key: 'shiftSlots.dialog.orderProblem' })
-    if (cap.trim() === '' || !Number.isInteger(riderCap) || riderCap < 1 || riderCap > 50) {
-      return setError({ key: 'shiftSlots.dialog.capProblem' })
+    if (first || startMinute === null || endMinute === null) {
+      if (first) document.getElementById(BOXES[first])?.focus()
+      return
     }
-    const fields: ShiftSlotFieldsAdmin = { weekday: Number(weekday), startMinute, endMinute, riderCap }
-    setError(null)
+    const fields: ShiftSlotFieldsAdmin = { weekday: Number(weekday), startMinute, endMinute, riderCap: Number(cap.trim()) }
     try {
       if (slot) await updateSlot({ id: slot.id, input: fields }).unwrap()
       else await createSlot(fields).unwrap()
       onOpenChange(false)
     } catch (err) {
       if (isShiftSlotConflict(err)) dispatch(refreshShiftSlots())
-      setError({ error: err })
+      setFailure({ error: err })
     }
+  }
+
+  // What a box needs to say it is wrong, and to stop saying it once typed in. A wrong order of the times is said
+  // under End, but either time can put it right.
+  const box = (name: Box, set: (value: string) => void) => ({
+    id: BOXES[name],
+    'aria-invalid': problems[name] !== undefined,
+    'aria-describedby': problems[name] ? `${BOXES[name]}-problem` : undefined,
+    onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+      set(event.target.value)
+      setProblems((current) => ({
+        ...current,
+        [name]: undefined,
+        ...(name === 'start' && current.end === 'shiftSlots.dialog.orderProblem' ? { end: undefined } : {}),
+      }))
+    },
+  })
+  const problemText = (name: Box) => {
+    const key = problems[name]
+    return key ? (
+      <p id={`${BOXES[name]}-problem`} className="text-sm text-destructive">
+        {t(key)}
+      </p>
+    ) : null
   }
 
   return (
     <Dialog open={open} onOpenChange={(next) => !saving && onOpenChange(next)}>
       <DialogContent
-        className="sm:max-w-md"
+        className="max-h-[90svh] overflow-y-auto sm:max-w-md max-md:[&_:is(input,select)]:min-h-12 max-md:[&_[data-slot=foot]_button]:min-h-12"
         onCloseAutoFocus={(event) => {
           const target = returnFocusTo.current?.isConnected ? returnFocusTo.current : fallbackFocus?.current
           if (target) {
@@ -117,26 +164,29 @@ export function ShiftSlotDialog({ open, slot, onOpenChange, returnFocusTo, fallb
           <div className="grid grid-cols-2 gap-4">
             <Field>
               <FieldLabel htmlFor="shift-slot-start">{t('shiftSlots.dialog.start')}</FieldLabel>
-              <Input id="shift-slot-start" inputMode="numeric" placeholder="19:00" value={start} onChange={(event) => setStart(event.target.value)} />
+              <Input inputMode="numeric" placeholder="19:00" value={start} {...box('start', setStart)} />
+              {problemText('start')}
             </Field>
             <Field>
               <FieldLabel htmlFor="shift-slot-end">{t('shiftSlots.dialog.end')}</FieldLabel>
-              <Input id="shift-slot-end" inputMode="numeric" placeholder="23:00" value={end} onChange={(event) => setEnd(event.target.value)} />
+              <Input inputMode="numeric" placeholder="23:00" value={end} {...box('end', setEnd)} />
+              {problemText('end')}
             </Field>
           </div>
           <FieldDescription>{t('shiftSlots.dialog.clockHint')}</FieldDescription>
           <Field>
             <FieldLabel htmlFor="shift-slot-cap">{t('shiftSlots.dialog.cap')}</FieldLabel>
-            <Input id="shift-slot-cap" inputMode="numeric" placeholder="6" value={cap} onChange={(event) => setCap(event.target.value)} />
+            <Input inputMode="numeric" placeholder="6" value={cap} {...box('cap', setCap)} />
+            {problemText('cap')}
             <FieldDescription>{t('shiftSlots.dialog.capHint')}</FieldDescription>
           </Field>
         </FieldGroup>
-        {error ? (
-          <p role="alert" className="text-sm text-destructive">
-            {'key' in error ? t(error.key) : errorText(error.error, t('shiftSlots.dialog.saveFailed'))}
-          </p>
+        {failure ? (
+          <Alert variant="destructive">
+            <AlertDescription>{errorText(failure.error, t('shiftSlots.dialog.saveFailed'))}</AlertDescription>
+          </Alert>
         ) : null}
-        <DialogFooter>
+        <DialogFooter data-slot="foot">
           <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={saving}>
             {t('common.cancel')}
           </Button>

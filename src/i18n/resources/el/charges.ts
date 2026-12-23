@@ -32,6 +32,8 @@ export const charges: Translations['charges'] = {
     charged: 'Χρεώθηκαν',
     billed: 'Τιμολογήθηκαν',
     unbilled: 'Προς τιμολόγηση',
+    // The head over a line's bill, or "Not billed".
+    billing: 'Τιμολόγηση',
     when: 'Πότε',
     order: 'Παραγγελία',
     reason: 'Αιτία',
@@ -45,6 +47,12 @@ export const charges: Translations['charges'] = {
     earlierUnbilled_other: '{{count}} χρεώσεις προς τιμολόγηση σε προηγούμενους μήνες:',
   },
   partnerMonth: {
+    // The title while there is no name to show.
+    restaurant: 'Κατάστημα',
+    // Under each total. `_zero` is what i18next takes for a count of 0.
+    lineCount_zero: 'καμία',
+    lineCount_one: '{{count}} γραμμή',
+    lineCount_other: '{{count}} γραμμές',
     notAMonth: 'Αυτή η διεύθυνση δεν δείχνει μήνα (ΕΕΕΕ-ΜΜ).',
     description: 'Χρεώσεις: {{month}}, ώρα Ελλάδας.',
     markAsBilled: 'Σήμανση ως τιμολογημένες',
@@ -64,6 +72,7 @@ export const charges: Translations['charges'] = {
     undoLabel: 'Αναίρεση: {{bill}}',
   },
   markBilled: {
+    total: 'Σύνολο',
     description:
       'Επιλέξτε τις γραμμές που καλύπτει το τιμολόγιό σας. Όσες αποεπιλέξετε μένουν προς τιμολόγηση για αργότερα.',
     allBilled: 'Όλες οι γραμμές του μήνα έχουν τιμολογηθεί.',

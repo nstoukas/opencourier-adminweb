@@ -42,7 +42,7 @@ export const timeWorked: Translations['timeWorked'] = {
     from: 'Από',
     to: 'Έως',
     show: 'Εμφάνιση',
-    hint: 'Ημέρες σε ώρα Αθήνας, το πολύ {{max}} ημέρες.',
+    hint: 'Ημέρες σε ώρα Ελλάδας, το πολύ {{max}} ημέρες.',
   },
   page: {
     title: 'Χρόνος εργασίας',

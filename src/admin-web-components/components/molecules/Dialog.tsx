@@ -52,7 +52,7 @@ const DialogContent = React.forwardRef<
     >
       {children}
       {hideCloseButton ? null : (
-        <DialogPrimitive.Close className="absolute right-4 top-4 rounded-[4px] border border-transparent p-0.5 opacity-70 transition-opacity hover:opacity-100 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none">
+        <DialogPrimitive.Close className="absolute right-4 top-4 grid place-items-center max-md:right-0 max-md:top-0 max-md:size-12 rounded-[4px] border border-transparent p-0.5 opacity-70 transition-opacity hover:opacity-100 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none">
           <X className="h-4 w-4" />
           <span className="sr-only">{t('common.close')}</span>
         </DialogPrimitive.Close>

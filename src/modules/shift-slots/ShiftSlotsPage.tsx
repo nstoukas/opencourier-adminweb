@@ -1,23 +1,28 @@
 import React, { useRef, useState } from 'react'
-import { useTranslation } from 'react-i18next'
-import { CalendarPlus, ClockCounterClockwise, PencilSimple, Trash } from '@phosphor-icons/react'
-import { Alert, AlertDescription, Button, Card, CardContent, CardHeader, CardTitle, Switch } from '@/admin-web-components'
+import Link from 'next/link'
+import { Trans, useTranslation } from 'react-i18next'
+import { CalendarPlus, Info } from '@phosphor-icons/react'
+import { Alert, AlertDescription, Button, Checkbox } from '@/admin-web-components'
 import type { ShiftSlotAdminDto } from '@/backend-admin-sdk'
 import { useGetInstanceConfigQuery } from '@/api/configApi'
 import { useGetShiftSlotsQuery } from '@/api/shiftSlotApi'
 import { PageHeader } from '@/components/layouts/PageHeader'
+import { ListBody } from '@/components/lists/ListBody'
+import { EAdminRoutes } from '@/hooks/useAdminPageNavigator'
+import { useFormat } from '@/i18n/useFormat'
+import { cn } from '@/ui-shared-utils'
 import { RemoveShiftSlotDialog } from './RemoveShiftSlotDialog'
+import { ShiftOfflineEventsCard } from './ShiftOfflineEventsCard'
+import { ShiftSlotCard, type SlotAction } from './ShiftSlotCard'
 import { ShiftSlotDialog } from './ShiftSlotDialog'
 import { ShiftSlotHistoryDialog } from './ShiftSlotHistoryDialog'
-import { ShiftOfflineEventsCard } from './ShiftOfflineEventsCard'
-import { useFormat } from '@/i18n/useFormat'
-import { WEEKDAYS, minutesToClock, weekdayLabel } from './shiftSlotDisplay'
+import { WEEKDAYS, weekdayLabel } from './shiftSlotDisplay'
 
 // Which dialog over a slot is open, besides Add and Edit.
 type SlotDialog = { kind: 'remove' | 'history'; slot: ShiftSlotAdminDto } | null
 
-// The co-op's weekly shift slots (spec 0026, row 77): grouped by day, each with its times and cap, and
-// Add, Edit, Remove and History. Nothing here reaches riders until shift booking (row 78).
+// The co-op's weekly shift slots (specs 0026, 0103): the week, each slot with its times and cap, and Add, Edit, Remove
+// and History. Riders see none of it while shifts are off.
 export function ShiftSlotsPage() {
   // useTranslation gives t, which looks a key up in the reader's language; useFormat knows which one.
   const { t } = useTranslation()
@@ -45,7 +50,19 @@ export function ShiftSlotsPage() {
     }
   }
 
-  const slots = slotsQuery.data ?? []
+  const onAction = (action: SlotAction, slot: ShiftSlotAdminDto, button: HTMLElement) => {
+    if (action === 'edit') {
+      editorReturn.current = button
+      setEditing(slot)
+      setEditorOpen(true)
+      return
+    }
+    openerRef.current = button
+    setSlotDialog({ kind: action, slot })
+  }
+
+  // currentData: ticking "Show removed" never leaves the other list under the new tick.
+  const slots = slotsQuery.currentData ?? []
   const shiftsOff = configQuery.data !== undefined && configQuery.data.shiftsEnabled !== true
 
   return (
@@ -70,113 +87,66 @@ export function ShiftSlotsPage() {
       />
 
       {shiftsOff ? (
-        <Alert className="mb-6">
-          <AlertDescription>{t('shiftSlots.page.shiftsOff')}</AlertDescription>
+        // Not an alert: it stands here from the start and interrupts nobody.
+        <Alert variant="info" role="note" className="mb-6">
+          <Info aria-hidden="true" className="size-4" />
+          <AlertDescription>
+            {/* Trans puts the link where the sentence has <settings>…</settings>, in either language. */}
+            <Trans
+              i18nKey="shiftSlots.page.shiftsOff"
+              components={{
+                settings: (
+                  <Link
+                    href={`${EAdminRoutes.INSTANCE_CONFIGURATION}#shifts`}
+                    className="underline underline-offset-2"
+                  />
+                ),
+              }}
+            />
+          </AlertDescription>
         </Alert>
       ) : null}
 
-      <div className="mb-4 flex items-center gap-3">
-        <Switch id="show-removed-slots" checked={showRemoved} onCheckedChange={(checked: boolean) => setShowRemoved(checked)} />
-        <label htmlFor="show-removed-slots" className="text-sm">
+      <div className="mb-4 flex items-center gap-2 max-md:min-h-12">
+        <Checkbox
+          id="show-removed-slots"
+          checked={showRemoved}
+          onCheckedChange={(checked) => setShowRemoved(checked === true)}
+        />
+        <label htmlFor="show-removed-slots" className="text-sm max-md:py-3">
           {t('shiftSlots.page.showRemoved')}
         </label>
       </div>
 
-      {slotsQuery.isLoading ? (
-        <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
-      ) : slotsQuery.isError ? (
-        <p className="text-sm text-destructive">{t('shiftSlots.page.loadFailed')}</p>
-      ) : slots.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t('shiftSlots.page.none')}</p>
-      ) : (
-        <div className="flex flex-col gap-4">
-          {WEEKDAYS.filter((weekday) => slots.some((slot) => slot.weekday === weekday)).map((weekday) => {
-            const dayName = weekdayLabel(weekday, t, language)
+      <ListBody
+        query={slotsQuery}
+        label={t('shiftSlots.page.title')}
+        isEmpty={slots.length === 0}
+        empty={t('shiftSlots.page.none')}
+        failed={t('shiftSlots.page.loadFailed')}
+      >
+        {/* AC-1: seven columns where they fit; below that the days that have slots, one under the other. */}
+        <ol className="space-y-6 xl:grid xl:grid-cols-7 xl:divide-x xl:space-y-0 xl:rounded-lg xl:border">
+          {WEEKDAYS.map((weekday) => {
+            const day = weekdayLabel(weekday, t, language)
+            const daySlots = slots.filter((slot) => slot.weekday === weekday)
             return (
-              <Card key={weekday}>
-                <CardHeader className="pb-2">
-                  <CardTitle>{dayName}</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <ul>
-                    {slots
-                      .filter((slot) => slot.weekday === weekday)
-                      .map((slot) => {
-                        const removed = slot.removedAt !== null
-                        // The day and times every button's label names, for a screen reader.
-                        const labelValues = {
-                          day: dayName,
-                          start: minutesToClock(slot.startMinute),
-                          end: minutesToClock(slot.endMinute),
-                        }
-                        return (
-                          <li
-                            key={slot.id}
-                            className="flex flex-wrap items-center justify-between gap-2 border-b border-border py-2 last:border-b-0"
-                          >
-                            <span className={`text-sm ${removed ? 'text-muted-foreground line-through' : 'font-medium'}`}>
-                              <span className="tabular-nums">
-                                {t('shiftSlots.times', { start: labelValues.start, end: labelValues.end })}
-                              </span>
-                              {' · '}
-                              {t('shiftSlots.riders', { count: slot.riderCap })}
-                              {removed ? ` · ${t('shiftSlots.page.removed')}` : ''}
-                            </span>
-                            <span className="flex gap-2">
-                              {removed ? null : (
-                                <>
-                                  <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    aria-label={t('shiftSlots.page.editLabel', labelValues)}
-                                    onClick={(event) => {
-                                      editorReturn.current = event.currentTarget
-                                      setEditing(slot)
-                                      setEditorOpen(true)
-                                    }}
-                                  >
-                                    <PencilSimple aria-hidden="true" className="mr-1.5 h-4 w-4" />
-                                    {t('common.edit')}
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    aria-label={t('shiftSlots.page.removeLabel', labelValues)}
-                                    onClick={(event) => {
-                                      openerRef.current = event.currentTarget
-                                      setSlotDialog({ kind: 'remove', slot })
-                                    }}
-                                  >
-                                    <Trash aria-hidden="true" className="h-4 w-4 text-destructive" />
-                                  </Button>
-                                </>
-                              )}
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                aria-label={t('shiftSlots.page.historyLabel', labelValues)}
-                                onClick={(event) => {
-                                  openerRef.current = event.currentTarget
-                                  setSlotDialog({ kind: 'history', slot })
-                                }}
-                              >
-                                <ClockCounterClockwise aria-hidden="true" className="mr-1.5 h-4 w-4" />
-                                {t('shiftSlots.page.history')}
-                              </Button>
-                            </span>
-                          </li>
-                      )
-                    })}
-                </ul>
-              </CardContent>
-            </Card>
+              <li key={weekday} className={cn('min-w-0 xl:p-2', daySlots.length === 0 && 'max-xl:hidden')}>
+                <h2 className="mb-2 font-semibold xl:px-1">{day}</h2>
+                {daySlots.length === 0 ? (
+                  <p className="sr-only">{t('shiftSlots.page.noneOnDay')}</p>
+                ) : (
+                  <ul className="grid gap-2 md:grid-cols-2 xl:grid-cols-1">
+                    {daySlots.map((slot) => (
+                      <ShiftSlotCard key={slot.id} slot={slot} day={day} onAction={onAction} />
+                    ))}
+                  </ul>
+                )}
+              </li>
             )
           })}
-        </div>
-      )}
+        </ol>
+      </ListBody>
 
       {/* Spec 0049 (AC-6): Offline during a booked shift, to follow up in person. */}
       <ShiftOfflineEventsCard />
@@ -189,10 +159,18 @@ export function ShiftSlotsPage() {
         fallbackFocus={addRef}
       />
       {slotDialog?.kind === 'remove' ? (
-        <RemoveShiftSlotDialog slot={slotDialog.slot} onClose={() => setSlotDialog(null)} onCloseAutoFocus={returnFocus} />
+        <RemoveShiftSlotDialog
+          slot={slotDialog.slot}
+          onClose={() => setSlotDialog(null)}
+          onCloseAutoFocus={returnFocus}
+        />
       ) : null}
       {slotDialog?.kind === 'history' ? (
-        <ShiftSlotHistoryDialog slot={slotDialog.slot} onClose={() => setSlotDialog(null)} onCloseAutoFocus={returnFocus} />
+        <ShiftSlotHistoryDialog
+          slot={slotDialog.slot}
+          onClose={() => setSlotDialog(null)}
+          onCloseAutoFocus={returnFocus}
+        />
       ) : null}
     </>
   )

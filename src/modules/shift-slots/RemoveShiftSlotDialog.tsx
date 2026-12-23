@@ -1,6 +1,8 @@
 import React, { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
+  Alert,
+  AlertDescription,
   AlertDialog,
   AlertDialogCancel,
   AlertDialogContent,
@@ -50,7 +52,7 @@ export function RemoveShiftSlotDialog({
 
   return (
     <AlertDialog open onOpenChange={(open) => !open && !isLoading && onClose()}>
-      <AlertDialogContent onCloseAutoFocus={onCloseAutoFocus}>
+      <AlertDialogContent className="max-md:[&_button]:min-h-12" onCloseAutoFocus={onCloseAutoFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>{t('shiftSlots.remove.title')}</AlertDialogTitle>
           <AlertDialogDescription>
@@ -58,9 +60,9 @@ export function RemoveShiftSlotDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
         {failure ? (
-          <p role="alert" className="text-sm text-destructive">
-            {errorText(failure.error, t('shiftSlots.remove.failed'))}
-          </p>
+          <Alert variant="destructive">
+            <AlertDescription>{errorText(failure.error, t('shiftSlots.remove.failed'))}</AlertDescription>
+          </Alert>
         ) : null}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isLoading}>{t('common.cancel')}</AlertDialogCancel>

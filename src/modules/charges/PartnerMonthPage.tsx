@@ -3,30 +3,19 @@ import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { useTranslation } from 'react-i18next'
 import { DownloadSimple, Printer, Receipt } from '@phosphor-icons/react'
-import {
-  Breadcrumb,
-  Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/admin-web-components'
-import type { PartnerBillDto } from '@/backend-admin-sdk'
+import { Breadcrumb, Button, DataTable, type DataTableColumn } from '@/admin-web-components'
+import type { PartnerBillDto, PartnerChargeBilledLineDto } from '@/backend-admin-sdk'
 import { useGetPartnerChargePartnerMonthQuery } from '@/api/partnerChargeApi'
+import { DetailPage } from '@/components/details/DetailPage'
 import { PageHeader } from '@/components/layouts/PageHeader'
 import { EAdminRoutes } from '@/hooks/useAdminPageNavigator'
 import { athensDayTime, isMonth, monthTitle } from '@/utils/athensMonth'
 import { toLanguage } from '@/i18n/language'
 import { useFormat } from '@/i18n/useFormat'
 import { buildChargesCsv, downloadCsv } from './chargesCsv'
-import { formatAmounts, formatTotals } from './chargeTotals'
+import { formatAmounts, formatTotals, lineCounts } from './chargeTotals'
 import { DELIVERY_FEE_NOTE_KEY, adminOrderLabel, billLabel, reasonText } from './chargeWording'
+import { MonthNav } from './MonthNav'
 import { MarkBilledDialog } from './MarkBilledDialog'
 import { UndoBillDialog } from './UndoBillDialog'
 
@@ -56,7 +45,7 @@ export function PartnerMonthPage() {
   // After a bill or an undo is saved, focus goes to the Bills heading, where the result shows: the
   // opening button may be disabled (every line billed) or gone (an undone bill has no Undo) once the
   // list reloads. A Cancel returns focus to the button that opened the dialog.
-  const billsHeadingRef = useRef<HTMLSpanElement>(null)
+  const billsHeadingRef = useRef<HTMLHeadingElement>(null)
   const savedRef = useRef(false)
   const onSaved = () => {
     savedRef.current = true
@@ -71,28 +60,78 @@ export function PartnerMonthPage() {
   }
 
   if (router.isReady && !validMonth) {
-    return <p className="text-sm text-destructive">{t('charges.partnerMonth.notAMonth')}</p>
+    return (
+      <>
+        <Breadcrumb
+          steps={[
+            { label: t('charges.title'), href: EAdminRoutes.CHARGES, onClick: () => router.push(EAdminRoutes.CHARGES) },
+            { label: t('charges.partnerMonth.restaurant') },
+          ]}
+        />
+        <PageHeader title={t('charges.partnerMonth.restaurant')} />
+        <p className="text-sm text-destructive">{t('charges.partnerMonth.notAMonth')}</p>
+      </>
+    )
   }
 
   const title = validMonth ? monthTitle(month, language) : ''
   const unbilled = data ? data.charges.filter((line) => line.billId === null) : []
 
+  const counts = lineCounts(data?.charges ?? [])
+
+  const columns: DataTableColumn<PartnerChargeBilledLineDto>[] = [
+    {
+      id: 'when',
+      head: t('charges.columns.when'),
+      className: 'whitespace-nowrap tabular-nums',
+      cell: (line) => <time dateTime={line.happenedAt}>{athensDayTime(line.happenedAt)}</time>,
+    },
+    {
+      id: 'order',
+      head: t('charges.columns.order'),
+      // A restaurant's own order number can be long, with no space to break at.
+      className: '[overflow-wrap:anywhere]',
+      cell: (line) => (
+        <Link
+          className="underline underline-offset-2"
+          href={{ pathname: EAdminRoutes.DELIVERY_DETAILS, query: { deliveryId: line.deliveryId } }}
+        >
+          {adminOrderLabel(line)}
+        </Link>
+      ),
+    },
+    { id: 'reason', head: t('charges.columns.reason'), cell: (line) => reasonText(t, line) },
+    {
+      id: 'amount',
+      head: t('charges.columns.amount'),
+      numeric: true,
+      className: 'whitespace-nowrap',
+      cell: (line) => f.money(line.amount, line.currencyCode),
+    },
+    {
+      id: 'billed',
+      head: t('charges.columns.billing'),
+      cell: (line) =>
+        line.bill ? (
+          billLabel(t, line.bill)
+        ) : (
+          <span className="text-muted-foreground md:whitespace-nowrap">{t('charges.partnerMonth.notBilled')}</span>
+        ),
+    },
+  ]
+
   return (
     <>
-      <Breadcrumb
-        steps={[
-          {
-            label: t('charges.title'),
-            href: `/charges?month=${month}`,
-            onClick: () => router.push({ pathname: EAdminRoutes.CHARGES, query: { month } }),
-          },
-          { label: data ? `${data.partner.name}, ${title}` : title },
-        ]}
-      />
-      <PageHeader
-        title={data ? data.partner.name : t('charges.title')}
-        description={title ? t('charges.partnerMonth.description', { month: title }) : undefined}
-        action={
+      <DetailPage
+        list={{
+          label: t('charges.title'),
+          href: `/charges?month=${month}`,
+          onClick: () => router.push({ pathname: EAdminRoutes.CHARGES, query: { month } }),
+        }}
+        query={query}
+        title={data ? data.partner.name : t('charges.partnerMonth.restaurant')}
+        line={title ? t('charges.partnerMonth.description', { month: title }) : undefined}
+        actions={
           <>
             <Button
               type="button"
@@ -118,152 +157,126 @@ export function PartnerMonthPage() {
             </Button>
           </>
         }
-      />
+        nav={
+          validMonth ? (
+            <MonthNav
+              month={month}
+              onMonth={(next) =>
+                router.push({ pathname: EAdminRoutes.CHARGES_PARTNER_MONTH, query: { month: next, partnerId } })
+              }
+            />
+          ) : null
+        }
+        failed={t('charges.loadFailed')}
+        notFound={t('charges.partnerMonth.partnerNotFound')}
+      >
+        {data ? (
+          <div className="space-y-10">
+            <section aria-label={t('charges.partnerMonth.totals')}>
+              <dl className="grid grid-cols-1 gap-x-6 gap-y-4 border-y py-4 sm:grid-cols-3">
+                {(['charged', 'billed', 'unbilled'] as const).map((key) => (
+                  <div key={key}>
+                    <dt className="text-sm text-muted-foreground">{t(`charges.columns.${key}`)}</dt>
+                    <dd className="mt-1 text-2xl font-semibold tabular-nums">{formatTotals(data.totals, key, language)}</dd>
+                    <dd className="text-sm text-muted-foreground">
+                      {t('charges.partnerMonth.lineCount', { count: counts[key] })}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
 
-      {!router.isReady || query.isLoading || (query.isFetching && !data) ? (
-        <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
-      ) : query.isError ? (
-        <p className="text-sm text-destructive">
-          {(query.error as { statusCode?: number } | undefined)?.statusCode === 404
-            ? t('charges.partnerMonth.partnerNotFound')
-            : t('charges.loadFailed')}
-        </p>
-      ) : !data ? null : (
-        <div className="flex flex-col gap-6">
-          <section aria-label={t('charges.partnerMonth.totals')}>
-            <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <Total label={t('charges.columns.charged')} value={formatTotals(data.totals, 'charged', language)} />
-              <Total label={t('charges.columns.billed')} value={formatTotals(data.totals, 'billed', language)} />
-              <Total label={t('charges.columns.unbilled')} value={formatTotals(data.totals, 'unbilled', language)} />
-            </dl>
-            <p className="mt-3 text-sm text-muted-foreground">{t(DELIVERY_FEE_NOTE_KEY)}</p>
-          </section>
-
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle>{t('charges.partnerMonth.lines')}</CardTitle>
-            </CardHeader>
-            <CardContent>
+            <section aria-labelledby="charge-lines">
+              <h3 id="charge-lines" className="mb-2 text-lg font-semibold">
+                {t('charges.partnerMonth.lines')}
+              </h3>
               {data.charges.length === 0 ? (
                 <p className="text-sm text-muted-foreground">{t('charges.noChargesIn', { month: title })}</p>
               ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>{t('charges.columns.when')}</TableHead>
-                      <TableHead>{t('charges.columns.order')}</TableHead>
-                      <TableHead>{t('charges.columns.reason')}</TableHead>
-                      <TableHead className="text-right">{t('charges.columns.amount')}</TableHead>
-                      <TableHead className="pl-6">{t('charges.columns.billed')}</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {data.charges.map((line) => (
-                      <TableRow key={line.id}>
-                        <TableCell className="whitespace-nowrap tabular-nums">
-                          <time dateTime={line.happenedAt}>{athensDayTime(line.happenedAt)}</time>
-                        </TableCell>
-                        <TableCell className="whitespace-nowrap">
-                          <Link
-                            className="underline underline-offset-2"
-                            href={{ pathname: EAdminRoutes.DELIVERY_DETAILS, query: { deliveryId: line.deliveryId } }}
-                          >
-                            {adminOrderLabel(line)}
-                          </Link>
-                        </TableCell>
-                        <TableCell>{reasonText(t, line)}</TableCell>
-                        <TableCell className="whitespace-nowrap text-right tabular-nums">
-                          {f.money(line.amount, line.currencyCode)}
-                        </TableCell>
-                        <TableCell className="pl-6">
-                          {line.bill ? (
-                            billLabel(t, line.bill)
-                          ) : (
-                            <span className="text-muted-foreground">{t('charges.partnerMonth.notBilled')}</span>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                <DataTable
+                  label={t('charges.partnerMonth.lines')}
+                  columns={columns}
+                  data={data.charges}
+                  rowKey={(line) => line.id}
+                />
               )}
-            </CardContent>
-          </Card>
+              <p className="mt-3 text-sm text-muted-foreground">{t(DELIVERY_FEE_NOTE_KEY)}</p>
+            </section>
 
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle>
-                {/* tabIndex -1: focus can be put here by code, but Tab never stops on it. */}
-                <span ref={billsHeadingRef} tabIndex={-1} className="outline-none">
-                  {t('charges.partnerMonth.bills')}
-                </span>
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              {data.bills.length === 0 ? (
-                <p className="text-sm text-muted-foreground">{t('charges.partnerMonth.noBills', { month: title })}</p>
-              ) : (
-                <ul className="flex flex-col divide-y divide-border">
-                  {data.bills.map((bill) => (
-                    <li key={bill.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
-                      <div className="min-w-0 space-y-1 text-sm">
-                        <p className={`font-medium ${bill.undoneAt ? 'text-muted-foreground line-through' : ''}`}>
-                          {billLabel(t, bill)}
-                        </p>
-                        <p className="text-muted-foreground">
-                          {t('charges.partnerMonth.billSummary', {
-                            count: bill.lineCount,
-                            name: bill.billedByLabel,
-                            when: athensDayTime(bill.createdAt),
-                            amounts: formatAmounts(bill.totals, language),
-                          })}
-                        </p>
-                        {bill.undoneAt ? (
-                          <p>
-                            {/* The reason is erased after the co-op's period (spec 0078). */}
-                            {t(bill.undoReason ? 'charges.partnerMonth.undoneBy' : 'charges.partnerMonth.undoneByNoReason', {
-                              name: bill.undoneByLabel,
-                              when: athensDayTime(bill.undoneAt),
-                              reason: bill.undoReason,
-                            })}
-                          </p>
-                        ) : null}
-                      </div>
-                      <span className="flex gap-2">
-                        <Button asChild variant="outline" size="sm">
-                          <Link
-                            href={{ pathname: EAdminRoutes.CHARGES_STATEMENT, query: { billId: bill.id } }}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            aria-label={t('charges.partnerMonth.statementLabel', { bill: billLabel(t, bill) })}
-                          >
-                            <Printer aria-hidden="true" className="mr-2 h-4 w-4" />
-                            {t('charges.partnerMonth.statement')}
-                          </Link>
-                        </Button>
-                        {bill.undoneAt ? null : (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            aria-label={t('charges.partnerMonth.undoLabel', { bill: billLabel(t, bill) })}
-                            onClick={(event) => {
-                              undoOpenerRef.current = event.currentTarget
-                              setUndoing(bill)
-                            }}
-                          >
-                            {t('charges.partnerMonth.undo')}
-                          </Button>
-                        )}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </CardContent>
-          </Card>
-        </div>
+            <section aria-labelledby="charge-bills">
+              {/* tabIndex -1: focus can be put here by code, but Tab never stops on it. */}
+              <h3
+                id="charge-bills"
+                ref={billsHeadingRef}
+                tabIndex={-1}
+                className="mb-2 text-lg font-semibold focus:outline-none"
+              >
+                {t('charges.partnerMonth.bills')}
+              </h3>
+      {data.bills.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t('charges.partnerMonth.noBills', { month: title })}</p>
+      ) : (
+        <ul className="divide-y border-y">
+          {data.bills.map((bill) => (
+            <li key={bill.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
+              <div className="min-w-0 space-y-1 text-sm">
+                <p className={`font-medium ${bill.undoneAt ? 'text-muted-foreground line-through' : ''}`}>
+                  {billLabel(t, bill)}
+                </p>
+                <p className="text-muted-foreground">
+                  {t('charges.partnerMonth.billSummary', {
+                    count: bill.lineCount,
+                    name: bill.billedByLabel,
+                    when: athensDayTime(bill.createdAt),
+                    amounts: formatAmounts(bill.totals, language),
+                  })}
+                </p>
+                {bill.undoneAt ? (
+                  <p>
+                    {/* The reason is erased after the co-op's period (spec 0078). */}
+                    {t(bill.undoReason ? 'charges.partnerMonth.undoneBy' : 'charges.partnerMonth.undoneByNoReason', {
+                      name: bill.undoneByLabel,
+                      when: athensDayTime(bill.undoneAt),
+                      reason: bill.undoReason,
+                    })}
+                  </p>
+                ) : null}
+              </div>
+              <span className="flex gap-2 max-md:[&_:is(a,button)]:min-h-12">
+                <Button asChild variant="outline" size="sm">
+                  <Link
+                    href={{ pathname: EAdminRoutes.CHARGES_STATEMENT, query: { billId: bill.id } }}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={t('charges.partnerMonth.statementLabel', { bill: billLabel(t, bill) })}
+                  >
+                    <Printer aria-hidden="true" className="mr-2 h-4 w-4" />
+                    {t('charges.partnerMonth.statement')}
+                  </Link>
+                </Button>
+                {bill.undoneAt ? null : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    aria-label={t('charges.partnerMonth.undoLabel', { bill: billLabel(t, bill) })}
+                    onClick={(event) => {
+                      undoOpenerRef.current = event.currentTarget
+                      setUndoing(bill)
+                    }}
+                  >
+                    {t('charges.partnerMonth.undo')}
+                  </Button>
+                )}
+              </span>
+            </li>
+          ))}
+        </ul>
       )}
+            </section>
+          </div>
+        ) : null}
+      </DetailPage>
 
       {data ? (
         <MarkBilledDialog
@@ -285,14 +298,5 @@ export function PartnerMonthPage() {
         />
       ) : null}
     </>
-  )
-}
-
-function Total({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-lg border border-border p-4">
-      <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="mt-1 text-2xl font-semibold tabular-nums">{value}</dd>
-    </div>
   )
 }

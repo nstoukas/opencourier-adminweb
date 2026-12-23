@@ -24,7 +24,8 @@ export function PageHeader({ title, badge, description, action }: PageHeaderProp
         <title>{`${title} · OpenCourier Admin`}</title>
       </Head>
       <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0 space-y-1">
+        {/* From 768px a long line under the title wraps in its own column, so the action stays beside it. */}
+        <div className="min-w-0 space-y-1 md:flex-1 md:basis-80">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <h1 className="min-w-0 break-words text-3xl font-bold tracking-tight">{title}</h1>
             {badge}

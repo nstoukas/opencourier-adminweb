@@ -1,6 +1,8 @@
 import React, { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
+  Alert,
+  AlertDescription,
   AlertDialog,
   AlertDialogCancel,
   AlertDialogContent,
@@ -65,7 +67,7 @@ export function UndoBillDialog({
 
   return (
     <AlertDialog open onOpenChange={(open) => !open && !isLoading && onClose()}>
-      <AlertDialogContent onCloseAutoFocus={onCloseAutoFocus}>
+      <AlertDialogContent className="max-md:[&_button]:min-h-12" onCloseAutoFocus={onCloseAutoFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>{t('charges.undoBill.title', { bill: billLabel(t, bill) })}</AlertDialogTitle>
           <AlertDialogDescription>
@@ -88,9 +90,9 @@ export function UndoBillDialog({
           </FieldDescription>
         </Field>
         {error ? (
-          <p role="alert" className="text-sm text-destructive">
-            {errorText(error, t('charges.undoBill.failed'))}
-          </p>
+          <Alert variant="destructive">
+            <AlertDescription>{errorText(error, t('charges.undoBill.failed'))}</AlertDescription>
+          </Alert>
         ) : null}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isLoading}>{t('common.cancel')}</AlertDialogCancel>

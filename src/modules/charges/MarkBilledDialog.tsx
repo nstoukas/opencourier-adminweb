@@ -1,6 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
+  Alert,
+  AlertDescription,
   Button,
   Checkbox,
   Dialog,
@@ -21,6 +23,7 @@ import { useFormat } from '@/i18n/useFormat'
 import { useServerText } from '@/i18n/useServerText'
 import { useAppDispatch } from '@/ui-shared-utils'
 import { athensDayTime } from '@/utils/athensMonth'
+import { amountsOf, formatAmounts } from './chargeTotals'
 import { adminOrderLabel, reasonText } from './chargeWording'
 
 export const REFERENCE_MAX = 60
@@ -75,6 +78,12 @@ export function MarkBilledDialog({
     }
   }, [open])
 
+  // It stands above the lines, which may be scrolled out of sight from the button that was pressed.
+  const billedFirst = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (error?.kind === 'alreadyBilled') billedFirst.current?.scrollIntoView({ block: 'nearest' })
+  }, [error])
+
   const ticked = useMemo(() => unbilled.filter((line) => !unticked.has(line.id)), [unbilled, unticked])
   const trimmed = reference.trim()
   const referenceTooLong = trimmed.length > REFERENCE_MAX
@@ -116,11 +125,21 @@ export function MarkBilledDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => !isLoading && onOpenChange(next)}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto" onCloseAutoFocus={onCloseAutoFocus}>
+      <DialogContent className="max-h-[90svh] overflow-y-auto max-md:[&_input]:min-h-12 max-md:[&_label]:py-1 max-md:[&_[data-slot=foot]_button]:min-h-12" onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader>
           <DialogTitle>{t('charges.partnerMonth.markAsBilled')}</DialogTitle>
           <DialogDescription>{t('charges.markBilled.description')}</DialogDescription>
         </DialogHeader>
+
+        {error?.kind === 'alreadyBilled' ? (
+          <Alert ref={billedFirst} variant="warning">
+            <AlertDescription>
+              {error.names.length > 0
+                ? t('charges.markBilled.someoneBilled', { names: error.names.join(', ') })
+                : t('charges.markBilled.someoneBilledUnknown')}
+            </AlertDescription>
+          </Alert>
+        ) : null}
 
         {unbilled.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('charges.markBilled.allBilled')}</p>
@@ -136,21 +155,31 @@ export function MarkBilledDialog({
                     checked={!unticked.has(line.id)}
                     onCheckedChange={(checked) => toggle(line.id, checked === true)}
                   />
-                  <label htmlFor={id} className="flex flex-1 flex-wrap justify-between gap-x-4 text-sm">
-                    <span>
+                  <label htmlFor={id} className="flex min-w-0 flex-1 justify-between gap-x-4 text-sm">
+                    <span className="min-w-0 [overflow-wrap:anywhere]">
                       <span className="tabular-nums">{athensDayTime(line.happenedAt)}</span>
                       {' · '}
-                      {adminOrderLabel(line)}
-                      {' · '}
-                      {reasonText(t, line)}
+                      <span className="font-medium">{adminOrderLabel(line)}</span>{' '}
+                      <span className="block text-muted-foreground">{reasonText(t, line)}</span>
                     </span>
-                    <span className="tabular-nums font-medium">{f.money(line.amount, line.currencyCode)}</span>
+                    <span className="shrink-0 tabular-nums font-medium">{f.money(line.amount, line.currencyCode)}</span>
                   </label>
                 </li>
               )
             })}
           </ul>
         )}
+
+        {unbilled.length > 0 ? (
+          <p className="flex justify-between gap-4 border-t pt-3 text-sm font-semibold" aria-live="polite" aria-atomic="true">
+            <span>{t('charges.markBilled.total')}</span>{' '}
+            <span className="tabular-nums">
+              {ticked.length > 0
+                ? formatAmounts(amountsOf(ticked), f.language)
+                : f.money(0, unbilled[0]?.currencyCode ?? 'EUR')}
+            </span>
+          </p>
+        ) : null}
 
         <Field>
           <FieldLabel htmlFor="bill-reference">{t('charges.markBilled.reference')}</FieldLabel>
@@ -168,17 +197,13 @@ export function MarkBilledDialog({
           </FieldDescription>
         </Field>
 
-        {error ? (
-          <p role="alert" className="text-sm text-destructive">
-            {error.kind === 'server'
-              ? errorText(error.error, t('charges.markBilled.saveFailed'))
-              : error.names.length > 0
-                ? t('charges.markBilled.someoneBilled', { names: error.names.join(', ') })
-                : t('charges.markBilled.someoneBilledUnknown')}
-          </p>
+        {error?.kind === 'server' ? (
+          <Alert variant="destructive">
+            <AlertDescription>{errorText(error.error, t('charges.markBilled.saveFailed'))}</AlertDescription>
+          </Alert>
         ) : null}
 
-        <DialogFooter>
+        <DialogFooter data-slot="foot">
           <Button type="button" variant="outline" disabled={isLoading} onClick={() => onOpenChange(false)}>
             {t('common.cancel')}
           </Button>

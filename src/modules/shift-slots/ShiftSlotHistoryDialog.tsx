@@ -1,9 +1,11 @@
-import React from 'react'
+import React, { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/admin-web-components'
 import type { ShiftSlotAdminDto, ShiftSlotChangeAdminDto } from '@/backend-admin-sdk'
 import { useGetShiftSlotChangesQuery } from '@/api/shiftSlotApi'
+import { LoadNotice } from '@/components/LoadNotice'
+import { Timeline } from '@/components/details/Timeline'
 import { useFormat } from '@/i18n/useFormat'
 import type { Language } from '@/i18n/language'
 import { describeSlot } from './shiftSlotDisplay'
@@ -32,39 +34,49 @@ export function ShiftSlotHistoryDialog({
   // useTranslation gives t, which looks a key up in the reader's language; useFormat formats the times.
   const { t } = useTranslation()
   const f = useFormat()
-  const { data, isLoading, isError } = useGetShiftSlotChangesQuery({ id: slot.id })
+  const query = useGetShiftSlotChangesQuery({ id: slot.id })
+  const changes = query.currentData
+  // Try again goes away once it worked, so the keyboard's place moves to the dialog itself.
+  const box = useRef<HTMLDivElement>(null)
   // Row 255: the admin who made each change, by email or username rather than the end of their id.
-  const adminLabel = useAdminLabels((data ?? []).map((change) => change.changedByUserId))
+  const adminLabel = useAdminLabels((changes ?? []).map((change) => change.changedByUserId))
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-lg" onCloseAutoFocus={onCloseAutoFocus}>
+      <DialogContent ref={box} className="max-h-[90svh] overflow-y-auto sm:max-w-lg" onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader>
           <DialogTitle>{t('shiftSlots.history.title')}</DialogTitle>
           <DialogDescription>{describeSlot(slot, t, f.language)}</DialogDescription>
         </DialogHeader>
-        {isLoading ? (
-          <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
-        ) : isError ? (
-          <p className="text-sm text-destructive">{t('shiftSlots.history.loadFailed')}</p>
-        ) : (data ?? []).length === 0 ? (
+        <LoadNotice query={query} failed={t('shiftSlots.history.loadFailed')} onRetry={() => box.current?.focus()} />
+        {!changes ? (
+          query.error === undefined ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              {t('common.loading')}
+            </p>
+          ) : null
+        ) : changes.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('shiftSlots.history.none')}</p>
         ) : (
-          <ol className="flex flex-col gap-3 text-sm">
-            {(data ?? []).map((change) => (
-              <li key={change.id} className="border-b border-border pb-2 last:border-b-0">
-                <p className="font-medium">
-                  {/* A new action from the server shows as its code. */}
-                  {`${t(`shiftSlots.history.${change.action}`, { defaultValue: change.action })} · ${f.weekdayDate(
-                    change.createdAt,
-                  )}, ${f.time(change.createdAt)} · ${t('shiftSlots.history.by')} `}
-                  <span className={adminLabel(change.changedByUserId) ? '' : 'font-mono'} title={change.changedByUserId}>
-                    {adminLabel(change.changedByUserId) ?? change.changedByUserId.slice(-6)}
-                  </span>
-                </p>
-                <p className="text-muted-foreground">{changeText(change, t, f.language)}</p>
-              </li>
-            ))}
-          </ol>
+          <div className="text-sm">
+            <Timeline
+              spread="days"
+              items={changes.map((change) => ({
+                id: change.id,
+                at: change.createdAt,
+                // A new action from the server shows as its code.
+                title: t(`shiftSlots.history.${change.action}`, { defaultValue: change.action }),
+                by: (
+                  <>
+                    {t('shiftSlots.history.by')}{' '}
+                    <span className={adminLabel(change.changedByUserId) ? '' : 'font-mono'} title={change.changedByUserId}>
+                      {adminLabel(change.changedByUserId) ?? change.changedByUserId.slice(-6)}
+                    </span>
+                  </>
+                ),
+                children: <p className="text-muted-foreground">{changeText(change, t, f.language)}</p>,
+              }))}
+            />
+          </div>
         )}
       </DialogContent>
     </Dialog>

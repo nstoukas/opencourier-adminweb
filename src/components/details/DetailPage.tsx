@@ -14,6 +14,8 @@ type Props = {
   badge?: React.ReactNode
   line?: React.ReactNode
   actions?: React.ReactNode
+  // Stands under the head whatever became of the record: the month's arrows on a restaurant's charges.
+  nav?: React.ReactNode
   failed: string
   // Said when the server has no such record; `failed` when left out.
   notFound?: string
@@ -25,7 +27,7 @@ type Props = {
 // and what stands below: grey boxes, a failure with Try again, or the page itself. Give the children only once there is
 // a record, from `currentData`, so another record never shows.
 export function DetailPage(props: Props) {
-  const { list, query, title, badge, line, actions, failed, notFound, urgent, children } = props
+  const { list, query, title, badge, line, actions, nav, failed, notFound, urgent, children } = props
   // useTranslation gives t, which looks a key up in the reader's language.
   const { t } = useTranslation()
   // Try again goes away once it worked, so the keyboard's place moves here first.
@@ -37,6 +39,7 @@ export function DetailPage(props: Props) {
     <>
       <Breadcrumb steps={[list, { label: title }]} />
       <PageHeader title={title} badge={badge} description={line} action={actions} />
+      {nav}
       <div ref={box} tabIndex={-1} className="focus:outline-none">
         <LoadNotice
           query={query}
