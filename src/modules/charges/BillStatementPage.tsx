@@ -1,10 +1,11 @@
-import React from 'react'
+import React, { useRef } from 'react'
 import Head from 'next/head'
 import { useRouter } from 'next/router'
 import { useTranslation } from 'react-i18next'
 import { Printer } from '@phosphor-icons/react'
 import { Button } from '@/admin-web-components'
 import { useGetPartnerBillStatementQuery } from '@/api/partnerChargeApi'
+import type { PartnerBillStatementDto } from '@/backend-admin-sdk'
 import { isNotFound } from '@/api/utils/errorCode'
 import { LoadNotice } from '@/components/LoadNotice'
 import { useCoopName } from '@/components/layouts/AdminSidebar'
@@ -25,35 +26,47 @@ const COLUMNS = ['when', 'order', 'reason', 'amount'] as const
 // Greek document. Only the admin's own words (Print, loading, errors) follow the reader's language.
 export function BillStatementPage() {
   const router = useRouter()
+  // useTranslation gives t, which looks a key up in the reader's language.
+  const { t } = useTranslation()
+  const billId = typeof router.query.billId === 'string' ? router.query.billId : ''
+  const query = useGetPartnerBillStatementQuery({ billId }, { skip: !billId })
+  const statement = query.currentData
+  // Try again goes away once it worked, so the keyboard's place moves to this box, which stays.
+  const box = useRef<HTMLDivElement>(null)
+  const missing = isNotFound(query.error)
+
+  return (
+    <div ref={box} tabIndex={-1} className="focus:outline-none">
+      {statement ? (
+        <BillStatement statement={statement} />
+      ) : (
+        <main className="mx-auto max-w-3xl p-4 sm:p-8">
+          {query.error === undefined ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              {t('common.loading')}
+            </p>
+          ) : (
+            <LoadNotice
+              query={query}
+              failed={missing ? t('charges.statementPage.notFound') : t('charges.statementPage.loadFailed')}
+              canRetry={!missing}
+              onRetry={() => box.current?.focus({ preventScroll: true })}
+            />
+          )}
+        </main>
+      )}
+    </div>
+  )
+}
+
+// The sheet itself.
+function BillStatement({ statement }: { statement: PartnerBillStatementDto }) {
   // useTranslation gives t (the reader's language) and i18n, whose getFixedT('el') always answers in
   // Greek: the statement's words come from that one.
   const { t, i18n } = useTranslation()
   const tGreek = i18n.getFixedT('el')
   const readerLanguage = toLanguage(i18n.language)
-  const billId = typeof router.query.billId === 'string' ? router.query.billId : ''
-  const query = useGetPartnerBillStatementQuery({ billId }, { skip: !billId })
-  const statement = query.currentData
   const coopName = useCoopName()
-
-  if (!statement) {
-    const missing = isNotFound(query.error)
-    return (
-      <main className="mx-auto max-w-3xl p-4 sm:p-8">
-        {query.error === undefined ? (
-          <p role="status" className="text-sm text-muted-foreground">
-            {t('common.loading')}
-          </p>
-        ) : (
-          <LoadNotice
-            query={query}
-            failed={missing ? t('charges.statementPage.notFound') : t('charges.statementPage.loadFailed')}
-            canRetry={!missing}
-          />
-        )}
-      </main>
-    )
-  }
-
   const { bill, partner, lines } = statement
   const label = greekBillLabel(tGreek, bill)
 

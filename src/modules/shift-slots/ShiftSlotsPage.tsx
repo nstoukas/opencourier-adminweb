@@ -126,7 +126,11 @@ export function ShiftSlotsPage() {
         failed={t('shiftSlots.page.loadFailed')}
       >
         {/* AC-1: seven columns where they fit; below that the days that have slots, one under the other. */}
-        <ol className="space-y-6 xl:grid xl:grid-cols-7 xl:divide-x xl:space-y-0 xl:rounded-lg xl:border">
+        <ol
+          aria-label={t('shiftSlots.page.title')}
+          // gap, not space-y: a hidden day leaves no gap behind.
+          className="flex flex-col gap-6 xl:grid xl:grid-cols-7 xl:gap-0 xl:divide-x xl:rounded-lg xl:border"
+        >
           {WEEKDAYS.map((weekday) => {
             const day = weekdayLabel(weekday, t, language)
             const daySlots = slots.filter((slot) => slot.weekday === weekday)
