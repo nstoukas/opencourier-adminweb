@@ -13,7 +13,7 @@ import { ThreadList } from './ThreadList'
 export function ChatPage({ threadId }: { threadId: string | null }) {
   const { t } = useTranslation()
   return (
-    <DefaultLayout className="p-0 sm:p-0" fillViewport>
+    <DefaultLayout className="p-0 lg:p-0" fillViewport>
       {/* Below 1024 px an open thread hides the inbox, and with it the inbox's h1 (display: none takes it
           out of what a screen reader can reach). This visually hidden h1 stands in there, and is itself
           hidden from 1024 px, where the inbox and its h1 show: one reachable h1 at every width (AC-2). */}

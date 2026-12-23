@@ -99,7 +99,7 @@ function Sidebar({ className, children, ...props }: React.ComponentProps<'div'>)
         <SheetContent
           side="left"
           data-slot="sidebar"
-          className="flex w-[--sidebar-width-mobile] flex-col gap-0 bg-sidebar p-0 text-sidebar-foreground lg:hidden"
+          className="flex w-[--sidebar-width-mobile] flex-col gap-0 overflow-y-auto bg-sidebar p-0 text-sidebar-foreground lg:hidden"
         >
           <SheetTitle className="sr-only">{t('components.sidebar.menu')}</SheetTitle>
           {/* Read by screen readers when the sheet opens; Radix ties it to the sheet by aria-describedby. */}

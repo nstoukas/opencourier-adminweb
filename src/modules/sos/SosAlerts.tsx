@@ -52,17 +52,19 @@ export function SosAlerts() {
   // Only AWAITING_CLOSE folds (row 264 review): a state this page does not know yet keeps its own banner, so an
   // unknown SOS fails toward being seen, not toward being tidied away.
   const awaiting = incidents.filter((incident) => incident.state === 'AWAITING_CLOSE')
-  const ownBanner = incidents.filter((incident) => incident.state !== 'AWAITING_CLOSE')
+  // Active ones first: where the strips do not all fit, they are the ones in sight.
+  const ownBanner = [
+    ...incidents.filter((incident) => incident.state === 'ACTIVE'),
+    ...incidents.filter((incident) => incident.state !== 'ACTIVE' && incident.state !== 'AWAITING_CLOSE'),
+  ]
   const shown = awaiting.length > 1 ? ownBanner : [...ownBanner, ...awaiting]
 
   // Whether the admin turned alerts on here, and whether the browser lets this page play sound
   // right now (it locks it again after every reload, until the next click).
-  const [chosen, setChosen] = useState(false)
-  const [audible, setAudible] = useState(false)
-  useEffect(() => {
-    setChosen(sosAlertsChosen())
-    setAudible(soundUnlocked())
-  }, [])
+  // Read at the first draw and not in an effect: each page draws its own frame, and "alerts off" would flash on every
+  // change of page. The frame is never drawn on the server, so the two draws cannot differ.
+  const [chosen, setChosen] = useState(sosAlertsChosen)
+  const [audible, setAudible] = useState(soundUnlocked)
 
   // The newest list, read by the ticker without restarting it.
   const latest = useRef<SosIncidentAdminDto[]>([])
@@ -119,43 +121,12 @@ export function SosAlerts() {
   const alertsOff = !blocked && (!chosen || !audible || (notificationsSupported() && !notificationsAllowed()))
 
   return (
-    <div className="flex flex-col gap-2 px-4 pt-4 sm:px-6 empty:hidden">
-      {unreachable && (
-        <div
-          role="status"
-          className="rounded-md border border-destructive bg-destructive/10 px-4 py-3 text-sm font-semibold text-destructive"
-          data-testid="sos-unreachable"
-        >
-          {fulfilledTimeStamp
-            ? // f.time is on the co-op's time, never the browser's zone (adminweb AGENTS.md).
-              t('sos.alerts.unreachableSince', { time: f.time(new Date(fulfilledTimeStamp)) })
-            : t('sos.alerts.unreachable')}
-        </div>
-      )}
-      {blocked && (
-        <div className="flex flex-wrap items-center justify-end gap-2" data-testid="sos-notifications-blocked">
-          <span className="inline-flex items-center gap-1 rounded-full border border-warning-foreground/20 bg-warning-soft px-2.5 py-0.5 text-xs font-semibold text-foreground">
-            <BellSlash size={14} aria-hidden="true" weight="bold" />
-            {t('sos.alerts.blocked')}
-          </span>
-        </div>
-      )}
-      {alertsOff && (
-        <div className="flex flex-wrap items-center justify-end gap-2" data-testid="sos-alerts-off">
-          <span className="inline-flex items-center gap-1 rounded-full bg-destructive px-2.5 py-0.5 text-xs font-semibold text-destructive-foreground">
-            <BellSlash size={14} aria-hidden="true" weight="bold" />
-            {t('sos.alerts.off')}
-          </span>
-          <Button size="sm" variant="outline" onClick={onEnable}>
-            {chosen && !audible ? t('sos.alerts.soundOn') : t('sos.alerts.enable')}
-          </Button>
-        </div>
-      )}
+    <div className="flex flex-col empty:hidden">
       {incidents.length > 0 && (
         // A live region that announces a new banner only, not each minute's "4 min ago" change, and
         // leaves each banner a plain link for screen readers.
         <ul
-          className="flex flex-col gap-2"
+          className="flex flex-col"
           aria-label={t('sos.banner.label')}
           aria-live="assertive"
           aria-relevant="additions"
@@ -168,10 +139,11 @@ export function SosAlerts() {
                 <Link
                   href={incidentPath(incident.id)}
                   className={cn(
-                    'flex items-center gap-3 rounded-md px-4 py-3 text-sm font-semibold shadow-sm',
+                    'flex min-h-12 items-center gap-3 border-b px-4 py-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring lg:px-6',
                     isActive
-                      ? 'bg-destructive text-destructive-foreground'
-                      : 'border border-destructive bg-destructive/10 text-destructive',
+                      ? // A light line between two strips, so two SOS never read as one.
+                        'border-destructive-foreground/40 bg-destructive text-destructive-foreground'
+                      : 'border-destructive bg-destructive-soft text-destructive',
                   )}
                 >
                   <Siren size={20} aria-hidden="true" weight="fill" className={isActive ? 'animate-pulse' : undefined} />
@@ -185,7 +157,7 @@ export function SosAlerts() {
             <li data-testid="sos-awaiting-summary">
               <Link
                 href="/sos"
-                className="flex items-center gap-3 rounded-md border border-destructive bg-destructive/10 px-4 py-3 text-sm font-semibold text-destructive shadow-sm"
+                className="flex min-h-12 items-center gap-3 border-b border-destructive bg-destructive-soft px-4 py-3 text-sm font-semibold text-destructive focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring lg:px-6"
               >
                 <Siren size={20} aria-hidden="true" weight="fill" />
                 <span className="flex-1">{t('sos.banner.awaitingMany', { number: awaiting.length })}</span>
@@ -194,6 +166,37 @@ export function SosAlerts() {
             </li>
           ) : null}
         </ul>
+      )}
+      {unreachable && (
+        <div
+          role="status"
+          className="border-b border-destructive bg-destructive-soft px-4 py-3 text-sm font-semibold text-destructive lg:px-6"
+          data-testid="sos-unreachable"
+        >
+          {fulfilledTimeStamp
+            ? // f.time is on the co-op's time, never the browser's zone (adminweb AGENTS.md).
+              t('sos.alerts.unreachableSince', { time: f.time(new Date(fulfilledTimeStamp)) })
+            : t('sos.alerts.unreachable')}
+        </div>
+      )}
+      {blocked && (
+        <div className="flex flex-wrap items-center justify-end gap-2 border-b px-4 py-1.5 lg:px-6" data-testid="sos-notifications-blocked">
+          <span className="inline-flex items-center gap-1 rounded-full border border-warning-foreground/20 bg-warning-soft px-2.5 py-0.5 text-xs font-semibold text-foreground">
+            <BellSlash size={14} aria-hidden="true" weight="bold" />
+            {t('sos.alerts.blocked')}
+          </span>
+        </div>
+      )}
+      {alertsOff && (
+        <div className="flex flex-wrap items-center justify-end gap-2 border-b px-4 py-1.5 lg:px-6" data-testid="sos-alerts-off">
+          <span className="inline-flex items-center gap-1 rounded-full bg-destructive px-2.5 py-0.5 text-xs font-semibold text-destructive-foreground">
+            <BellSlash size={14} aria-hidden="true" weight="bold" />
+            {t('sos.alerts.off')}
+          </span>
+          <Button size="sm" variant="outline" onClick={onEnable}>
+            {chosen && !audible ? t('sos.alerts.soundOn') : t('sos.alerts.enable')}
+          </Button>
+        </div>
       )}
     </div>
   )

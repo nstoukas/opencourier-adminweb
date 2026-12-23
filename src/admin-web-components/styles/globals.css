@@ -10,6 +10,10 @@
   * {
     @apply border-border;
   }
+  /* A link or the keyboard's focus that scrolls the page stops below the SOS strips and the phone's bar. */
+  html {
+    scroll-padding-top: calc(var(--alerts-height, 0px) + 3.5rem);
+  }
   body {
     @apply bg-background text-foreground;
   }

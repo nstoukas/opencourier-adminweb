@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { NavBadge } from '@/components/layouts/NavBadge'
 import { useRetentionRuns } from './useRetentionRuns'
 
 // Spec 0078 (AC-12): the sidebar's mark beside Privacy when an erasing job has had no success for 48 hours. The "!"
@@ -12,17 +13,12 @@ export function PrivacyBadge() {
   // An answer that never came is not "all well": say the jobs could not be checked.
   const notChecked = !data && isError
   if (!warning && !notChecked) return null
-  const label = t(warning ? 'privacy.badge.warning' : 'privacy.badge.notChecked')
   return (
-    <span
-      role="img"
-      aria-label={label}
-      title={label}
-      className={`ml-auto rounded-full px-1.5 py-0.5 text-xs font-semibold leading-none ${
-        warning ? 'bg-warning text-warning-foreground' : 'bg-secondary text-secondary-foreground'
-      }`}
+    <NavBadge
+      tone={warning ? 'warning' : 'unknown'}
+      label={t(warning ? 'privacy.badge.warning' : 'privacy.badge.notChecked')}
     >
       {warning ? '!' : '?'}
-    </span>
+    </NavBadge>
   )
 }

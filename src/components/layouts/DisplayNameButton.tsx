@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { UserCircle } from '@phosphor-icons/react'
+import { PencilSimple, UserCircle } from '@phosphor-icons/react'
 import {
   Button,
   Dialog,
@@ -79,7 +79,7 @@ export function DisplayNameButton() {
     <Dialog open={open} onOpenChange={handleOpenChange}>
       {/* The trigger is a sidebar row, styled like Sign Out below it. `asChild` lends the row's styles to our own
           <button>, which keeps the ref (SidebarMenuButton itself does not pass a ref on). */}
-      <SidebarMenuButton asChild>
+      <SidebarMenuButton asChild className="h-12 lg:h-8">
         <button
           ref={triggerRef}
           type="button"
@@ -89,6 +89,7 @@ export function DisplayNameButton() {
         >
           <UserCircle />
           <span className="truncate">{displayName || login}</span>
+          <PencilSimple className="ml-auto" />
         </button>
       </SidebarMenuButton>
       <DialogContent

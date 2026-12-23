@@ -29,10 +29,10 @@ export function SaveBar({ changes, blockers, isSaving, onDiscard, onSave }: Prop
         {showBlockers ? t('settings.bar.blockedSr', { reasons: blockers.join('; ') }) : ''}
       </div>
       {changes.length > 0 && (
-        // The negative margins cancel the page's padding (p-4, sm:p-6) so the bar spans the content.
+        // The negative margins cancel the page's padding (DefaultLayout) so the bar spans the content and ends at its foot.
         <div
           data-testid="save-bar"
-          className="sticky bottom-0 z-10 -mx-4 mt-6 border-t border-border bg-background px-4 py-3 shadow-sm sm:-mx-6 sm:px-6"
+          className="sticky bottom-0 z-10 -mx-4 -mb-12 mt-6 border-t border-border bg-background px-4 py-3 shadow-sm lg:-mx-8 lg:px-8"
         >
           <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
             <div className="min-w-0 text-sm">

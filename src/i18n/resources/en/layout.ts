@@ -3,7 +3,12 @@
 export const layout = {
   skipToContent: 'Skip to content',
   mainNav: 'Main',
-  signOut: 'Sign Out',
+  signOut: 'Sign out',
+  // Spec 0098: open a page by typing its name.
+  goToPage: {
+    title: 'Go to page',
+    none: 'No page matches',
+  },
   // Row 268: the admin's own name in records, set from the sidebar.
   displayName: {
     edit: 'Your name in records',

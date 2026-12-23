@@ -1,9 +1,9 @@
 import { api } from '@/api'
 import { useGetInstanceConfigQuery } from '@/api/configApi'
-import { EAdminRoutes } from '@/hooks/useAdminPageNavigator'
 import { setAccessToken } from '@/modules/auth/slices/authSlice'
 import { closeAllSheets } from '@/modules/shared/slices/sheetManagerSlice'
 import {
+  Button,
   Sidebar,
   SidebarContent,
   SidebarFooter,
@@ -15,15 +15,7 @@ import {
   SidebarMenuItem,
 } from '../../admin-web-components'
 import { useAppDispatch } from '../../ui-shared-utils'
-// `import type` brings in only a type (erased at build time); Phosphor's `Icon` is the type of
-// any icon component, renamed so it is not mistaken for a component itself.
-import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
-import { ArrowsSplit, CalendarBlank, ClipboardText, ChatCircle, Coins, GearSix, MapPin, Megaphone, Moped, NotePencil, Package, Scales, ShieldCheck, SignOut, Siren, Storefront, Timer, WarningCircle } from '@phosphor-icons/react'
-import { MessagesBadge } from '@/modules/chat/MessagesBadge'
-import { PrivacyBadge } from '@/modules/privacy/PrivacyBadge'
-import { ReviewsBadge } from '@/modules/reviews/ReviewsBadge'
-import { DataRequestsBadge } from '@/modules/privacy/requests/DataRequestsBadge'
-import { SplitRequestsBadge } from '@/modules/split-requests/SplitRequestsBadge'
+import { MagnifyingGlass, SignOut } from '@phosphor-icons/react'
 import { disconnectChatLive } from '@/modules/chat/chatLive'
 import Link from 'next/link'
 import { useTranslation } from 'react-i18next'
@@ -31,82 +23,9 @@ import { LanguageSwitch } from '@/i18n/LanguageSwitch'
 import { DisplayNameButton } from './DisplayNameButton'
 import { forgetChosenBeforeSignIn } from '@/i18n/languageChoice'
 import { usePathname } from 'next/navigation'
-
-type NavItem = {
-  // A key in the language files (layout.nav.*), translated when drawn.
-  title: string
-  icon: PhosphorIcon
-  href: string
-  // Drawn after the title, such as Messages' unread count.
-  badge?: () => JSX.Element | null
-}
-
-type NavGroup = {
-  // A key in the language files (layout.navGroup.*); its last part also names the group's id.
-  label: string
-  items: NavItem[]
-}
-
-// The redesign's three groups, holding today's pages. Dispatch joined "Run the day" with row 90 and
-// Messages with row 111; Instance Configuration became Settings in row 87.
-const NAV_GROUPS: NavGroup[] = [
-  {
-    label: 'layout.navGroup.runTheDay',
-    items: [
-      // The live board (spec 0034).
-      { title: 'layout.nav.dispatch', icon: MapPin, href: EAdminRoutes.HOME },
-      { title: 'layout.nav.deliveries', icon: Package, href: EAdminRoutes.DELIVERIES },
-      // Dispatch's chat with riders and restaurants, with its count of unread threads (spec 0034, AC-2).
-      { title: 'layout.nav.messages', icon: ChatCircle, href: EAdminRoutes.CHAT, badge: MessagesBadge },
-      // Riders' SOS incidents (spec 0022).
-      { title: 'layout.nav.sos', icon: Siren, href: EAdminRoutes.SOS },
-      // Wrong or missing products (spec 0032).
-      { title: 'layout.nav.productReports', icon: WarningCircle, href: EAdminRoutes.PRODUCT_REPORTS },
-      // Orders that do not fit one box, with the count waiting for an answer (spec 0047, AC-4).
-      { title: 'layout.nav.splitRequests', icon: ArrowsSplit, href: EAdminRoutes.SPLIT_REQUESTS, badge: SplitRequestsBadge },
-    ],
-  },
-  {
-    label: 'layout.navGroup.people',
-    items: [
-      { title: 'layout.nav.couriers', icon: Moped, href: EAdminRoutes.COURIERS },
-      { title: 'layout.nav.restaurants', icon: Storefront, href: EAdminRoutes.PARTNERS },
-    ],
-  },
-  {
-    label: 'layout.navGroup.coop',
-    items: [
-      { title: 'layout.nav.settings', icon: GearSix, href: EAdminRoutes.INSTANCE_CONFIGURATION },
-      // What is erased on its own, with a mark when an erasing job has stopped (spec 0078, AC-12). High in the
-      // group, so the mark is on screen without scrolling the menu.
-      { title: 'layout.nav.privacy', icon: ShieldCheck, href: EAdminRoutes.PRIVACY, badge: PrivacyBadge },
-      // People's requests about their data, counted while any is due within 7 days or overdue (spec 0078, AC-13).
-      { title: 'layout.nav.dataRequests', icon: ClipboardText, href: EAdminRoutes.DATA_REQUESTS, badge: DataRequestsBadge },
-      // The co-op's weekly shift slots (spec 0026).
-      { title: 'layout.nav.shiftSlots', icon: CalendarBlank, href: EAdminRoutes.SHIFT_SLOTS },
-      // What each restaurant owes, billed by hand (spec 0036).
-      { title: 'layout.nav.charges', icon: Coins, href: EAdminRoutes.CHARGES },
-      // Riders' review requests, with the count still open (spec 0038, AC-5).
-      { title: 'layout.nav.reviews', icon: Scales, href: EAdminRoutes.REVIEWS, badge: ReviewsBadge },
-      // Complaints both ways, each decided by a person (spec 0052). No badge or count.
-      { title: 'layout.nav.complaints', icon: Megaphone, href: EAdminRoutes.COMPLAINTS },
-      // Riders' notes about places, flagged ones first (spec 0053). No badge or count.
-      { title: 'layout.nav.addressNotes', icon: NotePencil, href: EAdminRoutes.ADDRESS_NOTES },
-      // The co-op's totals only (spec 0040); one rider's time worked is on that rider's page.
-      { title: 'layout.nav.timeWorked', icon: Timer, href: EAdminRoutes.TIME_WORKED },
-    ],
-  },
-]
-
-// True when `pathname` is the link's page or a page under it ("/deliveries/abc" is under
-// Deliveries). Dispatch ("/") only matches itself, or every page would light it up.
-export function isActivePath(pathname: string, href: string): boolean {
-  const path = pathname.replace(/\/$/, '')
-  const target = href.replace(/\/$/, '')
-  if (path === target) return true
-  if (target === '') return false
-  return path.startsWith(`${target}/`)
-}
+import { useEffect, useRef, useState } from 'react'
+import { isMac } from './GoToPage'
+import { isActivePath, NAV_GROUPS, type NavItem } from './navGroups'
 
 /**
  * The co-op's name, read from the instance settings (`details.name`). Until they load, or if
@@ -119,13 +38,61 @@ export function useCoopName(): string {
   return name || 'OpenCourier'
 }
 
-/** The admin's left navigation: the co-op's mark and name, today's pages in three groups, Sign Out. */
-export function AdminSidebar() {
+// Scrolls the box around the links just enough to show `link`, and nothing else on the page.
+function showInMenu(link: HTMLElement) {
+  let box = link.parentElement
+  while (box && box.scrollHeight <= box.clientHeight) {
+    // The menu itself fits: nothing to scroll.
+    if (box.dataset.slot === 'sidebar') return
+    box = box.parentElement
+  }
+  if (!box) return
+  const linkBox = link.getBoundingClientRect()
+  const around = box.getBoundingClientRect()
+  if (linkBox.bottom > around.bottom) box.scrollTop += linkBox.bottom - around.bottom
+  if (linkBox.top < around.top) box.scrollTop -= around.top - linkBox.top
+}
+
+function NavLink({ item, active }: { item: NavItem; active: boolean }) {
+  const { t } = useTranslation()
+  const link = useRef<HTMLAnchorElement>(null)
+  // Every page draws its own menu, scrolled to its top: bring the page's own link into sight (spec 0098, AC-3).
+  // Again when the menu's height changes: on a first load the SOS strips come a moment later and take some of it.
+  useEffect(() => {
+    const element = link.current
+    if (!active || !element) return
+    showInMenu(element)
+    const menu = element.closest('[data-slot="sidebar"]')
+    if (!menu || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => showInMenu(element))
+    observer.observe(menu)
+    return () => observer.disconnect()
+  }, [active])
+  return (
+    // asChild: the menu button lends its styles to the Link, so the result is one <a>.
+    <SidebarMenuButton asChild isActive={active} className={ROW}>
+      <Link ref={link} href={item.href} aria-current={active ? 'page' : undefined}>
+        <item.icon />
+        <span className="truncate">{t(item.title)}</span>
+        {item.badge ? <item.badge /> : null}
+      </Link>
+    </SidebarMenuButton>
+  )
+}
+
+// A finger's size in the phone's menu, the compact row beside a page.
+const ROW = 'h-12 lg:h-8'
+
+/** The admin's menu: the co-op's name and Go to page, the pages in three groups, then the admin's name, language, Sign out. */
+export function AdminSidebar({ onGoToPage }: { onGoToPage: () => void }) {
   const pathname = usePathname() || '/'
   const dispatch = useAppDispatch()
   const coopName = useCoopName()
   // useTranslation gives `t`, which looks a key up in the reader's language.
   const { t } = useTranslation()
+  // Known only in the browser, so it is read after the first draw.
+  const [mac, setMac] = useState(false)
+  useEffect(() => setMac(isMac()), [])
 
   // Sign Out leaves nothing of this session behind for the next person at the same screen.
   // Forgetting the token first unmounts the pages (the sign in guard draws nothing without one),
@@ -144,39 +111,48 @@ export function AdminSidebar() {
   }
 
   return (
-    <Sidebar>
-      <SidebarHeader className="gap-3 px-4 pb-2 pt-4">
-        {/* The design system's mark: black ink, for white or muted grounds, 48px tall or more. */}
-        {/* A plain <img>: next/image on Next 13.5 hands React 18.2 a `fetchPriority` prop it warns about. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/opencourier-sign.png" alt="OpenCourier" width={42} height={48} className="h-12 w-auto self-start" />
-        <p className="text-sm font-semibold leading-snug">{coopName}</p>
+    // Below the SOS strips, and as tall as what they leave (AlertArea).
+    <Sidebar className="top-[var(--alerts-height,0px)] h-[calc(100svh_-_var(--alerts-height,0px))]">
+      <SidebarHeader className="gap-3 px-2 pb-3 pt-4">
+        <div className="flex items-center gap-3 pl-2 pr-10 lg:pr-2">
+          {/* The design system's mark: black ink, for white or muted grounds, 48px tall or more. */}
+          {/* A plain <img>: next/image on Next 13.5 hands React 18.2 a `fetchPriority` prop it warns about. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/opencourier-sign.png" alt="OpenCourier" width={42} height={48} className="h-12 w-auto shrink-0" />
+          <p className="min-w-0 break-words text-sm font-semibold leading-snug">{coopName}</p>
+        </div>
+        {/* On a phone the bar at the top has this button (AC-13). */}
+        <Button
+          variant="outline"
+          className="hidden w-full justify-start gap-2 px-2 font-normal text-muted-foreground lg:flex"
+          aria-keyshortcuts={mac ? 'Meta+K' : 'Control+K'}
+          onClick={onGoToPage}
+        >
+          <MagnifyingGlass className="size-4 shrink-0" />
+          <span className="truncate">{t('layout.goToPage.title')}</span>
+          <kbd aria-hidden="true" className="ml-auto shrink-0 whitespace-nowrap rounded-sm bg-muted px-1 py-0.5 font-sans text-xs font-medium">
+            {mac ? '⌘K' : 'Ctrl K'}
+          </kbd>
+        </Button>
       </SidebarHeader>
 
-      <SidebarContent>
-        <nav aria-label={t('layout.mainNav')}>
+      {/* On a phone on its side the head and foot would leave no room, so there the whole panel scrolls. */}
+      <SidebarContent className="gap-3 pb-2 [@media(max-height:500px)]:flex-none [@media(max-height:500px)]:overflow-visible">
+        <nav aria-label={t('layout.mainNav')} className="flex flex-col gap-3">
           {NAV_GROUPS.map((group) => {
             // 'layout.navGroup.runTheDay' -> "nav-runTheDay": the same id in every language.
             const labelId = `nav-${group.label.split('.').pop()}`
             return (
-              <SidebarGroup key={group.label}>
-                <SidebarGroupLabel id={labelId}>{t(group.label)}</SidebarGroupLabel>
-                <SidebarMenu aria-labelledby={labelId}>
-                  {group.items.map((item) => {
-                    const active = isActivePath(pathname, item.href)
-                    return (
-                      <SidebarMenuItem key={item.href}>
-                        {/* asChild: the menu button lends its styles to the Link, so the result is one <a>. */}
-                        <SidebarMenuButton asChild isActive={active}>
-                          <Link href={item.href} aria-current={active ? 'page' : undefined}>
-                            <item.icon />
-                            <span>{t(item.title)}</span>
-                            {item.badge ? <item.badge /> : null}
-                          </Link>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                    )
-                  })}
+              <SidebarGroup key={group.label} className="py-0">
+                <SidebarGroupLabel id={labelId} className="h-6">
+                  {t(group.label)}
+                </SidebarGroupLabel>
+                <SidebarMenu aria-labelledby={labelId} className="gap-0">
+                  {group.items.map((item) => (
+                    <SidebarMenuItem key={item.href}>
+                      <NavLink item={item} active={isActivePath(pathname, item.href)} />
+                    </SidebarMenuItem>
+                  ))}
                 </SidebarMenu>
               </SidebarGroup>
             )
@@ -184,22 +160,20 @@ export function AdminSidebar() {
         </nav>
       </SidebarContent>
 
-      <SidebarFooter className="pb-4">
-        {/* The language switch (spec 0054, AC-2): Greek or English, saved on this admin's account. */}
-        <LanguageSwitch className="mx-2 self-start" />
-        <SidebarMenu>
-          {/* Row 268: the admin's own name in records; a click sets it. */}
-          <SidebarMenuItem>
-            <DisplayNameButton />
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            {/* Signing out forgets the token; the sign in guard then sends you to /login. */}
-            <SidebarMenuButton onClick={signOut}>
-              <SignOut />
-              <span>{t('layout.signOut')}</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
+      <SidebarFooter className="border-t border-sidebar-border">
+        {/* Row 268: the admin's own name in records; a click sets it. Its place is kept while the name loads. */}
+        <div className="min-h-12 lg:min-h-8">
+          <DisplayNameButton />
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          {/* The language switch (spec 0054, AC-2): Greek or English, saved on this admin's account. */}
+          <LanguageSwitch />
+          {/* Signing out forgets the token; the sign in guard then sends you to /login. */}
+          <SidebarMenuButton onClick={signOut} className={`w-auto ${ROW}`}>
+            <SignOut />
+            <span>{t('layout.signOut')}</span>
+          </SidebarMenuButton>
+        </div>
       </SidebarFooter>
     </Sidebar>
   )

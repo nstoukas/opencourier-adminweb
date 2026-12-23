@@ -7,6 +7,10 @@ export const layout: Translations['layout'] = {
   skipToContent: 'Μετάβαση στο περιεχόμενο',
   mainNav: 'Κύριο μενού',
   signOut: 'Αποσύνδεση',
+  goToPage: {
+    title: 'Μετάβαση σε σελίδα',
+    none: 'Καμία σελίδα δεν ταιριάζει',
+  },
   // Row 268: το όνομα του διαχειριστή στα αρχεία, από την πλαϊνή στήλη.
   displayName: {
     edit: 'Το όνομά σας στα αρχεία',

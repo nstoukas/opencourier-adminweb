@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useGetChatUnreadCountQuery } from '@/api/chatApi'
 import { usePageVisible } from '@/hooks/usePageVisible'
+import { NavBadge } from '@/components/layouts/NavBadge'
 import { useChatLive } from './ChatLive'
 import { playChatSound } from './chatSound'
 
@@ -31,11 +32,8 @@ export function MessagesBadge() {
 
   if (count === 0) return null
   return (
-    <span
-      className="ml-auto rounded-full bg-destructive px-1.5 py-0.5 text-xs font-semibold leading-none text-destructive-foreground"
-      aria-label={t('chat.badge.unread', { number: count })}
-    >
+    <NavBadge tone="count" label={t('chat.badge.unread', { number: count })}>
       {count}
-    </span>
+    </NavBadge>
   )
 }

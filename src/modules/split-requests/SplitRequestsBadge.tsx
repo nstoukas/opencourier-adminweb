@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useGetSplitRequestCountQuery } from '@/api/splitRequestApi'
 import { playChatSound } from '@/modules/chat/chatSound'
+import { NavBadge } from '@/components/layouts/NavBadge'
 
 // A rider waits at the restaurant, paid by the minute, until someone answers: asked every 15 s.
 export const SPLIT_COUNT_POLL_MS = 15_000
@@ -28,27 +29,17 @@ export function SplitRequestsBadge() {
 
   if (!data && isError) {
     return (
-      <span
-        role="img"
-        aria-label={t('splitRequests.badge.countFailed')}
-        className="ml-auto rounded-full bg-secondary px-1.5 py-0.5 text-xs font-semibold leading-none text-secondary-foreground"
-        title={t('splitRequests.badge.countFailed')}
-      >
-        ?
-      </span>
+      <NavBadge tone="unknown" label={t('splitRequests.badge.countFailed')}>
+        {'?'}
+      </NavBadge>
     )
   }
   if (open === 0) return null
-  const label = t('splitRequests.badge.waiting', { number: open })
-  // Always red: a rider is standing at a restaurant until someone answers.
   return (
-    <span
-      className="ml-auto rounded-full bg-destructive px-1.5 py-0.5 text-xs font-semibold leading-none text-destructive-foreground"
-      role="img"
-      aria-label={label}
-      title={label}
-    >
+    // Always with "!": a rider is standing at a restaurant until someone answers.
+    <NavBadge tone="count" label={t('splitRequests.badge.waiting', { number: open })}>
       {open}
-    </span>
+      {'!'}
+    </NavBadge>
   )
 }
