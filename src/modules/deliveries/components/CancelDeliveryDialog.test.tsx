@@ -1,5 +1,7 @@
 import React from 'react'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { I18nextProvider } from 'react-i18next'
+import { createI18n } from '../../../i18n/createI18n'
 import { CancelDeliveryDialog } from './CancelDeliveryDialog'
 import { useSubmitDeliveryEventMutation } from '../../../api/deliveriesApi'
 import type { DeliveryAdminDto } from '../../../backend-admin-sdk'
@@ -212,7 +214,7 @@ describe('CancelDeliveryDialog component (spec 0015, AC-5)', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Cancel delivery' }))
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
-        'It was not cancelled, because it changed meanwhile. Close this and check it.'
+        'It was not cancelled. Close this and check it.'
       )
       expect(screen.getByRole('heading', { name: 'Cancel delivery' })).toBeInTheDocument()
       expect(mockToast).not.toHaveBeenCalled()
@@ -231,6 +233,66 @@ describe('CancelDeliveryDialog component (spec 0015, AC-5)', () => {
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Cancel delivery' })).toBeNull())
     expect(mockToast).toHaveBeenCalledWith({ title: 'Delivery cancelled.' })
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  // Row 347's review: another admin's cancel came first. Who asked decides whether the restaurant is charged.
+  describe('who asked, in the answer of a cancelled delivery', () => {
+    const answerWith = (cancelledBy?: string | null) =>
+      mockSubmitDeliveryEvent.mockReturnValue({
+        unwrap: () => Promise.resolve({ id: 'del-held-1', status: 'CANCELED', cancelledBy }),
+      })
+    const NOT_KEPT =
+      'It was already cancelled, with another answer to who asked. What you chose here was not kept.'
+
+    it.each([
+      ['The restaurant', 'COOP'],
+      ['The customer', 'RESTAURANT'],
+      ['The co-op', 'RESTAURANT'],
+    ])('stays open and says the choice was not kept: chose %s, kept %s', async (choice, kept) => {
+      answerWith(kept)
+      render(<CancelDeliveryDialog delivery={sampleHeldDelivery} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel delivery' }))
+      fireEvent.click(screen.getByRole('radio', { name: choice }))
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel delivery' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(NOT_KEPT)
+      expect(screen.getByRole('heading', { name: 'Cancel delivery' })).toBeInTheDocument()
+      expect(mockToast).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['the same answer', 'RESTAURANT'],
+      ['no answer (an older server)', undefined],
+      ['an empty answer', null],
+    ])('says done and closes when the server gives %s', async (_what, kept) => {
+      answerWith(kept)
+      render(<CancelDeliveryDialog delivery={sampleHeldDelivery} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel delivery' }))
+      fireEvent.click(screen.getByRole('radio', { name: 'The restaurant' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel delivery' }))
+
+      await waitFor(() => expect(screen.queryByRole('heading', { name: 'Cancel delivery' })).toBeNull())
+      expect(mockToast).toHaveBeenCalledTimes(1)
+      expect(mockToast).toHaveBeenCalledWith({ title: 'Delivery cancelled.' })
+    })
+
+    // "It was not cancelled" in Greek is checked in CancelDeliveryDialog.reason.test.tsx.
+    it('says in Greek that the choice was not kept', async () => {
+      answerWith('CUSTOMER')
+      render(
+        <I18nextProvider i18n={createI18n('el')}>
+          <CancelDeliveryDialog delivery={sampleHeldDelivery} />
+        </I18nextProvider>
+      )
+      // While the dialog is open, the page behind it is hidden from screen readers, so each time one button matches.
+      fireEvent.click(screen.getByRole('button', { name: 'Ακύρωση παραγγελίας' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Ακύρωση παραγγελίας' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Η παραγγελία είχε ήδη ακυρωθεί, με άλλη απάντηση στο ποιος το ζήτησε. Η επιλογή σας εδώ δεν κρατήθηκε.'
+      )
+      expect(mockToast).not.toHaveBeenCalled()
+    })
   })
 
   it('falls back to generic error message when rejection has no message property', async () => {

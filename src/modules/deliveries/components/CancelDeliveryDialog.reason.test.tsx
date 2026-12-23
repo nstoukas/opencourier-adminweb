@@ -192,7 +192,7 @@ describe('CancelDeliveryDialog: the written reason (row 253)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ακύρωση παραγγελίας' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Η παραγγελία δεν ακυρώθηκε, γιατί άλλαξε στο μεταξύ. Κλείστε το παράθυρο και δείτε την.'
+      'Η παραγγελία δεν ακυρώθηκε. Κλείστε το παράθυρο και δείτε την.'
     )
     expect(screen.getByRole('heading', { name: 'Ακύρωση παραγγελίας' })).toBeInTheDocument()
   })
