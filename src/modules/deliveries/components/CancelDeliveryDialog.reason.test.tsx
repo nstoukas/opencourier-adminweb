@@ -183,6 +183,20 @@ describe('CancelDeliveryDialog: the written reason (row 253)', () => {
     })
   })
 
+  // Row 347, through the real store and SDK: the answer's own status decides, in Greek here.
+  it('stays open and says in Greek that it was not cancelled when the answer is a delivered order', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ ...cancelledAnswer, status: 'DROPPED_OFF' }))
+    renderDialog('el')
+    fireEvent.click(screen.getByRole('button', { name: 'Ακύρωση παραγγελίας' }))
+    await screen.findByRole('textbox', { name: 'Λόγος (προαιρετικά)' })
+    fireEvent.click(screen.getByRole('button', { name: 'Ακύρωση παραγγελίας' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Η παραγγελία δεν ακυρώθηκε. Κλείστε το παράθυρο και δείτε την.'
+    )
+    expect(screen.getByRole('heading', { name: 'Ακύρωση παραγγελίας' })).toBeInTheDocument()
+  })
+
   describe('reopening the dialog', () => {
     it('empties the reason box, so an old reason is never sent with a later cancel', async () => {
       renderDialog('en')

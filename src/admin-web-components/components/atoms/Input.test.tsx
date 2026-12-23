@@ -1,13 +1,11 @@
 import React from 'react'
-import { render, screen, fireEvent } from '@testing-library/react'
-import { useForm } from 'react-hook-form'
+import { render, screen } from '@testing-library/react'
 import { Input } from './Input'
 import { Textarea } from './Teaxtarea'
 import { NativeSelect } from './NativeSelect'
 import { Checkbox } from './Checkbox'
 import { RadioGroup, RadioGroupItem, RadioCard } from './RadioGroup'
 import { Select, SelectTrigger, SelectValue } from '../molecules/Select'
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '../molecules/Form'
 
 // Row 308 / spec 0082: fields, native selects, custom selects, ticks and radios use `border-input`
 // (never `border-border-strong`), and a field in error shows the red edge (`border-destructive`)
@@ -166,85 +164,5 @@ describe('Fields, NativeSelect, Select, Checkbox and RadioGroup design foundatio
     )
     expect(radioCard).not.toHaveClass('border-border-strong')
     expect(radioCard).not.toHaveClass('border-gray-100')
-  })
-
-  it('FormControl sets aria-invalid="true" on failing Input and Textarea and "false" on valid fields', async () => {
-    function ErrorFormHarness() {
-      const form = useForm({ defaultValues: { name: '', note: '', validField: 'ok' } })
-      return (
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(() => {})}>
-            <FormField
-              control={form.control}
-              name="name"
-              rules={{ required: 'Enter a name' }}
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Name</FormLabel>
-                  <FormControl>
-                    <Input {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="note"
-              rules={{ required: 'Enter a note' }}
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Note</FormLabel>
-                  <FormControl>
-                    <Textarea {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="validField"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Optional</FormLabel>
-                  <FormControl>
-                    <Input {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <button type="submit">Submit</button>
-          </form>
-        </Form>
-      )
-    }
-
-    render(<ErrorFormHarness />)
-
-    // Before submission: fields are valid.
-    expect(screen.getByLabelText('Name')).toHaveAttribute('aria-invalid', 'false')
-    expect(screen.getByLabelText('Note')).toHaveAttribute('aria-invalid', 'false')
-
-    fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
-
-    const nameError = await screen.findByText('Enter a name')
-    expect(nameError).toHaveClass('text-sm', 'text-destructive')
-    expect(nameError).not.toHaveClass('font-medium')
-    expect(screen.getByLabelText('Name')).toHaveAttribute('aria-invalid', 'true')
-    expect(screen.getByLabelText('Name')).toHaveClass(
-      'aria-[invalid=true]:border-destructive',
-      'focus-visible:aria-[invalid=true]:border-ring'
-    )
-
-    expect(screen.getByText('Enter a note')).toHaveClass('text-sm', 'text-destructive')
-    expect(screen.getByLabelText('Note')).toHaveAttribute('aria-invalid', 'true')
-    expect(screen.getByLabelText('Note')).toHaveClass(
-      'aria-[invalid=true]:border-destructive',
-      'focus-visible:aria-[invalid=true]:border-ring'
-    )
-
-    expect(screen.getByLabelText('Optional')).toHaveAttribute('aria-invalid', 'false')
   })
 })

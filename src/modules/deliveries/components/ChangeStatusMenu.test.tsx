@@ -1,8 +1,10 @@
 import React, { useState } from 'react'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
+import { I18nextProvider } from 'react-i18next'
 import { useSubmitDeliveryEventMutation } from '@/api/deliveriesApi'
-import { Toaster } from '@/admin-web-components'
+import { Toaster, useToast } from '@/admin-web-components'
 import type { DeliveryAdminDto } from '@/backend-admin-sdk'
+import { createI18n } from '@/i18n/createI18n'
 import { EnumDeliveryEventType } from '@/shared-types'
 import { ChangeStatusMenu } from './ChangeStatusMenu'
 
@@ -62,8 +64,15 @@ const CHANGED = 'It changed meanwhile, so nothing was sent. Check it and try aga
 
 beforeEach(() => {
   jest.clearAllMocks()
-  send.mockResolvedValue({})
+  // Like the real server: a step that worked answers with the delivery, now in its new status.
+  send.mockResolvedValue({ id: 'd1', status: 'ACCEPTED' })
   ;(useSubmitDeliveryEventMutation as jest.Mock).mockImplementation(useFakeSubmit)
+})
+
+// The toasts live outside React, so one test's message would still be on screen in the next.
+afterEach(() => {
+  const { result } = renderHook(() => useToast())
+  act(() => result.current.dismiss())
 })
 
 it('is not there when there is no step to offer', () => {
@@ -139,7 +148,7 @@ it('sends once on a double click, and stays open until the server answers', asyn
 
   expect(send).toHaveBeenCalledTimes(1)
   expect(yes()).toBeDisabled()
-  answer({})
+  answer({ id: 'd1', status: 'ACCEPTED' })
   await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
 })
 
@@ -230,4 +239,116 @@ it("shows the server's refusal", async () => {
 
   expect(await screen.findByText('Delivery status transition failed')).toBeInTheDocument()
   expect(screen.getByText('This step needs a rider on the delivery. Give it to a rider first.')).toBeInTheDocument()
+})
+
+// Row 347: the server can answer 200 and leave the step out, so its answer is read.
+describe('when the server answers 200', () => {
+  // Every title the menu can show, so "nothing extra" is not only one sentence missing.
+  const TITLES = /The status did not change|Not accepted yet|It changed meanwhile|Delivery status transition failed/
+
+  it('says the status did not change, and what it still is, when the delivery stands where it stood', async () => {
+    send.mockResolvedValue({ id: 'd1', status: 'ASSIGNING_COURIER' })
+    render(view(delivery()))
+    ask('Accepted')
+    fireEvent.click(yes())
+
+    expect(await screen.findByText('The status did not change')).toBeInTheDocument()
+    expect(screen.getByText('It is still: Assigning Courier.')).toBeInTheDocument()
+    expect(screen.queryByText('It changed meanwhile')).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+  })
+
+  it('says it changed meanwhile, and what it is now, when the delivery stands somewhere else', async () => {
+    send.mockResolvedValue({ id: 'd1', status: 'CANCELED' })
+    render(view(delivery()))
+    ask('Accepted')
+    fireEvent.click(yes())
+
+    expect(await screen.findByText('It changed meanwhile')).toBeInTheDocument()
+    expect(screen.getByText('The status is now: Canceled.')).toBeInTheDocument()
+    expect(screen.queryByText('The status did not change')).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+  })
+
+  it.each([
+    ['ASSIGNING_COURIER', EnumDeliveryEventType.ACCEPTED, 'Accepted', 'ACCEPTED'],
+    // An accept on a new delivery only offers it to the rider: the step leads to "Assigning Courier".
+    ['CREATED', EnumDeliveryEventType.ACCEPTED, 'Accepted', 'ASSIGNING_COURIER'],
+    ['ACCEPTED', EnumDeliveryEventType.DISPATCHED, 'Dispatched', 'DISPATCHED'],
+    ['DISPATCHED', EnumDeliveryEventType.PICKED_UP, 'Picked up', 'PICKED_UP'],
+  ])('says nothing extra when the step worked: %s, %s', async (from, event, label, to) => {
+    send.mockResolvedValue({ id: 'd1', status: to })
+    render(view(delivery({ status: from, courierId: 'c-eleni' }), [event]))
+    ask(label)
+    fireEvent.click(yes())
+
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText(TITLES)).toBeNull()
+  })
+
+  it.each([
+    ['ASSIGNING_COURIER', 'Η κατάσταση δεν άλλαξε', 'Παραμένει: Αναζήτηση διανομέα.'],
+    ['CANCELED', 'Άλλαξε στο μεταξύ', 'Η κατάσταση τώρα: Ακυρώθηκε.'],
+  ])('says it in Greek when the answer is %s', async (status, title, description) => {
+    send.mockResolvedValue({ id: 'd1', status })
+    render(<I18nextProvider i18n={createI18n('el')}>{view(delivery())}</I18nextProvider>)
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Αλλαγή κατάστασης' }), { key: 'Enter' })
+    fireEvent.click(screen.getByRole('menuitem'))
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Αλλαγή κατάστασης' }))
+
+    expect(await screen.findByText(title)).toBeInTheDocument()
+    expect(screen.getByText(description)).toBeInTheDocument()
+  })
+
+  // Row 347's review: an accept whose offer had just ended becomes a new offer to that same rider.
+  it('says not accepted yet, and who the offer is open to, when it is still offered to that rider', async () => {
+    send.mockResolvedValue({ id: 'd1', status: 'ASSIGNING_COURIER', matchedCourierId: 'c-eleni' })
+    render(view(delivery()))
+    ask('Accepted')
+    fireEvent.click(yes())
+
+    expect(await screen.findByText('Not accepted yet')).toBeInTheDocument()
+    expect(screen.getByText('The offer is open to Eleni K.')).toBeInTheDocument()
+    expect(screen.queryByText('The status did not change')).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+  })
+
+  it.each([
+    ['somebody else', 'c-nikos'],
+    ['nobody', null],
+  ])('says the status did not change when it is now offered to %s', async (_who, matchedCourierId) => {
+    send.mockResolvedValue({ id: 'd1', status: 'ASSIGNING_COURIER', matchedCourierId })
+    render(view(delivery()))
+    ask('Accepted')
+    fireEvent.click(yes())
+
+    expect(await screen.findByText('The status did not change')).toBeInTheDocument()
+    expect(screen.getByText('It is still: Assigning Courier.')).toBeInTheDocument()
+    expect(screen.queryByText('Not accepted yet')).toBeNull()
+    expect(screen.queryByText(/The offer is open to/)).toBeNull()
+  })
+
+  // The answer to a cancel can still name the rider it was offered to: that offer is over.
+  it('says it changed meanwhile, never not accepted yet, when it was cancelled while offered to that rider', async () => {
+    send.mockResolvedValue({ id: 'd1', status: 'CANCELED', matchedCourierId: 'c-eleni' })
+    render(view(delivery()))
+    ask('Accepted')
+    fireEvent.click(yes())
+
+    expect(await screen.findByText('It changed meanwhile')).toBeInTheDocument()
+    expect(screen.queryByText('Not accepted yet')).toBeNull()
+  })
+
+  it('says not accepted yet in Greek', async () => {
+    send.mockResolvedValue({ id: 'd1', status: 'ASSIGNING_COURIER', matchedCourierId: 'c-eleni' })
+    render(<I18nextProvider i18n={createI18n('el')}>{view(delivery())}</I18nextProvider>)
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Αλλαγή κατάστασης' }), { key: 'Enter' })
+    fireEvent.click(screen.getByRole('menuitem'))
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Αλλαγή κατάστασης' }))
+
+    expect(await screen.findByText('Δεν έγινε ακόμη αποδεκτή')).toBeInTheDocument()
+    expect(screen.getByText('Η πρόταση είναι ανοιχτή για: Eleni K.')).toBeInTheDocument()
+    expect(screen.queryByText('Η κατάσταση δεν άλλαξε')).toBeNull()
+  })
 })
