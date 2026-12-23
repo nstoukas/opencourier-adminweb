@@ -113,7 +113,7 @@ describe('PartnerCustomersCard (spec 0005, AC-6)', () => {
 
     expect(screen.getByLabelText('Loading customers')).toBeInTheDocument()
     // Card title has no count yet while loading
-    expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('Customers')
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Customers')
   })
 
   it('shows error state with Try again button that retries fetching', async () => {
@@ -154,7 +154,7 @@ describe('PartnerCustomersCard (spec 0005, AC-6)', () => {
 
     await waitFor(() => {
       expect(screen.getByText('This restaurant has no saved customers.')).toBeInTheDocument()
-      expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('Customers · 0')
+      expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Customers · 0')
     })
   })
 
@@ -192,6 +192,24 @@ describe('PartnerCustomersCard (spec 0005, AC-6)', () => {
     jest.useRealTimers()
   })
 
+  // The dots of a cut line show only on the block that holds the text; a width cap on the table cell does nothing.
+  it.each([
+    ['the formatted address', customer1, 'Iasonos 10, Volos 38221'],
+    ['the first address line when there is no formatted one', { ...customer1, formattedAddress: '' }, 'Iasonos 10'],
+  ])('cuts %s on the element that holds the text, with all of it in the title', async (_what, customer, address) => {
+    mockFetchPage.mockReturnValue({
+      unwrap: () => Promise.resolve({ items: [customer], total: 1 }),
+    })
+
+    render(<PartnerCustomersCard partnerId="partner-1" restaurantName="Volos Test Kitchen" />)
+
+    const text = await screen.findByText(address)
+    const cell = text.closest('td') as HTMLElement
+    expect(text).not.toBe(cell)
+    expect(text).toHaveClass('md:block', 'md:max-w-[16rem]', 'md:truncate')
+    expect(cell).toHaveAttribute('title', address)
+  })
+
   it('title shows the total count when data is loaded', async () => {
     mockFetchPage.mockReturnValue({
       unwrap: () => Promise.resolve({ items: [customer1, customer2], total: 2 }),
@@ -200,7 +218,7 @@ describe('PartnerCustomersCard (spec 0005, AC-6)', () => {
     render(<PartnerCustomersCard partnerId="partner-1" restaurantName="Volos Test Kitchen" />)
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('Customers · 2')
+      expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Customers · 2')
     })
   })
 

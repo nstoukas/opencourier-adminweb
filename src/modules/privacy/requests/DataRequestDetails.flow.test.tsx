@@ -634,13 +634,13 @@ describe('the record (spec 0078, AC-20)', () => {
     const record = (await screen.findByRole('heading', { name: 'Record' })).parentElement?.parentElement as HTMLElement
     const items = within(record).getAllByRole('listitem').map((item) => item.textContent)
     expect(items).toEqual([
-      `${athensDayTime('2026-12-01T08:00:00.000Z')} Opened by Admin One`,
-      `${athensDayTime('2026-12-01T08:01:00.000Z')} Looked up by Admin One · deliveries: 3, price quotes: 1`,
-      `${athensDayTime('2026-12-02T10:00:00.000Z')} Erased by Admin Two · erased: 4, waiting: 1`,
-      `${athensDayTime('2026-12-02T11:00:00.000Z')} Copy downloaded · 23 rows`,
-      `${athensDayTime('2026-12-02T12:00:00.000Z')} SOMETHING_NEW by Admin Two`,
-      `${athensDayTime('2026-12-02T13:00:00.000Z')} Copy downloaded by Admin One · 1 row`,
-      `${athensDayTime('2026-12-02T14:00:00.000Z')} Looked up by Admin One · listed: 11, brandNew: 2`,
+      `${athensDayTime('2026-12-01T08:00:00.000Z')}Openedby Admin One`,
+      `${athensDayTime('2026-12-01T08:01:00.000Z')}Looked upby Admin Onedeliveries: 3, price quotes: 1`,
+      `${athensDayTime('2026-12-02T10:00:00.000Z')}Erasedby Admin Twoerased: 4, waiting: 1`,
+      `${athensDayTime('2026-12-02T11:00:00.000Z')}Copy downloaded23 rows`,
+      `${athensDayTime('2026-12-02T12:00:00.000Z')}SOMETHING_NEWby Admin Two`,
+      `${athensDayTime('2026-12-02T13:00:00.000Z')}Copy downloadedby Admin One1 row`,
+      `${athensDayTime('2026-12-02T14:00:00.000Z')}Looked upby Admin Onelisted: 11, brandNew: 2`,
     ])
   })
 
@@ -658,27 +658,37 @@ describe('the record (spec 0078, AC-20)', () => {
     renderPage('el')
     const record = (await screen.findByRole('heading', { name: 'Ιστορικό' })).parentElement?.parentElement as HTMLElement
     expect(within(record).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
-      `${athensDayTime('2026-12-01T08:00:00.000Z')} Ελέγχθηκε ποιος κάνει το αίτημα από Admin One`,
-      `${athensDayTime('2026-12-01T09:00:00.000Z')} Λήψη αντιγράφου από Admin One · 23 γραμμές`,
-      `${athensDayTime('2026-12-01T10:00:00.000Z')} Αναζήτηση από Admin One · καταγράφηκαν: 11`,
+      `${athensDayTime('2026-12-01T08:00:00.000Z')}Ελέγχθηκε ποιος κάνει το αίτημααπό Admin One`,
+      `${athensDayTime('2026-12-01T09:00:00.000Z')}Λήψη αντιγράφουαπό Admin One23 γραμμές`,
+      `${athensDayTime('2026-12-01T10:00:00.000Z')}Αναζήτησηαπό Admin Oneκαταγράφηκαν: 11`,
     ])
   })
 })
 
 describe('loading (spec 0078)', () => {
+  // Spec 0100 (AC-9, AC-23): a missing record has the page's own sentence, and nothing to try again.
   it.each([
-    ['en', 'This request does not exist.'],
-    ['el', 'Αυτό το αίτημα δεν υπάρχει.'],
-  ] as const)('%s: a bad id shows the server’s sentence', async (language, words) => {
+    ['en', 'There is no such data request.', 'Try again'],
+    ['el', 'Δεν υπάρχει τέτοιο αίτημα.', 'Δοκιμάστε ξανά'],
+  ] as const)('%s: a bad id says there is no such request', async (language, words, retry) => {
     routes['GET /dr-1'] = () => refusal(404, 'DATA_REQUEST_NOT_FOUND')
     renderPage(language)
     expect(await screen.findByRole('alert')).toHaveTextContent(words)
+    expect(screen.queryByRole('button', { name: retry })).toBeNull()
+  })
+
+  it('a refusal to load shows the server’s sentence', async () => {
+    routes['GET /dr-1'] = () => refusal(409, 'DATA_REQUEST_IDENTITY')
+    renderPage()
+    expect(await screen.findByRole('alert')).toHaveTextContent('First confirm that you checked who is asking.')
   })
 
   it('a failure with no sentence of its own says it could not be loaded', async () => {
     routes['GET /dr-1'] = () => Promise.reject(new TypeError('Failed to fetch'))
     renderPage()
-    expect(await screen.findByRole('alert')).toHaveTextContent('This request could not be loaded. Try again in a moment.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('This request could not be loaded.')
+    // Spec 0100 (AC-9): a button stands where the words "Try again in a moment" were.
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
   })
 })
 

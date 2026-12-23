@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { OfferReasonsCard, reasonLines as rawReasonLines } from "./OfferReasonsCard";
 import type { OfferReasonAdmin } from "../../../backend-admin-sdk/src/models/DeliveryAdminDto";
 import { createI18n } from "../../../i18n/createI18n";
@@ -160,51 +160,29 @@ describe("OfferReasonsCard and shifts (spec 0049, AC-3)", () => {
       expect(screen.getByText("On a booked shift")).toBeInTheDocument();
     });
 
-    it("Shifts on: the table has an On a shift column, with Yes or No for each rider compared", () => {
+    // Spec 0100 (AC-13): the table of riders compared is gone, so only the offered rider's own shift fact shows.
+    it("Shifts on: no table, and nothing about the other rider compared", () => {
       render(<OfferReasonsCard reasons={[shiftsOn]} courierNameById={courierNames} />);
-      const table = screen.getByRole("table");
-      const headers = within(table).getAllByRole("columnheader").map((th) => th.textContent);
-      expect(headers).toContain("On a shift");
-      // Before the matching cost, which stays the last column.
-      expect(headers.indexOf("On a shift")).toBe(headers.length - 2);
-      expect(headers[headers.length - 1]).toBe("Matching cost");
-
-      const column = headers.indexOf("On a shift");
-      const cellOf = (name: RegExp | string) => {
-        const row = within(table).getByRole("rowheader", { name }).closest("tr") as HTMLElement;
-        return Array.from(row.children)[column]?.textContent;
-      };
-      expect(cellOf(/Dimitris V\. \(offered\)/)).toBe("Yes");
-      expect(cellOf("Eleni K.")).toBe("No");
+      expect(screen.queryByRole("table")).toBeNull();
+      expect(screen.getByText("On a booked shift")).toBeInTheDocument();
+      // Eleni was not on a shift: neither her name nor her "not on a shift" is shown.
+      expect(screen.queryByText("Not on a booked shift")).toBeNull();
+      expect(document.body).not.toHaveTextContent("Eleni K.");
+      expect(document.body).not.toHaveTextContent("0.500");
+      // Her being left in the record changes nothing about how many were compared.
+      expect(screen.getByText("Matching cost 0.250, lowest of 2 compared (2 in range)")).toBeInTheDocument();
     });
 
-    it("Shifts off: no shift weight, no shift line and no On a shift column", () => {
+    it("Shifts off: no shift weight and no shift line", () => {
       render(<OfferReasonsCard reasons={[shiftsOff]} courierNameById={courierNames} />);
       expect(screen.getByText("Weights: road time 50, pay per hour 30, waiting 20")).toBeInTheDocument();
       expect(screen.queryByText(/booked shift/i)).toBeNull();
-      expect(screen.queryByText("On a shift")).toBeNull();
-      const table = screen.getByRole("table");
-      expect(within(table).queryByText("Yes")).toBeNull();
-      expect(within(table).queryByText("No")).toBeNull();
     });
 
     it("each offer decides for itself: one made with Shifts off beside one made with Shifts on", () => {
       render(<OfferReasonsCard reasons={[shiftsOff, shiftsOn]} courierNameById={courierNames} />);
-      const tables = screen.getAllByRole("table");
-      expect(tables).toHaveLength(2);
-      const withColumn = tables.filter((table) => within(table).queryByText("On a shift") !== null);
-      expect(withColumn).toHaveLength(1);
       expect(screen.getAllByText(/, booked shift 100$/)).toHaveLength(1);
-    });
-
-    it("every row of a table with the column has the same number of cells as its header", () => {
-      render(<OfferReasonsCard reasons={[shiftsOn]} courierNameById={courierNames} />);
-      const table = screen.getByRole("table");
-      const [head, ...body] = within(table).getAllByRole("row");
-      expect(head?.children.length).toBeGreaterThan(0);
-      for (const row of body) {
-        expect(row.children.length).toBe(head?.children.length);
-      }
+      expect(screen.getAllByText("On a booked shift")).toHaveLength(1);
     });
   });
 });

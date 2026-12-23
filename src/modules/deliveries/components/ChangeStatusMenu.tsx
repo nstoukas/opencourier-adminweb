@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSubmitDeliveryEventMutation } from '@/api/deliveriesApi'
 import {
@@ -51,6 +51,16 @@ export function ChangeStatusMenu({
   // The menu can be gone once the status changed; the box around it then takes the keyboard's place.
   const box = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
+  // The new status usually arrives after the dialog closed, and takes the button away with the keyboard's place on it.
+  const gaveFocusBack = useRef(false)
+  const noMenu = events.length === 0
+  useEffect(() => {
+    if (noMenu && gaveFocusBack.current && document.activeElement === document.body) {
+      // Without a scroll: the reader may be far down the page by now.
+      box.current?.focus({ preventScroll: true })
+    }
+    if (noMenu) gaveFocusBack.current = false
+  }, [noMenu])
 
   const ask = (eventType: EnumDeliveryEventType) => {
     setAsked({ eventType, status: delivery.status, courierId: courierIdForAdminEvent(eventType, delivery) })
@@ -83,7 +93,7 @@ export function ChangeStatusMenu({
   }
 
   return (
-    <div ref={box} tabIndex={-1} className="focus:outline-none empty:hidden">
+    <div ref={box} tabIndex={-1} className="focus:outline-none">
       {events.length ? (
         <Menu>
           <MenuTrigger ref={trigger} className="w-auto gap-2">
@@ -102,6 +112,7 @@ export function ChangeStatusMenu({
         <AlertDialogContent
           onCloseAutoFocus={(event) => {
             event.preventDefault()
+            gaveFocusBack.current = true
             ;(trigger.current ?? box.current)?.focus()
           }}
         >

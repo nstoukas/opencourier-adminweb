@@ -1,5 +1,5 @@
 import React from 'react'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, within } from '@testing-library/react'
 import { SosIncidentDetails } from './SosIncidentDetails'
 import { useGetSosIncidentQuery } from '../../api/sosApi'
 import type { SosIncidentDetailAdminDto } from '@/backend-admin-sdk'
@@ -22,6 +22,11 @@ jest.mock('next/dynamic', () => () => {
 jest.mock('../../api/sosApi', () => ({
   useGetSosIncidentQuery: jest.fn(),
   useCloseSosMutation: jest.fn().mockReturnValue([jest.fn(), { isLoading: false }]),
+}))
+
+// Spec 0100 (AC-20): the page reads the rider's record for the Call button; no phone here, so no button.
+jest.mock('../../api/couriersApi', () => ({
+  useGetCourierQuery: () => ({ currentData: undefined, isFetching: false }),
 }))
 
 // Row 123: the emergency contact box reads the rider's account from the Redux store, which these tests
@@ -126,6 +131,7 @@ describe('SosIncidentDetails (spec 0022, AC-9, AC-10)', () => {
     mockUseGetSosIncidentQuery.mockReturnValue({
       data: undefined,
       currentData: undefined,
+      error: { statusCode: 500 },
       isLoading: false,
       isError: true,
     })
@@ -134,7 +140,8 @@ describe('SosIncidentDetails (spec 0022, AC-9, AC-10)', () => {
 
     const alert = screen.getByRole('alert')
     expect(alert).toHaveTextContent('This SOS could not be loaded.')
-    const link = screen.getByRole('link', { name: 'Back to SOS' })
+    // Spec 0100 (AC-2): the way back is the breadcrumb.
+    const link = within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', { name: 'SOS' })
     expect(link).toHaveAttribute('href', '/sos')
   })
 

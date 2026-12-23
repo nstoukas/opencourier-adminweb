@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { OfferReasonsCard } from "./OfferReasonsCard";
 import { FairnessCard } from "../../instance-config/cards/SettingsCards";
@@ -44,8 +44,8 @@ function visibleTemplateText(template: string): string {
 
 // Scope row 258 ("The offer reasons card avoids rating words", binding value 5):
 // The matcher's per-offer number is "Matching cost" in English and «Κόστος αντιστοίχισης» in Greek
-// everywhere it appears (chosen rider line, candidates table caption & column, and Instance configuration
-// fairness hints), with the same order and figures as the API returned.
+// everywhere it appears (chosen rider line and Instance configuration fairness hints). Spec 0100 (AC-13)
+// removed the table of riders compared, so only the chosen rider's figures show.
 describe("OfferReasonsCard neutral wording (row 258, value 5)", () => {
   const en = createI18n("en");
   const el = createI18n("el");
@@ -114,7 +114,7 @@ describe("OfferReasonsCard neutral wording (row 258, value 5)", () => {
   };
 
   describe("English rendering (en)", () => {
-    it('shows "Matching cost" on the chosen rider line, candidates caption, and last column header', () => {
+    it('shows "Matching cost" on the chosen rider line, with how many were compared', () => {
       render(
         <I18nextProvider i18n={en}>
           <OfferReasonsCard
@@ -124,28 +124,13 @@ describe("OfferReasonsCard neutral wording (row 258, value 5)", () => {
         </I18nextProvider>
       );
 
-      // (a) Chosen rider's line
       expect(
         screen.getByText("Matching cost 0.420, lowest of 3 compared (5 in range)")
       ).toBeInTheDocument();
-
-      // (b) Candidates table caption
-      const table = screen.getByRole("table");
-      const caption = table.querySelector("caption");
-      expect(caption).not.toBeNull();
-      expect(caption?.textContent).toBe(
-        "Riders compared for this offer, lowest matching cost first"
-      );
-
-      // (c) Candidates table column header (stays the last column)
-      const headers = within(table)
-        .getAllByRole("columnheader")
-        .map((th) => th.textContent);
-      expect(headers[headers.length - 1]).toBe("Matching cost");
-      expect(headers).not.toContain("Score");
     });
 
-    it("keeps candidate order (lowest cost first) and exact API figures in English", () => {
+    // Spec 0100 (AC-13): the table of riders compared is gone.
+    it("shows no other rider's name or figure", () => {
       render(
         <I18nextProvider i18n={en}>
           <OfferReasonsCard
@@ -155,28 +140,16 @@ describe("OfferReasonsCard neutral wording (row 258, value 5)", () => {
         </I18nextProvider>
       );
 
-      const table = screen.getByRole("table");
-      const bodyRows = within(table).getAllByRole("row").slice(1);
-      expect(bodyRows).toHaveLength(3);
-
-      // Row headers preserve the API order, with the lowest-cost rider marked (offered).
-      const rowLabels = bodyRows.map((row) => row.children[0]?.textContent);
-      expect(rowLabels).toEqual([
-        "Dimitris V. (offered)",
-        "Eleni K.",
-        "Nikos P.",
-      ]);
-
-      // Last cell of each row carries the exact 3-decimal figure returned by the API.
-      const costCells = bodyRows.map(
-        (row) => row.children[row.children.length - 1]?.textContent
-      );
-      expect(costCells).toEqual(["0.420", "0.615", "0.900"]);
+      expect(screen.queryByRole("table")).toBeNull();
+      expect(document.body).toHaveTextContent("Dimitris V.");
+      for (const other of ["Eleni K.", "Nikos P.", "0.615", "0.900", "9.50", "12.00", "5 min 10 s", "8 min 00 s"]) {
+        expect(document.body).not.toHaveTextContent(other);
+      }
     });
   });
 
   describe("Greek rendering (el)", () => {
-    it("shows «Κόστος αντιστοίχισης» on the chosen rider line, candidates caption, and last column header", () => {
+    it("shows «Κόστος αντιστοίχισης» on the chosen rider line, with how many were compared", () => {
       render(
         <I18nextProvider i18n={el}>
           <OfferReasonsCard
@@ -186,30 +159,15 @@ describe("OfferReasonsCard neutral wording (row 258, value 5)", () => {
         </I18nextProvider>
       );
 
-      // (a) Chosen rider's line (Greek decimal comma and neutral gender agreement)
+      // Greek decimal comma and neutral gender agreement.
       expect(
         screen.getByText(
           "Κόστος αντιστοίχισης 0,420, το χαμηλότερο από 3 που συγκρίθηκαν (5 εντός εμβέλειας)"
         )
       ).toBeInTheDocument();
-
-      // (b) Candidates table caption
-      const table = screen.getByRole("table");
-      const caption = table.querySelector("caption");
-      expect(caption).not.toBeNull();
-      expect(caption?.textContent).toBe(
-        "Διανομείς που συγκρίθηκαν για αυτή την πρόταση, με το χαμηλότερο κόστος αντιστοίχισης πρώτα"
-      );
-
-      // (c) Candidates table column header (stays the last column)
-      const headers = within(table)
-        .getAllByRole("columnheader")
-        .map((th) => th.textContent);
-      expect(headers[headers.length - 1]).toBe("Κόστος αντιστοίχισης");
-      expect(headers).not.toContain("Βαθμολογία");
     });
 
-    it("keeps candidate order (lowest cost first) and exact API figures with Greek decimal commas", () => {
+    it("shows no other rider's name or figure", () => {
       render(
         <I18nextProvider i18n={el}>
           <OfferReasonsCard
@@ -219,37 +177,21 @@ describe("OfferReasonsCard neutral wording (row 258, value 5)", () => {
         </I18nextProvider>
       );
 
-      const table = screen.getByRole("table");
-      const bodyRows = within(table).getAllByRole("row").slice(1);
-      expect(bodyRows).toHaveLength(3);
-
-      const rowLabels = bodyRows.map((row) => row.children[0]?.textContent);
-      expect(rowLabels).toEqual([
-        "Dimitris V. (του προτάθηκε)",
-        "Eleni K.",
-        "Nikos P.",
-      ]);
-
-      const costCells = bodyRows.map(
-        (row) => row.children[row.children.length - 1]?.textContent
-      );
-      expect(costCells).toEqual(["0,420", "0,615", "0,900"]);
+      expect(screen.queryByRole("table")).toBeNull();
+      for (const other of ["Eleni K.", "Nikos P.", "0,615", "0,900", "9,50", "12,00"]) {
+        expect(document.body).not.toHaveTextContent(other);
+      }
     });
   });
 
   describe("edge cases and API field preservation", () => {
-    it("formats zero as 0.000 / 0,000 and null or non-finite values as an em-dash while keeping the neutral term", () => {
-      const candidates = fairnessOffer.candidates ?? [];
+    it("formats a zero matching cost as 0.000 and a missing one as an em-dash while keeping the neutral term", () => {
       const zeroOffer: OfferReasonAdmin = {
         ...fairnessOffer,
         id: "reason-zero",
         score: 0,
         candidateCount: 2,
         ridersInRange: 2,
-        candidates: [
-          { ...candidates[0], score: 0 },
-          { ...candidates[1], score: null },
-        ],
       };
 
       const { rerender } = render(
@@ -264,21 +206,12 @@ describe("OfferReasonsCard neutral wording (row 258, value 5)", () => {
       expect(
         screen.getByText("Matching cost 0.000, lowest of 2 compared (2 in range)")
       ).toBeInTheDocument();
-      const enRows = within(screen.getByRole("table")).getAllByRole("row").slice(1);
-      expect(enRows[0]?.lastElementChild?.textContent).toBe("0.000");
-      expect(enRows[1]?.lastElementChild?.textContent).toBe("—");
 
-      // Null score on the chosen rider line renders an em-dash in Greek as well.
-      const nullScoreOffer: OfferReasonAdmin = {
-        ...zeroOffer,
-        id: "reason-null",
-        score: null,
-      };
-
+      // A null cost on the chosen rider line renders an em-dash in Greek as well.
       rerender(
         <I18nextProvider i18n={el}>
           <OfferReasonsCard
-            reasons={[nullScoreOffer]}
+            reasons={[{ ...zeroOffer, id: "reason-null", score: null }]}
             courierNameById={courierNames}
           />
         </I18nextProvider>
@@ -289,9 +222,6 @@ describe("OfferReasonsCard neutral wording (row 258, value 5)", () => {
           "Κόστος αντιστοίχισης —, το χαμηλότερο από 2 που συγκρίθηκαν (2 εντός εμβέλειας)"
         )
       ).toBeInTheDocument();
-      const elRows = within(screen.getByRole("table")).getAllByRole("row").slice(1);
-      expect(elRows[0]?.lastElementChild?.textContent).toBe("0,000");
-      expect(elRows[1]?.lastElementChild?.textContent).toBe("—");
     });
 
     it("keeps the code-only API field name `score` when parsing DeliveryAdminDtoFromJSON and renders it as Matching cost", () => {

@@ -7,7 +7,9 @@ import {
   useGetPartnerAvailabilityChangesQuery,
 } from '../../../api/partnersApi'
 import type { PartnerAdminDto, PartnerAvailabilityChangeAdminDto } from '../../../backend-admin-sdk'
-import { formatDate } from '../../../ui-shared-utils'
+import { PartnerAvailabilityHistoryCard } from './PartnerAvailabilityHistoryCard'
+import { formatDate, formatTime } from '../../../i18n/format'
+import { formatDate as formatPause } from '../../../ui-shared-utils'
 import { usePageVisible } from '../../../hooks/usePageVisible'
 
 const mockToast = jest.fn()
@@ -82,7 +84,7 @@ describe('PartnerAvailabilityCard (spec 0029, AC-9)', () => {
     it('shows "Accepting orders." when acceptingOrders is true and busy mode is off', () => {
       render(<PartnerAvailabilityCard partner={samplePartner} />)
 
-      expect(screen.getByRole('heading', { level: 3, name: 'Availability' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 2, name: 'Availability' })).toBeInTheDocument()
       const state = screen.getByTestId('availability-state')
       expect(state).toHaveTextContent('Accepting orders.')
       expect(screen.queryByText(/Busy mode:/)).toBeNull()
@@ -408,28 +410,29 @@ describe('PartnerAvailabilityCard (spec 0029, AC-9)', () => {
     })
   })
 
+  // Spec 0100 (AC-18): the history is a card of its own, a timeline with who under each change.
   describe('Availability history list (AC-9: last 50 changes)', () => {
     it('shows "No changes yet." when history list is empty', () => {
       mockUseGetPartnerAvailabilityChangesQuery.mockReturnValue({
-        data: [],
+        currentData: [],
         isLoading: false,
         isError: false,
       })
 
-      render(<PartnerAvailabilityCard partner={samplePartner} />)
+      render(<PartnerAvailabilityHistoryCard partnerId={samplePartner.id} />)
 
-      expect(screen.getByText('History')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 2, name: 'Availability history' })).toBeInTheDocument()
       expect(screen.getByText('No changes yet.')).toBeInTheDocument()
     })
 
     it('shows "Could not load the history." when query fails', () => {
       mockUseGetPartnerAvailabilityChangesQuery.mockReturnValue({
-        data: undefined,
+        currentData: undefined,
         isLoading: false,
         isError: true,
       })
 
-      render(<PartnerAvailabilityCard partner={samplePartner} />)
+      render(<PartnerAvailabilityHistoryCard partnerId={samplePartner.id} />)
 
       const errText = screen.getByText('Could not load the history.')
       expect(errText).toBeInTheDocument()
@@ -504,36 +507,34 @@ describe('PartnerAvailabilityCard (spec 0029, AC-9)', () => {
       ]
 
       mockUseGetPartnerAvailabilityChangesQuery.mockReturnValue({
-        data: changes,
+        currentData: changes,
         isLoading: false,
         isError: false,
       })
 
-      render(<PartnerAvailabilityCard partner={samplePartner} />)
+      render(<PartnerAvailabilityHistoryCard partnerId={samplePartner.id} />)
 
       const items = screen.getAllByRole('listitem')
       expect(items).toHaveLength(6)
 
-      const expectedDate = formatDate(now)
-      const expectedPauseDate = formatDate(pauseEnd)
+      // Each item: day and time, what happened, who.
+      const expectedDate = `${formatDate(now, 'en')} ${formatTime(now, 'en')}`
+      const expectedPauseDate = formatPause(pauseEnd)
 
-      // BUSY_ON
-      expect(items[0]).toHaveTextContent(`${expectedDate} Busy mode on, +20 min (PARTNER · chef@souvlaki.gr)`)
-      // BUSY_OFF
-      expect(items[1]).toHaveTextContent(`${expectedDate} Busy mode off (PARTNER · chef@souvlaki.gr)`)
-      // PAUSED
-      expect(items[2]).toHaveTextContent(`${expectedDate} Paused until ${expectedPauseDate} (PARTNER · cashier@souvlaki.gr)`)
-      // RESUMED
-      expect(items[3]).toHaveTextContent(`${expectedDate} Resumed (PARTNER · cashier@souvlaki.gr)`)
-      // DISABLED
-      expect(items[4]).toHaveTextContent(`${expectedDate} Disabled: Non-payment of dues (ADMIN · admin@opencourier.org)`)
-      // ENABLED (with actorRole alone when actorEmail is null)
-      expect(items[5]).toHaveTextContent(`${expectedDate} Enabled (ADMIN)`)
+      expect(items.map((item) => item.textContent)).toEqual([
+        `${expectedDate}Busy mode on, +20 minPARTNER · chef@souvlaki.gr`,
+        `${expectedDate}Busy mode offPARTNER · chef@souvlaki.gr`,
+        `${expectedDate}Paused until ${expectedPauseDate}PARTNER · cashier@souvlaki.gr`,
+        `${expectedDate}ResumedPARTNER · cashier@souvlaki.gr`,
+        `${expectedDate}Disabled: Non-payment of duesADMIN · admin@opencourier.org`,
+        // The role alone when there is no email.
+        `${expectedDate}EnabledADMIN`,
+      ])
     })
 
     it('a Disabled whose reason was erased after the co-op\'s period reads whole, with no colon left hanging (spec 0078, AC-7)', () => {
       mockUseGetPartnerAvailabilityChangesQuery.mockReturnValue({
-        data: [
+        currentData: [
           {
             id: 'ch-erased',
             action: 'DISABLED',
@@ -548,9 +549,9 @@ describe('PartnerAvailabilityCard (spec 0029, AC-9)', () => {
         isLoading: false,
         isError: false,
       })
-      render(<PartnerAvailabilityCard partner={samplePartner} />)
+      render(<PartnerAvailabilityHistoryCard partnerId={samplePartner.id} />)
 
-      expect(screen.getByRole('listitem')).toHaveTextContent(/Disabled \(ADMIN · admin@opencourier\.org\)$/)
+      expect(screen.getByRole('listitem')).toHaveTextContent(/DisabledADMIN · admin@opencourier\.org$/)
     })
 
     it('shows role and email when email is present, and role alone when email is null or undefined (AC-9)', () => {
@@ -579,19 +580,19 @@ describe('PartnerAvailabilityCard (spec 0029, AC-9)', () => {
       ]
 
       mockUseGetPartnerAvailabilityChangesQuery.mockReturnValue({
-        data: changes,
+        currentData: changes,
         isLoading: false,
         isError: false,
       })
 
-      render(<PartnerAvailabilityCard partner={samplePartner} />)
+      render(<PartnerAvailabilityHistoryCard partnerId={samplePartner.id} />)
 
       const items = screen.getAllByRole('listitem')
       expect(items).toHaveLength(2)
       // Both role and email
-      expect(items[0]).toHaveTextContent('(ADMIN · admin@opencourier.org)')
+      expect(items[0]).toHaveTextContent(/ADMIN · admin@opencourier\.org$/)
       // Role alone when email is null
-      expect(items[1]).toHaveTextContent('(PARTNER)')
+      expect(items[1]).toHaveTextContent(/PARTNER$/)
       expect(items[1]).not.toHaveTextContent('·')
     })
   })
@@ -600,7 +601,7 @@ describe('PartnerAvailabilityCard (spec 0029, AC-9)', () => {
     it('polls the history every 30 s while the page is visible, and not at all while it is hidden', () => {
       mockUsePageVisible.mockReturnValue(true)
 
-      const { rerender } = render(<PartnerAvailabilityCard partner={samplePartner} />)
+      const { rerender } = render(<PartnerAvailabilityHistoryCard partnerId={samplePartner.id} />)
 
       // When tab is visible: polls every 30 s (30,000 ms)
       expect(mockUseGetPartnerAvailabilityChangesQuery).toHaveBeenCalledWith(
@@ -610,7 +611,7 @@ describe('PartnerAvailabilityCard (spec 0029, AC-9)', () => {
 
       // When tab is hidden in background: polling interval drops to 0 (no polling)
       mockUsePageVisible.mockReturnValue(false)
-      rerender(<PartnerAvailabilityCard partner={samplePartner} />)
+      rerender(<PartnerAvailabilityHistoryCard partnerId={samplePartner.id} />)
 
       expect(mockUseGetPartnerAvailabilityChangesQuery).toHaveBeenCalledWith(
         { id: samplePartner.id },

@@ -198,10 +198,12 @@ export const PartnerCustomersCard: React.FC<PartnerCustomersCardProps> = ({ part
                   </TableCell>
                   <TableCell
                     label={t('partners.customers.columns.address')}
-                    className="md:max-w-[16rem] md:truncate"
                     title={customer.formattedAddress || customer.addressLine1}
                   >
-                    {customer.formattedAddress || customer.addressLine1}
+                    {/* On the text itself: the dots of a cut line show only on the element that holds the text. */}
+                    <span className="md:block md:max-w-[16rem] md:truncate">
+                      {customer.formattedAddress || customer.addressLine1}
+                    </span>
                   </TableCell>
                   <TableCell label={t('partners.customers.columns.lastUsed')} className="whitespace-nowrap">
                     {/* Row 245: null means no order has used the customer yet. new Date(null) would

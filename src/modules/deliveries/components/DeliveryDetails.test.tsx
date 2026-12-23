@@ -200,6 +200,10 @@ const mockUseGetDeliveryRemovalRequestsQuery = useGetDeliveryRemovalRequestsQuer
 
 const mockSubmitDeliveryEvent = jest.fn()
 
+// Spec 0100 (AC-10): the app's own dialog asks before a status step is sent; this answers yes.
+const sayYes = (label = 'Change status') =>
+  fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: label }))
+
 const sampleEurDelivery: DeliveryAdminDto = {
   id: 'd100',
   status: EnumDeliveryStatus.DISPATCHED,
@@ -307,14 +311,14 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
   it('renders loading state when API query is loading', () => {
     mockUseGetDeliveryQuery.mockReturnValue({ data: undefined, currentData: undefined, isLoading: true })
     render(<DeliveryDetails deliveryId="d100" />)
-    expect(screen.getByText('Loading delivery data.')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Loading')
     expect(screen.getByRole('heading', { level: 1, name: 'Delivery' })).toBeInTheDocument()
   })
 
   it('renders error message state when delivery data is unavailable and query failed', () => {
-    mockUseGetDeliveryQuery.mockReturnValue({ data: undefined, currentData: undefined, isLoading: false, isError: true })
+    mockUseGetDeliveryQuery.mockReturnValue({ currentData: undefined, error: { statusCode: 500 }, refetch: jest.fn() })
     render(<DeliveryDetails deliveryId="d100" />)
-    expect(screen.getByText('There was a problem loading data.')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('There was a problem loading data.')
     expect(screen.getByRole('heading', { level: 1, name: 'Delivery' })).toBeInTheDocument()
   })
 
@@ -357,7 +361,7 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
   // Row 10 fix (spec 0046, AC-1 & review): currentData is the answer for THIS id only; data keeps the previous
   // leg's record while the next loads. The page must show loading and no controls or details of the previous leg.
   describe('Current query isolation across delivery navigation (spec 0046, row 10 review)', () => {
-    it('shows h1 "Delivery" and "Loading delivery data.", not previous delivery, when data has previous record but currentData is undefined', () => {
+    it('shows h1 "Delivery" and "Loading", not previous delivery, when data has previous record but currentData is undefined', () => {
       mockUseGetDeliveryQuery.mockReturnValue({
         data: {
           ...sampleEurDelivery,
@@ -374,7 +378,7 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
 
       // Shows generic header and loading message, not the previous delivery
       expect(screen.getByRole('heading', { level: 1, name: 'Delivery' })).toBeInTheDocument()
-      expect(screen.getByText('Loading delivery data.')).toBeInTheDocument()
+      expect(screen.getByRole('status')).toHaveTextContent('Loading')
       expect(screen.queryByText(/ORD-PREVIOUS-LEG/i)).toBeNull()
       expect(screen.queryByText(/Stale Customer/i)).toBeNull()
       expect(screen.queryByRole('button', { name: /change status/i })).toBeNull()
@@ -390,21 +394,20 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
           orderReference: 'ORD-PREVIOUS-LEG',
         },
         currentData: undefined,
-        isLoading: false,
-        isError: true,
+        error: { statusCode: 500 },
+        refetch: jest.fn(),
       })
 
       render(<DeliveryDetails deliveryId="del-next-leg" />)
 
       expect(screen.getByRole('heading', { level: 1, name: 'Delivery' })).toBeInTheDocument()
-      expect(screen.getByText('There was a problem loading data.')).toBeInTheDocument()
+      expect(screen.getByRole('alert')).toHaveTextContent('There was a problem loading data.')
       expect(screen.queryByText(/ORD-PREVIOUS-LEG/i)).toBeNull()
       expect(screen.queryByRole('button', { name: /change status/i })).toBeNull()
       expect(screen.queryByRole('button', { name: /cancel delivery/i })).toBeNull()
     })
 
     it('submits event with current delivery id from currentData, not the stale data id', async () => {
-      const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true)
       mockSubmitDeliveryEvent.mockReturnValue({ unwrap: () => Promise.resolve({}) })
 
       const nextLegDelivery = {
@@ -429,6 +432,7 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
       // Open Change status menu
       fireEvent.click(screen.getByText('Change status'))
       fireEvent.click(screen.getByText(/Picked up/i))
+      sayYes()
 
       await waitFor(() => {
         // Assert event is submitted for del-next-leg-999, NOT del-previous-leg-111
@@ -439,8 +443,6 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
           })
         )
       })
-
-      confirmSpy.mockRestore()
     })
   })
 
@@ -532,19 +534,19 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
     expect(position & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('renders Product reports card under the Rider reports card and above the What happened timeline card (spec 0032, AC-9)', () => {
+  it('renders Product reports card above the Rider reports card and above the What happened timeline card (spec 0032, AC-9)', () => {
     render(<DeliveryDetails deliveryId="d100" />)
 
     const riderReportsTitle = screen.getByText('Rider reports')
-    const productReportsTitle = screen.getByRole('heading', { level: 3, name: 'Product reports' })
+    const productReportsTitle = screen.getByRole('heading', { level: 2, name: 'Product reports' })
     const whatHappenedTitle = screen.getByText('What happened')
 
     expect(riderReportsTitle).toBeInTheDocument()
     expect(productReportsTitle).toBeInTheDocument()
     expect(whatHappenedTitle).toBeInTheDocument()
 
-    // Product reports must appear below Rider reports
-    const pos1 = riderReportsTitle.compareDocumentPosition(productReportsTitle)
+    // Spec 0100 (AC-13): Product reports, then the complaint, then Rider reports
+    const pos1 = productReportsTitle.compareDocumentPosition(riderReportsTitle)
     expect(pos1 & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 
     // Product reports must appear above What happened timeline
@@ -555,7 +557,7 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
   it('renders Removal requests card passing its delivery id (spec 0035, AC-24)', () => {
     render(<DeliveryDetails deliveryId="d100" />)
 
-    const removalRequestsTitle = screen.getByRole('heading', { level: 3, name: 'Removal requests' })
+    const removalRequestsTitle = screen.getByRole('heading', { level: 2, name: 'Removal requests' })
     const whatHappenedTitle = screen.getByText('What happened')
 
     expect(removalRequestsTitle).toBeInTheDocument()
@@ -771,7 +773,6 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
 
   describe('Change status action menu & error handling (AC-2)', () => {
     it('submits delivery event when confirmed by user on Change status menu trigger', async () => {
-      const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true)
       mockSubmitDeliveryEvent.mockReturnValue({ unwrap: () => Promise.resolve({}) })
 
       render(<DeliveryDetails deliveryId="d100" />)
@@ -783,6 +784,7 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
       // Click event item
       const menuItem = screen.getByText(/Picked up/i)
       fireEvent.click(menuItem)
+      sayYes()
 
       await waitFor(() => {
         expect(mockSubmitDeliveryEvent).toHaveBeenCalledWith({
@@ -791,12 +793,9 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
           courierId: undefined,
         })
       })
-
-      confirmSpy.mockRestore()
     })
 
     it('sends courierId with ACCEPTED event on Change status menu trigger', async () => {
-      const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true)
       mockSubmitDeliveryEvent.mockReturnValue({ unwrap: () => Promise.resolve({}) })
 
       const deliveryInAssigning = {
@@ -811,6 +810,7 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
 
       fireEvent.click(screen.getByText('Change status'))
       fireEvent.click(screen.getByText(/^Accepted$/i))
+      sayYes()
 
       await waitFor(() => {
         expect(mockSubmitDeliveryEvent).toHaveBeenCalledWith({
@@ -819,8 +819,6 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
           courierId: 'courier-matched-77',
         })
       })
-
-      confirmSpy.mockRestore()
     })
 
     it('omits ACCEPTED from Change status menu trigger when delivery has no rider ids', () => {
@@ -879,7 +877,6 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
     })
 
     it('shows destructive toast when submitting delivery event fails', async () => {
-      const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true)
       mockSubmitDeliveryEvent.mockReturnValue({
         unwrap: () => Promise.reject(new Error('Invalid transition')),
       })
@@ -893,15 +890,13 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
 
       fireEvent.click(screen.getByText('Change status'))
       fireEvent.click(screen.getByText(/Picked up/i))
+      sayYes()
 
       expect(await screen.findByText('Delivery status transition failed')).toBeInTheDocument()
       expect(screen.getByText('Failed to change delivery status')).toBeInTheDocument()
-
-      confirmSpy.mockRestore()
     })
 
     it('shows translated ADMIN_REJECTED_REFUSED sentence in toast for English and Greek readers (spec 0056, AC-4)', async () => {
-      const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true)
       // Simulate the backend's 400 refusal with code ADMIN_REJECTED_REFUSED and a raw message that must be overridden by the translation.
       mockSubmitDeliveryEvent.mockReturnValue({
         unwrap: () =>
@@ -922,6 +917,7 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
 
       fireEvent.click(screen.getByText('Change status'))
       fireEvent.click(screen.getByText(/Picked up/i))
+      sayYes()
 
       expect(
         await screen.findByText(
@@ -943,6 +939,7 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
 
       fireEvent.click(screen.getByText('Αλλαγή κατάστασης'))
       fireEvent.click(screen.getByText('Παραλήφθηκε'))
+      sayYes('Αλλαγή κατάστασης')
 
       expect(
         await screen.findByText(
@@ -952,8 +949,6 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
       expect(
         screen.queryByText('Raw server sentence that must not override the translation')
       ).toBeNull()
-
-      confirmSpy.mockRestore()
     })
 
     describe('Rider steps need a rider (row 254)', () => {
@@ -1014,7 +1009,6 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
       })
 
       it("words the server's ADMIN_STEP_NEEDS_RIDER refusal in English and Greek, not the raw message", async () => {
-        const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true)
         mockSubmitDeliveryEvent.mockReturnValue({
           unwrap: () =>
             Promise.reject({
@@ -1032,6 +1026,7 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
         )
         fireEvent.click(screen.getByText('Change status'))
         fireEvent.click(screen.getByText(/Picked up/i))
+        sayYes()
         expect(
           await screen.findByText('This step needs a rider on the delivery. Give it to a rider first.')
         ).toBeInTheDocument()
@@ -1046,13 +1041,12 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
         )
         fireEvent.click(screen.getByText('Αλλαγή κατάστασης'))
         fireEvent.click(screen.getByText('Παραλήφθηκε'))
+        sayYes('Αλλαγή κατάστασης')
         expect(
           await screen.findByText(
             'Αυτό το βήμα χρειάζεται διανομέα στην παραγγελία. Δώστε την πρώτα σε έναν διανομέα.'
           )
         ).toBeInTheDocument()
-
-        confirmSpy.mockRestore()
       })
     })
 
@@ -1246,8 +1240,9 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
 
       render(<DeliveryDetails deliveryId="d100" />)
 
-      // Status line displays full name and waiting duration
-      expect(screen.getByText(/Testing Courier, under 1 min/)).toBeInTheDocument()
+      // The Rider card names them in full and says how long ago (spec 0100, AC-11)
+      expect(within(screen.getByTestId('rider-card')).getByText('Testing Courier')).toBeInTheDocument()
+      expect(screen.getByText(/under 1 min ago/)).toBeInTheDocument()
 
       // OfferCard is rendered via DetailList
       expect(screen.getByText('Offered to')).toBeInTheDocument()
@@ -1293,7 +1288,6 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
 
       render(<DeliveryDetails deliveryId="d100" />)
 
-      expect(screen.getByText(/No rider free, 4 min/)).toBeInTheDocument()
       expect(screen.getByText('No rider free since')).toBeInTheDocument()
       expect(screen.getByText('Waiting')).toBeInTheDocument()
       expect(screen.getByText('4 min')).toBeInTheDocument()
@@ -1346,8 +1340,9 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
         data: [{ id: 'c-rider-1', firstName: 'Eleni', lastName: 'Dimitriou' }],
         isLoading: false,
       })
+      // `currentData` is what the timeline reads; RTK Query gives both.
       mockUseGetDeliveryEventsQuery.mockReturnValue({
-        data: [
+        currentData: [
           {
             id: 'ev-offered',
             type: 'OFFERED',
@@ -1366,8 +1361,8 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
 
       render(<DeliveryDetails deliveryId="d100" />)
 
-      expect(screen.getByText('Rider')).toBeInTheDocument()
-      expect(screen.getAllByText('Eleni Dimitriou').length).toBeGreaterThanOrEqual(1)
+      expect(within(screen.getByTestId('rider-card')).getByRole('heading', { name: 'Rider' })).toBeInTheDocument()
+      expect(within(screen.getByTestId('delivery-event-row')).getByText('Eleni Dimitriou')).toBeInTheDocument()
     })
 
     it('refreshes delivery query every 30 seconds via pollingInterval (spec 0002, AC-11)', () => {
@@ -1434,8 +1429,9 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
 
       rerender(<DeliveryDetails deliveryId="d100" />)
 
-      // Both offer summary and assign control are rendered
-      expect(screen.getByText(/Testing Courier, under 1 min/i)).toBeInTheDocument()
+      // Both the offer's facts and the assign control are rendered
+      expect(screen.getByText('Offered to').nextElementSibling?.textContent).toBe('Testing Courier')
+      expect(screen.getByText('Offered at').nextElementSibling?.textContent).toMatch(/under 1 min ago/)
       expect(screen.getByRole('button', { name: /Assign courier/i })).toBeInTheDocument()
     })
 
@@ -1483,7 +1479,7 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
     it('renders every field in Pickup facts card', () => {
       render(<DeliveryDetails deliveryId="d100" />)
 
-      const pickupCard = screen.getByText('Pickup', { selector: 'h3' }).closest('.bg-card')
+      const pickupCard = screen.getByText('Pickup', { selector: 'h2' }).closest('.bg-card')
       expect(pickupCard).not.toBeNull()
       const scope = within(pickupCard as HTMLElement)
 
@@ -1500,7 +1496,7 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
     it('renders every field in Drop off facts card', () => {
       render(<DeliveryDetails deliveryId="d100" />)
 
-      const dropoffCard = screen.getByText('Drop off', { selector: 'h3' }).closest('.bg-card')
+      const dropoffCard = screen.getByText('Drop off', { selector: 'h2' }).closest('.bg-card')
       expect(dropoffCard).not.toBeNull()
       const scope = within(dropoffCard as HTMLElement)
 
@@ -1527,7 +1523,7 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
     // Row 99 (spec 0016): floor and doorbell are their own rows, not only inside the composed note.
     describe('Floor and Doorbell rows in the Drop off card (row 99)', () => {
       function dropoffScope() {
-        const dropoffCard = screen.getByText('Drop off', { selector: 'h3' }).closest('.bg-card')
+        const dropoffCard = screen.getByText('Drop off', { selector: 'h2' }).closest('.bg-card')
         expect(dropoffCard).not.toBeNull()
         return within(dropoffCard as HTMLElement)
       }
@@ -1602,7 +1598,7 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
       const SELLER_NOTE = 'Hot soup, keep upright\nCutlery in the side pocket'
 
       function cardScope(title: string) {
-        const card = screen.getByText(title, { selector: 'h3' }).closest('.bg-card')
+        const card = screen.getByText(title, { selector: 'h2' }).closest('.bg-card')
         expect(card).not.toBeNull()
         return within(card as HTMLElement)
       }
@@ -1683,7 +1679,7 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
 
         render(<DeliveryDetails deliveryId="d100" />)
 
-        const orderCard = screen.getByText('Order', { selector: 'h3' }).closest('.bg-card')
+        const orderCard = screen.getByText('Order', { selector: 'h2' }).closest('.bg-card')
         const scope = within(orderCard as HTMLElement)
         expect(scope.getByText('Box size').nextElementSibling?.textContent).toBe('Medium, 50 units')
       })
@@ -1701,7 +1697,7 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
 
         render(<DeliveryDetails deliveryId="d100" />)
 
-        const orderCard = screen.getByText('Order', { selector: 'h3' }).closest('.bg-card')
+        const orderCard = screen.getByText('Order', { selector: 'h2' }).closest('.bg-card')
         const scope = within(orderCard as HTMLElement)
         expect(scope.getByText('Box size').nextElementSibling?.textContent).toBe('Medium, 50 units, assumed')
       })
@@ -1714,7 +1710,7 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
 
         render(<DeliveryDetails deliveryId="d100" />)
 
-        const orderCard = screen.getByText('Order', { selector: 'h3' }).closest('.bg-card')
+        const orderCard = screen.getByText('Order', { selector: 'h2' }).closest('.bg-card')
         const scope = within(orderCard as HTMLElement)
         expect(scope.getByText('Box size').nextElementSibling?.textContent).toBe('—')
       })
@@ -1724,7 +1720,7 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
     // Tests by a Fable subagent standing in for agy (decision R.25).
     describe('Multi leg orders (spec 0046, AC-6)', () => {
       const orderCardScope = () =>
-        within(screen.getByText('Order', { selector: 'h3' }).closest('.bg-card') as HTMLElement)
+        within(screen.getByText('Order', { selector: 'h2' }).closest('.bg-card') as HTMLElement)
       const legOne = { id: 'd100', legNumber: 1, status: 'DISPATCHED', courierId: 'c1', courierName: 'Ana Papadopoulou' }
       const legTwo = { id: 'd200-leg-222222', legNumber: 2, status: 'ASSIGNING_COURIER', courierId: null, courierName: null }
 
@@ -1799,7 +1795,7 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
     it('renders every field in Order facts card and order items list', () => {
       render(<DeliveryDetails deliveryId="d100" />)
 
-      const orderCard = screen.getByText('Order', { selector: 'h3' }).closest('.bg-card')
+      const orderCard = screen.getByText('Order', { selector: 'h2' }).closest('.bg-card')
       expect(orderCard).not.toBeNull()
       const scope = within(orderCard as HTMLElement)
 
@@ -2131,13 +2127,13 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
 
   describe('Order time labels and progression (row 242)', () => {
     const pickupScope = () =>
-      within(screen.getByText('Pickup', { selector: 'h3' }).closest('.bg-card') as HTMLElement)
+      within(screen.getByText('Pickup', { selector: 'h2' }).closest('.bg-card') as HTMLElement)
     const dropoffScope = () =>
-      within(screen.getByText('Drop off', { selector: 'h3' }).closest('.bg-card') as HTMLElement)
+      within(screen.getByText('Drop off', { selector: 'h2' }).closest('.bg-card') as HTMLElement)
     const greekPickupScope = () =>
-      within(screen.getByText('Παραλαβή', { selector: 'h3' }).closest('.bg-card') as HTMLElement)
+      within(screen.getByText('Παραλαβή', { selector: 'h2' }).closest('.bg-card') as HTMLElement)
     const greekDropoffScope = () =>
-      within(screen.getByText('Παράδοση', { selector: 'h3' }).closest('.bg-card') as HTMLElement)
+      within(screen.getByText('Παράδοση', { selector: 'h2' }).closest('.bg-card') as HTMLElement)
 
     const makeTimelineEvent = (
       id: string,
@@ -2495,7 +2491,7 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
   // holds, and leaves the line out once the delivery has ended (DROPPED_OFF, CANCELED, FAILED), as request-web does.
   describe('Estimated delivery line (row 242 rulings)', () => {
     const dropoffCard = (heading: string) =>
-      within(screen.getByText(heading, { selector: 'h3' }).closest('.bg-card') as HTMLElement)
+      within(screen.getByText(heading, { selector: 'h2' }).closest('.bg-card') as HTMLElement)
 
     const showDelivery = (overrides: Partial<Omit<DeliveryAdminDto, 'status'>> & { status: string }, events: any[] = []) => {
       const delivery = { ...sampleEurDelivery, ...overrides } as unknown as DeliveryAdminDto
@@ -2722,7 +2718,6 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
       render(<DeliveryDetails deliveryId="d100" />)
       expect(valueOf('No rider free since')).toBe(formatDateTimeSeconds(since, 'en'))
       expect(valueOf('Waiting')).toBe('2 d 0 h')
-      expect(screen.getByText(/No rider free, 2 d 0 h/)).toBeInTheDocument()
     })
 
     it('in Greek: an old offer dated, the wait in ημ. and ώρ.', () => {
@@ -2782,7 +2777,7 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
         isLoading: false,
       })
       mockUseGetDeliveryEventsQuery.mockReturnValue({
-        data: [
+        currentData: [
           {
             id: 'e-created',
             type: 'CREATED',
@@ -3057,7 +3052,7 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
       expect(await screen.findByText('You record it for Eleni K..')).toBeInTheDocument()
     })
 
-    it('passes events to CancellationCard when loaded, and omits them when the events query fails so nobody is named', () => {
+    it('passes events to CancellationCard when loaded, and keeps them through a failed refresh; with no answer ever it names nobody', () => {
       const recordedAt = new Date('2026-12-22T12:15:00.000Z')
       const foodEvent = {
         id: 'ev-food-1',
@@ -3085,11 +3080,22 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
       const { rerender } = render(<DeliveryDetails deliveryId="d100" />)
       expect(screen.getByText(/Recorded by dispatch,/)).toBeInTheDocument()
 
-      // When events failed to load (even if stale currentData sits around), the card must not name anyone.
+      // Spec 0100 (AC-8): a failed refresh leaves the events on screen, and the card still reads them.
       mockUseGetDeliveryEventsQuery.mockReturnValue({
         data: [foodEvent],
         currentData: [foodEvent],
-        isLoading: false,
+        error: { statusCode: 500 },
+        refetch: jest.fn(),
+        isError: true,
+      })
+      rerender(<DeliveryDetails deliveryId="d100" />)
+      expect(screen.getByText(/Recorded by dispatch,/)).toBeInTheDocument()
+
+      // With no answer ever, the card must not name anyone.
+      mockUseGetDeliveryEventsQuery.mockReturnValue({
+        currentData: undefined,
+        error: { statusCode: 500 },
+        refetch: jest.fn(),
         isError: true,
       })
       rerender(<DeliveryDetails deliveryId="d100" />)

@@ -29,7 +29,7 @@ jest.mock('../../api/deliveriesApi', () => ({
 jest.mock('../../api/chatApi', () => ({ useOpenChatThreadMutation: () => [jest.fn(), { isLoading: false }] }))
 jest.mock('../../api/courierAccountApi', () => ({
   useGetCourierAccountQuery: () => ({ data: mockAccount(), isError: false }),
-  useGetCourierAccountChangesQuery: () => ({ data: mockChanges(), isError: false }),
+  useGetCourierAccountChangesQuery: () => ({ currentData: mockChanges(), isError: false }),
   useDeactivateCourierMutation: () => [jest.fn(), { isLoading: false }],
   useReactivateCourierMutation: () => [mockReactivate, { isLoading: false }],
   useEditCourierDetailsMutation: () => [jest.fn(), { isLoading: false }],

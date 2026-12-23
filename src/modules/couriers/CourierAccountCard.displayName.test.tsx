@@ -2,41 +2,16 @@ import React from 'react'
 import { render, screen } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
 import { createI18n } from '@/i18n/createI18n'
-import { CourierAccountCard } from './CourierAccountCard'
-import type { CourierAccountChangeAdminDto, CourierAdminDto } from '@/backend-admin-sdk'
+import { CourierAccountHistoryCard } from './CourierAccountCard'
+import type { CourierAccountChangeAdminDto } from '@/backend-admin-sdk'
 
 // Row 268 (adminweb half, review ruling): a rider's account history names the admin who acted as
 // "Name (login email)" when the admin set a display name (`actorName`), and by the login email alone when not.
 
 const mockUseGetCourierAccountChangesQuery = jest.fn()
 jest.mock('../../api/courierAccountApi', () => ({
-  useGetCourierAccountQuery: () => ({
-    data: { email: 'nikos@coop.gr', deactivatedAt: null, emergencyContactName: null, emergencyContactPhone: null },
-    isError: false,
-    isLoading: false,
-  }),
   useGetCourierAccountChangesQuery: () => mockUseGetCourierAccountChangesQuery(),
-  useDeactivateCourierMutation: () => [jest.fn(), { isLoading: false }],
-  useReactivateCourierMutation: () => [jest.fn(), { isLoading: false }],
-  useEditCourierDetailsMutation: () => [jest.fn(), { isLoading: false }],
 }))
-
-jest.mock('../../admin-web-components', () => {
-  const actual = jest.requireActual('../../admin-web-components')
-  return { ...actual, useToast: () => ({ toast: jest.fn() }) }
-})
-
-const rider = {
-  id: 'rider-1',
-  firstName: 'Nikos',
-  lastName: 'Pappas',
-  phoneNumber: '+306912345678',
-  status: 'OFFLINE',
-  deliverySetting: 'MANUAL',
-  userId: 'user-1',
-  createdAt: new Date('2026-07-15T10:00:00.000Z'),
-  deactivatedAt: null,
-} as unknown as CourierAdminDto
 
 const change = (overrides: Partial<CourierAccountChangeAdminDto>): CourierAccountChangeAdminDto => ({
   id: 'change-1',
@@ -52,10 +27,10 @@ const change = (overrides: Partial<CourierAccountChangeAdminDto>): CourierAccoun
 })
 
 function renderIn(language: 'en' | 'el', changes: CourierAccountChangeAdminDto[]) {
-  mockUseGetCourierAccountChangesQuery.mockReturnValue({ data: changes, isError: false, isLoading: false })
+  mockUseGetCourierAccountChangesQuery.mockReturnValue({ currentData: changes, isError: false, isLoading: false })
   return render(
     <I18nextProvider i18n={createI18n(language)}>
-      <CourierAccountCard courier={rider} name="Nikos Pappas" />
+      <CourierAccountHistoryCard courierId="rider-1" />
     </I18nextProvider>
   )
 }

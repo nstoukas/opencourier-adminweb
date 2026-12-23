@@ -101,13 +101,13 @@ describe('the same event in the history on a delivery\'s page (spec 0078, AC-7)'
 
   it.each(['en', 'el'] as const)('%s: the row stays, with its time, and only the words are gone', (language) => {
     mockUseGetDeliveryEventsQuery.mockReturnValue({
-      data: [
+      currentData: [
         event('e1', { messageCode: 'ADMIN_NOTE', messageParams: { note: '', noteErased: true } }),
         event('e2', { messageCode: 'ADMIN_NOTE', messageParams: { note: 'Gate code 12' }, message: 'Gate code 12' }),
       ],
       isLoading: false,
       isError: false,
-      error: null,
+      error: undefined,
     })
     render(
       <I18nextProvider i18n={i18n[language]}>

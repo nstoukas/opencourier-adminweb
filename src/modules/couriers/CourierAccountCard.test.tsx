@@ -1,6 +1,6 @@
 import React from 'react'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
-import { CourierAccountCard, accountChangeText, REASON_MAX } from './CourierAccountCard'
+import { CourierAccountCard, CourierAccountHistoryCard, accountChangeText, REASON_MAX } from './CourierAccountCard'
 import type { CourierAccountChangeAdminDto, CourierAdminDto } from '@/backend-admin-sdk'
 import { createI18n } from '@/i18n/createI18n'
 import { I18nextProvider } from 'react-i18next'
@@ -86,10 +86,22 @@ const change = (overrides: Partial<CourierAccountChangeAdminDto>): CourierAccoun
 const withAccount = (data: ReturnType<typeof account> | undefined, isError = false) =>
   mockUseGetCourierAccountQuery.mockReturnValue({ data, isError, isLoading: false })
 const withChanges = (data: CourierAccountChangeAdminDto[] | undefined, isError = false) =>
-  mockUseGetCourierAccountChangesQuery.mockReturnValue({ data, isError, isLoading: false })
+  mockUseGetCourierAccountChangesQuery.mockReturnValue({ data, currentData: data, isError, isLoading: false })
 
+// Spec 0100: the account history is a card of its own, so the page's two cards are drawn together.
 const renderCard = (rider: CourierAdminDto = courier()) =>
-  render(<CourierAccountCard courier={rider} name="Nikos Pappas" />)
+  render(
+    <>
+      <CourierAccountCard courier={rider} name="Nikos Pappas" />
+      <CourierAccountHistoryCard courierId={rider.id} />
+    </>,
+  )
+
+// Spec 0100 (AC-6): what happened is the line's title and who did it stands under it.
+const says = (line: HTMLElement | undefined, what: string, who: string) => {
+  expect(within(line as HTMLElement).getByText(what)).toBeInTheDocument()
+  expect(within(line as HTMLElement).getByText(who)).toBeInTheDocument()
+}
 
 const reasonBox = () => screen.getByLabelText(/^Reason/) as HTMLInputElement
 const type = (input: HTMLElement, value: string) => fireEvent.change(input, { target: { value } })
@@ -189,6 +201,40 @@ describe('CourierAccountCard (spec 0051, AC-6)', () => {
 
       expect(screen.getByText('Could not load the account.')).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Edit details' })).toBeDisabled()
+    })
+
+    // The phone comes from the rider's record, so a failed account must not take it off the page.
+    it("keeps the rider's phone as a link when the account cannot be loaded", () => {
+      withAccount(undefined, true)
+
+      renderCard()
+
+      expect(screen.getByRole('link', { name: '+306912345678' })).toHaveAttribute('href', 'tel:+306912345678')
+      expect(screen.getByText('Could not load the account.')).toBeInTheDocument()
+    })
+
+    it('still says there is no phone when the account cannot be loaded', () => {
+      withAccount(undefined, true)
+
+      renderCard(courier({ phoneNumber: null as unknown as string }))
+
+      expect(screen.getByText(t('couriers.details.noPhone'))).toBeInTheDocument()
+    })
+
+    it('shows no phone line at all for an erased rider whose account cannot be loaded', () => {
+      withAccount(undefined, true)
+
+      const { container } = renderCard(
+        courier({
+          deactivatedAt: new Date('2026-11-21T10:00:00.000Z'),
+          personalErasedAt: new Date('2026-11-22T10:00:00.000Z'),
+        }),
+      )
+
+      expect(screen.getByText('Could not load the account.')).toBeInTheDocument()
+      expect(container).not.toHaveTextContent('+306912345678')
+      expect(container).not.toHaveTextContent(t('couriers.field.phoneNumber'))
+      expect(screen.queryByText(t('couriers.details.noPhone'))).toBeNull()
     })
   })
 
@@ -666,12 +712,12 @@ describe('CourierAccountCard (spec 0051, AC-6)', () => {
 
       const lines = screen.getAllByRole('listitem')
       expect(lines).toHaveLength(5)
-      expect(lines[0]).toHaveTextContent('Reactivated: Came back by babis.admin@coop.gr')
-      expect(lines[1]).toHaveTextContent('Deactivated: Left the co-op by anna.admin@coop.gr')
-      expect(lines[2]).toHaveTextContent('Password changed by the rider')
-      expect(lines[3]).toHaveTextContent('Phone: +306900000000 → +306912345678 by anna.admin@coop.gr')
+      says(lines[0], 'Reactivated: Came back', 'by babis.admin@coop.gr')
+      says(lines[1], 'Deactivated: Left the co-op', 'by anna.admin@coop.gr')
+      says(lines[2], 'Password changed', 'by the rider')
+      says(lines[3], 'Phone: +306900000000 → +306912345678', 'by anna.admin@coop.gr')
       // An admin whose login is gone is still "an admin", never blank and never the rider.
-      expect(lines[4]).toHaveTextContent('Password changed by an admin')
+      says(lines[4], 'Password changed', 'by an admin')
       // Each line says when.
       for (const line of lines) expect(line).toHaveTextContent(/2026/)
     })
@@ -690,7 +736,7 @@ describe('CourierAccountCard (spec 0051, AC-6)', () => {
       renderCard()
 
       const line = screen.getByRole('listitem')
-      expect(line).toHaveTextContent('Statement downloaded: 2026-10 PDF by babis.admin@coop.gr')
+      says(line, 'Statement downloaded: 2026-10 PDF', 'by babis.admin@coop.gr')
       expect(line).toHaveTextContent(/2026/)
     })
 

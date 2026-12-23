@@ -127,7 +127,7 @@ describe('Courier details page (CourierDetails) (spec 0012, AC-2 to AC-6)', () =
       currentData: defaultAccount,
       isError: false,
     })
-    mockUseGetCourierAccountChangesQuery.mockReturnValue({ data: [], isError: false })
+    mockUseGetCourierAccountChangesQuery.mockReturnValue({ currentData: [], isError: false })
     mockUseGetCourierStatementsQuery.mockReturnValue({
       data: { months: ['2026-10', '2026-09'], downloads: [] },
       isError: false,
@@ -255,17 +255,18 @@ describe('Courier details page (CourierDetails) (spec 0012, AC-2 to AC-6)', () =
       }
     })
 
-    it('renders h1 "Courier" and "Courier not found or could not be loaded." on error, skipping delivery queries', () => {
+    it('says there is no such courier under the h1 "Courier" when the server says so, skipping delivery queries', () => {
       mockUseGetCourierQuery.mockReturnValue({
         currentData: undefined,
-        isLoading: false,
-        isError: true,
+        error: { statusCode: 404 },
+        isFetching: false,
+        refetch: jest.fn(),
       })
 
       render(<CourierDetails courierId="c-not-found" />)
 
       expect(screen.getByRole('heading', { level: 1, name: 'Courier' })).toBeInTheDocument()
-      expect(screen.getByText('Courier not found or could not be loaded.')).toBeInTheDocument()
+      expect(screen.getByRole('alert')).toHaveTextContent('There is no such courier.')
 
       const deliveriesCalls = mockUseGetDeliveriesQuery.mock.calls
       for (const call of deliveriesCalls) {
@@ -273,7 +274,8 @@ describe('Courier details page (CourierDetails) (spec 0012, AC-2 to AC-6)', () =
       }
     })
 
-    it('renders h1 "Courier" and "Courier not found or could not be loaded." when courierId is empty', () => {
+    // The route's first render has no id yet. Spec 0100 (AC-9): "not found" only when the server said so.
+    it('asks nothing and shows loading, not "not found", while courierId is empty', () => {
       mockUseGetCourierQuery.mockReturnValue({
         currentData: undefined,
         isLoading: false,
@@ -283,7 +285,8 @@ describe('Courier details page (CourierDetails) (spec 0012, AC-2 to AC-6)', () =
       render(<CourierDetails courierId="" />)
 
       expect(screen.getByRole('heading', { level: 1, name: 'Courier' })).toBeInTheDocument()
-      expect(screen.getByText('Courier not found or could not be loaded.')).toBeInTheDocument()
+      expect(screen.getByText('Loading…')).toBeInTheDocument()
+      expect(screen.queryByRole('alert')).toBeNull()
 
       // useGetCourierQuery was skipped because courierId is empty
       expect(mockUseGetCourierQuery).toHaveBeenCalledWith(
@@ -418,7 +421,8 @@ describe('Courier details page (CourierDetails) (spec 0012, AC-2 to AC-6)', () =
 
       render(<CourierDetails courierId="c1" />)
 
-      const deliveryLink = screen.getByRole('link', { name: /123456/i })
+      // By address: the rider's phone is a link too now, and its digits contain 123456.
+      const deliveryLink = document.querySelector('a[href="/deliveries/del-act-123456"]') as HTMLElement
       const rowItem = deliveryLink.closest('li')
       expect(rowItem).not.toBeNull()
       const badgeSlot = rowItem?.querySelector('span.min-w-28')
@@ -778,7 +782,7 @@ describe('Courier details page (CourierDetails) (spec 0012, AC-2 to AC-6)', () =
       unmount()
 
       mockUseGetCourierAccountQuery.mockClear()
-      mockUseGetCourierQuery.mockReturnValue({ currentData: undefined, isLoading: false, isError: true })
+      mockUseGetCourierQuery.mockReturnValue({ currentData: undefined, error: { statusCode: 500 }, refetch: jest.fn() })
 
       render(<CourierDetails courierId="c1" />)
 

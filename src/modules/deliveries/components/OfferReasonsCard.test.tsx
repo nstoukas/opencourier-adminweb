@@ -367,7 +367,7 @@ describe("OfferReasonsCard and formatting helpers (spec 0044, AC-6, AC-8)", () =
       ).toBeInTheDocument();
     });
 
-    it("renders FAIRNESS offer reason with matcher words, weights, values, and candidate table with offered rider marked", () => {
+    it("renders FAIRNESS offer reason with matcher words, weights, values, and nothing of the other riders compared", () => {
       const fairnessReason: OfferReasonAdmin = {
         id: "reason-f1",
         deliveryEventId: "evt-f1",
@@ -448,37 +448,15 @@ describe("OfferReasonsCard and formatting helpers (spec 0044, AC-6, AC-8)", () =
         screen.getByText("Matching cost 0.123, lowest of 2 compared (3 in range)")
       ).toBeInTheDocument();
 
-      // Candidates table
-      const table = screen.getByRole("table");
-      expect(table).toBeInTheDocument();
-      expect(
-        screen.getByText("Riders compared for this offer, lowest matching cost first")
-      ).toBeInTheDocument();
-
-      // Offered candidate marked and rider cells are row headers (th scope="row")
-      const offeredHeader = screen.getByRole("rowheader", {
-        name: /Dimitris V\. \(offered\)/,
-      });
-      expect(offeredHeader).toBeInTheDocument();
-      expect(offeredHeader.tagName.toLowerCase()).toBe("th");
-      expect(offeredHeader).toHaveAttribute("scope", "row");
-
-      const otherHeader = screen.getByRole("rowheader", {
-        name: "Eleni K.",
-      });
-      expect(otherHeader).toBeInTheDocument();
-      expect(otherHeader.tagName.toLowerCase()).toBe("th");
-      expect(otherHeader).toHaveAttribute("scope", "row");
-
-      // Spelled out flags on candidate table, not (est.) or (avg.)
-      expect(screen.getByText("4 min 05 s (estimated)")).toBeInTheDocument();
-      expect(screen.getByText("€8.40 per hour (co-op average)")).toBeInTheDocument();
-      expect(screen.getByText("€11.00 per hour")).toBeInTheDocument();
-      expect(screen.queryByText(/4 min 05 s \(est\.\)/)).toBeNull();
-      expect(screen.queryByText(/€8\.40 per hour \(avg\.\)/)).toBeNull();
+      // Spec 0100 (AC-13): no table of the riders compared, and no other rider's name or figure.
+      expect(screen.queryByRole("table")).toBeNull();
+      expect(document.body).not.toHaveTextContent("Eleni K.");
+      expect(document.body).not.toHaveTextContent("11.00");
+      expect(document.body).not.toHaveTextContent("0.245");
+      expect(document.body).not.toHaveTextContent("10 min 00 s");
     });
 
-    it('renders candidate table with "equal" when candidate earningsEqual is true', () => {
+    it("says pay per hour was counted equal for everyone when earningsEqual is true", () => {
       const equalReason: OfferReasonAdmin = {
         id: "reason-eq",
         deliveryEventId: "evt-eq",
@@ -518,7 +496,9 @@ describe("OfferReasonsCard and formatting helpers (spec 0044, AC-6, AC-8)", () =
           courierNameById={courierNames}
         />
       );
-      expect(screen.getByText("equal")).toBeInTheDocument();
+      expect(
+        screen.getByText("Pay per hour today: counted equal for everyone (nobody had the minimum time online)")
+      ).toBeInTheDocument();
     });
 
     it('renders ADMIN reason with "Chosen by an admin" showing admin user id', () => {

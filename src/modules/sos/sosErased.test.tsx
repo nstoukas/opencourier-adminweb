@@ -22,6 +22,11 @@ jest.mock('../../api/sosApi', () => ({
   useCloseSosMutation: () => [jest.fn(), { isLoading: false }],
 }))
 
+// Spec 0100: the page also reads the rider's record (for Call), only while the SOS is open.
+jest.mock('../../api/couriersApi', () => ({
+  useGetCourierQuery: () => ({ currentData: undefined, isFetching: false }),
+}))
+
 type Language = 'en' | 'el'
 const ERASED = { en: '(text erased)', el: '(το κείμενο διαγράφηκε)' }
 

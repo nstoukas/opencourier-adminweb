@@ -72,7 +72,7 @@ describe('DeliveryEventTimeline names people and words codes (row 255)', () => {
     jest.clearAllMocks()
     mockPrepareAdminSdk.mockReturnValue({ adminLabels: () => ({ getAdminLabels }) })
     getAdminLabels.mockResolvedValue([{ id: 'adm-1', label: 'dispatch@coop.gr' }])
-    mockUseGetDeliveryEventsQuery.mockReturnValue({ data: EVENTS, isLoading: false, isError: false, error: null })
+    mockUseGetDeliveryEventsQuery.mockReturnValue({ currentData: EVENTS, isLoading: false, isError: false, error: undefined })
   })
 
   function renderIn(language: 'en' | 'el') {
@@ -148,10 +148,10 @@ describe('DeliveryEventTimeline names people and words codes (row 255)', () => {
 
   it('names the restaurant only when the line is about this delivery\'s restaurant', () => {
     mockUseGetDeliveryEventsQuery.mockReturnValue({
-      data: [event('e9', 'CANCELED_BY_PARTNER', { deliveryId: 'd100', partnerId: 'p-other', cancelledBy: 'RESTAURANT' })],
+      currentData: [event('e9', 'CANCELED_BY_PARTNER', { deliveryId: 'd100', partnerId: 'p-other', cancelledBy: 'RESTAURANT' })],
       isLoading: false,
       isError: false,
-      error: null,
+      error: undefined,
     })
     renderIn('en')
     expect(

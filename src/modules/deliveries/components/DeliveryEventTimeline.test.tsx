@@ -78,10 +78,10 @@ describe('DeliveryEventTimeline component', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     mockUseGetDeliveryEventsQuery.mockReturnValue({
-      data: sampleEvents,
+      currentData: sampleEvents,
       isLoading: false,
       isError: false,
-      error: null,
+      error: undefined,
     })
   })
 
@@ -111,15 +111,18 @@ describe('DeliveryEventTimeline component', () => {
     expect(screen.queryByText(/Not applied: the delivery had already changed/)).toBeNull()
   })
 
-  it('styles failed events with destructive container class alongside the badge', () => {
+  it('gives a failed event a red dot beside its words, and no other event one (spec 0100, AC-7)', () => {
     render(<DeliveryEventTimeline deliveryId="d100" />)
 
-    const failedMessage = screen.getByText('Courier ID is required for dispatching')
-    const rowContainer = failedMessage.closest('[data-testid="delivery-event-row"]')
-
-    expect(rowContainer).not.toBeNull()
-    expect(rowContainer?.className).toContain('border-destructive/40 bg-destructive/5')
-    expect(rowContainer).toHaveTextContent('Did not take effect')
+    const rows = screen.getAllByTestId('delivery-event-row')
+    // e3 and e4 did not take effect. The words say it too, so colour is never alone.
+    for (const row of [rows[2], rows[3]]) {
+      expect(row?.querySelector('[aria-hidden="true"] .bg-destructive')).not.toBeNull()
+      expect(row).toHaveTextContent('Did not take effect')
+    }
+    for (const row of [rows[0], rows[1], rows[4]]) {
+      expect(row?.querySelector('[aria-hidden="true"] .bg-destructive')).toBeNull()
+    }
   })
 
   it('renders every event without filtering any out', () => {
@@ -162,17 +165,17 @@ describe('DeliveryEventTimeline component', () => {
   it('handles loading, error, and empty states cleanly with distinct messages', () => {
     // Loading state
     mockUseGetDeliveryEventsQuery.mockReturnValue({
-      data: undefined,
+      currentData: undefined,
       isLoading: true,
       isError: false,
-      error: null,
+      error: undefined,
     })
     const { rerender } = render(<DeliveryEventTimeline deliveryId="d100" />)
     expect(screen.getByText('Loading delivery events.')).toBeInTheDocument()
 
     // Error state
     mockUseGetDeliveryEventsQuery.mockReturnValue({
-      data: undefined,
+      currentData: undefined,
       isLoading: false,
       isError: true,
       error: { status: 500 },
@@ -182,10 +185,10 @@ describe('DeliveryEventTimeline component', () => {
 
     // Empty array state
     mockUseGetDeliveryEventsQuery.mockReturnValue({
-      data: [],
+      currentData: [],
       isLoading: false,
       isError: false,
-      error: null,
+      error: undefined,
     })
     rerender(<DeliveryEventTimeline deliveryId="d100" />)
     expect(screen.getByText('No DeliveryEvents recorded for this Delivery.')).toBeInTheDocument()
@@ -225,19 +228,22 @@ describe('DeliveryEventTimeline component', () => {
       }
 
       mockUseGetDeliveryEventsQuery.mockReturnValue({
-        data: [lateEvent],
+        currentData: [lateEvent],
         isLoading: false,
         isError: false,
-        error: null,
+        error: undefined,
       })
 
       render(<DeliveryEventTimeline deliveryId="d100" />)
 
       // Shows occurredAt time, not createdAt
       const row = screen.getByTestId('delivery-event-row')
-      const { formatDate } = require('../../../ui-shared-utils')
-      expect(row).toHaveTextContent(formatDate(lateEvent.occurredAt))
-      expect(row.textContent).not.toContain(formatDate(lateEvent.createdAt))
+      // The day stands above the first event, its time beside the dot: 12:00Z is 14:00 in Athens.
+      expect(row).toHaveTextContent('30/10/2026')
+      const time = row.querySelector('time')
+      expect(time).toHaveTextContent('14:00')
+      expect(time).not.toHaveTextContent('14:02')
+      expect(time).toHaveAttribute('datetime', '2026-10-30T12:00:00.000Z')
       // Must contain late step note with arrived HH:mm and N min later
       const lateStepNote = screen.getByTestId('late-step')
       expect(lateStepNote).toHaveTextContent(/arrived \d{2}:\d{2}, 2 min later/)
@@ -261,10 +267,10 @@ describe('DeliveryEventTimeline component', () => {
       }
 
       mockUseGetDeliveryEventsQuery.mockReturnValue({
-        data: [crossDayLateEvent],
+        currentData: [crossDayLateEvent],
         isLoading: false,
         isError: false,
-        error: null,
+        error: undefined,
       })
 
       render(<DeliveryEventTimeline deliveryId="d100" />)
@@ -289,10 +295,10 @@ describe('DeliveryEventTimeline component', () => {
       }
 
       mockUseGetDeliveryEventsQuery.mockReturnValue({
-        data: [failedLateEvent],
+        currentData: [failedLateEvent],
         isLoading: false,
         isError: false,
-        error: null,
+        error: undefined,
       })
 
       render(<DeliveryEventTimeline deliveryId="d100" />)
@@ -316,10 +322,10 @@ describe('DeliveryEventTimeline component', () => {
       }
 
       mockUseGetDeliveryEventsQuery.mockReturnValue({
-        data: [failedLateEventWithStatus],
+        currentData: [failedLateEventWithStatus],
         isLoading: false,
         isError: false,
-        error: null,
+        error: undefined,
       })
 
       render(<DeliveryEventTimeline deliveryId="d100" />)
@@ -360,10 +366,10 @@ describe('DeliveryEventTimeline component', () => {
       }
 
       mockUseGetDeliveryEventsQuery.mockReturnValue({
-        data: [sameDayEvent, crossMidnightEvent],
+        currentData: [sameDayEvent, crossMidnightEvent],
         isLoading: false,
         isError: false,
-        error: null,
+        error: undefined,
       })
 
       render(<DeliveryEventTimeline deliveryId="d100" />)
@@ -409,10 +415,10 @@ describe('DeliveryEventTimeline component', () => {
       }
 
       mockUseGetDeliveryEventsQuery.mockReturnValue({
-        data: [normalEvent, exactlySixtySecEvent],
+        currentData: [normalEvent, exactlySixtySecEvent],
         isLoading: false,
         isError: false,
-        error: null,
+        error: undefined,
       })
 
       render(<DeliveryEventTimeline deliveryId="d100" />)
@@ -438,10 +444,10 @@ describe('DeliveryEventTimeline component', () => {
       }
 
       mockUseGetDeliveryEventsQuery.mockReturnValue({
-        data: [systemEvent],
+        currentData: [systemEvent],
         isLoading: false,
         isError: false,
-        error: null,
+        error: undefined,
       })
 
       const { container } = render(<DeliveryEventTimeline deliveryId="d100" />)
@@ -479,10 +485,10 @@ describe('DeliveryEventTimeline component', () => {
       ]
 
       mockUseGetDeliveryEventsQuery.mockReturnValue({
-        data: offerEvents,
+        currentData: offerEvents,
         isLoading: false,
         isError: false,
-        error: null,
+        error: undefined,
       })
 
       const courierMap = new Map([['c-ana', 'Ana Papadopoulou']])
@@ -513,10 +519,10 @@ describe('DeliveryEventTimeline component', () => {
       }
 
       mockUseGetDeliveryEventsQuery.mockReturnValue({
-        data: [event],
+        currentData: [event],
         isLoading: false,
         isError: false,
-        error: null,
+        error: undefined,
       })
 
       render(<DeliveryEventTimeline deliveryId="d100" />)
@@ -540,10 +546,10 @@ describe('DeliveryEventTimeline component', () => {
       }
 
       mockUseGetDeliveryEventsQuery.mockReturnValue({
-        data: [event],
+        currentData: [event],
         isLoading: false,
         isError: false,
-        error: null,
+        error: undefined,
       })
 
       render(<DeliveryEventTimeline deliveryId="d100" />)
@@ -567,10 +573,10 @@ describe('DeliveryEventTimeline component', () => {
       }
 
       mockUseGetDeliveryEventsQuery.mockReturnValue({
-        data: [handedBackEvent],
+        currentData: [handedBackEvent],
         isLoading: false,
         isError: false,
-        error: null,
+        error: undefined,
       })
 
       const courierMap = new Map([['c-rider-1', 'Nikos Kazantzakis']])
@@ -595,10 +601,10 @@ describe('DeliveryEventTimeline component', () => {
       }
 
       mockUseGetDeliveryEventsQuery.mockReturnValue({
-        data: [correctedEvent],
+        currentData: [correctedEvent],
         isLoading: false,
         isError: false,
-        error: null,
+        error: undefined,
       })
 
       render(<DeliveryEventTimeline deliveryId="d100" />)
@@ -626,10 +632,10 @@ describe('DeliveryEventTimeline component', () => {
       }
 
       mockUseGetDeliveryEventsQuery.mockReturnValue({
-        data: [removalEvent],
+        currentData: [removalEvent],
         isLoading: false,
         isError: false,
-        error: null,
+        error: undefined,
       })
 
       render(<DeliveryEventTimeline deliveryId="d100" />)
@@ -684,10 +690,10 @@ describe('DeliveryEventTimeline component', () => {
       ]
 
       mockUseGetDeliveryEventsQuery.mockReturnValue({
-        data: reviewEvents,
+        currentData: reviewEvents,
         isLoading: false,
         isError: false,
-        error: null,
+        error: undefined,
       })
 
       render(<DeliveryEventTimeline deliveryId="d100" />)
@@ -709,10 +715,10 @@ describe('DeliveryEventTimeline component', () => {
 
     it('polls for delivery events every 30 seconds via pollingInterval (spec 0002, AC-11)', () => {
       mockUseGetDeliveryEventsQuery.mockReturnValue({
-        data: [],
+        currentData: [],
         isLoading: false,
         isError: false,
-        error: null,
+        error: undefined,
       })
 
       render(<DeliveryEventTimeline deliveryId="d100" />)
@@ -727,10 +733,10 @@ describe('DeliveryEventTimeline component', () => {
     it('pauses polling (pollingInterval: 0) when the tab is hidden / in background (F6, decision 61.52)', () => {
       const visibilitySpy = jest.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
       mockUseGetDeliveryEventsQuery.mockReturnValue({
-        data: [],
+        currentData: [],
         isLoading: false,
         isError: false,
-        error: null,
+        error: undefined,
       })
 
       render(<DeliveryEventTimeline deliveryId="d100" />)
@@ -760,10 +766,10 @@ describe('DeliveryEventTimeline component', () => {
         }
 
         mockUseGetDeliveryEventsQuery.mockReturnValue({
-          data: [codedEvent],
+          currentData: [codedEvent],
           isLoading: false,
           isError: false,
-          error: null,
+          error: undefined,
         })
 
         // In Greek
@@ -802,10 +808,10 @@ describe('DeliveryEventTimeline component', () => {
         }
 
         mockUseGetDeliveryEventsQuery.mockReturnValue({
-          data: [legacyEvent],
+          currentData: [legacyEvent],
           isLoading: false,
           isError: false,
-          error: null,
+          error: undefined,
         })
 
         // In Greek: shows stored message and note
@@ -844,10 +850,10 @@ describe('DeliveryEventTimeline component', () => {
         }
 
         mockUseGetDeliveryEventsQuery.mockReturnValue({
-          data: [partnerEvent],
+          currentData: [partnerEvent],
           isLoading: false,
           isError: false,
-          error: null,
+          error: undefined,
         })
 
         // In Greek: shows partner's own words with NO note (cross check 5)
@@ -880,10 +886,10 @@ describe('DeliveryEventTimeline component', () => {
 
       it('renders ADD_ON_JOINED headline and message in Greek without recorded-in-English note', () => {
         mockUseGetDeliveryEventsQuery.mockReturnValue({
-          data: [addOnJoinedEvent],
+          currentData: [addOnJoinedEvent],
           isLoading: false,
           isError: false,
-          error: null,
+          error: undefined,
         })
 
         const i18nEl = createI18n('el')
@@ -916,10 +922,10 @@ describe('DeliveryEventTimeline component', () => {
         }
 
         mockUseGetDeliveryEventsQuery.mockReturnValue({
-          data: [eventWithStoredLegacyMessage],
+          currentData: [eventWithStoredLegacyMessage],
           isLoading: false,
           isError: false,
-          error: null,
+          error: undefined,
         })
 
         const i18nEn = createI18n('en')
@@ -955,10 +961,10 @@ describe('DeliveryEventTimeline component', () => {
           message: 'Stored English text from backend',
         }
         mockUseGetDeliveryEventsQuery.mockReturnValue({
-          data: [eventWithStoredEnglish],
+          currentData: [eventWithStoredEnglish],
           isLoading: false,
           isError: false,
-          error: null,
+          error: undefined,
         })
 
         const i18nEl = createI18n('el')
@@ -981,10 +987,10 @@ describe('DeliveryEventTimeline component', () => {
       it('shows rider name and stayed transition for ADD_ON_JOINED event', () => {
         const courierMap = new Map([['c-88', 'Maria Kourieri']])
         mockUseGetDeliveryEventsQuery.mockReturnValue({
-          data: [addOnJoinedEvent],
+          currentData: [addOnJoinedEvent],
           isLoading: false,
           isError: false,
-          error: null,
+          error: undefined,
         })
 
         const i18nEn = createI18n('en')
@@ -1032,10 +1038,10 @@ describe('DeliveryEventTimeline component', () => {
 
       it('renders OFFER_WITHDRAWN with label "Offer withdrawn", names the rider like OFFER_EXPIRED, and renders English messages', () => {
         mockUseGetDeliveryEventsQuery.mockReturnValue({
-          data: [withdrawnWithoutReason, withdrawnWithReason],
+          currentData: [withdrawnWithoutReason, withdrawnWithReason],
           isLoading: false,
           isError: false,
-          error: null,
+          error: undefined,
         })
 
         const courierMap = new Map([['c-ana', 'Ana Papadopoulou']])
@@ -1064,10 +1070,10 @@ describe('DeliveryEventTimeline component', () => {
 
       it('renders OFFER_WITHDRAWN headline and messages in Greek without recorded-in-English note', () => {
         mockUseGetDeliveryEventsQuery.mockReturnValue({
-          data: [withdrawnWithoutReason, withdrawnWithReason],
+          currentData: [withdrawnWithoutReason, withdrawnWithReason],
           isLoading: false,
           isError: false,
-          error: null,
+          error: undefined,
         })
 
         const courierMap = new Map([['c-ana', 'Ana Papadopoulou']])
@@ -1114,13 +1120,13 @@ describe('DeliveryEventTimeline component', () => {
 
       it('shows the English plural and singular lines under NO_COURIER_AVAILABLE while keeping the event message', () => {
         mockUseGetDeliveryEventsQuery.mockReturnValue({
-          data: [
+          currentData: [
             makeNoCourierEvent('ev-nc-2', { leftOutNoRecentPosition: 2 }),
             makeNoCourierEvent('ev-nc-1', { leftOutNoRecentPosition: 1 }),
           ],
           isLoading: false,
           isError: false,
-          error: null,
+          error: undefined,
         })
 
         render(
@@ -1150,13 +1156,13 @@ describe('DeliveryEventTimeline component', () => {
 
       it('shows the Greek plural and singular lines under NO_COURIER_AVAILABLE', () => {
         mockUseGetDeliveryEventsQuery.mockReturnValue({
-          data: [
+          currentData: [
             makeNoCourierEvent('ev-nc-el-2', { leftOutNoRecentPosition: 2 }),
             makeNoCourierEvent('ev-nc-el-1', { leftOutNoRecentPosition: 1 }),
           ],
           isLoading: false,
           isError: false,
-          error: null,
+          error: undefined,
         })
 
         render(
@@ -1189,7 +1195,7 @@ describe('DeliveryEventTimeline component', () => {
         }
 
         mockUseGetDeliveryEventsQuery.mockReturnValue({
-          data: [
+          currentData: [
             makeNoCourierEvent('ev-nc-0', { leftOutNoRecentPosition: 0 }),
             makeNoCourierEvent('ev-nc-missing', undefined),
             makeNoCourierEvent('ev-nc-string', { leftOutNoRecentPosition: '2' }),
@@ -1197,7 +1203,7 @@ describe('DeliveryEventTimeline component', () => {
           ],
           isLoading: false,
           isError: false,
-          error: null,
+          error: undefined,
         })
 
         render(
@@ -1212,7 +1218,7 @@ describe('DeliveryEventTimeline component', () => {
 
       it('Value 5: ignores any extra rider name, id, or time in messageParams on the stale position line', () => {
         mockUseGetDeliveryEventsQuery.mockReturnValue({
-          data: [
+          currentData: [
             makeNoCourierEvent('ev-nc-v5', {
               leftOutNoRecentPosition: 2,
               courierId: 'c-secret-42',
@@ -1222,7 +1228,7 @@ describe('DeliveryEventTimeline component', () => {
           ],
           isLoading: false,
           isError: false,
-          error: null,
+          error: undefined,
         })
 
         const courierMap = new Map([['c-secret-42', 'Nikos S.']])
@@ -1276,10 +1282,10 @@ describe('DeliveryEventTimeline component', () => {
 
       const renderTimeline = (language: 'en' | 'el', events: DeliveryEventAdminDto[]) => {
         mockUseGetDeliveryEventsQuery.mockReturnValue({
-          data: events,
+          currentData: events,
           isLoading: false,
           isError: false,
-          error: null,
+          error: undefined,
         })
         return render(
           <I18nextProvider i18n={createI18n(language)}>
@@ -1391,10 +1397,10 @@ describe('DeliveryEventTimeline component', () => {
         }
 
         mockUseGetDeliveryEventsQuery.mockReturnValue({
-          data: [sameDayAdminFood, laterDayAdminFinish],
+          currentData: [sameDayAdminFood, laterDayAdminFinish],
           isLoading: false,
           isError: false,
-          error: null,
+          error: undefined,
         })
 
         // 1. English
@@ -1407,11 +1413,11 @@ describe('DeliveryEventTimeline component', () => {
         expect(enNotes).toHaveLength(2)
         expect(enNotes[0]).toHaveTextContent('recorded 12:40')
         expect(enNotes[0]?.textContent).not.toMatch(/arrived|later/)
-        expect(enNotes[0]?.className).toBe('block')
+        expect(enNotes[0]?.className).toContain('text-muted-foreground')
         expect(enNotes[0]?.className).not.toContain('text-warning-foreground')
 
         expect(enNotes[1]).toHaveTextContent('recorded 18/01/2026, 13:05')
-        expect(enNotes[1]?.className).toBe('block')
+        expect(enNotes[1]?.className).toContain('text-muted-foreground')
         expect(enNotes[1]?.className).not.toContain('text-warning-foreground')
         expect(screen.getByText('Anna marked the food returned: Phone died')).toBeInTheDocument()
         unmount()
@@ -1426,11 +1432,11 @@ describe('DeliveryEventTimeline component', () => {
         expect(elNotes).toHaveLength(2)
         expect(elNotes[0]).toHaveTextContent('καταγράφηκε 12:40')
         expect(elNotes[0]?.textContent).not.toMatch(/έφτασε|αργότερα/)
-        expect(elNotes[0]?.className).toBe('block')
+        expect(elNotes[0]?.className).toContain('text-muted-foreground')
         expect(elNotes[0]?.className).not.toContain('text-warning-foreground')
 
         expect(elNotes[1]).toHaveTextContent('καταγράφηκε 18/01/2026, 13:05')
-        expect(elNotes[1]?.className).toBe('block')
+        expect(elNotes[1]?.className).toContain('text-muted-foreground')
         expect(screen.getByText('Anna σημείωσε ότι το φαγητό επιστράφηκε: Phone died')).toBeInTheDocument()
       })
 
@@ -1449,10 +1455,10 @@ describe('DeliveryEventTimeline component', () => {
         }
 
         mockUseGetDeliveryEventsQuery.mockReturnValue({
-          data: [riderLate],
+          currentData: [riderLate],
           isLoading: false,
           isError: false,
-          error: null,
+          error: undefined,
         })
 
         // English
@@ -1493,10 +1499,10 @@ describe('DeliveryEventTimeline component', () => {
         }
 
         mockUseGetDeliveryEventsQuery.mockReturnValue({
-          data: [notReturnedEvent],
+          currentData: [notReturnedEvent],
           isLoading: false,
           isError: false,
-          error: null,
+          error: undefined,
         })
 
         const { unmount } = render(

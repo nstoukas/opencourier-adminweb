@@ -114,10 +114,23 @@ export function CourierAccountCard({ courier, name, passwordButton }: Props) {
   const loginErased = isRiderLoginErased(courier, account)
   const emergencyContact = [account?.emergencyContactName, account?.emergencyContactPhone].filter(Boolean).join(', ')
 
+  // From the rider's own record, so it stays when the account below cannot be read.
+  const phoneRow = erased
+    ? []
+    : [
+        {
+          label: t('couriers.field.phoneNumber'),
+          value: courier.phoneNumber ? <PhoneLink phone={courier.phoneNumber} /> : t('couriers.details.noPhone'),
+        },
+      ]
+
   return (
     <DetailCard title={t('couriers.account.title')}>
       {accountQuery.isError ? (
-        <p className="text-destructive">{t('couriers.account.loadFailed')}</p>
+        <>
+          <DetailList items={phoneRow} />
+          <p className="text-destructive">{t('couriers.account.loadFailed')}</p>
+        </>
       ) : (
         <DetailList
           items={[
@@ -129,18 +142,7 @@ export function CourierAccountCard({ courier, name, passwordButton }: Props) {
                   : t('couriers.account.deactivated')
                 : t('couriers.account.active'),
             },
-            ...(erased
-              ? []
-              : [
-                  {
-                    label: t('couriers.field.phoneNumber'),
-                    value: courier.phoneNumber ? (
-                      <PhoneLink phone={courier.phoneNumber} />
-                    ) : (
-                      t('couriers.details.noPhone')
-                    ),
-                  },
-                ]),
+            ...phoneRow,
             ...(erased ? [] : [{ label: t('couriers.field.email'), value: account?.email ?? t('common.dash') }]),
             // Spec 0078 (AC-11): the contact is erased when a rider leaves, so "None given" would not be true of them.
             ...(emergencyContact || !deactivated

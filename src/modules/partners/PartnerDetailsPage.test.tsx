@@ -55,7 +55,7 @@ jest.mock('../../api/partnersApi', () => ({
   useGetPartnerQuery: jest.fn(),
   useDisablePartnerMutation: () => [jest.fn(), { isLoading: false }],
   useEnablePartnerMutation: () => [jest.fn(), { isLoading: false }],
-  useGetPartnerAvailabilityChangesQuery: () => ({ data: [], isLoading: false, isError: false }),
+  useGetPartnerAvailabilityChangesQuery: () => ({ currentData: [], isLoading: false, isError: false }),
   useGetPartnerWaitRecordQuery: () => ({ currentData: undefined, isLoading: false, isError: false }),
   useUpdatePartnerMutation: () => [jest.fn(), { isLoading: false }],
   useCreatePartnerApiKeyMutation: () => [jest.fn(), { isLoading: false, reset: jest.fn() }],
@@ -152,6 +152,9 @@ const basePartner = {
 // arguments only. The page reads `currentData`, so the fixtures set it (and `data` only to show it is ignored).
 type QueryResult = { currentData?: any; data?: any; isLoading: boolean; isFetching?: boolean; isError: boolean }
 
+// A card of the page, found by its h2 heading (spec 0100).
+const card = (name: string) => screen.getByRole('heading', { level: 2, name }).closest('.rounded-xl') as HTMLElement
+
 describe('Partner details page (spec 0017, AC-7: "See its orders" link)', () => {
   beforeEach(() => {
     jest.clearAllMocks()
@@ -177,7 +180,7 @@ describe('Partner details page (spec 0017, AC-7: "See its orders" link)', () => 
 
     render(<PartnerDetailsPage />)
 
-    // Link in PageHeader action per spec 0017, AC-7
+    // Spec 0100 (AC-18) moved the link from the head into the Live now card.
     const ordersLink = screen.getByRole('link', { name: /see its orders/i })
     expect(ordersLink).toBeInTheDocument()
     expect(ordersLink).toHaveAttribute('href', '/deliveries?partnerId=partner-abc-123')
@@ -196,9 +199,13 @@ describe('Partner details page (spec 0017, AC-7: "See its orders" link)', () => 
     expect(screen.getByText('Loading…')).toBeInTheDocument()
   })
 
-  it('does not render "See its orders" link when partner is not found or error occurs', () => {
+  it.each([
+    [404, 'There is no such restaurant.'],
+    [500, 'Could not load the restaurant.'],
+  ])('does not render "See its orders" link on a %i', (statusCode, words) => {
     mockUseGetPartnerQuery.mockReturnValue({
       currentData: undefined,
+      error: { statusCode },
       isLoading: false,
       isError: true,
     })
@@ -206,7 +213,7 @@ describe('Partner details page (spec 0017, AC-7: "See its orders" link)', () => 
     render(<PartnerDetailsPage />)
 
     expect(screen.queryByRole('link', { name: /see its orders/i })).toBeNull()
-    expect(screen.getByText('Restaurant not found or could not be loaded.')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent(words)
   })
 })
 
@@ -228,7 +235,10 @@ describe('Restaurant page (spec 0024, AC-2 to AC-6)', () => {
     } as unknown as DeliveryAdminDto
   }
 
-  function givenPartner(partner: PartnerAdminDto | undefined, state: Partial<{ isLoading: boolean; isError: boolean }> = {}) {
+  function givenPartner(
+    partner: PartnerAdminDto | undefined,
+    state: Partial<{ isLoading: boolean; isError: boolean; error: { statusCode: number } }> = {},
+  ) {
     mockUseGetPartnerQuery.mockReturnValue({
       currentData: partner,
       isLoading: false,
@@ -295,23 +305,27 @@ describe('Restaurant page (spec 0024, AC-2 to AC-6)', () => {
       expect(screen.getByTestId('mock-partner-form-dialog')).toHaveAttribute('data-mode', 'update')
     })
 
-    it('shows the h1 "Restaurant" and "Loading…" while the restaurant loads, with no breadcrumb', () => {
+    it('shows the h1 "Restaurant" and "Loading…" while the restaurant loads, with the way back', () => {
       givenPartner(undefined, { isLoading: true })
 
       render(<PartnerDetailsPage />)
 
       expect(screen.getByRole('heading', { level: 1, name: 'Restaurant' })).toBeInTheDocument()
       expect(screen.getByText('Loading…')).toBeInTheDocument()
-      expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull()
+      // Spec 0100 (AC-2): the breadcrumb stands while the record loads.
+      const breadcrumb = screen.getByRole('navigation', { name: 'Breadcrumb' })
+      expect(within(breadcrumb).getByRole('link', { name: 'Restaurants' })).toHaveAttribute('href', '/partners')
+      expect(breadcrumb).toHaveTextContent('Restaurants›Restaurant')
     })
 
-    it('shows the h1 "Restaurant" and "Restaurant not found or could not be loaded." on an error', () => {
-      givenPartner(undefined, { isError: true })
+    it('shows the h1 "Restaurant" and "There is no such restaurant." when the server has none', () => {
+      givenPartner(undefined, { isError: true, error: { statusCode: 404 } })
 
       render(<PartnerDetailsPage />)
 
       expect(screen.getByRole('heading', { level: 1, name: 'Restaurant' })).toBeInTheDocument()
-      expect(screen.getByText('Restaurant not found or could not be loaded.')).toBeInTheDocument()
+      expect(screen.getByRole('alert')).toHaveTextContent('There is no such restaurant.')
+      expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
       expect(screen.queryByText('Live now')).toBeNull()
     })
     it('with no partnerId yet (the router has not read the URL) shows "Loading…", never "not found" (row 91 review)', () => {
@@ -323,7 +337,7 @@ describe('Restaurant page (spec 0024, AC-2 to AC-6)', () => {
 
       expect(screen.getByRole('heading', { level: 1, name: 'Restaurant' })).toBeInTheDocument()
       expect(screen.getByText('Loading…')).toBeInTheDocument()
-      expect(screen.queryByText('Restaurant not found or could not be loaded.')).toBeNull()
+      expect(screen.queryByText('There is no such restaurant.')).toBeNull()
       expect(mockUseGetPartnerQuery).toHaveBeenCalledWith({ id: '' }, { skip: true, pollingInterval: 30000 })
     })
 
@@ -345,7 +359,7 @@ describe('Restaurant page (spec 0024, AC-2 to AC-6)', () => {
       render(<PartnerDetailsPage />)
 
       expect(screen.getByText('Loading…')).toBeInTheDocument()
-      expect(screen.queryByText('Restaurant not found or could not be loaded.')).toBeNull()
+      expect(screen.queryByText('There is no such restaurant.')).toBeNull()
     })
   })
 
@@ -403,11 +417,13 @@ describe('Restaurant page (spec 0024, AC-2 to AC-6)', () => {
       expect(screen.queryByText('7')).toBeNull()
     })
 
-    it('has no link of its own', () => {
+    // Spec 0100 (AC-18): the link to all its deliveries stands here now; it is the card's one link.
+    it('has one link, to all its deliveries', () => {
       render(<PartnerDetailsPage />)
 
-      const card = screen.getByText('Live now').closest('div') as HTMLElement
-      expect(within(card).queryByRole('link')).toBeNull()
+      const links = within(card('Live now')).getAllByRole('link')
+      expect(links).toHaveLength(1)
+      expect(links[0]).toHaveAccessibleName('See its orders')
     })
 
     it('stops polling while the page is hidden', () => {
@@ -538,8 +554,8 @@ describe('Restaurant page (spec 0024, AC-2 to AC-6)', () => {
 
       render(<PartnerDetailsPage />)
 
-      const card = screen.getByText('Recent deliveries').closest('.min-w-0') as HTMLElement
-      const items = within(card).getAllByRole('listitem')
+      const recentCard = card('Recent deliveries')
+      const items = within(recentCard).getAllByRole('listitem')
       expect(items).toHaveLength(2)
       const [first, second] = items as [HTMLElement, HTMLElement]
 
@@ -574,8 +590,8 @@ describe('Restaurant page (spec 0024, AC-2 to AC-6)', () => {
 
       expect(screen.queryByRole('link', { name: /OLD-1/ })).toBeNull()
       expect(screen.queryByText('Previous Customer')).toBeNull()
-      const card = screen.getByText('Recent deliveries').closest('.min-w-0') as HTMLElement
-      expect(within(card).queryAllByRole('listitem')).toHaveLength(0)
+      const recentCard = card('Recent deliveries')
+      expect(within(recentCard).queryAllByRole('listitem')).toHaveLength(0)
     })
 
     it('shows "Loading…", not the old rows, on a first load that still has `data` from another restaurant', () => {
@@ -588,8 +604,8 @@ describe('Restaurant page (spec 0024, AC-2 to AC-6)', () => {
 
       render(<PartnerDetailsPage />)
 
-      const card = screen.getByText('Recent deliveries').closest('.min-w-0') as HTMLElement
-      expect(within(card).getByText('Loading…')).toBeInTheDocument()
+      const recentCard = card('Recent deliveries')
+      expect(within(recentCard).getByText('Loading…')).toBeInTheDocument()
       expect(screen.queryByRole('link', { name: /OLD-1/ })).toBeNull()
     })
 
@@ -602,8 +618,8 @@ describe('Restaurant page (spec 0024, AC-2 to AC-6)', () => {
     it('says "Loading…" while loading and "Could not load deliveries." on an error', () => {
       recentResult = { currentData: undefined, isLoading: true, isError: false }
       const { unmount } = render(<PartnerDetailsPage />)
-      const card = screen.getByText('Recent deliveries').closest('.min-w-0') as HTMLElement
-      expect(within(card).getByText('Loading…')).toBeInTheDocument()
+      const recentCard = card('Recent deliveries')
+      expect(within(recentCard).getByText('Loading…')).toBeInTheDocument()
       unmount()
 
       recentResult = { currentData: undefined, isLoading: false, isError: true }
@@ -617,9 +633,9 @@ describe('Restaurant page (spec 0024, AC-2 to AC-6)', () => {
     it('still shows the saved customers card for this restaurant', () => {
       render(<PartnerDetailsPage />)
 
-      const card = screen.getByTestId('mock-customers-card')
-      expect(card).toHaveAttribute('data-partner-id', 'partner-abc-123')
-      expect(card).toHaveAttribute('data-name', 'Souvlaki Bar')
+      const customers = screen.getByTestId('mock-customers-card')
+      expect(customers).toHaveAttribute('data-partner-id', 'partner-abc-123')
+      expect(customers).toHaveAttribute('data-name', 'Souvlaki Bar')
     })
   })
 
@@ -627,7 +643,7 @@ describe('Restaurant page (spec 0024, AC-2 to AC-6)', () => {
     it('shows the availability card with current state and action on the restaurant page', () => {
       render(<PartnerDetailsPage />)
 
-      expect(screen.getByRole('heading', { level: 3, name: 'Availability' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 2, name: 'Availability' })).toBeInTheDocument()
       expect(screen.getByTestId('availability-state')).toHaveTextContent('Accepting orders.')
       expect(screen.getByRole('button', { name: 'Disable' })).toBeInTheDocument()
     })
@@ -639,7 +655,7 @@ describe('Restaurant page (spec 0024, AC-2 to AC-6)', () => {
       render(<PartnerDetailsPage />)
 
       expect(screen.getByTestId('wait-record')).toBeInTheDocument()
-      expect(screen.getByRole('heading', { level: 3, name: 'Wait record' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 2, name: 'Wait record' })).toBeInTheDocument()
     })
   })
 
@@ -659,7 +675,7 @@ describe('Restaurant page (spec 0024, AC-2 to AC-6)', () => {
     it('renders the API key card on the restaurant page (AC-5)', () => {
       render(<PartnerDetailsPage />)
 
-      expect(screen.getByRole('heading', { level: 3, name: 'API key' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 2, name: 'API key' })).toBeInTheDocument()
       expect(screen.getByTestId('api-key-state')).toBeInTheDocument()
     })
 
@@ -680,7 +696,7 @@ describe('Restaurant page (spec 0024, AC-2 to AC-6)', () => {
     it('renders the card under its heading and asks for this restaurant\'s messages', () => {
       render(<PartnerDetailsPage />)
 
-      expect(screen.getByRole('heading', { level: 3, name: 'Messages to its own system' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 2, name: 'Messages to its own system' })).toBeInTheDocument()
       // Read again every 30 s while the page is visible, like the rest of the page (row 291 review).
       expect(mockUseGetPartnerWebhookMessagesQuery).toHaveBeenCalledWith(
         { id: 'partner-abc-123' },

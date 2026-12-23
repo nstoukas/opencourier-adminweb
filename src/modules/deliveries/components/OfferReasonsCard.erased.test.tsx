@@ -1,5 +1,5 @@
 // Spec 0078 (AC-8): the riders an offer was compared with are erased after the co-op's period; the offer's own reason
-// stays. The card says the list is no longer kept (not that a rider was erased), but only where they had been recorded.
+// stays.
 import React from 'react'
 import { render, screen } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
@@ -33,23 +33,21 @@ function show(one: OfferReasonAdmin, language: 'en' | 'el' = 'en') {
   )
 }
 
+// Spec 0100 (AC-13) took the table of riders compared off this card, and with it the line that stood in the table's place
+// once the list was erased. What stays to protect: an erased list takes nothing from the rider's own reason.
 describe('an offer whose riders compared were erased (spec 0078, AC-8)', () => {
   it.each([
-    ['en' as const, 'The list of riders compared is no longer kept.', '8.40'],
-    ['el' as const, 'Οι διανομείς που συγκρίθηκαν δεν κρατιούνται πια.', '8,40'],
-  ])('%s: says so, and keeps the reason of the rider who got it', (language, sentence, perHour) => {
+    ['en' as const, '8.40', 'Matching cost 0.123, lowest of 5 compared (8 in range)'],
+    [
+      'el' as const,
+      '8,40',
+      'Κόστος αντιστοίχισης 0,123, το χαμηλότερο από 5 που συγκρίθηκαν (8 εντός εμβέλειας)',
+    ],
+  ])('%s: the reason of the rider who got it stays whole, with how many were compared', (language, perHour, cost) => {
     show(reason(), language)
-    expect(screen.getByText(sentence)).toBeInTheDocument()
     expect(document.body).toHaveTextContent('Katerina M.')
     expect(document.body).toHaveTextContent(perHour)
+    expect(screen.getByText(cost)).toBeInTheDocument()
     expect(screen.queryByRole('table')).toBeNull()
-  })
-
-  it.each([
-    ['an add on offer', { kind: 'ADD_ON' as const }],
-    ['another way of choosing', { strategy: 'NEAREST_COURIER' }],
-  ])('%s never recorded them, so nothing is claimed', (_name, overrides) => {
-    show(reason(overrides))
-    expect(document.body).not.toHaveTextContent('no longer kept')
   })
 })

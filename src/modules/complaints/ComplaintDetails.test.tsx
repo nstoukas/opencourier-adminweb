@@ -110,7 +110,7 @@ describe('ComplaintDetails (spec 0052, AC-1, AC-5, AC-6, AC-7, AC-10; cross chec
   })
 
   it('renders error state when complaint fails to load', () => {
-    mockUseGetComplaintQuery.mockReturnValue({ currentData: undefined, isError: true })
+    mockUseGetComplaintQuery.mockReturnValue({ currentData: undefined, error: { statusCode: 500 }, isError: true })
     render(<ComplaintDetails complaintId="cmp-unknown" />)
 
     const alert = screen.getByRole('alert')
@@ -130,7 +130,9 @@ describe('ComplaintDetails (spec 0052, AC-1, AC-5, AC-6, AC-7, AC-10; cross chec
 
       expect(screen.getByRole('heading', { level: 1, name: 'Complaint: Food damaged' })).toBeInTheDocument()
       expect(screen.getAllByText("Waiting for the rider's reply").length).toBeGreaterThanOrEqual(1)
-      expect(screen.getByRole('link', { name: 'All complaints' })).toHaveAttribute('href', '/complaints')
+      // Spec 0100 (AC-1): the way back is the breadcrumb.
+      const breadcrumb = screen.getByRole('navigation', { name: 'Breadcrumb' })
+      expect(within(breadcrumb).getByRole('link', { name: 'Complaints' })).toHaveAttribute('href', '/complaints')
 
       // "The complaint" card
       const complaintCard = screen.getByTestId('complaint-text')

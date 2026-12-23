@@ -52,7 +52,7 @@ describe('PartnerWaitRecordCard (spec 0030, AC-7)', () => {
     it('renders the Wait record card heading and the three period buttons', () => {
       render(<PartnerWaitRecordCard partnerId="p-1" partnerName="Taqueria Volos" />)
 
-      expect(screen.getByRole('heading', { level: 3, name: 'Wait record' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 2, name: 'Wait record' })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: '7 days' })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: '30 days' })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: '90 days' })).toBeInTheDocument()

@@ -48,7 +48,11 @@ export function SosIncidentDetails({ incidentId }: { incidentId: string }) {
   )
 
   // Row 318: who to ring. The SOS holds no phone, so it is read from the rider's record, and only while the SOS is open.
-  const riderQuery = useGetCourierQuery({ id: incident?.courier.id ?? '' }, { skip: !polling })
+  // Asked again like the SOS itself, so one failed answer does not leave the page without its Call button.
+  const riderQuery = useGetCourierQuery(
+    { id: incident?.courier.id ?? '' },
+    { skip: !polling, pollingInterval: polling ? ACTIVE_POLL_MS : 0 },
+  )
   const riderPhone = polling ? riderQuery.currentData?.phoneNumber : null
 
   const frame = {
