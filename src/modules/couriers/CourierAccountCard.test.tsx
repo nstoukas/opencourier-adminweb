@@ -626,6 +626,21 @@ describe('CourierAccountCard (spec 0051, AC-6)', () => {
       })
     })
 
+    it('sends an emergency phone typed with an extra 0 without it, and refuses any other +30 0… (row 349)', async () => {
+      const dialog = open()
+
+      type(box('Emergency contact phone'), '+30 (0)691 234 567')
+      expect(within(dialog).getByText(t('couriers.account.emergencyPhoneProblem'))).toBeInTheDocument()
+      expect(save(dialog)).toBeDisabled()
+
+      type(box('Emergency contact phone'), '+30 (0)691 234 5678')
+      expect(within(dialog).queryByText(t('couriers.account.emergencyPhoneProblem'))).not.toBeInTheDocument()
+      fireEvent.click(save(dialog))
+
+      await waitFor(() => expect(mockEdit).toHaveBeenCalledTimes(1))
+      expect(mockEdit.mock.calls[0][0].input.emergencyContactPhone).toBe('+306912345678')
+    })
+
     it('compacts a changed phone and a changed emergency phone before sending', async () => {
       const dialog = open()
 

@@ -361,7 +361,8 @@ function comparable(definition: SettingDefinition, value: unknown): string {
     case 'phone':
       // The backend stores the number with these removed (row 72), so "+30 24210 12345" typed
       // and "+302421012345" saved are the same number and the edit leaves the bar after a save.
-      return String(value ?? '').replace(/[\s().-]/g, '')
+      // Row 349: so are "+30 (0)24210 12345" and "+302421012345".
+      return String(value ?? '').replace(/[\s().-]/g, '').replace(/^\+300(?=[0-9]{10}$)/, '+30')
     default:
       return String(value ?? '').trim()
   }

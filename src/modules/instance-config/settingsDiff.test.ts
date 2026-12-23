@@ -1105,6 +1105,10 @@ describe('settingsDiff unit tests (spec 0010)', () => {
       expect(sameValue('dispatchPhoneNumber', '+30 24210 12345', '+30 24210 99999')).toBe(false)
       expect(sameValue('dispatchPhoneNumber', '', '')).toBe(true)
     })
+
+    it('row 349: a Greek number typed with an extra 0 is the same as the number saved from it', () => {
+      expect(sameValue('dispatchPhoneNumber', '+30 (0)24210 12345', '+302421012345')).toBe(true)
+    })
   })
 
   describe('urlErrorText & URL blockers (row 87 review, fix 7)', () => {
