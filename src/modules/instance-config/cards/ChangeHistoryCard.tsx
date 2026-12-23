@@ -1,10 +1,14 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
-import { Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/admin-web-components'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/admin-web-components'
 import { useGetSettingChangesQuery } from '@/api/reviewRequestApi'
 import { athensDayTime } from '@/utils/athensMonth'
 import { payoutPolicyName } from '@/utils/payoutPolicyName'
+import { ListBody } from '@/components/lists/ListBody'
+import { ListPager } from '@/components/lists/ListPager'
+import { useListPage, useListPager } from '@/components/lists/useListPage'
+import { useSection } from '../openSection'
 import { SETTINGS } from '../settingsDiff'
 import { SettingsSection, optionLabel } from './SettingsCards'
 
@@ -48,11 +52,7 @@ export function describeSettingValue(t: TFunction, value: unknown, key?: string)
 // The backend names only the settings riders see, in English; for the others this page's own labels
 // are used. A reader in Greek gets this page's Greek name for any setting it knows (spec 0054), and an
 // English reader keeps the backend's name as before.
-export function settingLabel(
-  t: TFunction,
-  language: string,
-  change: { key: string; label: string },
-): string {
+export function settingLabel(t: TFunction, language: string, change: { key: string; label: string }): string {
   const known = SETTINGS.find((setting) => setting.key === change.key)
   if (change.label !== change.key && (language === 'en' || !known)) return change.label
   return known ? t(known.labelKey) : change.key
@@ -61,10 +61,7 @@ export function settingLabel(
 // Who saved a change, for the "Saved by" column. An admin's login when there is one. With no admin, a
 // row the app wrote itself carries a reason (spec 0074, AC-3b: the startup replacement of SURGE), shown
 // as stored; a row with neither was saved by an admin who has since been deleted.
-export function savedByText(
-  t: TFunction,
-  change: { changedBy: string | null; reason?: string | null },
-): string {
+export function savedByText(t: TFunction, change: { changedBy: string | null; reason?: string | null }): string {
   if (change.changedBy) return change.changedBy
   if (change.reason) return t('settings.changeHistory.byApp', { reason: change.reason })
   return t('settings.changeHistory.removedAdmin')
@@ -76,73 +73,70 @@ export function savedByText(
 export function ChangeHistoryCard() {
   // useTranslation gives t (a key to words) and i18n, whose `language` is the reader's.
   const { t, i18n } = useTranslation()
-  const [page, setPage] = useState(1)
-  const { data, isError, isFetching } = useGetSettingChangesQuery({ page, perPage: CHANGE_HISTORY_PAGE_SIZE })
+  const { isOpen } = useSection('change-history')
+  // Asked for only once the section has been opened, and kept from then on (spec 0102, AC-5).
+  const [asked, setAsked] = useState(isOpen)
+  useEffect(() => {
+    if (isOpen) setAsked(true)
+  }, [isOpen])
+  const list = useListPage('', CHANGE_HISTORY_PAGE_SIZE)
+  const query = useGetSettingChangesQuery({ page: list.page, perPage: list.perPage }, { skip: !asked })
+  // `currentData`: never the last page's rows under the new page's number.
+  const data = query.currentData
   const rows = data?.data ?? []
-  const pagination = data?.pagination
+  const pager = useListPager(list, data?.pagination?.totalItems)
+  const title = t('settings.sections.changeHistory')
 
-  // athensDayTime writes digits only ("19/11/2026 12:00"), the same in both languages.
-  const description = data?.recordedSince
-    ? t('settings.changeHistory.recordedSince', { date: athensDayTime(data.recordedSince) })
+  // athensDayTime writes digits only ("19/11/2026 12:00"), the same in both languages. `query.data` is the last answer,
+  // so the sentence stays while another page loads.
+  const recordedSince = query.data?.recordedSince
+  const description = recordedSince
+    ? t('settings.changeHistory.recordedSince', { date: athensDayTime(recordedSince) })
     : t('settings.changeHistory.noneYet')
 
   return (
-    <SettingsSection id="change-history" title={t('settings.sections.changeHistory')} description={description}>
-      {isError ? (
-        <p className="text-sm text-destructive">{t('settings.changeHistory.loadFailed')}</p>
-      ) : rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          {isFetching ? t('common.loading') : t('settings.changeHistory.empty')}
-        </p>
-      ) : (
-        <>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t('settings.changeHistory.when')}</TableHead>
-                <TableHead>{t('settings.changeHistory.setting')}</TableHead>
-                <TableHead>{t('settings.changeHistory.before')}</TableHead>
-                <TableHead>{t('settings.changeHistory.after')}</TableHead>
-                <TableHead>{t('settings.changeHistory.savedBy')}</TableHead>
+    <SettingsSection id="change-history" title={title} description={description} wide>
+      <ListBody
+        query={query}
+        label={title}
+        isEmpty={rows.length === 0}
+        empty={t('settings.changeHistory.empty')}
+        failed={t('settings.changeHistory.loadFailed')}
+      >
+        <Table stacked aria-label={title}>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t('settings.changeHistory.when')}</TableHead>
+              <TableHead>{t('settings.changeHistory.setting')}</TableHead>
+              <TableHead>{t('settings.changeHistory.before')}</TableHead>
+              <TableHead>{t('settings.changeHistory.after')}</TableHead>
+              <TableHead>{t('settings.changeHistory.savedBy')}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((change) => (
+              <TableRow key={change.id}>
+                <TableCell className="whitespace-nowrap" label={t('settings.changeHistory.when')}>
+                  {athensDayTime(change.at)}
+                </TableCell>
+                <TableCell className="font-medium" label={t('settings.changeHistory.setting')}>
+                  {settingLabel(t, i18n.language, change)}
+                </TableCell>
+                <TableCell className="max-w-xs [overflow-wrap:anywhere]" label={t('settings.changeHistory.before')}>
+                  {describeSettingValue(t, change.oldValue, change.key)}
+                </TableCell>
+                <TableCell className="max-w-xs [overflow-wrap:anywhere]" label={t('settings.changeHistory.after')}>
+                  {describeSettingValue(t, change.newValue, change.key)}
+                </TableCell>
+                <TableCell className="max-w-xs [overflow-wrap:anywhere]" label={t('settings.changeHistory.savedBy')}>
+                  {savedByText(t, change)}
+                </TableCell>
               </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((change) => (
-                <TableRow key={change.id}>
-                  <TableCell className="whitespace-nowrap">{athensDayTime(change.at)}</TableCell>
-                  <TableCell>{settingLabel(t, i18n.language, change)}</TableCell>
-                  <TableCell className="max-w-xs break-words">{describeSettingValue(t, change.oldValue, change.key)}</TableCell>
-                  <TableCell className="max-w-xs break-words">{describeSettingValue(t, change.newValue, change.key)}</TableCell>
-                  <TableCell className="max-w-xs break-words">{savedByText(t, change)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          {pagination && pagination.totalPages > 1 && (
-            <div className="mt-4 flex items-center justify-between gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={!pagination.prevPage || isFetching}
-                onClick={() => setPage((current) => Math.max(1, current - 1))}
-              >
-                {t('settings.changeHistory.newer')}
-              </Button>
-              <span className="text-sm text-muted-foreground">
-                {t('settings.changeHistory.page', { page: pagination.currentPage, total: pagination.totalPages })}
-              </span>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={!pagination.nextPage || isFetching}
-                onClick={() => setPage((current) => current + 1)}
-              >
-                {t('settings.changeHistory.older')}
-              </Button>
-            </div>
-          )}
-        </>
-      )}
+            ))}
+          </TableBody>
+        </Table>
+      </ListBody>
+      <ListPager pager={pager} />
     </SettingsSection>
   )
 }

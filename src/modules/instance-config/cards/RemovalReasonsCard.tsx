@@ -1,10 +1,13 @@
-import React, { useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
-import { Button, Field, FieldDescription, FieldGroup } from '@/admin-web-components'
+import { Button, Field, FieldDescription, FieldGroup, Skeleton } from '@/admin-web-components'
 import type { RemovalReasonAdminDto } from '@/backend-admin-sdk'
 import { useGetRemovalReasonsQuery } from '@/api/removalRequestApi'
 import { RemovalReasonDialog, RemoveRemovalReasonDialog, reasonName } from '../components/RemovalReasonDialogs'
+import { LoadNotice } from '@/components/LoadNotice'
+import { focusSection, useSection } from '../openSection'
+import { sectionInHash } from '../settingSections'
 import { labelOf } from '../settingsDiff'
 import { NumberField, SettingsSection, type CardProps } from './SettingsCards'
 
@@ -23,7 +26,9 @@ function reasonFlags(t: TFunction, reason: RemovalReasonAdminDto): string {
 export function RemovalReasonsCard({ form, set, loaded }: Pick<CardProps, 'form' | 'set' | 'loaded'>) {
   // useTranslation gives t (a key to words) and i18n, whose `language` picks which name of a reason shows first.
   const { t, i18n } = useTranslation()
-  const { data: reasons, isLoading, isError } = useGetRemovalReasonsQuery()
+  const query = useGetRemovalReasonsQuery()
+  const reasons = query.data
+  const { isOpen } = useSection('removal-reasons')
   // The add or edit dialog's open state, apart from the reason it holds (adminweb AGENTS.md).
   const [editorOpen, setEditorOpen] = useState(false)
   const [editing, setEditing] = useState<RemovalReasonAdminDto | null>(null)
@@ -33,7 +38,19 @@ export function RemovalReasonsCard({ form, set, loaded }: Pick<CardProps, 'form'
   const addRef = useRef<HTMLButtonElement>(null)
   const openerRef = useRef<HTMLElement | null>(null)
 
+  // The browser's Back can change the section under an open dialog: it closes with it, and its button is out of sight.
+  useEffect(() => {
+    if (isOpen) return
+    setEditorOpen(false)
+    setRemoving(null)
+  }, [isOpen])
+
   const returnFocus = (event: Event) => {
+    if (!isOpen) {
+      event.preventDefault()
+      focusSection(sectionInHash(window.location.hash) ?? null, 'removal-reasons')
+      return
+    }
     const target = openerRef.current?.isConnected ? openerRef.current : addRef.current
     if (target) {
       event.preventDefault()
@@ -48,16 +65,23 @@ export function RemovalReasonsCard({ form, set, loaded }: Pick<CardProps, 'form'
       description={t('settings.removalReasons.description')}
     >
       <FieldGroup>
-        {isLoading ? (
-          <p className="text-sm text-muted-foreground">{t('settings.removalReasons.loading')}</p>
-        ) : isError ? (
-          <p role="alert" className="text-sm text-destructive">
-            {t('settings.removalReasons.loadFailed')}
-          </p>
-        ) : !reasons || reasons.length === 0 ? (
+        <LoadNotice
+          query={{ ...query, currentData: reasons }}
+          failed={t('settings.removalReasons.loadFailed')}
+          onRetry={() => focusSection('removal-reasons')}
+        />
+        {!reasons ? (
+          query.error === undefined ? (
+            <div role="status" className="space-y-2">
+              <span className="sr-only">{t('settings.removalReasons.loading')}</span>
+              <Skeleton className="h-14 w-full" />
+              <Skeleton className="h-14 w-full" />
+            </div>
+          ) : null
+        ) : reasons.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('settings.removalReasons.empty')}</p>
         ) : (
-          <ul className="flex flex-col gap-2">
+          <ul className="divide-y border-y">
             {reasons.map((reason) => {
               // The reader's language first, the other when it is missing (an old reason has no Greek yet).
               const name = reasonName(reason, i18n.language)
@@ -65,7 +89,7 @@ export function RemovalReasonsCard({ form, set, loaded }: Pick<CardProps, 'form'
                 <li
                   key={reason.id}
                   data-testid="removal-reason-row"
-                  className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border px-4 py-3"
+                  className="flex flex-wrap items-center justify-between gap-4 py-3"
                 >
                   <div className="min-w-0">
                     <p className="break-words text-sm font-medium">
@@ -123,7 +147,7 @@ export function RemovalReasonsCard({ form, set, loaded }: Pick<CardProps, 'form'
           </div>
           <FieldDescription>{t('settings.removalReasons.savesAtOnce')}</FieldDescription>
         </Field>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <NumberField
             id="returnTripPayPercent"
             label={labelOf(t, 'returnTripPayPercent')}

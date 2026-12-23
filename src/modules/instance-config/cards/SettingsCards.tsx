@@ -3,10 +3,6 @@ import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import {
   Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
   Field,
   FieldDescription,
   FieldError,
@@ -41,6 +37,9 @@ import {
   type SettingsForm,
 } from '../settingsDiff'
 import { boxBounds, limitProblem, rangeText } from '../settingLimits'
+import { cn } from '@/ui-shared-utils'
+import type { SectionId } from '../settingSections'
+import { sectionTitleId, useSection } from '../openSection'
 import { EAdminRoutes } from '@/hooks/useAdminPageNavigator'
 
 // The option lists the backend offers for each choice (today's options query).
@@ -105,53 +104,44 @@ export function optionLabel(t: TFunction, key: SettingKey, option: string): stri
   }
 }
 
-// The section ids the pills at the top jump to, in page order (spec 0010, AC-1).
-// `titleKey` is the translation key of the pill's words, looked up when the page is drawn.
-export const SECTIONS = [
-  { id: 'pricing', titleKey: 'settings.sections.pricing' },
-  { id: 'matching', titleKey: 'settings.sections.matching' },
-  { id: 'box', titleKey: 'settings.sections.box' },
-  { id: 'fairness', titleKey: 'settings.sections.fairness' },
-  { id: 'offers', titleKey: 'settings.sections.offers' },
-  { id: 'two-orders', titleKey: 'settings.sections.twoOrders' },
-  { id: 'rider-pay', titleKey: 'settings.sections.riderPay' },
-  { id: 'removal-reasons', titleKey: 'settings.sections.removalReasons' },
-  { id: 'restaurant-delays', titleKey: 'settings.sections.restaurantDelays' },
-  { id: 'shifts', titleKey: 'settings.sections.shifts' },
-  { id: 'time-worked', titleKey: 'settings.sections.timeWorked' },
-  { id: 'review-requests', titleKey: 'settings.sections.reviewRequests' },
-  { id: 'service-area', titleKey: 'settings.sections.serviceArea' },
-  { id: 'instance', titleKey: 'settings.sections.instance' },
-  { id: 'privacy', titleKey: 'settings.sections.privacy' },
-  { id: 'public-pages', titleKey: 'settings.sections.publicPages' },
-  { id: 'change-history', titleKey: 'settings.sections.changeHistory' },
-] as const
-
-// One card of the page: an h2 title the pills link to, a line under it, the fields.
+// One section of the page: an h2 title, a line under it, the fields. Every section stays on the page, and only the open one is
+// shown, so what was typed in another is kept (spec 0102, AC-5).
 export function SettingsSection({
   id,
   title,
   description,
+  wide = false,
   children,
 }: {
-  id: string
+  id: SectionId
   title: string
   description?: ReactNode
+  // A table or an editor may use the whole width; fields read better in a narrow column.
+  wide?: boolean
   children: ReactNode
 }) {
+  const { className } = useSection(id)
   return (
-    // A <section> named by its title is a landmark a screen reader can jump to; scroll-mt keeps
-    // the title clear of the top edge when a pill jumps here.
-    <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-4">
-      <Card>
-        <CardHeader>
-          <h2 id={`${id}-title`} className="text-2xl font-semibold">
-            {title}
-          </h2>
-          {description && <CardDescription>{description}</CardDescription>}
-        </CardHeader>
-        <CardContent>{children}</CardContent>
-      </Card>
+    // A <section> named by its title is a landmark a screen reader can jump to.
+    <section
+      aria-labelledby={sectionTitleId(id)}
+      data-section={id}
+      className={cn(
+        'space-y-6',
+        !wide && 'max-w-[45rem]',
+        // A switch stands at the right of its name (AC-11). On a phone everything pressed or typed in is 48 px high.
+        '[&_[role=switch]]:order-last [&_[role=switch]]:ml-auto max-md:[&_div:has(>[role=switch])]:min-h-12',
+        'max-md:[&_:is(input:not([type=radio]),select)]:min-h-12 max-md:[&_button:not([role])]:min-h-12',
+        className,
+      )}
+    >
+      <header className="space-y-1">
+        <h2 id={sectionTitleId(id)} tabIndex={-1} className="text-2xl font-semibold focus:outline-none">
+          {title}
+        </h2>
+        {description && <p className="text-sm text-muted-foreground">{description}</p>}
+      </header>
+      {children}
     </section>
   )
 }
@@ -265,9 +255,9 @@ export function PricingCard({ form, set, options, loaded }: CardProps) {
       title={t('settings.sections.pricing')}
       description={t('settings.pricing.description')}
     >
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_minmax(16rem,22rem)]">
+      <div className="space-y-6">
         <FieldGroup>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
             <NumberField
               id="quoteBaseFee"
               label={t('settings.field.withCents', { label: labelOf(t, 'quoteBaseFee') })}
@@ -321,7 +311,7 @@ export function PricingCard({ form, set, options, loaded }: CardProps) {
               onChange={(value) => set('feePercentageCeiling', value)}
             />
           </div>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
             <OptionSelect
               id="currency"
               label={t('settings.labels.currency')}
@@ -378,7 +368,7 @@ export function MatchingCard({ form, set, options, loaded }: CardProps) {
             onValueChange={(value) => set('courierMatcherType', value)}
             disabled={!loaded}
             aria-label={t('settings.labels.courierMatcherType')}
-            className="grid grid-cols-1 gap-3 md:grid-cols-3"
+            className="grid grid-cols-1 gap-3 xl:grid-cols-2"
           >
             {(options?.courierMatcherType ?? []).map((option) => {
               // A matcher the backend added after these words: its code, with no line under it.
@@ -402,7 +392,7 @@ export function MatchingCard({ form, set, options, loaded }: CardProps) {
             })}
           </RadioGroup>
         </fieldset>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <NumberField
             id="maxAssignmentDistance"
             label={t('settings.field.withUnit', { label: labelOf(t, 'maxAssignmentDistance'), unit })}
@@ -458,7 +448,7 @@ export function MatchingCard({ form, set, options, loaded }: CardProps) {
             onChange={(value) => set('offerStuckMinutes', value)}
           />
         </div>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4">
           <OptionSelect
             id="geoCalculationType"
             label={t('settings.labels.geoCalculationType')}
@@ -498,7 +488,7 @@ export function BoxCard({ form, set, loaded }: CardProps) {
       description={t('settings.box.description')}
     >
       <FieldGroup>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <NumberField
             id="boxUnitsSmall"
             label={labelOf(t, 'boxUnitsSmall')}
@@ -550,7 +540,7 @@ export function FairnessCard({ form, set, loaded }: CardProps) {
       description={t('settings.fairness.description')}
     >
       <FieldGroup>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <NumberField
             id="fairnessWeightRoadTime"
             label={labelOf(t, 'fairnessWeightRoadTime')}
@@ -576,7 +566,7 @@ export function FairnessCard({ form, set, loaded }: CardProps) {
             onChange={(value) => set('fairnessWeightWaiting', value)}
           />
         </div>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <NumberField
             id="fairnessCandidateLimit"
             label={labelOf(t, 'fairnessCandidateLimit')}
@@ -595,7 +585,7 @@ export function FairnessCard({ form, set, loaded }: CardProps) {
           />
         </div>
         {/* Spec 0049 (AC-1): the fourth weight, which applies only while Shifts is on. */}
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <NumberField
             id="fairnessWeightShift"
             label={labelOf(t, 'fairnessWeightShift')}
@@ -644,7 +634,7 @@ export function TwoOrdersCard({ form, set, loaded }: CardProps) {
           </div>
           <FieldDescription>{t('settings.twoOrders.stackingHelp')}</FieldDescription>
         </Field>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <Field>
             <FieldLabel htmlFor="twoOrderPolicy">{labelOf(t, 'twoOrderPolicy')}</FieldLabel>
             <NativeSelect
@@ -747,7 +737,7 @@ export function OffersCard({ form, set, loaded }: CardProps) {
           </div>
           <FieldDescription>{describeOfferExpiry(form.offerExpiryEnabled, form.offerExpirySeconds, t)}</FieldDescription>
         </Field>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <NumberField
             id="offerExpirySeconds"
             label={t('settings.labels.offerExpirySeconds')}
@@ -800,7 +790,7 @@ export function OffersCard({ form, set, loaded }: CardProps) {
           </div>
           <FieldDescription>{t('settings.offers.timingHelp')}</FieldDescription>
         </Field>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <NumberField
             id="offerLeadMinutes"
             label={labelOf(t, 'offerLeadMinutes')}
@@ -849,7 +839,7 @@ export function RestaurantDelaysCard({ form, set, loaded }: CardProps) {
           </div>
           <FieldDescription>{t('settings.restaurantDelays.waitPayHelp')}</FieldDescription>
         </Field>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <NumberField
             id="waitPayFreeMinutes"
             label={labelOf(t, 'waitPayFreeMinutes')}
@@ -917,7 +907,7 @@ export function ShiftsCard({ form, set, loaded }: CardProps) {
             {'.'}
           </FieldDescription>
         </Field>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <NumberField
             id="shiftDropNoticeHours"
             label={labelOf(t, 'shiftDropNoticeHours')}
@@ -944,7 +934,7 @@ export function TimeWorkedCard({ form, set, loaded }: CardProps) {
       description={t('settings.timeWorked.description')}
     >
       <FieldGroup>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <NumberField
             id="shiftBreakMinutes"
             label={labelOf(t, 'shiftBreakMinutes')}
@@ -978,7 +968,7 @@ export function ReviewRequestsCard({ form, set, loaded }: CardProps) {
         </>
       }
     >
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <NumberField
           id="reviewAnswerDays"
           label={labelOf(t, 'reviewAnswerDays')}
@@ -1049,7 +1039,7 @@ export function RiderPayCard({
           </NativeSelect>
           <FieldDescription>{t('settings.riderPay.cancellationHelp')}</FieldDescription>
         </Field>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <NumberField
             id="defaultCourierPayRate"
             label={t('settings.labels.defaultCourierPayRate')}
@@ -1066,14 +1056,16 @@ export function RiderPayCard({
             description={rangeText(t, 'defaultMaxWorkingHours')}
             onChange={(value) => set('defaultMaxWorkingHours', value)}
           />
-          <OptionSelect
-            id="courierCompensationCalculationType"
-            label={t('settings.labels.courierCompensationCalculationType')}
-            value={form.courierCompensationCalculationType}
-            options={options?.courierCompensationCalculationType}
-            disabled={!loaded}
-            onChange={(value) => set('courierCompensationCalculationType', value)}
-          />
+          <div className="xl:col-span-2">
+            <OptionSelect
+              id="courierCompensationCalculationType"
+              label={t('settings.labels.courierCompensationCalculationType')}
+              value={form.courierCompensationCalculationType}
+              options={options?.courierCompensationCalculationType}
+              disabled={!loaded}
+              onChange={(value) => set('courierCompensationCalculationType', value)}
+            />
+          </div>
         </div>
       </FieldGroup>
     </SettingsSection>
@@ -1082,6 +1074,7 @@ export function RiderPayCard({
 
 // `map` is the drawing tool, made by the page (it loads only in the browser).
 export function ServiceAreaCard({ map }: { map: ReactNode }) {
+  const { isOpen } = useSection('service-area')
   // useTranslation gives t, which looks a key up in the reader's language.
   const { t } = useTranslation()
   return (
@@ -1090,7 +1083,8 @@ export function ServiceAreaCard({ map }: { map: ReactNode }) {
       title={t('settings.sections.serviceArea')}
       description={t('settings.serviceArea.description')}
     >
-      <div className="max-w-4xl">{map}</div>
+      {/* Drawn only while the section is open: a map measures itself when drawn, and a hidden one has no size. */}
+      {isOpen ? map : null}
     </SettingsSection>
   )
 }
@@ -1110,7 +1104,7 @@ export function InstanceCard({
   return (
     <SettingsSection id="instance" title={t('settings.sections.instance')} description={t('settings.instance.description')}>
       <FieldGroup>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <Field>
             <FieldLabel htmlFor="instanceName">{labelOf(t, 'name')}</FieldLabel>
             <Input
@@ -1157,7 +1151,7 @@ export function InstanceCard({
             {urlError('imageUrl', form.imageUrl) && <FieldError>{urlError('imageUrl', form.imageUrl)}</FieldError>}
           </Field>
         </div>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <Field>
             <FieldLabel htmlFor="defaultDietaryRestrictions">{labelOf(t, 'defaultDietaryRestrictions')}</FieldLabel>
             <NativeSelect
@@ -1190,7 +1184,7 @@ export function InstanceCard({
             onChange={(value) => set('savedCustomerRetentionMonths', value)}
           />
         </div>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           {/* Spec 0017: how far back a restaurant sees its own orders on My Orders. */}
           <NumberField
             id="restaurantHistoryDays"
@@ -1251,7 +1245,7 @@ export function InstanceCard({
         </div>
         {/* Chat (spec 0034, AC-13 and AC-18): the one tap presets above each message box, and how long
             messages are kept. Since spec 0054 (AC-7) each preset is a Greek and English pair. */}
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4">
           <PresetsField
             id="chatQuickRepliesCourier"
             label={labelOf(t, 'chatQuickRepliesCourier')}
@@ -1313,7 +1307,7 @@ export function PrivacyCard({ form, set, loaded }: CardProps) {
         </>
       }
     >
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <NumberField
           id="customerDetailsRetentionMonths"
           label={labelOf(t, 'customerDetailsRetentionMonths')}
@@ -1368,7 +1362,7 @@ export function PrivacyCard({ form, set, loaded }: CardProps) {
       <fieldset className="mt-6 space-y-4">
         <legend className="text-base font-semibold">{t('settings.privacy.details.title')}</legend>
         <p className="text-sm text-muted-foreground">{t('settings.privacy.details.description')}</p>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <Field>
             <FieldLabel htmlFor="privacyControllerName">{labelOf(t, 'privacyControllerName')}</FieldLabel>
             <Input
@@ -1453,27 +1447,33 @@ export const PUBLIC_PAGES: {
   },
 ]
 
-export function PublicPagesCard({ onEdit }: { onEdit: (view: PublicPage) => void }) {
+// The list of pages, or the editor of the one being edited (`children`).
+export function PublicPagesCard({ onEdit, children }: { onEdit: (view: PublicPage) => void; children?: ReactNode }) {
   // useTranslation gives t, which looks a key up in the reader's language.
   const { t } = useTranslation()
   return (
-    <SettingsSection id="public-pages" title={t('settings.sections.publicPages')}>
-      <ul className="flex flex-col gap-2">
-        {PUBLIC_PAGES.map((page) => (
-          <li
-            key={page.view}
-            className="flex items-center justify-between gap-4 rounded-lg border border-border px-4 py-3"
-          >
-            <div>
-              <p className="text-sm font-medium">{t(page.titleKey)}</p>
-              {page.whereKey && <p className="text-sm text-muted-foreground">{t(page.whereKey)}</p>}
-            </div>
-            <Button type="button" variant="outline" size="sm" onClick={() => onEdit(page.view)}>
-              {t('common.edit')} <span className="sr-only">{t(page.titleKey)}</span>
-            </Button>
-          </li>
-        ))}
-      </ul>
+    <SettingsSection id="public-pages" title={t('settings.sections.publicPages')} wide={!!children}>
+      {children ?? (
+        <ul className="divide-y border-y">
+          {PUBLIC_PAGES.map((page) => (
+            <li key={page.view} className="flex items-center justify-between gap-4 py-3">
+              <div className="min-w-0">
+                <p className="text-sm font-medium">{t(page.titleKey)}</p>
+                {page.whereKey && <p className="text-sm text-muted-foreground">{t(page.whereKey)}</p>}
+              </div>
+              <Button
+                id={`edit-page-${page.view}`}
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => onEdit(page.view)}
+              >
+                {t('common.edit')} <span className="sr-only">{t(page.titleKey)}</span>
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
     </SettingsSection>
   )
 }
@@ -1573,6 +1573,7 @@ function PresetsField({
         )}
         <div>
           <Button
+            id={`${id}-add`}
             type="button"
             variant="secondary"
             size="sm"

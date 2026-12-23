@@ -187,7 +187,7 @@ export default function Map({
   initialGeoJSON,
   readOnly,
   height = "h-[400px]",
-  width = "w-4/5",
+  width = "w-full",
   fitPadding,
 }: MapProps) {
   useEffect(() => {

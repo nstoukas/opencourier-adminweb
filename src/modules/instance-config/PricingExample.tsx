@@ -58,7 +58,7 @@ export function PricingExample({ baseFeeText, rateText, feePercentText, currency
     <section
       aria-label={t('settings.pricingExample.name')}
       data-testid="pricing-example"
-      className="rounded-lg bg-muted p-4 text-sm"
+      className="max-w-md rounded-lg border p-4 text-sm"
     >
       <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
         {t('settings.pricingExample.heading', { distance: EXAMPLE_DISTANCE, unit })}

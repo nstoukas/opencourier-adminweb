@@ -3,7 +3,8 @@ import {
   useGetInstanceConfigQuery,
   useSetInstanceConfigMutation,
 } from "@/api/configApi";
-import { Button, useToast } from "@/admin-web-components";
+import { Skeleton, useToast } from "@/admin-web-components";
+import { LoadNotice } from "@/components/LoadNotice";
 import { DefaultLayout } from "@/components/layouts/DefaultLayout";
 import { PageHeader } from "@/components/layouts/PageHeader";
 import { useFormat } from "@/i18n/useFormat";
@@ -24,7 +25,6 @@ import {
   TimeWorkedCard,
   BoxCard,
   FairnessCard,
-  SECTIONS,
   ServiceAreaCard,
   PUBLIC_PAGES,
   type PublicPage,
@@ -34,6 +34,22 @@ import { RemovalReasonsCard } from "@/modules/instance-config/cards/RemovalReaso
 import { ChangeHistoryCard } from "@/modules/instance-config/cards/ChangeHistoryCard";
 import { ReassignmentPayoutPolicyEditor } from "@/modules/instance-config/components/ReassignmentPayoutPolicyEditor";
 import { SaveBar } from "@/modules/instance-config/SaveBar";
+import { SectionMenu } from "@/modules/instance-config/SectionMenu";
+import {
+  FIRST_SECTION,
+  SECTIONS,
+  sectionOf,
+  type SectionId,
+} from "@/modules/instance-config/settingSections";
+import {
+  OpenSectionContext,
+  focusSection,
+  menuLinkId,
+  sectionTitleId,
+  useOpenSection,
+  useSectionFocus,
+  type SectionMark,
+} from "@/modules/instance-config/openSection";
 import {
   EMPTY_FORM,
   blockers as findBlockers,
@@ -47,7 +63,8 @@ import {
 } from "@/modules/instance-config/settingsDiff";
 import type { NextPage } from "next";
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { ArrowLeft } from "@phosphor-icons/react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 // The map's placeholder while it loads. A component of its own, so it can ask for its words.
@@ -66,9 +83,9 @@ const AdminMap = dynamic(() => import("@/components/Map"), {
   loading: () => <MapLoading />,
 });
 
-// Co-op settings (spec 0010): the instance's settings in seven cards, one save bar that lists
-// every change as "old → new" and sends only those. The dropped rider pay policies and the
-// public pages keep their own Save.
+// Where a setting stands, as a function that is the same on every draw.
+const sectionForKey = (key: SettingKey): SectionId => sectionOf[key];
+
 // The public page entry for a view (the table lives beside the card that lists them).
 // Every view has an entry, so the throw is never reached; it only tells TypeScript so.
 const pageOf = (view: PublicPage) => {
@@ -77,6 +94,9 @@ const pageOf = (view: PublicPage) => {
   return page;
 };
 
+// Co-op settings (specs 0010, 0102): a menu, one section at a time, and one save bar that lists every
+// section's changes as "old → new" and sends only those. The dropped rider pay policies and the public
+// pages keep their own Save.
 const InstanceConfigurationPage: NextPage = () => {
   const instanceConfigOptionsResponse = useGetInstanceConfigOptionsQuery({});
   const instanceConfigResponse = useGetInstanceConfigQuery({});
@@ -94,8 +114,25 @@ const InstanceConfigurationPage: NextPage = () => {
     [t],
   );
 
+  const open = useOpenSection();
+  const goTo = useSectionFocus(open, sectionForKey);
+
   const data = instanceConfigResponse.data;
   const loaded = !!data;
+  const options = instanceConfigOptionsResponse.data;
+  // The settings and their lists of choices count as one question: without the lists the choices would
+  // stand empty (spec 0102, AC-15).
+  const ready = loaded && options !== undefined;
+  const load = {
+    currentData: ready ? data : undefined,
+    error: instanceConfigResponse.error ?? instanceConfigOptionsResponse.error,
+    isFetching: instanceConfigResponse.isFetching || instanceConfigOptionsResponse.isFetching,
+    fulfilledTimeStamp: instanceConfigResponse.fulfilledTimeStamp,
+    refetch: () => {
+      if (instanceConfigResponse.error !== undefined) void instanceConfigResponse.refetch();
+      if (instanceConfigOptionsResponse.error !== undefined) void instanceConfigOptionsResponse.refetch();
+    },
+  };
   // `as Record<…>`: the SDK types `details` loosely; it is the backend's free JSON object.
   const savedDetails = useMemo(
     () => ((data?.details as Record<string, unknown> | undefined) ?? {}),
@@ -120,6 +157,10 @@ const InstanceConfigurationPage: NextPage = () => {
   const [mapKey, setMapKey] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
   const [isSavingPayoutPolicies, setIsSavingPayoutPolicies] = useState(false);
+  // The policy editor keeps its own rows; it only says whether they differ from the saved ones.
+  const [policiesDirty, setPoliciesDirty] = useState(false);
+  // Why the last save was refused, in the bar until the next try, Discard or edit.
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   // Each time the settings arrive, an edit that now equals its saved value is dropped: after the
   // bar's own save, its changes become the saved values and leave the bar.
@@ -140,8 +181,10 @@ const InstanceConfigurationPage: NextPage = () => {
   // `useCallback` keeps the same function between draws, so the cards and the map do not
   // redraw for nothing.
   const set = useCallback(
-    <K extends SettingKey>(key: K, value: SettingsForm[K]) =>
-      setOverrides((current) => ({ ...current, [key]: value })),
+    <K extends SettingKey>(key: K, value: SettingsForm[K]) => {
+      setSaveError(null);
+      setOverrides((current) => ({ ...current, [key]: value }));
+    },
     [],
   );
   const handleMapUpdate = useCallback(
@@ -160,12 +203,14 @@ const InstanceConfigurationPage: NextPage = () => {
 
   const handleDiscard = () => {
     setOverrides({});
+    setSaveError(null);
     setMapKey((key) => key + 1);
   };
 
   const handleSave = async () => {
     if (changes.length === 0 || blockers.length > 0 || refetching) return;
     setIsSaving(true);
+    setSaveError(null);
     try {
       // .unwrap() makes a refused save throw; configApi's queryFn returns `{ error }` instead of
       // throwing, so without it a 400 would be reported as success. `as any`: the SDK input type
@@ -176,9 +221,11 @@ const InstanceConfigurationPage: NextPage = () => {
       toast({ title: t("settings.page.saved"), description: successMessage(t, changes) });
     } catch (error: any) {
       // The backend's own reason (row 50); every change stays in the bar.
+      const reason = errorText(error, t("settings.page.saveFailed"));
+      setSaveError(reason);
       toast({
         title: t("settings.page.notSaved"),
-        description: errorText(error, t("settings.page.saveFailed")),
+        description: reason,
         variant: "destructive",
       });
       console.error("Failed to save the co-op settings:", error);
@@ -220,10 +267,22 @@ const InstanceConfigurationPage: NextPage = () => {
   const [pageText, setPageText] = useState("");
   const [isSavingPage, setIsSavingPage] = useState(false);
 
+  const savedPageText = (view: PublicPage) => String(savedDetails[pageOf(view).key] ?? "");
   const openPage = (view: PublicPage) => {
-    setPageText(String(savedDetails[pageOf(view).key] ?? ""));
+    setPageText(savedPageText(view));
     setCurrentView(view);
   };
+  const closePage = () => setCurrentView("main");
+  // The button pressed goes away with the list or the editor, so the keyboard moves to the section's heading.
+  // In an effect: by then the "Leave without saving?" dialog has let go of the focus.
+  const shownView = useRef(currentView);
+  useEffect(() => {
+    if (shownView.current === currentView) return;
+    shownView.current = currentView;
+    focusSection("public-pages");
+  }, [currentView]);
+  // The draft of a page stays while another section is open (AC-13), so the menu marks it.
+  const pageDirty = currentView !== "main" && pageText !== savedPageText(currentView);
 
   const handleSavePage = async () => {
     if (currentView === "main") return;
@@ -238,7 +297,7 @@ const InstanceConfigurationPage: NextPage = () => {
         title: t("settings.page.saved"),
         description: t("settings.page.publicPageSaved", { title: t(page.titleKey) }),
       });
-      setCurrentView("main");
+      closePage();
     } catch (error: any) {
       toast({
         title: t("settings.page.notSaved"),
@@ -258,100 +317,129 @@ const InstanceConfigurationPage: NextPage = () => {
   // sends a change that has just been saved (row 87 review).
   const refetching = instanceConfigResponse.isFetching;
 
-  const cardProps = {
-    form: edited,
-    set,
-    options: instanceConfigOptionsResponse.data,
-    loaded,
-    saved,
-  };
+  // What the menu says beside a section's name (AC-6). What stops Save wins over "changed".
+  const marks: Partial<Record<SectionId, SectionMark>> = {};
+  if (policiesDirty) marks["rider-pay"] = "changed";
+  if (pageDirty) marks["public-pages"] = "changed";
+  for (const change of changes) marks[sectionOf[change.key]] = "changed";
+  for (const blocker of blockers) {
+    for (const key of blocker.keys) marks[sectionOf[key]] = "blocked";
+  }
+
+  const cardProps = { form: edited, set, options, loaded, saved };
+  const section = useMemo(() => ({ open }), [open]);
+  const shownSection = SECTIONS.find((candidate) => candidate.id === (open ?? FIRST_SECTION));
 
   return (
-    <DefaultLayout>
-      <PageHeader
-        title={t("settings.page.title")}
-        action={
-          currentView !== "main" ? (
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => setCurrentView("main")}
-            >
-              {t("settings.page.back")}
-            </Button>
-          ) : undefined
-        }
-      />
+    // A flex column, so the save bar reaches the window's foot under a short section.
+    <DefaultLayout className="flex flex-col">
+      <PageHeader title={t("settings.page.title")} />
 
-      {currentView === "main" ? (
-        <>
-          {/* Pills that jump to each card (spec 0010, AC-1). */}
-          <nav aria-label={t("settings.page.sectionsNav")} className="mb-6 flex flex-wrap gap-2">
-            {SECTIONS.map((section) => (
-              <a
-                key={section.id}
-                href={`#${section.id}`}
-                className="rounded-md bg-secondary px-3 py-1.5 text-sm font-medium text-secondary-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {t(section.titleKey)}
-              </a>
-            ))}
-          </nav>
-          <div className="flex flex-col gap-6">
-            <PricingCard {...cardProps} />
-            <MatchingCard {...cardProps} />
-            <BoxCard {...cardProps} />
-            <FairnessCard {...cardProps} />
-            <OffersCard {...cardProps} />
-            <TwoOrdersCard {...cardProps} />
-            <RiderPayCard
-              {...cardProps}
-              policyEditor={
-                <ReassignmentPayoutPolicyEditor
-                  policies={data?.reassignmentPayoutPolicies}
-                  defaultPolicy={data?.reassignmentPayoutDefaultPolicy}
-                  isSaving={isSavingPayoutPolicies}
-                  onSave={handleSavePayoutPolicies}
-                />
-              }
-              payoutPolicies={data?.reassignmentPayoutPolicies}
-            />
-            <RemovalReasonsCard {...cardProps} />
-            <RestaurantDelaysCard {...cardProps} />
-            <ShiftsCard {...cardProps} />
-            <TimeWorkedCard {...cardProps} />
-            <ReviewRequestsCard {...cardProps} />
-            <ServiceAreaCard
-              map={
-                <AdminMap
-                  key={mapKey}
-                  initialGeoJSON={edited.region as any}
-                  onUpdate={handleMapUpdate}
-                />
-              }
-            />
-            <InstanceCard {...cardProps} linkLocked={!!savedDetails.link} />
-            <PrivacyCard {...cardProps} />
-            <PublicPagesCard onEdit={openPage} />
-            <ChangeHistoryCard />
-          </div>
-          <SaveBar
-            changes={changes}
-            blockers={blockers}
-            isSaving={isSaving || refetching}
-            onDiscard={handleDiscard}
-            onSave={handleSave}
+      <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-10">
+        <SectionMenu open={open} marks={marks} />
+
+        <div className="min-w-0 pb-8">
+          {open !== null ? (
+            // "#" is the page with no section named: the menu. A link to the page's own address would load
+            // it anew and drop every change.
+            <a
+              href="#"
+              className="mb-4 inline-flex min-h-12 items-center gap-2 underline underline-offset-2 lg:hidden"
+            >
+              <ArrowLeft aria-hidden="true" className="h-4 w-4" />
+              {t("settings.page.backToMenu")}
+            </a>
+          ) : null}
+
+          <LoadNotice
+            query={load}
+            failed={t("settings.page.loadFailed")}
+            onRetry={() => document.getElementById(menuLinkId(open ?? FIRST_SECTION))?.focus()}
+            className="mb-4 max-w-[45rem]"
           />
-        </>
-      ) : (
-        <PublicPageEditor
-          title={t(pageOf(currentView).titleKey)}
-          value={pageText}
-          placeholder={t(pageOf(currentView).placeholderKey)}
-          isSaving={isSavingPage}
-          onChange={setPageText}
-          onSave={handleSavePage}
-          onCancel={() => setCurrentView("main")}
+
+          {!ready ? (
+            load.error === undefined && shownSection ? (
+              <div className={open === null ? "max-lg:hidden" : undefined}>
+                <h2 id={sectionTitleId(shownSection.id)} tabIndex={-1} className="mb-6 text-2xl font-semibold">
+                  {t(shownSection.titleKey)}
+                </h2>
+                <div role="status" className="max-w-[45rem] space-y-4">
+                  <span className="sr-only">{t("settings.page.loading")}</span>
+                  {[1, 2, 3, 4].map((bar) => (
+                    <Skeleton key={bar} className="h-16 w-full" />
+                  ))}
+                </div>
+              </div>
+            ) : null
+          ) : (
+            // Every section stays drawn and only the open one shows, so nothing typed in another is lost (AC-5).
+            <OpenSectionContext.Provider value={section}>
+              <PricingCard {...cardProps} />
+              <MatchingCard {...cardProps} />
+              <BoxCard {...cardProps} />
+              <FairnessCard {...cardProps} />
+              <OffersCard {...cardProps} />
+              <TwoOrdersCard {...cardProps} />
+              <RiderPayCard
+                {...cardProps}
+                policyEditor={
+                  <ReassignmentPayoutPolicyEditor
+                    policies={data.reassignmentPayoutPolicies}
+                    defaultPolicy={data.reassignmentPayoutDefaultPolicy}
+                    isSaving={isSavingPayoutPolicies}
+                    onSave={handleSavePayoutPolicies}
+                    onDirtyChange={setPoliciesDirty}
+                  />
+                }
+                payoutPolicies={data.reassignmentPayoutPolicies}
+              />
+              <RemovalReasonsCard {...cardProps} />
+              <RestaurantDelaysCard {...cardProps} />
+              <ShiftsCard {...cardProps} />
+              <TimeWorkedCard {...cardProps} />
+              <ReviewRequestsCard {...cardProps} />
+              <ServiceAreaCard
+                map={
+                  <AdminMap
+                    key={mapKey}
+                    initialGeoJSON={edited.region as any}
+                    onUpdate={handleMapUpdate}
+                  />
+                }
+              />
+              <InstanceCard {...cardProps} linkLocked={!!savedDetails.link} />
+              <PrivacyCard {...cardProps} />
+              <PublicPagesCard onEdit={openPage}>
+                {currentView !== "main" ? (
+                  <PublicPageEditor
+                    title={t(pageOf(currentView).titleKey)}
+                    value={pageText}
+                    dirty={pageDirty}
+                    placeholder={t(pageOf(currentView).placeholderKey)}
+                    isSaving={isSavingPage}
+                    onChange={setPageText}
+                    onSave={handleSavePage}
+                    onCancel={closePage}
+                  />
+                ) : null}
+              </PublicPagesCard>
+              <ChangeHistoryCard />
+            </OpenSectionContext.Provider>
+          )}
+        </div>
+      </div>
+
+      {/* Two Saves side by side would mislead, so the bar steps aside while a public page is being edited. */}
+      {open === "public-pages" && currentView !== "main" ? null : (
+        <SaveBar
+          changes={changes}
+          blockers={blockers}
+          isSaving={isSaving || refetching}
+          saveError={saveError}
+          onGoTo={goTo}
+          onDiscard={handleDiscard}
+          onSave={handleSave}
         />
       )}
     </DefaultLayout>

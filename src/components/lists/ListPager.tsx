@@ -54,7 +54,7 @@ export function ListPager({ pager, hideTotal = false }: { pager: ListPagerState;
       )}
       {pageCount > 1 ? (
         <Pagination className="mx-0 w-auto max-md:w-full">
-          <PaginationContent className="max-md:w-full max-md:justify-between">
+          <PaginationContent className="max-md:w-full max-md:justify-between md:flex-wrap">
             <PaginationItem>
               <PaginationFirst {...goTo(1, first)} />
             </PaginationItem>

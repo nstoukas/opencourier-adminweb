@@ -437,6 +437,9 @@ export const urlErrorText = (t: TFunction, label: string) => t('settings.blocker
 
 export const CENTS_ERROR = (t: TFunction, label: string) => t('settings.blockers.cents', { label })
 
+// Why Save is off: the words, and the settings they are about (spec 0102, AC-6 and AC-7).
+export type Blocker = { keys: SettingKey[]; text: string }
+
 // Every reason Save is off, in words the bar shows (AC-14). Only changed settings are checked:
 // an untouched one keeps its saved value and is not sent. The required details are checked
 // whenever any detail changed, because `details` is then sent whole. `saved` tells an old preset
@@ -446,61 +449,64 @@ export function blockers(
   changes: PendingChange[],
   edited: SettingsForm,
   saved: SettingsForm | null = null,
-): string[] {
+): Blocker[] {
   const changed = new Set(changes.map((change) => change.key))
-  const found: string[] = []
+  const found: Blocker[] = []
+  // The settings a reason is about, a changed one first: the bar's link leads to it.
+  const add = (keys: SettingKey[], text: string) =>
+    found.push({ keys: [...keys].sort((a, b) => Number(changed.has(b)) - Number(changed.has(a))), text })
   const detailsChanged = SETTINGS.some((definition) => definition.details && changed.has(definition.key))
   if (detailsChanged) {
-    if (edited.name.trim() === '') found.push(t('settings.blockers.nameEmpty'))
-    if (edited.link.trim() === '') found.push(t('settings.blockers.urlEmpty'))
-    if (edited.region == null) found.push(t('settings.blockers.areaNotDrawn'))
+    if (edited.name.trim() === '') add(['name'], t('settings.blockers.nameEmpty'))
+    if (edited.link.trim() === '') add(['link'], t('settings.blockers.urlEmpty'))
+    if (edited.region == null) add(['region'], t('settings.blockers.areaNotDrawn'))
   }
   for (const definition of SETTINGS) {
     if (!changed.has(definition.key)) continue
     const value = edited[definition.key]
     const label = labelOf(t, definition.key, edited)
     if (definition.kind === 'url' && !isValidURL(sanitizeURL(String(value ?? '')))) {
-      found.push(urlErrorText(t, label))
+      add([definition.key], urlErrorText(t, label))
     }
     if (definition.kind === 'multi' && ((value as string[] | undefined) ?? []).length === 0) {
-      found.push(t('settings.blockers.nothingSelected', { label }))
+      add([definition.key], t('settings.blockers.nothingSelected', { label }))
     }
     if (definition.kind === 'cents' && parseBaseFeeInput(String(value ?? '')) === null) {
-      found.push(CENTS_ERROR(t, label))
+      add([definition.key], CENTS_ERROR(t, label))
     }
     if ((definition.kind === 'number' || definition.kind === 'rate') && String(value ?? '').trim() === '') {
-      found.push(t('settings.blockers.empty', { label }))
+      add([definition.key], t('settings.blockers.empty', { label }))
     }
     // Row 252: a number outside its setting's limits, in the backend's words and order. The backend checks
     // the same and has the last word.
     if (definition.kind === 'number' || definition.kind === 'rate') {
       const problem = limitProblem(t, definition.key, label, String(value ?? ''))
-      if (problem) found.push(problem)
+      if (problem) add([definition.key], problem)
     }
     if (definition.kind === 'presets') {
       const rows = (value as ChatPreset[] | undefined) ?? []
       const list = cleanPresets(rows)
       if (list.length > QUICK_REPLIES_MAX_ENTRIES) {
-        found.push(t('settings.blockers.presetsTooMany', { label, max: QUICK_REPLIES_MAX_ENTRIES }))
+        add([definition.key], t('settings.blockers.presetsTooMany', { label, max: QUICK_REPLIES_MAX_ENTRIES }))
       }
       if (list.some((preset) => preset.el.length > QUICK_REPLY_MAX_LENGTH || preset.en.length > QUICK_REPLY_MAX_LENGTH)) {
-        found.push(t('settings.blockers.presetsTooLong', { label, max: QUICK_REPLY_MAX_LENGTH }))
+        add([definition.key], t('settings.blockers.presetsTooLong', { label, max: QUICK_REPLY_MAX_LENGTH }))
       }
       const savedRows = saved ? (saved[definition.key] as ChatPreset[]) : null
       if (incompletePresetRows(rows, savedRows).length > 0) {
-        found.push(t('settings.blockers.presetsIncomplete', { label }))
+        add([definition.key], t('settings.blockers.presetsIncomplete', { label }))
       }
     }
   }
   // Spec 0072 (AC-6): the town name is at most 60 characters once trimmed, counted as a person sees them
   // (Array.from, as the backend counts `[...text]`). The backend refuses longer with TOWN_NAME_TOO_LONG and has the last word.
   if (changed.has('townName') && Array.from(edited.townName.trim()).length > TOWN_NAME_MAX_LENGTH) {
-    found.push(t('settings.blockers.textTooLong', { label: labelOf(t, 'townName'), max: TOWN_NAME_MAX_LENGTH }))
+    add(['townName'], t('settings.blockers.textTooLong', { label: labelOf(t, 'townName'), max: TOWN_NAME_MAX_LENGTH }))
   }
   // Spec 0078 (AC-23): each privacy detail is at most 200 characters once trimmed; the backend has the last word.
   for (const key of PRIVACY_DETAILS) {
     if (changed.has(key) && Array.from(String(edited[key]).trim()).length > PRIVACY_DETAIL_MAX_LENGTH) {
-      found.push(t('settings.blockers.textTooLong', { label: labelOf(t, key), max: PRIVACY_DETAIL_MAX_LENGTH }))
+      add([key], t('settings.blockers.textTooLong', { label: labelOf(t, key), max: PRIVACY_DETAIL_MAX_LENGTH }))
     }
   }
   // Spec 0041 (AC-8): the fee may not end above the ceiling. Checked when either changed, with the
@@ -508,7 +514,8 @@ export function blockers(
   if (changed.has('feePercentageAmount') || changed.has('feePercentageCeiling')) {
     const fee = feeAboveCeiling(edited)
     if (fee) {
-      found.push(
+      add(
+        ['feePercentageAmount', 'feePercentageCeiling'],
         t('settings.blockers.feeAboveCeiling', {
           label: labelOf(t, 'feePercentageAmount'),
           fee: fee.fee,
@@ -521,7 +528,7 @@ export function blockers(
   // values the save would leave in effect. The backend checks the same and has the last word.
   if (changed.has('boxUnitsSmall') || changed.has('boxUnitsMedium') || changed.has('boxUnitsLarge')) {
     const order = boxUnitsOutOfOrder(t, edited)
-    if (order) found.push(order)
+    if (order) add(['boxUnitsSmall', 'boxUnitsMedium', 'boxUnitsLarge'], order)
   }
   // Spec 0044 (AC-5): the three fairness weights cannot all be 0, on the values the save would leave.
   // The backend checks the same and has the last word.
@@ -530,7 +537,8 @@ export function blockers(
       (value) => value.trim() !== '' && Number(value.trim()) === 0
     )
     if (allZero) {
-      found.push(
+      add(
+        ['fairnessWeightRoadTime', 'fairnessWeightEarnings', 'fairnessWeightWaiting'],
         t('settings.blockers.weightsAllZero', {
           roadTime: labelOf(t, 'fairnessWeightRoadTime'),
           earnings: labelOf(t, 'fairnessWeightEarnings'),
@@ -543,7 +551,7 @@ export function blockers(
   // the save would leave. The sentence is the backend's own refusal (the server.* copy), which has the last word.
   if (changed.has('customerDetailsRetentionMonths') || changed.has('restaurantHistoryDays')) {
     const past = historyPastCustomerDetails(edited)
-    if (past) found.push(t('server.error.SETTING_HISTORY_PAST_CUSTOMER_DETAILS', past))
+    if (past) add(['customerDetailsRetentionMonths', 'restaurantHistoryDays'], t('server.error.SETTING_HISTORY_PAST_CUSTOMER_DETAILS', past))
   }
   return found
 }

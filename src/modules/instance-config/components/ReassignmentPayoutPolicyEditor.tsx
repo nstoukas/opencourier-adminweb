@@ -1,7 +1,7 @@
 import { Button, Input } from '@/admin-web-components'
 import { buildPayoutPolicyInput, normalizePolicyKey, policiesToRows } from '@/utils/payoutPolicyForm'
-import type { PayoutPolicyRow } from '@/utils/payoutPolicyForm'
-import { useEffect, useRef, useState } from 'react'
+import type { PayoutPolicyFormState, PayoutPolicyRow } from '@/utils/payoutPolicyForm'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { showMessage, type ShownMessage } from '@/i18n/shownMessage'
 
@@ -10,6 +10,8 @@ export interface ReassignmentPayoutPolicyEditorProps {
   defaultPolicy: string | null | undefined
   isSaving: boolean
   onSave: (policies: Record<string, number>, defaultPolicy: string) => void
+  // Told whenever the rows start or stop differing from the saved ones, so the menu can mark the section.
+  onDirtyChange?: (dirty: boolean) => void
 }
 
 export function ReassignmentPayoutPolicyEditor({
@@ -17,9 +19,11 @@ export function ReassignmentPayoutPolicyEditor({
   defaultPolicy,
   isSaving,
   onSave,
+  onDirtyChange,
 }: ReassignmentPayoutPolicyEditorProps) {
-  const [rows, setRows] = useState<PayoutPolicyRow[]>([])
-  const [defaultRowId, setDefaultRowId] = useState('')
+  // `useState(() => …)` works the first value out once, so the first draw already holds the saved rows.
+  const [rows, setRows] = useState<PayoutPolicyRow[]>(() => policiesToRows(policies, defaultPolicy).rows)
+  const [defaultRowId, setDefaultRowId] = useState(() => policiesToRows(policies, defaultPolicy).defaultRowId)
   // useTranslation gives t, which looks a key up in the reader's language.
   const { t } = useTranslation()
   // Keys with their values, worded when drawn, so a language switch reaches them (shownMessage.ts).
@@ -27,12 +31,24 @@ export function ReassignmentPayoutPolicyEditor({
   // A useRef value survives re-renders without causing one.
   const nextRowNumber = useRef(0)
 
-  useEffect(() => {
+  // The saved policies as rows: at the start, after a save, and on Discard.
+  const reset = useCallback(() => {
     const formState = policiesToRows(policies, defaultPolicy)
     setRows(formState.rows)
     setDefaultRowId(formState.defaultRowId)
     setErrors([])
   }, [policies, defaultPolicy])
+  useEffect(reset, [reset])
+
+  // Each row as it would be saved, with a star on the default one. Two equal texts are the same policies.
+  const asText = (state: PayoutPolicyFormState) =>
+    JSON.stringify(
+      state.rows.map((row) => [normalizePolicyKey(row.key), row.percent.trim(), row.id === state.defaultRowId]),
+    )
+  const dirty = asText({ rows, defaultRowId }) !== asText(policiesToRows(policies, defaultPolicy))
+  useEffect(() => {
+    onDirtyChange?.(dirty)
+  }, [dirty, onDirtyChange])
 
   const handleAddRow = () => {
     const newId = `policy-new-${nextRowNumber.current}`
@@ -73,7 +89,7 @@ export function ReassignmentPayoutPolicyEditor({
   }
 
   return (
-    <div className="border rounded-lg p-6 space-y-4">
+    <div className="space-y-4 border-b pb-6">
       <h3 className="text-lg font-semibold">{t('settings.payoutPolicies.title')}</h3>
       <p className="text-sm text-muted-foreground">{t('settings.payoutPolicies.intro')}</p>
       <p className="text-sm text-muted-foreground">
@@ -88,12 +104,12 @@ export function ReassignmentPayoutPolicyEditor({
           const showStoredKey = storedKey !== '' && storedKey !== row.key
           return (
             <div key={row.id} className="space-y-1">
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <Input
                   value={row.key}
                   onChange={(e) => handleKeyChange(row.id, e.target.value)}
                   placeholder={t('settings.payoutPolicies.namePlaceholder')}
-                  className="flex-1"
+                  className="max-sm:basis-full sm:w-auto sm:flex-1"
                 />
                 <div className="flex items-center gap-1">
                   <Input
@@ -107,9 +123,10 @@ export function ReassignmentPayoutPolicyEditor({
                   />
                   <span className="text-sm text-muted-foreground">{'%'}</span>
                 </div>
-                <label className="flex items-center gap-1 text-sm text-foreground cursor-pointer">
+                <label className="flex items-center gap-1 text-sm text-foreground cursor-pointer max-md:min-h-12">
                   <input
                     type="radio"
+                    className="size-4 accent-foreground"
                     name="payout-default-policy"
                     checked={row.id === defaultRowId}
                     onChange={() => setDefaultRowId(row.id)}
@@ -154,7 +171,7 @@ export function ReassignmentPayoutPolicyEditor({
           })}
         </ul>
       )}
-      <div>
+      <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"
           disabled={isSaving}
@@ -162,6 +179,14 @@ export function ReassignmentPayoutPolicyEditor({
         >
           {isSaving ? t('common.saving') : t('settings.payoutPolicies.save')}
         </Button>
+        {dirty ? (
+          <>
+            <Button type="button" variant="secondary" disabled={isSaving} onClick={reset}>
+              {t('settings.bar.discard')}
+            </Button>
+            <span className="text-sm text-muted-foreground">{t('settings.payoutPolicies.unsaved')}</span>
+          </>
+        ) : null}
       </div>
     </div>
   )

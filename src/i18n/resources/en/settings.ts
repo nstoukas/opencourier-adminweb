@@ -5,7 +5,11 @@ export const settings = {
   page: {
     title: 'Co-op settings',
     loadingMap: 'Loading map…',
-    back: '← Back',
+    backToMenu: 'Back to all settings',
+    loading: 'Loading the settings.',
+    loadFailed: 'The settings could not be loaded.',
+    // Beside a section's name in the menu, for a screen reader.
+    mark: { changed: 'unsaved changes', blocked: 'needs a correction' },
     sectionsNav: 'Settings sections',
     saved: 'Saved',
     notSaved: 'Not saved',
@@ -16,7 +20,7 @@ export const settings = {
     // {{title}} arrives in lower case ("courier rules").
     publicPageSaveFailed: 'Failed to save {{title}}. Please try again.',
   },
-  // The pills at the top and each card's title.
+  // The section names, in the menu and as headings.
   sections: {
     pricing: 'Pricing',
     matching: 'Matching',
@@ -170,7 +174,7 @@ export const settings = {
     offerStuckHelp:
       'The Dispatch board marks an offer nobody answered, with no deadline, as stuck after this many minutes, so you can withdraw it. 0 never marks one; otherwise 1 to 1440.',
     positionMaxAgeHelp:
-      'Offers skip a rider whose phone has sent no position for this many minutes. 0 switches this off, but the position of a silent phone is still erased after the period in the Privacy card, and that rider gets no automatic offers until the phone reports again. Otherwise 5 to 60. Suggested: 10, once every rider runs the app that refreshes its position.',
+      'Offers skip a rider whose phone has sent no position for this many minutes. 0 switches this off, but the position of a silent phone is still erased after the period in the Privacy section, and that rider gets no automatic offers until the phone reports again. Otherwise 5 to 60. Suggested: 10, once every rider runs the app that refreshes its position.',
     quoteValidFor: 'Quote stays valid for (minutes)',
     maxAssignmentHelp: 'Riders further than this from the pickup are not offered the delivery.',
     maxDriftHelp: "How far a delivery's pickup or drop off may be from where it was quoted.",
@@ -189,7 +193,7 @@ export const settings = {
     FAIRNESS: {
       title: 'Fairness',
       description:
-        'Among the nearest free riders, road time, pay per hour today and waiting, weighed as set in the Fairness card.',
+        'Among the nearest free riders, road time, pay per hour today and waiting, weighed as set in the Fairness section.',
     },
   },
   box: {
@@ -317,6 +321,7 @@ export const settings = {
     default: 'Default',
     savedAs: 'Will be saved as',
     add: 'Add policy',
+    unsaved: 'Unsaved changes to the policies',
     save: 'Save payout policies',
     // The checks before Save (src/utils/payoutPolicyForm.ts).
     errors: {
@@ -452,6 +457,10 @@ export const settings = {
   },
   // The editor for one public page (PublicPageEditor.tsx).
   publicPageEditor: {
+    leaveTitle: 'Leave without saving?',
+    leaveText: 'What you typed on this page is lost.',
+    keepEditing: 'Keep editing',
+    leave: 'Leave without saving',
     editing: 'Editing {{title}}',
     content: 'Content (Markdown)',
     hint: 'Use markdown formatting: # Headers, **bold**, *italic*, - Lists, [links](url)',
@@ -472,9 +481,6 @@ export const settings = {
     removedAdmin: 'a removed admin',
     // Spec 0074 (AC-3b): a change the app made itself, with the reason it recorded (stored text, as is).
     byApp: 'The app: {{reason}}',
-    newer: 'Newer',
-    older: 'Older',
-    page: 'Page {{page}} of {{total}}',
     // A stored value as the table shows it.
     none: 'none',
     on: 'on',

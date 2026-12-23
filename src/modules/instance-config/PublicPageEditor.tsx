@@ -1,6 +1,18 @@
+import { useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import { useTranslation } from 'react-i18next'
-import { Button, Label, Textarea } from '@/admin-web-components'
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  Button,
+  Label,
+  Textarea,
+} from '@/admin-web-components'
 
 // `node` is pulled out so react-markdown's AST node is never spread onto the DOM element.
 // Also used by the privacy notice preview (spec 0078), so both look the same.
@@ -23,6 +35,8 @@ export const MARKDOWN_COMPONENTS = {
 type Props = {
   title: string
   value: string
+  // Whether the text differs from the saved one: Cancel then asks first (spec 0102, AC-13).
+  dirty: boolean
   placeholder: string
   isSaving: boolean
   onChange: (value: string) => void
@@ -34,14 +48,16 @@ type Props = {
 // the left, a live preview on the right, its own Save (spec 0010, AC-8). Same behaviour as the
 // four copies it replaces on the old page.
 // `title` and `placeholder` arrive already in the reader's language (the page translates them).
-export function PublicPageEditor({ title, value, placeholder, isSaving, onChange, onSave, onCancel }: Props) {
+export function PublicPageEditor({ title, value, dirty, placeholder, isSaving, onChange, onSave, onCancel }: Props) {
   // useTranslation gives t, which looks a key up in the reader's language.
   const { t } = useTranslation()
+  const [asking, setAsking] = useState(false)
+  const cancelRef = useRef<HTMLButtonElement>(null)
   return (
-    <div className="mt-4">
-      <h2 className="pb-2 text-lg font-semibold">{t('settings.publicPageEditor.editing', { title })}</h2>
+    <div>
+      <h3 className="pb-2 text-lg font-semibold">{t('settings.publicPageEditor.editing', { title })}</h3>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div className="rounded-lg border border-border bg-muted p-6">
+        <div className="min-w-0">
           <Label htmlFor="public-page-content" className="mb-2 block">
             {t('settings.publicPageEditor.content')}
           </Label>
@@ -56,8 +72,8 @@ export function PublicPageEditor({ title, value, placeholder, isSaving, onChange
             {t('settings.publicPageEditor.hint')}
           </p>
         </div>
-        <div className="rounded-lg border border-border bg-muted p-6">
-          <h3 className="mb-3 text-sm font-semibold">{t('settings.publicPageEditor.preview')}</h3>
+        <div className="min-w-0">
+          <h4 className="mb-2 text-sm font-medium">{t('settings.publicPageEditor.preview')}</h4>
           <div className="prose prose-sm h-96 max-w-none overflow-y-auto rounded-md border border-border bg-background p-4">
             {value ? (
               <ReactMarkdown components={MARKDOWN_COMPONENTS}>{value}</ReactMarkdown>
@@ -71,10 +87,37 @@ export function PublicPageEditor({ title, value, placeholder, isSaving, onChange
         <Button type="button" onClick={onSave} disabled={isSaving}>
           {isSaving ? t('common.saving') : t('common.save')}
         </Button>
-        <Button type="button" variant="secondary" onClick={onCancel}>
+        <Button
+          ref={cancelRef}
+          type="button"
+          variant="secondary"
+          disabled={isSaving}
+          onClick={() => (dirty ? setAsking(true) : onCancel())}
+        >
           {t('common.cancel')}
         </Button>
       </div>
+
+      <AlertDialog open={asking} onOpenChange={setAsking}>
+        <AlertDialogContent
+          onCloseAutoFocus={(event) => {
+            // Radix does not return focus here (adminweb AGENTS.md).
+            event.preventDefault()
+            cancelRef.current?.focus()
+          }}
+        >
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('settings.publicPageEditor.leaveTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>{t('settings.publicPageEditor.leaveText')}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('settings.publicPageEditor.keepEditing')}</AlertDialogCancel>
+            <Button type="button" variant="destructive" onClick={onCancel}>
+              {t('settings.publicPageEditor.leave')}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }
