@@ -134,6 +134,12 @@ const sampleData: PartnerChargePartnerMonthDto = {
   totals: [{ currencyCode: 'EUR', charged: 2040, billed: 800, unbilled: 1240 }],
 }
 
+// The value, or a failed test that says it is missing.
+function present<T>(value: T | null | undefined): T {
+  if (value === null || value === undefined) throw new Error('an element or item the test needs is missing')
+  return value
+}
+
 describe('PartnerMonthPage (spec 0036, AC-3 to AC-8, AC-10)', () => {
   let store: ReturnType<typeof makeStore>
 
@@ -538,12 +544,12 @@ describe('PartnerMonthPage (spec 0103, AC-10, AC-12 to AC-16, AC-18)', () => {
   // Each total is a term and what stands under it, read together.
   const totalText = (label: string, region: string) => {
     const term = within(screen.getByRole('region', { name: region })).getByText(label, { selector: 'dt' })
-    return Array.from(term.parentElement!.querySelectorAll('dd')).map((dd) => dd.textContent)
+    return Array.from(present(term.parentElement).querySelectorAll('dd')).map((dd) => dd.textContent)
   }
 
   it('gives each total its own number of lines', () => {
     month({
-      charges: [...sampleData.charges, { ...sampleData.charges[0]!, id: 'charge-3' }],
+      charges: [...sampleData.charges, { ...present(sampleData.charges[0]), id: 'charge-3' }],
     })
     renderIn('en')
 
@@ -554,7 +560,7 @@ describe('PartnerMonthPage (spec 0103, AC-10, AC-12 to AC-16, AC-18)', () => {
 
   it('words the totals in Greek, with "καμία" where a total has no line', () => {
     month({
-      charges: [sampleData.charges[0]!],
+      charges: [present(sampleData.charges[0])],
       totals: [{ currencyCode: 'EUR', charged: 1240, billed: 0, unbilled: 1240 }],
     })
     renderIn('el')
@@ -592,7 +598,7 @@ describe('PartnerMonthPage (spec 0103, AC-10, AC-12 to AC-16, AC-18)', () => {
 
     const table = screen.getByRole('table', { name: 'Lines' })
     expect(table).toHaveClass('max-md:block')
-    const cells = within(within(table).getAllByRole('row')[1]!).getAllByRole('cell')
+    const cells = within(present(within(table).getAllByRole('row')[1])).getAllByRole('cell')
     expect(cells.map((cell) => cell.querySelector('[aria-hidden="true"]')?.textContent ?? null)).toEqual([
       null,
       'Order',
@@ -617,15 +623,15 @@ describe('PartnerMonthPage (spec 0103, AC-10, AC-12 to AC-16, AC-18)', () => {
 
     const items = screen.getAllByRole('listitem').filter((item) => within(item).queryByText('Statement'))
     expect(items).toHaveLength(2)
-    expect(within(items[0]!).getByText('INV-001')).not.toHaveClass('line-through')
-    expect(within(items[1]!).getByText(/^Billed 14\/11\/2026/, { selector: 'p.font-medium' })).toHaveClass('line-through')
+    expect(within(present(items[0])).getByText('INV-001')).not.toHaveClass('line-through')
+    expect(within(present(items[1])).getByText(/^Billed 14\/11\/2026/, { selector: 'p.font-medium' })).toHaveClass('line-through')
     expect(items[1]).toHaveTextContent('Mistake in lines')
-    expect(within(items[1]!).queryByRole('button')).toBeNull()
+    expect(within(present(items[1])).queryByRole('button')).toBeNull()
   })
 
   it('the Mark as billed total follows a line that another admin billed while the dialog was open', () => {
-    const second = { ...sampleData.charges[0]!, id: 'charge-3', amount: 300 }
-    month({ charges: [sampleData.charges[0]!, second] })
+    const second = { ...present(sampleData.charges[0]), id: 'charge-3', amount: 300 }
+    month({ charges: [present(sampleData.charges[0]), second] })
     const page = () => (
       <Provider store={store}>
         <PartnerMonthPage />

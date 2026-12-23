@@ -18,6 +18,8 @@ Scope row 319 (the Dispatch board and Messages in the new design, spec 0101) was
 
 Scope row 320 (the settings page in the new design, spec 0102) was built on the branch `feat/admin-settings` on 23 December. A menu lists the 17 sections and one shows at a time; each has its own address, so Back, a reload and a bookmark work. On a phone the menu is a page of its own. One save bar holds the changes of every section, says what stops the save and why a save was refused, and each line leads to its box. The menu marks sections with unsaved changes. The rider pay policies have a Discard, the public page editor asks before it drops typed text, and the change history is asked for only when opened.
 
+Scope row 342 (shift slots, charges and the printed bill in the new design, spec 0103) was built on the branch `feat/admin-shifts-charges` on 23 December. The week of shift slots stands as seven columns on a wide screen; the dialog says what is wrong under each box, all at once. Both charges pages have the month between two arrows, which stop at the present month, and one restaurant's month shows how many lines stand behind each total. Mark as billed adds up the ticked lines as you tick. The bill prints black on white with the table's head on every sheet, and is readable on a phone. Greek says «ώρα Ελλάδας» everywhere. No backend change.
+
 The test suite went from **no test runner** to **141 passing tests**, and lint went from
 **impossible to run** to **74 problems, then 2**.
 

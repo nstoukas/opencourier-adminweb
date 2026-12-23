@@ -89,7 +89,7 @@ Yarn 1.22, **not Corepack**: run `node node_modules/.bin/next dev -p 3080` and
   table is admin only and per offer: never a count or a list of a rider across offers (the value 5 guard).
 
 - Offline during a booked shift (spec 0049): `ShiftOfflineEventsCard` on the Shift slots page lists the server's order and
-  nothing else: no count, badge, grouping, search or sort by rider. The value 5 guard does not cover it; the card's own
+  nothing else: no count, badge, grouping, search or sort by rider. The value 5 guard does not cover it; the list's own
   test does, so keep that test when changing the card.
 
 - Rider accounts (spec 0051): `CourierAccountCard` deactivates, reactivates, edits and shows the account history; a list or
@@ -113,6 +113,9 @@ Yarn 1.22, **not Corepack**: run `node node_modules/.bin/next dev -p 3080` and
 - The frame (spec 0098): `navGroups.ts` is the one list of pages for the menu, "Go to page" and the phone's bar, so a new page
   goes there. `AlertArea` in `DefaultLayout` measures the SOS strips into `--alerts-height` on the document; anything sticky or
   one screen tall subtracts it (`calc(100svh_-_var(--alerts-height,0px))`, with the underscores). A menu count is a `NavBadge`, never red.
+- Shift slots and charges (spec 0103): both charges pages move with `MonthNav`, whose arrows are `aria-disabled` and stop at the
+  present Athens month, so their tests fix the clock. The bill (`BillStatementPage`) prints: its total stands outside the table
+  (a table foot repeats on every sheet), `print:` classes win over the `max-sm:` blocks, and its colours are plain black and white.
 - Lists (spec 0099, `src/components/lists`): a list page is `useListPage` (page 1 again when a filter changes), its query,
   `useListPager`, then `<ListBody>` (the states) around `<DataTable>`, and `<ListPager>` after it. Pass the query's result whole:
   `ListBody` reads `currentData` and `error`. `DataTable` calls `cell(row)` as a plain function, so no hooks inside a cell; use a

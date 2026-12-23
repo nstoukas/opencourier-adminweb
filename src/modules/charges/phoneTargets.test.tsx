@@ -35,6 +35,12 @@ jest.mock('../../hooks/useAdminLabels', () => ({ useAdminLabels: () => () => nul
 
 const PHONE = 390
 
+// The value, or a failed test that says it is missing.
+function present<T>(value: T | null | undefined): T {
+  if (value === null || value === undefined) throw new Error('an element or item the test needs is missing')
+  return value
+}
+
 // The utilities of every class on the page, as the app's own Tailwind writes them.
 async function stylesOfPage() {
   const tailwind = require('tailwindcss')
@@ -56,7 +62,7 @@ function matchesSelector(element: Element, selector: string): boolean {
     return `[class~="${unescaped}"]`
   })
   const is = / :is\(([^()]*)\)$/.exec(plain)
-  const each = is ? is[1]!.split(',').map((one) => `${plain.slice(0, is.index)} ${one.trim()}`) : [plain]
+  const each = is ? present(is[1]).split(',').map((one) => `${plain.slice(0, is.index)} ${one.trim()}`) : [plain]
   try {
     return each.some((one) => element.matches(one))
   } catch {
@@ -64,9 +70,8 @@ function matchesSelector(element: Element, selector: string): boolean {
   }
 }
 
-// The height in px an element is given on a screen of this width (0 when none is given).
-function heightOf(root: postcss.Root, element: Element, width: number): number {
-  let height = 0
+// The rules that hold on a screen of this width and match the element.
+function eachRuleOn(root: postcss.Root, element: Element, width: number, visit: (rule: postcss.Rule) => void) {
   root.walkRules((rule) => {
     for (let parent: any = rule.parent; parent && parent.type !== 'root'; parent = parent.parent) {
       if (parent.type !== 'atrule') continue
@@ -76,7 +81,14 @@ function heightOf(root: postcss.Root, element: Element, width: number): number {
       const wideEnough = width >= Number(min[1])
       if (parent.params.startsWith('not all') ? wideEnough : !wideEnough) return
     }
-    if (!matchesSelector(element, rule.selector)) return
+    if (matchesSelector(element, rule.selector)) visit(rule)
+  })
+}
+
+// The height in px an element is given on a screen of this width (0 when none is given).
+function heightOf(root: postcss.Root, element: Element, width: number): number {
+  let height = 0
+  eachRuleOn(root, element, width, (rule) => {
     rule.walkDecls(/^(min-height|height)$/, (decl) => {
       const value = /^([\d.]+)(px|rem)$/.exec(decl.value)
       if (value) height = Math.max(height, Number(value[1]) * (value[2] === 'rem' ? 16 : 1))
@@ -202,18 +214,22 @@ describe('phone targets in the shift and charges dialogs (spec 0103, AC-23)', ()
         onCloseAutoFocus={noop}
       />,
     )
-    const label = screen.getByRole('checkbox').parentElement!.querySelector('label')!
+    const label = present(present(screen.getByRole('checkbox').parentElement).querySelector('label'))
     const root = await stylesOfPage()
-    let padding = 0
-    root.walkRules((rule) => {
-      if (!matchesSelector(label, rule.selector)) return
-      rule.walkDecls(/^padding-(top|bottom)$/, (decl) => {
-        padding += parseFloat(decl.value) * (decl.value.endsWith('rem') ? 16 : 1)
+    const paddingAt = (width: number) => {
+      let padding = 0
+      eachRuleOn(root, label, width, (rule) => {
+        rule.walkDecls(/^padding-(top|bottom)$/, (decl) => {
+          padding += parseFloat(decl.value) * (decl.value.endsWith('rem') ? 16 : 1)
+        })
       })
-    })
+      return padding
+    }
     // text-sm is 20 px a line, and the row holds the time and order, then the reason under them.
     expect(label.querySelector('.block')).not.toBeNull()
-    expect(2 * 20 + padding).toBeGreaterThanOrEqual(48)
+    expect(2 * 20 + paddingAt(PHONE)).toBeGreaterThanOrEqual(48)
+    // The extra padding is for the phone only.
+    expect(paddingAt(1280)).toBeLessThan(paddingAt(PHONE))
   })
 
   it('the undo dialog: the reason box, Cancel and Undo', async () => {

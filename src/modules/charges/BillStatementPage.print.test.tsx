@@ -108,6 +108,12 @@ const PHONE = { paper: false, width: 390 }
 const DESK_PAPER = { paper: true, width: 1280 }
 const PHONE_PAPER = { paper: true, width: 390 }
 
+// The value, or a failed test that says it is missing.
+function present<T>(value: T | null | undefined): T {
+  if (value === null || value === undefined) throw new Error('an element or item the test needs is missing')
+  return value
+}
+
 describe('the bill on paper and on a phone (spec 0103)', () => {
   const page = () => {
     const { container } = render(<BillStatementPage />)
@@ -131,7 +137,7 @@ describe('the bill on paper and on a phone (spec 0103)', () => {
     page()
     const root = await stylesOfPage()
     for (const paper of [DESK_PAPER, PHONE_PAPER]) {
-      const of = (selector: string) => styleOf(root, document.querySelector(selector)!, paper)
+      const of = (selector: string) => styleOf(root, present(document.querySelector(selector)), paper)
       expect(of('table').display).toBe('table')
       expect(of('thead').display).toBe('table-header-group')
       expect(of('thead').position ?? 'static').toBe('static')
@@ -170,7 +176,7 @@ describe('the bill on paper and on a phone (spec 0103)', () => {
   it('AC-22: Print is on the screen only', async () => {
     page()
     const root = await stylesOfPage()
-    const bar = document.querySelector('button')!.parentElement!
+    const bar = present(present(document.querySelector('button')).parentElement)
     expect(styleOf(root, bar, PHONE).display).toBe('flex')
     expect(styleOf(root, bar, DESK_PAPER).display).toBe('none')
     expect(styleOf(root, bar, PHONE_PAPER).display).toBe('none')
@@ -179,13 +185,13 @@ describe('the bill on paper and on a phone (spec 0103)', () => {
   it('AC-21: on a phone each line is a block with text of the usual size, not a shrunk table', async () => {
     const elements = page()
     const root = await stylesOfPage()
-    expect(styleOf(root, document.querySelector('table')!, PHONE).display).toBe('block')
-    expect(styleOf(root, document.querySelector('tbody')!, PHONE).display).toBe('block')
-    expect(styleOf(root, document.querySelector('tbody tr')!, PHONE).display).toBe('grid')
+    expect(styleOf(root, present(document.querySelector('table')), PHONE).display).toBe('block')
+    expect(styleOf(root, present(document.querySelector('tbody')), PHONE).display).toBe('block')
+    expect(styleOf(root, present(document.querySelector('tbody tr')), PHONE).display).toBe('grid')
     // The column heads are for a screen reader only there.
-    expect(styleOf(root, document.querySelector('thead')!, PHONE).position).toBe('absolute')
+    expect(styleOf(root, present(document.querySelector('thead')), PHONE).position).toBe('absolute')
     // The reason has the row to itself instead of a narrow column.
-    const reason = document.querySelectorAll('tbody td')[2]!
+    const reason = present(document.querySelectorAll('tbody td')[2])
     expect(styleOf(root, reason, PHONE)['grid-column']).toBe('span 2 / span 2')
     for (const el of elements) {
       const style = styleOf(root, el, PHONE)

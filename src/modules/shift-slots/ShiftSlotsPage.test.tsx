@@ -152,6 +152,15 @@ describe('ShiftSlotsPage (spec 0026, AC-6)', () => {
       expect(day('Friday')).not.toHaveClass('max-xl:hidden')
     })
 
+    it('names the week\'s list after the page, and spaces its days with gap, never space-y', () => {
+      renderPage()
+      const week = screen.getByRole('list', { name: 'Shift slots' })
+      expect(Array.from(week.children)).toEqual(weekColumns())
+      // A day hidden by a class still counts for space-y, which leaves a stray gap when Monday is empty.
+      expect(week.className).toMatch(/(^| )gap-[1-9]/)
+      expect(week.className).not.toContain('space-y-')
+    })
+
     it('shows each slot with its times on the 24 hour clock and its cap', () => {
       renderPage()
       const expected: [string, [string, string][]][] = [

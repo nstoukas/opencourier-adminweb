@@ -84,6 +84,12 @@ const sampleStatement: PartnerBillStatementDto = {
   totals: [{ currencyCode: 'EUR', amount: 1540 }],
 }
 
+// The value, or a failed test that says it is missing.
+function present<T>(value: T | null | undefined): T {
+  if (value === null || value === undefined) throw new Error('an element or item the test needs is missing')
+  return value
+}
+
 describe('BillStatementPage (spec 0036, AC-9)', () => {
   const originalPrint = window.print
 
@@ -302,7 +308,7 @@ describe('BillStatementPage, the printed bill (spec 0103, AC-19 to AC-22)', () =
     for (const row of Array.from(container.querySelectorAll('tbody tr'))) expect(row).toHaveClass('break-inside-avoid')
     // A table foot is printed again on every sheet, so the total is not in the table.
     expect(container.querySelector('tfoot')).toBeNull()
-    const total = screen.getByText(GREEK.total).parentElement!
+    const total = present(screen.getByText(GREEK.total).parentElement)
     expect(total.closest('table')).toBeNull()
     expect(total).toHaveClass('break-inside-avoid')
     expect(container.querySelector('footer')).toHaveClass('break-inside-avoid')
@@ -379,6 +385,21 @@ describe('BillStatementPage, the printed bill (spec 0103, AC-19 to AC-22)', () =
     expect(screen.getByRole('button', { name: 'Try again' })).toBe(button)
     expect(button).toHaveFocus()
     expect(screen.queryByText('Loading…')).toBeNull()
+  })
+
+  // AC-22, AC-25: Try again leaves the page with the error, so the keyboard's place must not fall to the body.
+  it('keeps the keyboard\'s place on the box round the bill once Try again has worked', () => {
+    answer({ error: { statusCode: 500 } })
+    const { container, rerender } = render(<BillStatementPage />)
+    const button = screen.getByRole('button', { name: 'Try again' })
+    button.focus()
+    fireEvent.click(button)
+    answer({ currentData: sampleStatement, data: sampleStatement })
+    rerender(<BillStatementPage />)
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+    expect(document.body).not.toHaveFocus()
+    expect(container.firstElementChild).toContainElement(screen.getByRole('main'))
+    expect(container.firstElementChild).toHaveFocus()
   })
 
   it('never shows another bill\'s answer while this one loads', () => {

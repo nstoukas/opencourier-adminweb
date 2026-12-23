@@ -46,6 +46,12 @@ const sampleUnbilled: PartnerChargeBilledLineDto[] = [
   },
 ]
 
+// The value, or a failed test that says it is missing.
+function present<T>(value: T | null | undefined): T {
+  if (value === null || value === undefined) throw new Error('an element or item the test needs is missing')
+  return value
+}
+
 describe('MarkBilledDialog (spec 0036, AC-5, AC-6)', () => {
   let store: ReturnType<typeof makeStore>
   const mockOnOpenChange = jest.fn()
@@ -286,7 +292,7 @@ describe('MarkBilledDialog (spec 0036, AC-5, AC-6)', () => {
   })
 
   it('never adds two currencies together', () => {
-    renderDialog([sampleUnbilled[0]!, { ...sampleUnbilled[1]!, currencyCode: 'USD' }])
+    renderDialog([present(sampleUnbilled[0]), { ...present(sampleUnbilled[1]), currencyCode: 'USD' }])
 
     expect(totalLine()).toHaveTextContent('€10.00 · US$15.00')
     expect(totalLine()).not.toHaveTextContent('25.00')
@@ -321,7 +327,7 @@ describe('MarkBilledDialog (spec 0036, AC-5, AC-6)', () => {
     const box = await screen.findByRole('alert')
     expect(box).toHaveClass('bg-warning-soft')
     expect(box).not.toHaveClass('text-destructive')
-    expect(before(box, screen.getAllByRole('checkbox')[0]!)).toBe(true)
+    expect(before(box, present(screen.getAllByRole('checkbox')[0]))).toBe(true)
   })
 
   it('every other refusal stands in a red box above the buttons, and what was typed stays', async () => {
