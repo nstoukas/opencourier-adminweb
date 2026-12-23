@@ -520,23 +520,6 @@ export const deliveries = {
     weights: 'Weights: road time {{road}}, pay per hour {{earnings}}, waiting {{waiting}}',
     weightShift: ', booked shift {{shift}}',
   },
-  statusPage: {
-    back: 'Back to delivery',
-    detailsTitle: 'Delivery Details',
-    changeTitle: 'Change Status',
-    formLabel: 'Transition status by submitting a delivery event',
-    selectEvent: 'Select delivery event',
-    eventRequired: 'Status is required',
-    submit: 'Submit event',
-    noChangePossible: 'No status change is possible from {{status}}.',
-    cancelThroughDialog: 'To cancel, say who asked for it:',
-    confirm: 'Submit "{{event}}" for this delivery? Its status is now {{status}}.',
-    nothingChanged: 'Nothing changed',
-    notApplied: 'The server did not apply "{{event}}". Status is still {{status}}.',
-    submitted: 'Event submitted',
-    statusNow: 'Status is now {{status}}.',
-    submitFailed: 'Submit failed',
-  },
   // Spec 0079: an order's messages to its restaurant's own system (DeliveryWebhookMessagesCard).
   webhook: {
     title: "Messages to the restaurant's system",
