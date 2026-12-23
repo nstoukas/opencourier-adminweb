@@ -44,6 +44,13 @@ jest.mock('../../components/layouts/DefaultLayout', () => ({
   DefaultLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }))
 
+// The page listens to the router's events to know which section is open (spec 0102)
+jest.mock('next/router', () => {
+  // One object for every call: the page's effect depends on it.
+  const router = { events: { on: jest.fn(), off: jest.fn() } }
+  return { useRouter: () => router }
+})
+
 // Mock dynamic map component to avoid loading Leaflet in Jest environment
 jest.mock('next/dynamic', () => () => () => <div data-testid="mock-map">Map</div>)
 
@@ -83,6 +90,16 @@ jest.mock('../../api/reviewRequestApi', () => ({
     isError: false,
   }),
 }))
+
+// One section of the page by its id (spec 0102: the id is the address, the element carries data-section)
+const sectionNamed = (id: string) => document.querySelector<HTMLElement>(`[data-section="${id}"]`) as HTMLElement
+
+// The save bar's live region: the loading boxes are a status too, but only this one is read and not seen
+const barLiveRegion = () => {
+  const regions = screen.getAllByRole('status').filter((element) => element.classList.contains('sr-only'))
+  expect(regions).toHaveLength(1)
+  return regions[0] as HTMLElement
+}
 
 const mockUseGetInstanceConfigOptionsQuery = useGetInstanceConfigOptionsQuery as jest.Mock
 const mockUseGetInstanceConfigQuery = useGetInstanceConfigQuery as jest.Mock
@@ -216,16 +233,16 @@ describe('InstanceConfigurationPage (Co-op settings redesign, spec 0010, row 87)
   })
 
   // ---------------------------------------------------------------------------
-  // Page structure, Navigation, Pills, Invariants (AC-1, AC-7, AC-8, AC-10)
+  // Page structure, navigation, menu, invariants (AC-1, AC-7, AC-8, AC-10)
   // ---------------------------------------------------------------------------
-  describe('Page Header, Pills and Invariants (AC-1, AC-7, AC-8)', () => {
+  describe('Page header, menu and invariants (AC-1, AC-7, AC-8)', () => {
     it('renders page titled "Co-op settings" in an h1', () => {
       render(<InstanceConfigurationPage />)
       const h1 = screen.getByRole('heading', { level: 1 })
       expect(h1).toHaveTextContent('Co-op settings')
     })
 
-    it('renders seventeen pills in exact order linking to the seventeen card anchors (AC-1; Shifts added by spec 0026, Restaurant delays added by spec 0033, Removal reasons added by spec 0035, Time worked added by spec 0040, Review requests and Change history added by spec 0038, Box added by spec 0043, Fairness added by spec 0044, Two orders added by spec 0048, Privacy added by spec 0078)', () => {
+    it('lists seventeen menu links in exact order, each to its section address (spec 0102 AC-1; Shifts added by spec 0026, Restaurant delays added by spec 0033, Removal reasons added by spec 0035, Time worked added by spec 0040, Review requests and Change history added by spec 0038, Box added by spec 0043, Fairness added by spec 0044, Two orders added by spec 0048, Privacy added by spec 0078)', () => {
       render(<InstanceConfigurationPage />)
       const nav = screen.getByRole('navigation', { name: /Settings sections/i })
       const links = nav.querySelectorAll('a')
@@ -572,42 +589,43 @@ describe('InstanceConfigurationPage (Co-op settings redesign, spec 0010, row 87)
   // Loading state before settings arrive (AC-13)
   // ---------------------------------------------------------------------------
   describe('Before settings load (AC-13)', () => {
-    it('controls are disabled, switches show "Not loaded yet", and no changes are counted', () => {
+    it('before the settings arrive there is no field to type in, the loading is said once, and no change is counted (spec 0102, AC-15)', () => {
       mockUseGetInstanceConfigQuery.mockReturnValue({
         data: undefined,
         isLoading: true,
       })
 
+      const { container } = render(<InstanceConfigurationPage />)
+
+      expect(container.querySelectorAll('input, select, textarea, [role="switch"], [role="radio"]')).toHaveLength(0)
+      expect(screen.getAllByText('Loading the settings.')).toHaveLength(1)
+      expect(screen.getByRole('navigation', { name: 'Settings sections' })).toBeInTheDocument()
+      expect(screen.queryByTestId('save-bar')).toBeNull()
+    })
+
+    it('a switch the server sent no value for is disabled and says "Not loaded yet", and is not counted as a change', () => {
+      const {
+        offerExpiryEnabled: _expiry,
+        offerTimingEnabled: _timing,
+        waitPayEnabled: _wait,
+        ...withoutSwitches
+      } = baseMockConfigData
+      mockUseGetInstanceConfigQuery.mockReturnValue({ data: withoutSwitches, isLoading: false })
+
       render(<InstanceConfigurationPage />)
 
-      // Offer switch & inputs disabled
-      const offerSwitch = document.getElementById('offerExpiryEnabled')
-      expect(offerSwitch).toBeDisabled()
-      // Six switches now: Offer expiry, Timed offers (spec 0031), Shifts (spec 0026), Delay pay (spec 0033), Stacking (spec 0048, row 80), and Add-ons (spec 0048, row 81), each unknown until loaded.
+      // Six switches: Offer expiry, Timed offers (spec 0031), Shifts (spec 0026), Delay pay (spec 0033), Stacking and Add-ons (spec 0048).
       expect(screen.getAllByText('Not loaded yet')).toHaveLength(6)
-      expect(document.getElementById('stackingEnabled')).toBeDisabled()
-      expect(document.getElementById('twoOrderPolicy')).toBeDisabled()
-      expect(document.getElementById('twoOrderDelayLimitMinutes')).toBeDisabled()
-      expect(document.getElementById('stackPairBlockMinutes')).toBeDisabled()
-      expect(document.getElementById('addOnOffersEnabled')).toBeDisabled()
-      expect(document.getElementById('addOnMoment')).toBeDisabled()
-      expect(document.getElementById('shiftsEnabled')).toBeDisabled()
-      expect(document.getElementById('shiftDropNoticeHours')).toBeDisabled()
-      expect(document.getElementById('offerTimingEnabled')).toBeDisabled()
-      expect(document.getElementById('offerLeadMinutes')).toBeDisabled()
-      expect(document.getElementById('offerTimingCandidates')).toBeDisabled()
-      expect(document.getElementById('waitPayEnabled')).toBeDisabled()
-      expect(document.getElementById('waitPayFreeMinutes')).toBeDisabled()
-      expect(document.getElementById('waitPayCentsPerMinute')).toBeDisabled()
-      expect(document.getElementById('waitLimitMinutes')).toBeDisabled()
-
-      const baseFeeInput = document.getElementById('quoteBaseFee')
-      expect(baseFeeInput).toBeDisabled()
-
-      const arrivalRadiusInput = document.getElementById('arrivalRadiusMetres')
-      expect(arrivalRadiusInput).toBeDisabled()
-
-      // SaveBar is null before load
+      for (const id of [
+        'offerExpiryEnabled',
+        'offerTimingEnabled',
+        'shiftsEnabled',
+        'waitPayEnabled',
+        'stackingEnabled',
+        'addOnOffersEnabled',
+      ]) {
+        expect(document.getElementById(id)).toBeDisabled()
+      }
       expect(screen.queryByTestId('save-bar')).toBeNull()
     })
   })
@@ -686,7 +704,7 @@ describe('InstanceConfigurationPage (Co-op settings redesign, spec 0010, row 87)
       fireEvent.click(editButton)
 
       // Enter a top-level markdown heading in the rules editor textarea
-      const textarea = screen.getByRole('textbox')
+      const textarea = screen.getByRole('textbox', { name: 'Content (Markdown)' })
       fireEvent.change(textarea, {
         target: { value: '# Volos Delivery Rules\n## Subheading' },
       })
@@ -805,7 +823,7 @@ describe('InstanceConfigurationPage (Co-op settings redesign, spec 0010, row 87)
       expect(screen.queryByText(/unsaved change/i)).toBeNull()
 
       // Live region is present and empty
-      const liveRegion = screen.getByRole('status')
+      const liveRegion = barLiveRegion()
       expect(liveRegion).toBeInTheDocument()
       expect(liveRegion).toHaveTextContent('')
     })
@@ -841,7 +859,7 @@ describe('InstanceConfigurationPage (Co-op settings redesign, spec 0010, row 87)
       render(<InstanceConfigurationPage />)
 
       // Initially no change, live region is present and empty
-      const liveRegion = screen.getByRole('status')
+      const liveRegion = barLiveRegion()
       expect(liveRegion).toBeInTheDocument()
       expect(liveRegion).toHaveTextContent('')
 
@@ -989,7 +1007,7 @@ describe('InstanceConfigurationPage (Co-op settings redesign, spec 0010, row 87)
       expect(blockersContainer?.textContent).toContain('Websocket URL is not a valid URL')
 
       // In the live region
-      const liveRegion = screen.getByRole('status')
+      const liveRegion = barLiveRegion()
       expect(liveRegion.textContent).toContain('Websocket URL is not a valid URL')
     })
 
@@ -1037,8 +1055,8 @@ describe('InstanceConfigurationPage (Co-op settings redesign, spec 0010, row 87)
           fireEvent.click(editButton)
 
           // Editor displays page title in heading and saved text in textarea
-          expect(screen.getByRole('heading', { level: 2, name: `Editing ${title}` })).toBeInTheDocument()
-          const textarea = screen.getByRole('textbox') as HTMLTextAreaElement
+          expect(screen.getByRole('heading', { level: 3, name: `Editing ${title}` })).toBeInTheDocument()
+          const textarea = screen.getByRole('textbox', { name: 'Content (Markdown)' }) as HTMLTextAreaElement
           expect(textarea.value).toBe(savedText)
 
           // Edit text and save
@@ -1625,7 +1643,7 @@ describe('InstanceConfigurationPage (Co-op settings redesign, spec 0010, row 87)
       withShifts(false, 12)
       render(<InstanceConfigurationPage />)
 
-      const section = document.getElementById('shifts') as HTMLElement
+      const section = sectionNamed('shifts') as HTMLElement
       expect(section).toBeInTheDocument()
       expect(within(section).getByRole('heading', { name: 'Shifts' })).toBeInTheDocument()
 
@@ -1655,7 +1673,7 @@ describe('InstanceConfigurationPage (Co-op settings redesign, spec 0010, row 87)
     it('says plainly that riders book nothing until shift booking is built, when On', () => {
       withShifts(true)
       render(<InstanceConfigurationPage />)
-      const section = document.getElementById('shifts') as HTMLElement
+      const section = sectionNamed('shifts') as HTMLElement
       expect(section).toHaveTextContent(
         'On. Riders will book these slots once shift booking is built. Edit them on Shift slots.'
       )
@@ -1665,7 +1683,7 @@ describe('InstanceConfigurationPage (Co-op settings redesign, spec 0010, row 87)
     it('says Off changes nothing and slots can still be prepared, when Off', () => {
       withShifts(false)
       render(<InstanceConfigurationPage />)
-      expect(document.getElementById('shifts')).toHaveTextContent(
+      expect(sectionNamed('shifts')).toHaveTextContent(
         'Off. No shift rule applies to anyone. You can still prepare the slots on Shift slots.'
       )
     })
@@ -1760,7 +1778,7 @@ describe('InstanceConfigurationPage (Co-op settings redesign, spec 0010, row 87)
       withTimedOffers(false, 3, 5)
       render(<InstanceConfigurationPage />)
 
-      const section = document.getElementById('offers') as HTMLElement
+      const section = sectionNamed('offers') as HTMLElement
       expect(section).toBeInTheDocument()
 
       // Switch
@@ -1913,16 +1931,16 @@ describe('InstanceConfigurationPage (Co-op settings redesign, spec 0010, row 87)
       expect(mockSetInstanceConfig).not.toHaveBeenCalled()
     })
 
-    it('timed offers fields are disabled before settings load', () => {
+    it('timed offers fields are not drawn before the settings load (spec 0102, AC-15)', () => {
       mockUseGetInstanceConfigQuery.mockReturnValue({
         data: undefined,
         isLoading: true,
       })
       render(<InstanceConfigurationPage />)
 
-      expect(document.getElementById('offerTimingEnabled')).toBeDisabled()
-      expect(document.getElementById('offerLeadMinutes')).toBeDisabled()
-      expect(document.getElementById('offerTimingCandidates')).toBeDisabled()
+      expect(document.getElementById('offerTimingEnabled')).toBeNull()
+      expect(document.getElementById('offerLeadMinutes')).toBeNull()
+      expect(document.getElementById('offerTimingCandidates')).toBeNull()
     })
 
     it('disables the two number boxes and shows "Not loaded yet" next to Timed offers switch when offerTimingEnabled is null on loaded page', () => {
@@ -1977,7 +1995,7 @@ describe('InstanceConfigurationPage (Co-op settings redesign, spec 0010, row 87)
       withRestaurantDelays(false, 5, 10, 10)
       render(<InstanceConfigurationPage />)
 
-      const section = document.getElementById('restaurant-delays') as HTMLElement
+      const section = sectionNamed('restaurant-delays') as HTMLElement
       expect(section).toBeInTheDocument()
       expect(within(section).getByRole('heading', { name: 'Restaurant delays' })).toBeInTheDocument()
 
@@ -2157,17 +2175,17 @@ describe('InstanceConfigurationPage (Co-op settings redesign, spec 0010, row 87)
       expect(screen.getByRole('button', { name: /save changes/i })).toBeDisabled()
     })
 
-    it('restaurant delays fields are disabled before settings load', () => {
+    it('restaurant delays fields are not drawn before the settings load (spec 0102, AC-15)', () => {
       mockUseGetInstanceConfigQuery.mockReturnValue({
         data: undefined,
         isLoading: true,
       })
       render(<InstanceConfigurationPage />)
 
-      expect(document.getElementById('waitPayEnabled')).toBeDisabled()
-      expect(document.getElementById('waitPayFreeMinutes')).toBeDisabled()
-      expect(document.getElementById('waitPayCentsPerMinute')).toBeDisabled()
-      expect(document.getElementById('waitLimitMinutes')).toBeDisabled()
+      expect(document.getElementById('waitPayEnabled')).toBeNull()
+      expect(document.getElementById('waitPayFreeMinutes')).toBeNull()
+      expect(document.getElementById('waitPayCentsPerMinute')).toBeNull()
+      expect(document.getElementById('waitLimitMinutes')).toBeNull()
     })
 
     it('disables the three number boxes and shows "Not loaded yet" next to Delay pay switch when waitPayEnabled is null on loaded page', () => {
@@ -2230,7 +2248,7 @@ describe('InstanceConfigurationPage (Co-op settings redesign, spec 0010, row 87)
       withTwoOrders(false, 'SHORTAGE_ONLY', 10)
       render(<InstanceConfigurationPage />)
 
-      const section = document.getElementById('two-orders') as HTMLElement
+      const section = sectionNamed('two-orders') as HTMLElement
       expect(section).toBeInTheDocument()
       expect(within(section).getByRole('heading', { name: 'Two orders' })).toBeInTheDocument()
       expect(

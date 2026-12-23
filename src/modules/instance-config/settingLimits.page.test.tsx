@@ -25,6 +25,12 @@ jest.mock('../../components/layouts/DefaultLayout', () => ({
   DefaultLayout: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
 }))
 
+// The page reads the open section from the address and listens to the router's events (spec 0102, AC-1).
+jest.mock('next/router', () => {
+  const router = { events: { on: jest.fn(), off: jest.fn() } }
+  return { useRouter: () => router }
+})
+
 jest.mock('next/dynamic', () => () => () => <div data-testid="mock-map">Map</div>)
 
 const mockToast = jest.fn()

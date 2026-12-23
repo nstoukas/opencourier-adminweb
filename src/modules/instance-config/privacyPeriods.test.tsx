@@ -24,6 +24,12 @@ jest.mock('../../components/layouts/DefaultLayout', () => ({
   DefaultLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }))
 
+// The page reads the open section from the address and listens to the router's events (spec 0102, AC-1).
+jest.mock('next/router', () => {
+  const router = { events: { on: jest.fn(), off: jest.fn() } }
+  return { useRouter: () => router }
+})
+
 jest.mock('next/dynamic', () => () => () => <div data-testid="mock-map">Map</div>)
 
 const mockToast = jest.fn()
@@ -145,12 +151,12 @@ describe('the six privacy periods (spec 0078, slice 1)', () => {
     it.each(PERIODS)('$key: filled from the server, labelled in both languages, in the Privacy card', ({ key, preset, label, labelEl }) => {
       expect(Object.values(ConfigKey)).toContain(key)
       const { unmount } = renderPage()
-      const card = document.getElementById('privacy') as HTMLElement
+      const card = document.querySelector('[data-section="privacy"]') as HTMLElement
       expect(within(card).getByLabelText(label)).toBe(box(key))
       expect(box(key).value).toBe(String(preset))
       unmount()
       renderPage('el')
-      expect(within(document.getElementById('privacy') as HTMLElement).getByLabelText(labelEl)).toBe(box(key))
+      expect(within(document.querySelector('[data-section="privacy"]') as HTMLElement).getByLabelText(labelEl)).toBe(box(key))
     })
 
     it.each(PERIODS)('$key: says its range $min to $max in both languages', ({ key, min, max }) => {
@@ -193,7 +199,7 @@ describe('the six privacy periods (spec 0078, slice 1)', () => {
 
     it('links the card to the Privacy page, where the jobs show', () => {
       renderPage()
-      const card = document.getElementById('privacy') as HTMLElement
+      const card = document.querySelector('[data-section="privacy"]') as HTMLElement
       expect(within(card).getByRole('link', { name: 'Privacy page' })).toHaveAttribute('href', '/privacy')
     })
 
@@ -231,6 +237,23 @@ describe('the six privacy periods (spec 0078, slice 1)', () => {
       fireEvent.click(saveButton())
       expect(mockSetInstanceConfig).not.toHaveBeenCalled()
     })
+
+    it.each([
+      ['customerDetailsRetentionMonths', 3, '#privacy'],
+      ['restaurantHistoryDays', 169, '#instance'],
+    ] as const)(
+      'AC-6 and AC-7 (spec 0102): a %s of %s marks both sections, and its line leads to the one changed',
+      (key, value, address) => {
+        givenServer({ ...serverConfig, restaurantHistoryDays: 85 })
+        renderPage()
+        type(key, value)
+        for (const id of ['menu-privacy', 'menu-instance']) {
+          expect(document.getElementById(id)).toHaveTextContent('needs a correction')
+        }
+        const list = document.getElementById('save-all-blockers') as HTMLElement
+        expect(within(list).getByRole('link')).toHaveAttribute('href', address)
+      },
+    )
 
     it('refuses a history longer than the customer details period, the other way round', () => {
       renderPage()

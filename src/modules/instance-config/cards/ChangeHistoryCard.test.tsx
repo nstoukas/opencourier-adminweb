@@ -9,7 +9,11 @@ import {
   CHANGE_HISTORY_PAGE_SIZE,
 } from './ChangeHistoryCard'
 import type { SettingChangeAdminDto } from '@/backend-admin-sdk'
+import { OpenSectionContext } from '../openSection'
+import type { SectionId } from '../settingSections'
 import { createI18n } from '@/i18n/createI18n'
+
+jest.mock('next/router', () => ({ useRouter: () => ({ events: { on: jest.fn(), off: jest.fn() } }) }))
 
 const t = createI18n('en').t
 const describeSettingValue = (value: unknown) => rawDescribeSettingValue(t, value)
@@ -18,7 +22,12 @@ const settingLabel = (change: { key: string; label: string }, language = 'en') =
 
 const mockUseGetSettingChangesQuery = jest.fn()
 jest.mock('../../../api/reviewRequestApi', () => ({
-  useGetSettingChangesQuery: (arg: any) => mockUseGetSettingChangesQuery(arg),
+  // The card reads `currentData`, this question's own answer (spec 0099): here the mock's `data`, unless the test
+  // gives its own.
+  useGetSettingChangesQuery: (arg: any, options: any) => {
+    const answer = mockUseGetSettingChangesQuery(arg, options)
+    return { currentData: answer.data, refetch: jest.fn(), ...answer }
+  },
 }))
 
 describe('ChangeHistoryCard (spec 0038, AC-13)', () => {
@@ -184,6 +193,7 @@ describe('ChangeHistoryCard (spec 0038, AC-13)', () => {
         isLoading: false,
         isFetching: false,
         isError: true,
+        error: { status: 500 },
       })
 
       render(<ChangeHistoryCard />)
@@ -192,7 +202,7 @@ describe('ChangeHistoryCard (spec 0038, AC-13)', () => {
       ).toBeInTheDocument()
     })
 
-    it('supports Newer and Older pagination controls when multiple pages exist', () => {
+    it('AC-14: 20 a page, with the shared pager: the range, the page, First and Previous off on page 1', () => {
       mockUseGetSettingChangesQuery.mockReturnValue({
         data: {
           data: sampleChanges,
@@ -205,20 +215,95 @@ describe('ChangeHistoryCard (spec 0038, AC-13)', () => {
 
       render(<ChangeHistoryCard />)
 
-      expect(screen.getByText('Page 1 of 2')).toBeInTheDocument()
-      const newerBtn = screen.getByRole('button', { name: 'Newer' })
-      const olderBtn = screen.getByRole('button', { name: 'Older' })
-
-      expect(newerBtn).toBeDisabled()
-      expect(olderBtn).not.toBeDisabled()
-
-      fireEvent.click(olderBtn)
-
-      expect(mockUseGetSettingChangesQuery).toHaveBeenCalledWith({
-        page: 2,
-        perPage: CHANGE_HISTORY_PAGE_SIZE,
-      })
+      expect(mockUseGetSettingChangesQuery).toHaveBeenLastCalledWith({ page: 1, perPage: 20 }, { skip: false })
       expect(CHANGE_HISTORY_PAGE_SIZE).toBe(20)
+      expect(screen.getByText('1 to 20 of 25')).toBeInTheDocument()
+      expect(screen.getByText('Page 1 of 2')).toBeInTheDocument()
+      const previous = screen.getByRole('button', { name: 'Go to previous page' })
+      const next = screen.getByRole('button', { name: 'Go to next page' })
+      expect(previous).toHaveAttribute('aria-disabled', 'true')
+      expect(next).toHaveAttribute('aria-disabled', 'false')
+
+      fireEvent.click(next)
+
+      expect(mockUseGetSettingChangesQuery).toHaveBeenLastCalledWith({ page: 2, perPage: 20 }, { skip: false })
+      expect(screen.getByText('21 to 25 of 25')).toBeInTheDocument()
+    })
+
+    it("AC-14 and AC-15: the next page never shows the last page's rows while it loads, and the pager stays", () => {
+      const firstPage = { data: sampleChanges, pagination: { currentPage: 1, totalPages: 2, totalItems: 25 } }
+      mockUseGetSettingChangesQuery.mockImplementation((arg: { page: number }) =>
+        // As RTK Query answers: `data` keeps the last question's answer, `currentData` does not.
+        arg.page === 1
+          ? { data: firstPage, currentData: firstPage, isFetching: false }
+          : { data: firstPage, currentData: undefined, isFetching: true },
+      )
+      render(<ChangeHistoryCard />)
+      expect(screen.getByText('admin@opencourier.gr')).toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Go to next page' }))
+
+      expect(screen.queryByText('admin@opencourier.gr')).toBeNull()
+      expect(screen.queryByRole('table')).toBeNull()
+      expect(screen.getByRole('status')).toHaveTextContent('Loading')
+      expect(screen.queryByText('No change recorded yet.')).toBeNull()
+      expect(screen.getByText('Page 2 of 2')).toBeInTheDocument()
+    })
+
+    it('AC-15: a failed load offers Try again, which asks again, and never says there is no change', () => {
+      const refetch = jest.fn()
+      mockUseGetSettingChangesQuery.mockReturnValue({
+        data: undefined,
+        isFetching: false,
+        error: { status: 500 },
+        refetch,
+      })
+      render(<ChangeHistoryCard />)
+
+      expect(screen.getByRole('alert')).toHaveTextContent('The change history could not be loaded.')
+      expect(screen.queryByText('No change recorded yet.')).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      expect(refetch).toHaveBeenCalledTimes(1)
+    })
+
+    it('AC-14: each cell of a phone block carries its words: setting, before, after, when and who', () => {
+      mockUseGetSettingChangesQuery.mockReturnValue({
+        data: { data: [sampleChanges[0]], pagination: { currentPage: 1, totalPages: 1, totalItems: 1 } },
+        isFetching: false,
+      })
+      render(<ChangeHistoryCard />)
+
+      const cells = within(screen.getByRole('table')).getAllByRole('cell')
+      expect(cells.map((cell) => cell.querySelector('span[aria-hidden="true"]')?.textContent)).toEqual([
+        'When',
+        'Setting',
+        'Before',
+        'After',
+        'Saved by',
+      ])
+      expect(screen.getByRole('table')).toHaveClass('max-md:block')
+    })
+
+    it('AC-5: asks only once its section has been opened, and keeps asking after it is left', () => {
+      mockUseGetSettingChangesQuery.mockReturnValue({ data: undefined, isFetching: false })
+      const at = (open: SectionId | null) => (
+        <OpenSectionContext.Provider value={{ open }}>
+          <ChangeHistoryCard />
+        </OpenSectionContext.Provider>
+      )
+      const skips = () => mockUseGetSettingChangesQuery.mock.calls.map((call) => call[1].skip)
+
+      const view = render(at(null))
+      view.rerender(at('pricing'))
+      expect(skips().every((skip) => skip === true)).toBe(true)
+
+      view.rerender(at('change-history'))
+      expect(mockUseGetSettingChangesQuery).toHaveBeenLastCalledWith({ page: 1, perPage: 20 }, { skip: false })
+
+      mockUseGetSettingChangesQuery.mockClear()
+      view.rerender(at('pricing'))
+      expect(skips().length).toBeGreaterThan(0)
+      expect(skips().every((skip) => skip === false)).toBe(true)
     })
   })
 })
@@ -266,7 +351,8 @@ describe('ChangeHistoryCard, row 259 (spec 0074)', () => {
 
   // The texts of the last row's cells: When, Setting, Before, After, Saved by.
   function lastRowTexts(): Array<string | null> {
-    return lastRowCells().map((cell) => cell.textContent)
+    // The value's own box: since spec 0102 a cell also carries the column's words for a phone block.
+    return lastRowCells().map((cell) => cell.querySelector('div')?.textContent ?? null)
   }
 
   // The "Saved by" cell of the only row, read by its column (the fifth).
@@ -342,13 +428,13 @@ describe('ChangeHistoryCard, row 259 (spec 0074)', () => {
       expect(savedByCell()).toBe('rep@opencourier.gr')
     })
 
-    it('wraps a 200-character reason in the Saved by cell with max-w-xs and break-words', () => {
+    it('wraps a 200-character reason in the Saved by cell with max-w-xs, breaking anywhere', () => {
       // SettingChange.reason is up to VarChar(200); an unbroken 200-char token must wrap like Before and After.
       const longReason = 'R'.repeat(200)
       renderRows([{ ...appRow, reason: longReason }])
       const cell = lastRowCells()[4]
       expect(cell).toHaveTextContent(`The app: ${longReason}`)
-      expect(cell).toHaveClass('max-w-xs', 'break-words')
+      expect(cell).toHaveClass('max-w-xs', '[overflow-wrap:anywhere]')
     })
   })
 

@@ -313,3 +313,87 @@ describe('ReassignmentPayoutPolicyEditor component', () => {
   })
 })
 
+// Spec 0102 (AC-6): the editor keeps its own rows, says when they differ from the saved ones, and can drop them.
+describe('unsaved rows (spec 0102, AC-6)', () => {
+  const policies = { FULL_COMPENSATION: 100, HALF_COMPENSATION: 50 }
+
+  function renderEditor(props: { onDirtyChange?: (dirty: boolean) => void; isSaving?: boolean } = {}) {
+    const onDirtyChange = props.onDirtyChange ?? jest.fn()
+    const editor = (saved: Record<string, number>) => (
+      <ReassignmentPayoutPolicyEditor
+        policies={saved}
+        defaultPolicy="FULL_COMPENSATION"
+        isSaving={props.isSaving ?? false}
+        onSave={jest.fn()}
+        onDirtyChange={onDirtyChange}
+      />
+    )
+    const view = render(editor(policies))
+    return { onDirtyChange, saved: (next: Record<string, number>) => view.rerender(editor(next)) }
+  }
+  const half = () => screen.getByDisplayValue(/^(50|60)$/)
+  const discard = () => screen.queryByRole('button', { name: 'Discard' })
+  const sentence = () => screen.queryByText('Unsaved changes to the policies')
+
+  it('says nothing and offers no Discard while the rows are the saved ones', () => {
+    const { onDirtyChange } = renderEditor()
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false)
+    expect(onDirtyChange).not.toHaveBeenCalledWith(true)
+    expect(discard()).toBeNull()
+    expect(sentence()).toBeNull()
+  })
+
+  it('tells the page, says so beside its own Save, and takes it back when the value is typed back', () => {
+    const { onDirtyChange } = renderEditor()
+    fireEvent.change(half(), { target: { value: '60' } })
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true)
+    expect(sentence()).toBeInTheDocument()
+    expect(discard()).toBeInTheDocument()
+
+    fireEvent.change(half(), { target: { value: '50' } })
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false)
+    expect(sentence()).toBeNull()
+  })
+
+  it.each([
+    ['another default', () => fireEvent.click(screen.getAllByRole('radio')[1] as HTMLElement)],
+    ['an added row', () => fireEvent.click(screen.getByRole('button', { name: 'Add policy' }))],
+    ['a removed row', () => fireEvent.click(screen.getAllByRole('button', { name: 'Remove' })[1] as HTMLElement)],
+  ])('counts %s as unsaved', (_what, change) => {
+    const { onDirtyChange } = renderEditor()
+    change()
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true)
+    expect(sentence()).toBeInTheDocument()
+  })
+
+  it('Discard brings the saved rows back and takes the errors with it', () => {
+    const { onDirtyChange } = renderEditor()
+    fireEvent.change(half(), { target: { value: '60' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add policy' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save payout policies' }))
+    expect(screen.getAllByRole('listitem').length).toBeGreaterThan(0)
+
+    fireEvent.click(discard() as HTMLElement)
+
+    expect(screen.getByDisplayValue('50')).toBeInTheDocument()
+    expect(screen.queryByDisplayValue('60')).toBeNull()
+    expect(screen.getAllByRole('radio')).toHaveLength(2)
+    expect(screen.queryAllByRole('listitem')).toHaveLength(0)
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false)
+    expect(discard()).toBeNull()
+  })
+
+  it('is clean again once the saved policies arrive equal to the rows', () => {
+    const { onDirtyChange, saved } = renderEditor()
+    fireEvent.change(half(), { target: { value: '60' } })
+    saved({ FULL_COMPENSATION: 100, HALF_COMPENSATION: 60 })
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false)
+    expect(sentence()).toBeNull()
+  })
+
+  it('cannot be discarded while its own save runs', () => {
+    renderEditor({ isSaving: true })
+    fireEvent.change(half(), { target: { value: '60' } })
+    expect(discard()).toBeDisabled()
+  })
+})

@@ -39,6 +39,9 @@ import {
   useSetInstanceConfigMutation,
 } from '../../api/configApi'
 
+// What the bar says for each thing that stops Save (spec 0102: a blocker also names its settings).
+const blockerTexts = (...args: Parameters<typeof rawBlockers>) => rawBlockers(...args).map((blocker) => blocker.text)
+
 // Mock react-markdown (ESM-only package), layout, map and toast so InstanceConfigurationPage can render in Jest.
 jest.mock('react-markdown', () => ({
   __esModule: true,
@@ -48,6 +51,12 @@ jest.mock('react-markdown', () => ({
 jest.mock('../../components/layouts/DefaultLayout', () => ({
   DefaultLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }))
+
+// The page reads the open section from the address and listens to the router's events (spec 0102, AC-1).
+jest.mock('next/router', () => {
+  const router = { events: { on: jest.fn(), off: jest.fn() } }
+  return { useRouter: () => router }
+})
 
 jest.mock('next/dynamic', () => () => () => <div data-testid="mock-map">Map</div>)
 
@@ -287,20 +296,20 @@ describe('Row 260 (adminweb): dispatch quick replies to restaurants', () => {
 
     it('more than 8 presets', () => {
       const edited = { ...savedForm, chatQuickRepliesDispatchPartner: nine }
-      expect(rawBlockers(tEn, pendingEn(savedForm, edited), edited, savedForm)).toContain(
+      expect(blockerTexts(tEn, pendingEn(savedForm, edited), edited, savedForm)).toContain(
         `${LABEL_PARTNER_EN}: at most 8 presets`
       )
-      expect(rawBlockers(tEl, pendingEl(savedForm, edited), edited, savedForm)).toContain(
+      expect(blockerTexts(tEl, pendingEl(savedForm, edited), edited, savedForm)).toContain(
         `${LABEL_PARTNER_EL}: το πολύ 8 φράσεις`
       )
     })
 
     it('a preset over 100 characters', () => {
       const edited = { ...savedForm, chatQuickRepliesDispatchPartner: [{ el: long, en: 'ok' }] }
-      expect(rawBlockers(tEn, pendingEn(savedForm, edited), edited, savedForm)).toContain(
+      expect(blockerTexts(tEn, pendingEn(savedForm, edited), edited, savedForm)).toContain(
         `${LABEL_PARTNER_EN}: each at most 100 characters`
       )
-      expect(rawBlockers(tEl, pendingEl(savedForm, edited), edited, savedForm)).toContain(
+      expect(blockerTexts(tEl, pendingEl(savedForm, edited), edited, savedForm)).toContain(
         `${LABEL_PARTNER_EL}: η καθεμία το πολύ 100 χαρακτήρες`
       )
     })
@@ -310,10 +319,10 @@ describe('Row 260 (adminweb): dispatch quick replies to restaurants', () => {
         ...savedForm,
         chatQuickRepliesDispatchPartner: [...partnerPresets, { el: 'Μόνο ελληνικά', en: '' }],
       }
-      expect(rawBlockers(tEn, pendingEn(savedForm, edited), edited, savedForm)).toContain(
+      expect(blockerTexts(tEn, pendingEn(savedForm, edited), edited, savedForm)).toContain(
         `${LABEL_PARTNER_EN}: fill in both the Greek and the English of each new or changed preset`
       )
-      expect(rawBlockers(tEl, pendingEl(savedForm, edited), edited, savedForm)).toContain(
+      expect(blockerTexts(tEl, pendingEl(savedForm, edited), edited, savedForm)).toContain(
         `${LABEL_PARTNER_EL}: συμπληρώστε και τα ελληνικά και τα αγγλικά σε κάθε νέα ή αλλαγμένη φράση`
       )
     })
@@ -321,7 +330,7 @@ describe('Row 260 (adminweb): dispatch quick replies to restaurants', () => {
     it('exactly 8 presets of 100 characters is allowed', () => {
       const eight = Array.from({ length: 8 }, (_, i) => ({ el: 'α'.repeat(100), en: `Preset ${i}` }))
       const edited = { ...savedForm, chatQuickRepliesDispatchPartner: eight }
-      expect(rawBlockers(tEn, pendingEn(savedForm, edited), edited, savedForm)).toEqual([])
+      expect(blockerTexts(tEn, pendingEn(savedForm, edited), edited, savedForm)).toEqual([])
     })
   })
 

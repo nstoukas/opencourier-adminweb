@@ -22,7 +22,7 @@ const t = createI18n('en').t
 const labelOf = (key: any) => rawLabelOf(t, key)
 const pendingChanges = (saved: SettingsForm | null, edited: SettingsForm) =>
   rawPendingChanges(t, 'en', saved, edited)
-const blockers = (changes: any[], edited: SettingsForm) => rawBlockers(t, changes, edited)
+const blockers = (changes: any[], edited: SettingsForm) => rawBlockers(t, changes, edited).map((blocker) => blocker.text)
 
 // Spec 0049 (row 79; AC-1, cross check 5): the fourth fairness weight, "Weight of being on a booked
 // shift", 0 to 100, on the Fairness card. It reads the saved value, saves through the SDK, and never
@@ -204,6 +204,15 @@ describe('the shift weight on Instance configuration (spec 0049, AC-1)', () => {
       const before = { ...saved, fairnessWeightRoadTime: '0', fairnessWeightEarnings: '0', fairnessWeightShift: '100' }
       const edited = { ...before, fairnessWeightWaiting: '0' }
       expect(blockers(pendingChanges(before, edited), edited)).toContain(ALL_ZERO)
+    })
+
+    it("AC-7 (spec 0102): the rule's link leads to the weight that was changed, then the other two", () => {
+      const before = { ...saved, fairnessWeightRoadTime: '0', fairnessWeightEarnings: '0' }
+      const edited = { ...before, fairnessWeightWaiting: '0' }
+      const found = rawBlockers(t, pendingChanges(before, edited), edited)
+      expect(found.map((blocker) => blocker.keys)).toEqual([
+        ['fairnessWeightWaiting', 'fairnessWeightRoadTime', 'fairnessWeightEarnings'],
+      ])
     })
 
     it('setting the shift weight to 0 while a core weight is above 0 is allowed', () => {

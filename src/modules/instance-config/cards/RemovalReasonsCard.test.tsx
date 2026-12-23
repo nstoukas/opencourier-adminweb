@@ -9,6 +9,10 @@ import {
   useRemoveRemovalReasonMutation,
 } from '../../../api/removalRequestApi'
 import { EMPTY_FORM, type SettingsForm } from '../settingsDiff'
+import { OpenSectionContext } from '../openSection'
+import type { SectionId } from '../settingSections'
+
+jest.mock('next/router', () => ({ useRouter: () => ({ events: { on: jest.fn(), off: jest.fn() } }) }))
 
 jest.mock('../../../api/removalRequestApi', () => ({
   useGetRemovalReasonsQuery: jest.fn(),
@@ -103,6 +107,7 @@ describe('RemovalReasonsCard (spec 0035, AC-2, decision 24.29)', () => {
         data: undefined,
         isLoading: false,
         isError: true,
+        error: { status: 500 },
       })
 
       renderCard()
@@ -140,6 +145,81 @@ describe('RemovalReasonsCard (spec 0035, AC-2, decision 24.29)', () => {
       // Edit and remove buttons
       expect(within(firstRow).getByRole('button', { name: /Edit/i })).toBeInTheDocument()
       expect(within(firstRow).getByRole('button', { name: /Remove/i })).toBeInTheDocument()
+    })
+
+    it('AC-15: loading shows grey boxes and neither the empty sentence nor the failure', () => {
+      mockUseGetRemovalReasonsQuery.mockReturnValue({ data: undefined, isFetching: true })
+      renderCard()
+
+      expect(screen.getByRole('status')).toHaveTextContent('Loading the reasons.')
+      expect(screen.getByRole('status').querySelectorAll('.animate-pulse')).toHaveLength(2)
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(screen.queryByText(/No reasons yet/)).toBeNull()
+    })
+
+    it('AC-15: a failed load offers Try again, which asks again and leaves the keyboard on the heading', () => {
+      const refetch = jest.fn()
+      mockUseGetRemovalReasonsQuery.mockReturnValue({
+        data: undefined,
+        isFetching: false,
+        error: { status: 500 },
+        refetch,
+      })
+      renderCard()
+
+      expect(screen.queryByText('Loading the reasons.')).toBeNull()
+      expect(screen.queryByText(/No reasons yet/)).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+
+      expect(refetch).toHaveBeenCalledTimes(1)
+      expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Removal reasons' }))
+    })
+
+    it('AC-15: a failed refresh keeps the list that stands', () => {
+      mockUseGetRemovalReasonsQuery.mockReturnValue({
+        data: sampleReasons,
+        isFetching: false,
+        error: { status: 500 },
+        refetch: jest.fn(),
+      })
+      renderCard()
+
+      expect(screen.getAllByTestId('removal-reason-row')).toHaveLength(2)
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    })
+  })
+
+  // AC-12: the browser's Back can change the section under an open dialog.
+  describe('the section changes under an open dialog (AC-12)', () => {
+    const page = (open: SectionId) => (
+      <OpenSectionContext.Provider value={{ open }}>
+        <h2 id="pricing-title" tabIndex={-1}>
+          Pricing
+        </h2>
+        <RemovalReasonsCard form={defaultForm} set={mockSet} loaded={true} />
+      </OpenSectionContext.Provider>
+    )
+    afterEach(() => {
+      window.location.hash = ''
+    })
+
+    it.each([
+      ['add', 'Add reason', 'dialog'],
+      ['edit', 'Edit Other', 'dialog'],
+      ['remove', 'Remove Other', 'alertdialog'],
+    ])('closes the %s dialog and puts the keyboard on the new heading', async (_kind, opener, role) => {
+      window.location.hash = '#removal-reasons'
+      const view = render(page('removal-reasons'))
+      const button = screen.getByRole('button', { name: opener })
+      button.focus()
+      fireEvent.click(button)
+      expect(screen.getByRole(role)).toBeInTheDocument()
+
+      window.location.hash = '#pricing'
+      view.rerender(page('pricing'))
+
+      await waitFor(() => expect(screen.queryByRole(role)).toBeNull())
+      await waitFor(() => expect(document.activeElement).toBe(document.getElementById('pricing-title')))
     })
   })
 

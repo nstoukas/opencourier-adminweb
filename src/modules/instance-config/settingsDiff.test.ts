@@ -19,6 +19,7 @@ import {
   type SettingsForm,
   type SettingKey,
   type PendingChange,
+  type Blocker,
 } from './settingsDiff'
 import {
   InstanceConfigSettingsAdminInputFromJSON,
@@ -29,6 +30,7 @@ import {
   InstanceConfigSettingsDtoToJSON,
 } from '../../backend-admin-sdk/src/models/InstanceConfigSettingsDto'
 import { createI18n } from '@/i18n/createI18n'
+import { sectionOf } from './settingSections'
 
 const t = createI18n('en').t
 const labelOf = (key: SettingKey, form?: Pick<SettingsForm, 'distanceUnit'>) => rawLabelOf(t, key, form)
@@ -41,7 +43,8 @@ const blockers = (
   changes: PendingChange[],
   edited: SettingsForm,
   saved?: SettingsForm | null
-) => rawBlockers(t, changes, edited, saved)
+// The words only, for the tests about which sentences show. The keys each sentence carries are tested below.
+) => rawBlockers(t, changes, edited, saved).map((blocker) => blocker.text)
 const successMessage = (changes: PendingChange[]) => rawSuccessMessage(t, changes)
 const urlErrorText = (label: string) => rawUrlErrorText(t, label)
 const boxUnitsOutOfOrder = (form: Pick<SettingsForm, 'boxUnitsSmall' | 'boxUnitsMedium' | 'boxUnitsLarge'>) =>
@@ -3010,5 +3013,69 @@ describe('settingsDiff unit tests (spec 0010)', () => {
       expect(SETTINGS.map((setting) => setting.key)).toEqual(expect.arrayContaining([...KEYS]))
       expect(labelOf('privacyEmail')).toBe('Email for data requests')
     })
+  })
+})
+
+describe('blockers carry the settings they are about, the changed one first (spec 0102 AC-6, AC-7)', () => {
+  const saved = formFromSettings({
+    details: {
+      name: 'Volos',
+      link: 'https://volos.courier.coop',
+      region: { type: 'FeatureCollection', features: [] },
+    },
+    maxAssignmentDistance: 20,
+    feePercentageAmount: 10,
+    feePercentageCeiling: 25,
+    boxUnitsSmall: 30,
+    boxUnitsMedium: 50,
+    boxUnitsLarge: 100,
+    fairnessWeightRoadTime: 0,
+    fairnessWeightEarnings: 0,
+    fairnessWeightWaiting: 20,
+    restaurantHistoryDays: 30,
+    customerDetailsRetentionMonths: 6,
+  })
+  const found = (overrides: Partial<SettingsForm>) => {
+    const edited = { ...saved, ...overrides }
+    return rawBlockers(t, rawPendingChanges(t, 'en', saved, edited), edited, saved)
+  }
+
+  it('AC-7: a single setting reason names that one key with its words', () => {
+    expect(found({ maxAssignmentDistance: '' })).toEqual([
+      { keys: ['maxAssignmentDistance'], text: 'Furthest courier to offer is empty' },
+    ])
+  })
+
+  it('AC-7: the required details each name their own key, changed or not', () => {
+    expect(found({ name: '', link: '', region: null })).toEqual([
+      { keys: ['name'], text: 'Name is empty' },
+      { keys: ['link'], text: 'URL is empty' },
+      { keys: ['region'], text: 'Service area is not drawn' },
+    ])
+  })
+
+  it('AC-6: the fee above the ceiling names both, the changed ceiling first', () => {
+    const [reason] = found({ feePercentageCeiling: '5' }) as [Blocker]
+    expect(reason.keys).toEqual(['feePercentageCeiling', 'feePercentageAmount'])
+    expect(reason.text).toContain("above the co-op's ceiling")
+  })
+
+  it('AC-6: box sizes out of order names all three, the changed size first', () => {
+    const [reason] = found({ boxUnitsLarge: '40' }) as [Blocker]
+    expect(reason.keys).toEqual(['boxUnitsLarge', 'boxUnitsSmall', 'boxUnitsMedium'])
+    expect(reason.text).toContain('cannot take more room')
+  })
+
+  it('AC-6: all weights at 0 names all three, the changed weight first', () => {
+    const [reason] = found({ fairnessWeightWaiting: '0' }) as [Blocker]
+    expect(reason.keys).toEqual(['fairnessWeightWaiting', 'fairnessWeightRoadTime', 'fairnessWeightEarnings'])
+    expect(reason.text).toContain('cannot all be 0')
+  })
+
+  it('AC-6: order history past customer details names both sections, the changed history first', () => {
+    const [reason] = found({ restaurantHistoryDays: '200' }) as [Blocker]
+    expect(reason.keys).toEqual(['restaurantHistoryDays', 'customerDetailsRetentionMonths'])
+    expect(reason.keys.map((key) => sectionOf[key])).toEqual(['instance', 'privacy'])
+    expect(reason.text).not.toBe('')
   })
 })

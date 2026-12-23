@@ -31,6 +31,9 @@ import {
   useSetInstanceConfigMutation,
 } from '../../api/configApi'
 
+// What the bar says for each thing that stops Save (spec 0102: a blocker also names its settings).
+const blockerTexts = (...args: Parameters<typeof rawBlockers>) => rawBlockers(...args).map((blocker) => blocker.text)
+
 // Mock react-markdown (ESM only), the layout, the map and the toast so the whole settings page renders in Jest.
 jest.mock('react-markdown', () => ({
   __esModule: true,
@@ -40,6 +43,12 @@ jest.mock('react-markdown', () => ({
 jest.mock('../../components/layouts/DefaultLayout', () => ({
   DefaultLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }))
+
+// The page reads the open section from the address and listens to the router's events (spec 0102, AC-1).
+jest.mock('next/router', () => {
+  const router = { events: { on: jest.fn(), off: jest.fn() } }
+  return { useRouter: () => router }
+})
 
 jest.mock('next/dynamic', () => () => () => <div data-testid="mock-map">Map</div>)
 
@@ -333,7 +342,7 @@ describe('townName on Instance configuration (spec 0072, AC-6, row 236)', () => 
       expect(pendingEl(savedForm, edited)).toEqual([
         { key: 'townName', label: LABEL_EL, from: 'Βόλος', to: '(κενό)' },
       ])
-      expect(rawBlockers(tEn, changesEn, edited, savedForm)).toEqual([])
+      expect(blockerTexts(tEn, changesEn, edited, savedForm)).toEqual([])
       const payload = savePayload(changesEn, edited, baseConfigFromServer.details)
       expect(payload).toEqual({ townName: '' })
       expect(JSON.parse(JSON.stringify(InstanceConfigSettingsAdminInputToJSON(payload as never)))).toEqual({
@@ -348,7 +357,7 @@ describe('townName on Instance configuration (spec 0072, AC-6, row 236)', () => 
   describe('the 60 character limit (point 6)', () => {
     const blockersOf = (townName: string, t = tEn, pending = pendingEn) => {
       const edited = { ...savedForm, townName }
-      return rawBlockers(t, pending(savedForm, edited), edited, savedForm)
+      return blockerTexts(t, pending(savedForm, edited), edited, savedForm)
     }
 
     it('61 characters block Save with the sentence, in English and in Greek', () => {
@@ -371,7 +380,7 @@ describe('townName on Instance configuration (spec 0072, AC-6, row 236)', () => 
       const long = 'λ'.repeat(61)
       const saved = { ...savedForm, townName: long }
       const edited = { ...saved }
-      expect(rawBlockers(tEn, pendingEn(saved, edited), edited, saved)).toEqual([])
+      expect(blockerTexts(tEn, pendingEn(saved, edited), edited, saved)).toEqual([])
     })
   })
 

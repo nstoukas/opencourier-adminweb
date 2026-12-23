@@ -19,6 +19,12 @@ jest.mock('../../components/layouts/DefaultLayout', () => ({
   DefaultLayout: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
 }))
 
+// The page reads the open section from the address and listens to the router's events (spec 0102, AC-1).
+jest.mock('next/router', () => {
+  const router = { events: { on: jest.fn(), off: jest.fn() } }
+  return { useRouter: () => router }
+})
+
 jest.mock('next/dynamic', () => () => () => <div data-testid="mock-map">Map</div>)
 
 const mockToast = jest.fn()
@@ -175,6 +181,54 @@ describe('InstanceConfigurationPage coded setting refusals (row 251)', () => {
     // The rejected edit stays in the save bar so the representative can adjust it.
     const saveBar = screen.getByTestId('save-bar')
     expect(within(saveBar).getByText(/13/)).toBeInTheDocument()
+  })
+
+  // Spec 0102 (AC-9): the reason also stands in the bar, until the next try, Discard or edit.
+  describe('the refusal in the save bar (spec 0102, AC-9)', () => {
+    const SENTENCE = 'Η ρύθμιση reviewAnswerDays πρέπει να είναι το πολύ 14.'
+    const refusal = {
+      statusCode: 400,
+      code: 'SETTING_MAX',
+      params: { setting: 'reviewAnswerDays', max: 14 },
+      message: 'reviewAnswerDays must be 14 or less',
+    }
+    const box = () => document.getElementById('reviewAnswerDays') as HTMLInputElement
+    const inBar = () => within(screen.getByTestId('save-bar')).queryByRole('alert')
+
+    async function refused() {
+      mockSetInstanceConfig.mockReturnValue({ unwrap: () => Promise.reject(refusal) })
+      renderInLanguage('el')
+      fireEvent.change(box(), { target: { value: '13' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Αποθήκευση αλλαγών' }))
+      await waitFor(() => expect(inBar()).toHaveTextContent(SENTENCE))
+    }
+
+    it('says why in red beside the toast, and the change stays', async () => {
+      await refused()
+      expect(inBar()).toHaveClass('text-destructive')
+      expect(mockToast).toHaveBeenCalled()
+      expect(box().value).toBe('13')
+    })
+
+    it('is gone at the next edit', async () => {
+      await refused()
+      fireEvent.change(box(), { target: { value: '12' } })
+      expect(inBar()).toBeNull()
+    })
+
+    it('is gone after Discard, and does not come back with a new change', async () => {
+      await refused()
+      fireEvent.click(screen.getByRole('button', { name: 'Απόρριψη αλλαγών' }))
+      fireEvent.change(box(), { target: { value: '12' } })
+      expect(inBar()).toBeNull()
+    })
+
+    it('is gone as soon as the next try starts', async () => {
+      await refused()
+      mockSetInstanceConfig.mockReturnValue({ unwrap: () => new Promise(() => {}) })
+      fireEvent.click(screen.getByRole('button', { name: 'Αποθήκευση αλλαγών' }))
+      expect(inBar()).toBeNull()
+    })
   })
 
   it('shows the English SETTING_MAX sentence with filled params in English', async () => {

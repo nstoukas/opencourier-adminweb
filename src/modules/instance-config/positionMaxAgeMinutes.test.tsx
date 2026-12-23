@@ -40,6 +40,12 @@ jest.mock('../../components/layouts/DefaultLayout', () => ({
   DefaultLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }))
 
+// The page reads the open section from the address and listens to the router's events (spec 0102, AC-1).
+jest.mock('next/router', () => {
+  const router = { events: { on: jest.fn(), off: jest.fn() } }
+  return { useRouter: () => router }
+})
+
 jest.mock('next/dynamic', () => () => () => <div data-testid="mock-map">Map</div>)
 
 const mockToast = jest.fn()
@@ -89,7 +95,7 @@ const tEl = el.t
 const labelOf = (key: any) => rawLabelOf(tEn, key)
 const pendingChanges = (saved: SettingsForm | null, edited: SettingsForm) =>
   rawPendingChanges(tEn, 'en', saved, edited)
-const blockers = (changes: any[], edited: SettingsForm) => rawBlockers(tEn, changes, edited)
+const blockers = (changes: any[], edited: SettingsForm) => rawBlockers(tEn, changes, edited).map((blocker) => blocker.text)
 
 const mockOptions = {
   courierMatcherType: ['NEAREST_COURIER', 'COURIER_SENIORITY', 'STATIC'],

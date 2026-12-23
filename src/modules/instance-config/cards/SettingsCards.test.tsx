@@ -15,9 +15,9 @@ import {
   ReviewRequestsCard,
   TimeWorkedCard,
   PUBLIC_PAGES,
-  SECTIONS,
   optionLabel,
 } from './SettingsCards'
+import { SECTIONS } from '../settingSections'
 import {
   EMPTY_FORM,
   blockers as rawBlockers,
@@ -28,7 +28,7 @@ import { createI18n } from '@/i18n/createI18n'
 import { enumLabel } from '@/i18n/enumLabel'
 
 const t = createI18n('en').t
-const blockers = (changes: any[], form: SettingsForm) => rawBlockers(t, changes, form)
+const blockers = (changes: any[], form: SettingsForm) => rawBlockers(t, changes, form).map((blocker) => blocker.text)
 const pendingChanges = (saved: SettingsForm, form: SettingsForm) => rawPendingChanges(t, 'en', saved, form)
 
 const TWO_ORDER_POLICY_LABELS = {
@@ -2070,7 +2070,7 @@ describe('SettingsCards components (row 87 review fixes)', () => {
     it('includes Fairness in MATCHER_COPY with honest copy', () => {
       expect(MATCHER_COPY.FAIRNESS).toBeDefined()
       expect(MATCHER_COPY.FAIRNESS.title).toBe('Fairness')
-      expect(MATCHER_COPY.FAIRNESS.description).toContain('Fairness card')
+      expect(MATCHER_COPY.FAIRNESS.description).toContain('Fairness section')
     })
 
     it('renders Fairness as a choice of the matcher in MatchingCard and calls set on change', () => {
@@ -2090,7 +2090,7 @@ describe('SettingsCards components (row 87 review fixes)', () => {
       expect(screen.getByText('Fairness')).toBeInTheDocument()
       expect(
         screen.getByText(
-          'Among the nearest free riders, road time, pay per hour today and waiting, weighed as set in the Fairness card.'
+          'Among the nearest free riders, road time, pay per hour today and waiting, weighed as set in the Fairness section.'
         )
       ).toBeInTheDocument()
 

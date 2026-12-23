@@ -13,7 +13,11 @@ const el = createI18n('el').t
 
 const mockUseGetSettingChangesQuery = jest.fn()
 jest.mock('../../../api/reviewRequestApi', () => ({
-  useGetSettingChangesQuery: (arg: unknown) => mockUseGetSettingChangesQuery(arg),
+  // The card reads `currentData`, this question's own answer (spec 0099): here the mock's `data`.
+  useGetSettingChangesQuery: (arg: unknown) => {
+    const answer = mockUseGetSettingChangesQuery(arg)
+    return { currentData: answer.data, refetch: jest.fn(), ...answer }
+  },
 }))
 
 describe('describeSettingValue with the setting key (row 255)', () => {
@@ -115,7 +119,8 @@ describe('ChangeHistoryCard shows choices in words (row 255)', () => {
       </I18nextProvider>,
     )
     const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1)
-    return rows.map((row) => within(row).getAllByRole('cell').map((cell) => cell.textContent))
+    // The value's own box: a cell also carries the column's words for a phone block (spec 0102, AC-14).
+    return rows.map((row) => within(row).getAllByRole('cell').map((cell) => cell.querySelector('div')?.textContent))
   }
 
   it('in English: Before and After in words, never a code', () => {

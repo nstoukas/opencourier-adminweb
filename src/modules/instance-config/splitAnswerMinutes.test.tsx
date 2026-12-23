@@ -17,7 +17,7 @@ const t = createI18n('en').t
 const labelOf = (key: any) => rawLabelOf(t, key)
 const pendingChanges = (saved: SettingsForm | null, edited: SettingsForm) =>
   rawPendingChanges(t, 'en', saved, edited)
-const blockers = (changes: any[], edited: SettingsForm) => rawBlockers(t, changes, edited)
+const blockers = (changes: any[], edited: SettingsForm) => rawBlockers(t, changes, edited).map((blocker) => blocker.text)
 
 // Spec 0047, AC-2: `splitAnswerMinutes` is a co-op setting (binding value 2: set by representatives in
 // admin), default 10, from 1 to 60: how long a rider waits for dispatch's answer before they may leave.
