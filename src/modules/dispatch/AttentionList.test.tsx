@@ -100,7 +100,8 @@ describe('AttentionList (spec 0034, AC-3 to AC-9)', () => {
     expect(screen.queryByText(/and \d+ more/)).toBeNull()
   })
 
-  it('draws red dot indicator for SOS and WAITING_FOR_RIDER, yellow for other kinds (AC-3)', () => {
+  // Spec 0101 (AC-5): the dot became an icon in a round ground; the SOS row is red all over instead.
+  it('marks SOS and WAITING_FOR_RIDER red, other kinds yellow (AC-3)', () => {
     const rows: DispatchAttentionRowDto[] = [
       {
         id: 'r-sos',
@@ -177,21 +178,18 @@ describe('AttentionList (spec 0034, AC-3 to AC-9)', () => {
     const renderedRows = screen.getAllByTestId('attention-row')
     expect(renderedRows).toHaveLength(4)
 
-    // SOS has red dot: bg-destructive
-    const sosDot = renderedRows[0]?.querySelector('span[aria-hidden="true"]')
-    expect(sosDot).toHaveClass('bg-destructive')
+    const iconOf = (index: number) => renderedRows[index]?.querySelector('[data-testid="attention-icon"]')
 
-    // WAITING_FOR_RIDER has red dot: bg-destructive
-    const waitingDot = renderedRows[1]?.querySelector('span[aria-hidden="true"]')
-    expect(waitingDot).toHaveClass('bg-destructive')
+    // SOS: the whole row is red, its icon has no ground of its own
+    expect(renderedRows[0]).toHaveClass('bg-destructive')
+    expect(iconOf(0)).not.toHaveClass('bg-destructive-soft', 'bg-warning-soft')
 
-    // RESTAURANT_LATE has yellow dot: bg-warning
-    const lateDot = renderedRows[2]?.querySelector('span[aria-hidden="true"]')
-    expect(lateDot).toHaveClass('bg-warning')
+    // WAITING_FOR_RIDER is red
+    expect(iconOf(1)).toHaveClass('bg-destructive-soft')
 
-    // RIDER_REPORT has yellow dot: bg-warning
-    const reportDot = renderedRows[3]?.querySelector('span[aria-hidden="true"]')
-    expect(reportDot).toHaveClass('bg-warning')
+    // RESTAURANT_LATE and RIDER_REPORT are yellow
+    expect(iconOf(2)).toHaveClass('bg-warning-soft')
+    expect(iconOf(3)).toHaveClass('bg-warning-soft')
   })
 
   it('renders hidden text "Nobody has taken this." for each red row and "Running." for each yellow row', () => {
@@ -1147,7 +1145,7 @@ describe('AttentionList (spec 0034, AC-3 to AC-9)', () => {
       expect(mockWithdrawOffer).toHaveBeenCalledTimes(1)
     })
 
-    it('marks a stuck offer row red (bg-destructive, sr-only red, data-stuck="true") and keeps a non-stuck offer yellow (AC-2)', () => {
+    it('marks a stuck offer row red (red icon ground, sr-only red, data-stuck="true") and keeps a non-stuck offer yellow (AC-2)', () => {
       const stuckRow: DispatchAttentionRowDto = {
         ...baseOfferRow,
         id: 'r-stuck',
@@ -1169,18 +1167,18 @@ describe('AttentionList (spec 0034, AC-3 to AC-9)', () => {
       // Stuck row is red with data-stuck="true"
       const stuckEl = renderedRows[0] as HTMLElement
       expect(stuckEl).toHaveAttribute('data-stuck', 'true')
-      const stuckDot = stuckEl.querySelector('span[aria-hidden="true"]')
-      expect(stuckDot).toHaveClass('bg-destructive')
-      expect(stuckDot).not.toHaveClass('bg-warning')
+      const stuckIcon = stuckEl.querySelector('[data-testid="attention-icon"]')
+      expect(stuckIcon).toHaveClass('bg-destructive-soft')
+      expect(stuckIcon).not.toHaveClass('bg-warning-soft')
       expect(stuckEl.querySelector('.sr-only')).toHaveTextContent('Nobody has taken this.')
       expect(stuckEl).toHaveTextContent('Stuck offer: Nikos has not answered')
 
       // Non-stuck OFFER_UNANSWERED row stays yellow with no data-stuck
       const normalEl = renderedRows[1] as HTMLElement
       expect(normalEl).not.toHaveAttribute('data-stuck')
-      const normalDot = normalEl.querySelector('span[aria-hidden="true"]')
-      expect(normalDot).toHaveClass('bg-warning')
-      expect(normalDot).not.toHaveClass('bg-destructive')
+      const normalIcon = normalEl.querySelector('[data-testid="attention-icon"]')
+      expect(normalIcon).toHaveClass('bg-warning-soft')
+      expect(normalIcon).not.toHaveClass('bg-destructive-soft')
       expect(normalEl.querySelector('.sr-only')).toHaveTextContent('Running.')
     })
 
@@ -1281,7 +1279,8 @@ describe('AttentionList (spec 0034, AC-3 to AC-9)', () => {
   })
 
   describe('Row 264: attention row keeps words readable before wrapping actions', () => {
-    it('gives the words block a 16rem basis (flex-[1_1_16rem]) and pushes the action buttons after it with ml-auto', () => {
+    // Spec 0101 (AC-5): the buttons now stand under the words, from the left, so they cannot squeeze them at all.
+    it('puts the words over the action buttons in one column, so buttons never squeeze the words', () => {
       const row: DispatchAttentionRowDto = {
         id: 'r-wrap',
         kind: 'WAITING_FOR_RIDER',
@@ -1302,21 +1301,22 @@ describe('AttentionList (spec 0034, AC-3 to AC-9)', () => {
 
       render(<AttentionList rows={[row]} more={0} nowMs={nowMs} />)
 
-      const listItem = screen.getByTestId('attention-row')
-      expect(listItem).toHaveClass('flex', 'flex-wrap')
+      // The row is the icon and, beside it, one column: [0] the words, [1] the buttons.
+      const column = screen.getByTestId('attention-icon').nextElementSibling as HTMLElement
+      expect(column).toHaveClass('min-w-0', 'flex-1')
+      expect(column).not.toHaveClass('flex')
 
-      // Direct children of the row: [0] is the words block, [1] is the actions block sitting after it.
-      const children = Array.from(listItem.children)
+      const children = Array.from(column.children)
       expect(children).toHaveLength(2)
 
       const wordsBlock = children[0] as HTMLElement
       const actionsBlock = children[1] as HTMLElement
 
-      expect(wordsBlock).toHaveClass('flex-[1_1_16rem]', 'min-w-0')
-      expect(wordsBlock).not.toHaveClass('flex-1')
+      expect(wordsBlock).toHaveClass('min-w-0')
       expect(within(wordsBlock).getByText(/Offer stuck without answer/i)).toBeInTheDocument()
 
-      expect(actionsBlock).toHaveClass('ml-auto')
+      expect(actionsBlock).toHaveClass('flex', 'flex-wrap')
+      expect(actionsBlock).not.toHaveClass('ml-auto', 'justify-end')
       expect(within(actionsBlock).getByRole('button', { name: 'Assign courier' })).toBeInTheDocument()
     })
   })

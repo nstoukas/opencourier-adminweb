@@ -36,6 +36,26 @@ jest.mock('../../hooks/usePageVisible', () => ({
   usePageVisible: jest.fn(),
 }))
 
+// Spec 0101 (AC-2): the stop panel now stands on this page, so its own question and dialog are stood in for.
+const mockUseGetDispatchStopsQuery = jest.fn()
+jest.mock('../../api/dispatchStopApi', () => ({
+  useGetDispatchStopsQuery: () => mockUseGetDispatchStopsQuery(),
+  useEndDispatchStopMutation: () => [jest.fn(), { isLoading: false }],
+}))
+jest.mock('../../hooks/useAdminLabels', () => ({ useAdminLabels: () => () => null }))
+jest.mock('../dispatch-stop/StopDispatchDialog', () => ({ StopDispatchDialog: () => null }))
+
+// The panel's answer: dispatch on, unless a test says otherwise.
+const stopsAnswer = (over: Record<string, unknown> = {}) => ({
+  data: { current: null, scheduled: [], history: [] },
+  error: undefined,
+  isError: false,
+  isFetching: false,
+  isLoading: false,
+  refetch: jest.fn(),
+  ...over,
+})
+
 const mockUseGetDispatchBoardQuery = useGetDispatchBoardQuery as jest.Mock
 const mockUseGetInstanceConfigQuery = useGetInstanceConfigQuery as jest.Mock
 const mockUsePageVisible = usePageVisible as jest.Mock
@@ -90,6 +110,7 @@ describe('DispatchPage (spec 0034, AC-1, AC-2, AC-11, AC-15, AC-16)', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     mockUsePageVisible.mockReturnValue(true)
+    mockUseGetDispatchStopsQuery.mockReturnValue(stopsAnswer())
     mockUseGetInstanceConfigQuery.mockReturnValue({
       data: { details: { region: { type: 'Polygon', coordinates: [] } } },
     })
@@ -212,7 +233,7 @@ describe('DispatchPage (spec 0034, AC-1, AC-2, AC-11, AC-15, AC-16)', () => {
     it('renders Live map card header with Free, Busy, and Waiting legend items', () => {
       render(<DispatchPage />)
 
-      expect(screen.getByText('Live map')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 2, name: 'Live map' })).toBeInTheDocument()
 
       const legend = screen.getByRole('list', { name: 'Map legend' })
       expect(legend).toBeInTheDocument()
@@ -242,6 +263,7 @@ describe('DispatchPage (spec 0034, AC-1, AC-2, AC-11, AC-15, AC-16)', () => {
       mockUseGetDispatchBoardQuery.mockReturnValue({
         data: undefined,
         isError: true,
+        error: { status: 'FETCH_ERROR' },
         refetch: mockRefetch,
         fulfilledTimeStamp: undefined,
       })
@@ -356,6 +378,7 @@ describe('DispatchPage (spec 0034, AC-1, AC-2, AC-11, AC-15, AC-16)', () => {
       mockUseGetDispatchBoardQuery.mockReturnValue({
         data: defaultBoardData,
         isError: true,
+        error: { status: 'FETCH_ERROR' },
         refetch: mockRefetch,
         fulfilledTimeStamp: baseTime,
       })
@@ -386,63 +409,49 @@ describe('DispatchPage (spec 0034, AC-1, AC-2, AC-11, AC-15, AC-16)', () => {
     })
   })
 
-  describe('AC-16: Dispatch stop alert', () => {
-    it('renders Alert "Dispatch is stopped" with formatted Athens until time when stop is active', () => {
-      // 14:00 UTC generatedAt, 16:00 UTC until. In November (EET, UTC+2), 16:00 UTC is 18:00 in Athens.
-      mockUseGetDispatchBoardQuery.mockReturnValue({
-        data: {
-          ...defaultBoardData,
-          generatedAt: '2026-11-09T14:00:00.000Z',
-          dispatchStop: {
-            active: true,
-            until: '2026-11-09T16:00:00.000Z',
-          },
-        },
-        isError: false,
-        refetch: mockRefetch,
-      })
-
-      render(<DispatchPage />)
-
-      expect(screen.getByText('Dispatch is stopped')).toBeInTheDocument()
-      expect(screen.getByText('Until 18:00.')).toBeInTheDocument()
+  // Spec 0101 (AC-2) replaced 0034's yellow alert (AC-16) with the stop panel under the head. What the alert said is
+  // still protected: stopped or not, and until when.
+  describe('Dispatch stop on the board (spec 0101, AC-2)', () => {
+    beforeEach(() => {
+      jest.useFakeTimers()
+      jest.setSystemTime(new Date('2026-11-09T14:00:00.000Z'))
+    })
+    afterEach(() => {
+      jest.useRealTimers()
     })
 
-    it('renders Alert with "Until an admin restarts it." when until is null', () => {
-      mockUseGetDispatchBoardQuery.mockReturnValue({
-        data: {
-          ...defaultBoardData,
-          dispatchStop: {
-            active: true,
-            until: null,
-          },
-        },
-        isError: false,
-        refetch: mockRefetch,
-      })
+    const boardWithStop = (dispatchStop: { active: boolean; until: string | null }) => ({
+      data: { ...defaultBoardData, generatedAt: '2026-11-09T14:00:00.000Z', dispatchStop },
+      isError: false,
+      refetch: mockRefetch,
+    })
+    // The panel's own question fails, so the board's answer decides.
+    const panelFailed = () =>
+      mockUseGetDispatchStopsQuery.mockReturnValue(
+        stopsAnswer({ data: undefined, isError: true, error: { status: 'FETCH_ERROR' } })
+      )
+    const panel = () => screen.getByRole('region', { name: 'Stopping dispatch' })
 
+    it('says dispatch is stopped with the Athens until time from the board', () => {
+      panelFailed()
+      // 16:00 UTC in November is 18:00 in Athens.
+      mockUseGetDispatchBoardQuery.mockReturnValue(boardWithStop({ active: true, until: '2026-11-09T16:00:00.000Z' }))
       render(<DispatchPage />)
-
-      expect(screen.getByText('Dispatch is stopped')).toBeInTheDocument()
-      expect(screen.getByText('Until an admin restarts it.')).toBeInTheDocument()
+      expect(panel()).toHaveTextContent('Dispatch is stopped. Until 18:00.')
     })
 
-    it('does not render dispatch stop Alert when active is false', () => {
-      mockUseGetDispatchBoardQuery.mockReturnValue({
-        data: {
-          ...defaultBoardData,
-          dispatchStop: {
-            active: false,
-            until: null,
-          },
-        },
-        isError: false,
-        refetch: mockRefetch,
-      })
-
+    it('says "Until an admin restarts it." when until is null', () => {
+      panelFailed()
+      mockUseGetDispatchBoardQuery.mockReturnValue(boardWithStop({ active: true, until: null }))
       render(<DispatchPage />)
+      expect(panel()).toHaveTextContent('Dispatch is stopped. Until an admin restarts it.')
+    })
 
-      expect(screen.queryByText('Dispatch is stopped')).toBeNull()
+    it('does not say stopped when the board says it runs', () => {
+      mockUseGetDispatchBoardQuery.mockReturnValue(boardWithStop({ active: false, until: null }))
+      render(<DispatchPage />)
+      expect(panel()).toHaveTextContent('Dispatch is on.')
+      expect(screen.queryByText(/Dispatch is stopped/)).toBeNull()
     })
   })
 
@@ -606,6 +615,7 @@ describe('DispatchPage (spec 0034, AC-1, AC-2, AC-11, AC-15, AC-16)', () => {
           },
         },
         isError: true,
+        error: { status: 'FETCH_ERROR' },
         refetch: mockRefetch,
         fulfilledTimeStamp: Date.now(),
       })

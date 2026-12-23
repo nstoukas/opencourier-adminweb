@@ -2,6 +2,8 @@
   // Fallow reads a package as unused when nothing imports it. These two are loaded by name.
   "ignoreDependencies": [
     "@next/eslint-plugin-next", // .eslintrc.js: 'plugin:@next/next/recommended'
+    // Next loads react-dom itself; no file of ours has imported it since the unused Avatar went (row 319).
+    "react-dom",
     "puppeteer-core" // webcheck.js in the workspace root drives headless Chrome with it
   ],
   // Fallow loses a method's caller when the object comes out of another function. It reads `get` here as unused, but

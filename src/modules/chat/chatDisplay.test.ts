@@ -1,5 +1,4 @@
 import {
-  initials,
   messageStamp,
   messageTime,
   newClientMessageId,
@@ -14,24 +13,6 @@ import { createI18n } from '@/i18n/createI18n'
 const t = createI18n('en').t
 
 describe('chatDisplay (spec 0034, AC-2, AC-3, AC-4, AC-19)', () => {
-  describe('initials', () => {
-    it('returns first letters of first and last name for multiple words', () => {
-      expect(initials('Nikos Pappas')).toBe('NP')
-      expect(initials('Tiger Noodles Volos')).toBe('TV')
-      expect(initials('  Ana   Torres  ')).toBe('AT')
-    })
-
-    it('returns first two letters uppercase for single word', () => {
-      expect(initials('Creperie')).toBe('CR')
-      expect(initials('p')).toBe('P')
-    })
-
-    it('returns ? for empty name', () => {
-      expect(initials('')).toBe('?')
-      expect(initials('   ')).toBe('?')
-    })
-  })
-
   describe('roleLabel', () => {
     it('maps COURIER to Courier and PARTNER to Restaurant', () => {
       expect(roleLabel('COURIER', t)).toBe('Courier')

@@ -2,7 +2,7 @@ import React from 'react'
 import { render, screen, fireEvent, act, within } from '@testing-library/react'
 import { ThreadList, THREAD_LIST_POLL_MS, withKeptThread } from './ThreadList'
 import type { ChatThreadRowAdminDto } from '../../backend-admin-sdk'
-import { initials, orderLabel, roleLabel, threadTime } from './chatDisplay'
+import { orderLabel, roleLabel, threadTime } from './chatDisplay'
 import { createI18n } from '@/i18n/createI18n'
 
 const t = createI18n('en').t
@@ -11,7 +11,12 @@ const mockUseGetChatThreadsQuery = jest.fn()
 const mockUseGetChatUnreadCountQuery = jest.fn()
 
 jest.mock('../../api/chatApi', () => ({
-  useGetChatThreadsQuery: (args: any, opts: any) => mockUseGetChatThreadsQuery(args, opts),
+  // RTK Query answers with `currentData` (this very question) beside `data`. The mocks below name `data`,
+  // and may override `currentData` when the two differ.
+  useGetChatThreadsQuery: (args: any, opts: any) => {
+    const answer = mockUseGetChatThreadsQuery(args, opts)
+    return { currentData: answer.data, error: undefined, isFetching: false, refetch: jest.fn(), ...answer }
+  },
   useGetChatUnreadCountQuery: () => mockUseGetChatUnreadCountQuery(),
 }))
 
@@ -164,11 +169,11 @@ describe('ThreadList (spec 0034, AC-2, AC-20, decision 111.7)', () => {
     expect(screen.getByText('Courier · #ORD-99')).toBeInTheDocument()
     expect(screen.getByText('At the restaurant now')).toBeInTheDocument()
 
-    // Unread mark: a dot with sr-only "Unread", never a message count number (AC-20)
-    const unreadDot = within(nikosLink).getByText('Unread')
-    expect(unreadDot).toBeInTheDocument()
-    expect(unreadDot.parentElement).toHaveClass('rounded-full bg-destructive')
-    expect(unreadDot.parentElement?.textContent).toBe('Unread')
+    // Unread mark: a red dot beside the visible word "New" (spec 0101, AC-12), never a message count (AC-20)
+    const unreadMark = within(nikosLink).getByText('New')
+    expect(unreadMark).not.toHaveClass('sr-only')
+    expect(unreadMark.querySelector('[aria-hidden="true"]')).toHaveClass('rounded-full', 'bg-destructive')
+    expect(unreadMark.textContent).toBe('New')
     // Verify there is NO numeric count on the thread row
     expect(within(nikosLink).queryByText('1 unread')).toBeNull()
 
@@ -190,24 +195,23 @@ describe('ThreadList (spec 0034, AC-2, AC-20, decision 111.7)', () => {
     const unreadRow = screen.getByRole('link', { name: /Nikos Pappas/i })
     expect(unreadRow).toHaveAttribute('data-unread', 'true')
 
-    // 1. The unread dot itself contains only sr-only "Unread" - never a count number or bubble
-    const unreadDot = within(unreadRow).getByText('Unread')
-    expect(unreadDot.parentElement).toHaveClass('rounded-full bg-destructive')
-    expect(unreadDot.parentElement?.textContent).toBe('Unread')
+    // 1. The unread mark holds only the dot and the word "New" - never a count number or bubble
+    const unreadMark = within(unreadRow).getByText('New')
+    expect(unreadMark.querySelector('[aria-hidden="true"]')).toHaveClass('rounded-full', 'bg-destructive')
+    expect(unreadMark.textContent).toBe('New')
 
     // 2. Strip the allowed fields that can legitimately carry numbers (name, time, order code, message body)
-    // plus initials, role, and "Unread", and assert that no digits remain anywhere in the row.
+    // plus role and "New", and assert that no digits remain anywhere in the row.
     // The first sample thread, checked once so the reads below need no `!` each.
     const first = sampleThreads[0]
     if (!first) throw new Error('sample thread missing')
     let nonDataText = unreadRow.textContent || ''
     nonDataText = nonDataText.replace(first.name, '')
-    nonDataText = nonDataText.replace(initials(first.name), '')
     nonDataText = nonDataText.replace(threadTime(first.lastMessageAt, new Date(), 'en'), '')
     nonDataText = nonDataText.replace(roleLabel(first.kind, t), '')
     nonDataText = nonDataText.replace(orderLabel(first.linkedOrderReference, first.linkedDeliveryId) ?? '', '')
     nonDataText = nonDataText.replace(first.lastMessage?.body ?? '', '')
-    nonDataText = nonDataText.replace('Unread', '')
+    nonDataText = nonDataText.replace('New', '')
 
     expect(nonDataText).not.toMatch(/\d/)
 
@@ -248,8 +252,8 @@ describe('ThreadList (spec 0034, AC-2, AC-20, decision 111.7)', () => {
     expect(plainRow).toHaveAttribute('data-unread', 'true')
 
     // Since this thread's name, time, order and message have no numbers, the entire row
-    // text outside "Unread" must be completely free of numbers.
-    const remainingText = (plainRow.textContent || '').replace('Unread', '')
+    // text outside "New" must be completely free of numbers.
+    const remainingText = (plainRow.textContent || '').replace('New', '')
     expect(remainingText).not.toMatch(/\d/)
     unmount()
   })
@@ -293,11 +297,12 @@ describe('ThreadList (spec 0034, AC-2, AC-20, decision 111.7)', () => {
       data: undefined,
       isLoading: false,
       isError: true,
+      error: { statusCode: 500 },
     })
 
     render(<ThreadList activeThreadId={null} />)
     expect(
-      screen.getByText(/Conversations can't be reached right now. They will load again on their own./i)
+      screen.getByText('The conversations could not be loaded.')
     ).toBeInTheDocument()
   })
 
@@ -517,7 +522,7 @@ describe('ThreadList kept thread on Unread tab (row 115, decision 115.1)', () =>
 
     // t1 must be shown as read: data-unread="false" and no unread dot indicator
     expect(keptRow).toHaveAttribute('data-unread', 'false')
-    expect(within(keptRow).queryByText('Unread')).toBeNull()
+    expect(within(keptRow).queryByText('New')).toBeNull()
 
     // "No conversation matches" must NOT appear
     expect(screen.queryByText(/No conversation matches/i)).toBeNull()
@@ -779,7 +784,7 @@ describe('ThreadList kept thread on Unread tab (row 115, decision 115.1)', () =>
     const keptRow = screen.getByRole('link', { name: /Nikos Pappas/i })
     expect(keptRow).toBeInTheDocument()
     expect(keptRow).toHaveAttribute('data-unread', 'false')
-    expect(within(keptRow).queryByText('Unread')).toBeNull()
+    expect(within(keptRow).queryByText('New')).toBeNull()
     expect(screen.queryByText(/No conversation matches/i)).toBeNull()
   })
 

@@ -151,7 +151,7 @@ describe('Conversation (spec 0034, AC-3, AC-5, AC-6, AC-7, AC-13, AC-19)', () =>
   })
 
   describe('Conversation header (AC-3, AC-10)', () => {
-    it('shows name, role, phone, a tel: Call link, courier StatusBadge, each active delivery with status and Open Delivery link, and "and N more"', () => {
+    it('shows name, role, phone, a tel: Call link, courier StatusBadge, each active delivery with status and Open link, and "and N more"', () => {
       render(<Conversation threadId="thread-volos-1" />)
 
       // Name and role
@@ -177,10 +177,11 @@ describe('Conversation (spec 0034, AC-3, AC-5, AC-6, AC-7, AC-13, AC-19)', () =>
 
       // Active deliveries list
       const activeList = screen.getByRole('list', { name: 'Active deliveries' })
-      expect(within(activeList).getByText(/#ORD-101/)).toBeInTheDocument()
+      expect(within(activeList).getByText('#ORD-101', { selector: 'span.font-medium' })).toBeInTheDocument()
       expect(within(activeList).getByText(/Dispatched/i)).toBeInTheDocument()
 
-      const openDeliveryLink = within(activeList).getByRole('link', { name: 'Open Delivery' })
+      // The button reads "Open"; the order is added for a screen reader (spec 0101, AC-14).
+      const openDeliveryLink = within(activeList).getByRole('link', { name: 'Open #ORD-101' })
       expect(openDeliveryLink).toHaveAttribute('href', '/deliveries/del-active-1')
 
       // "and 2 more" when moreActiveDeliveries = 2
@@ -585,7 +586,7 @@ describe('Conversation (spec 0034, AC-3, AC-5, AC-6, AC-7, AC-13, AC-19)', () =>
       expect(statusLine).toHaveClass('sr-only')
 
       // The list containing the messages
-      const messageList = screen.getByRole('list', { name: /Messages with Kostas Karas/i })
+      const messageList = screen.getByRole('group', { name: /Messages with Kostas Karas/i })
       expect(messageList).toBeInTheDocument()
       expect(statusLine.contains(messageList)).toBe(false)
 
@@ -780,7 +781,7 @@ describe('Conversation (spec 0034, AC-3, AC-5, AC-6, AC-7, AC-13, AC-19)', () =>
 
       rerender(<Conversation threadId="thread-volos-1" />)
 
-      const list = screen.getByRole('list', { name: /Messages with/i }).parentElement as HTMLDivElement
+      const list = screen.getByRole('group', { name: /Messages with/i }) as HTMLDivElement
       expect(list).toHaveClass('overflow-y-auto')
       expect(list.scrollTop).toBe(1000)
       expect(list.scrollTop).toBe(list.scrollHeight)
@@ -791,7 +792,7 @@ describe('Conversation (spec 0034, AC-3, AC-5, AC-6, AC-7, AC-13, AC-19)', () =>
       mockClientHeight = 400
       const { rerender } = render(<Conversation threadId="thread-volos-1" />)
 
-      const list = screen.getByRole('list', { name: /Messages with/i }).parentElement as HTMLDivElement
+      const list = screen.getByRole('group', { name: /Messages with/i }) as HTMLDivElement
       expect(list.scrollTop).toBe(1000)
 
       // Admin had scrolled up
@@ -841,7 +842,7 @@ describe('Conversation (spec 0034, AC-3, AC-5, AC-6, AC-7, AC-13, AC-19)', () =>
       mockClientHeight = 400
       const { rerender } = render(<Conversation threadId="thread-volos-1" />)
 
-      const list = screen.getByRole('list', { name: /Messages with/i }).parentElement as HTMLDivElement
+      const list = screen.getByRole('group', { name: /Messages with/i }) as HTMLDivElement
       expect(list.scrollTop).toBe(1000)
 
       mockScrollHeight = 1350
@@ -876,7 +877,7 @@ describe('Conversation (spec 0034, AC-3, AC-5, AC-6, AC-7, AC-13, AC-19)', () =>
       mockClientHeight = 400
       render(<Conversation threadId="thread-volos-1" />)
 
-      const list = screen.getByRole('list', { name: /Messages with/i }).parentElement as HTMLDivElement
+      const list = screen.getByRole('group', { name: /Messages with/i }) as HTMLDivElement
       expect(list.scrollTop).toBe(1000)
 
       const textarea = screen.getByLabelText(/Message to Kostas Karas/i)
@@ -900,7 +901,7 @@ describe('Conversation (spec 0034, AC-3, AC-5, AC-6, AC-7, AC-13, AC-19)', () =>
       mockClientHeight = 400
       render(<Conversation threadId="thread-volos-1" />)
 
-      const list = screen.getByRole('list', { name: /Messages with/i }).parentElement as HTMLDivElement
+      const list = screen.getByRole('group', { name: /Messages with/i }) as HTMLDivElement
       expect(list.scrollTop).toBe(1000)
 
       // Admin is at the newest line; resize happens
@@ -916,7 +917,7 @@ describe('Conversation (spec 0034, AC-3, AC-5, AC-6, AC-7, AC-13, AC-19)', () =>
       mockClientHeight = 400
       render(<Conversation threadId="thread-volos-1" />)
 
-      const list = screen.getByRole('list', { name: /Messages with/i }).parentElement as HTMLDivElement
+      const list = screen.getByRole('group', { name: /Messages with/i }) as HTMLDivElement
       expect(list.scrollTop).toBe(1000)
 
       // Admin scrolls up (1000 - 300 - 400 = 300 >= 8)

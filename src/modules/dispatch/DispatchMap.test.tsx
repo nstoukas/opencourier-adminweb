@@ -20,6 +20,9 @@ jest.mock('react-leaflet', () => ({
       data-testid="circle-marker"
       data-center={JSON.stringify(center)}
       data-fill-color={pathOptions?.fillColor}
+      data-color={pathOptions?.color}
+      data-fill-opacity={pathOptions?.fillOpacity}
+      data-weight={pathOptions?.weight}
       data-radius={pathOptions?.radius}
     >
       {children}
@@ -105,8 +108,8 @@ describe('DispatchMap (spec 0034, AC-11, AC-13, AC-18)', () => {
     const circleMarkers = screen.getAllByTestId('circle-marker')
     expect(circleMarkers).toHaveLength(2)
 
-    // Free courier marker has FREE_COLOR
-    expect(circleMarkers[0]).toHaveAttribute('data-fill-color', FREE_COLOR)
+    // Free courier marker has FREE_COLOR, on its ring (spec 0101, AC-8: white inside)
+    expect(circleMarkers[0]).toHaveAttribute('data-color', FREE_COLOR)
     expect(circleMarkers[0]).toHaveAttribute('data-center', JSON.stringify([39.362, 22.942]))
 
     // Busy courier marker has BUSY_COLOR
