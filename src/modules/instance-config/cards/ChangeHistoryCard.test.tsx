@@ -428,13 +428,13 @@ describe('ChangeHistoryCard, row 259 (spec 0074)', () => {
       expect(savedByCell()).toBe('rep@opencourier.gr')
     })
 
-    it('wraps a 200-character reason in the Saved by cell with max-w-xs, breaking anywhere', () => {
+    it('wraps a 200-character reason in the Saved by cell with max-w-xs, breaking long words', () => {
       // SettingChange.reason is up to VarChar(200); an unbroken 200-char token must wrap like Before and After.
       const longReason = 'R'.repeat(200)
       renderRows([{ ...appRow, reason: longReason }])
       const cell = lastRowCells()[4]
       expect(cell).toHaveTextContent(`The app: ${longReason}`)
-      expect(cell).toHaveClass('max-w-xs', '[overflow-wrap:anywhere]')
+      expect(cell).toHaveClass('max-w-xs', 'break-words')
     })
   })
 

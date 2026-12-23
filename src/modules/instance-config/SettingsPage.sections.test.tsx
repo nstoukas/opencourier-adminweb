@@ -10,6 +10,8 @@ import {
 } from '../../api/configApi'
 import { useGetSettingChangesQuery } from '../../api/reviewRequestApi'
 import { SECTIONS } from './settingSections'
+import { settings as settingsEn } from '../../i18n/resources/en/settings'
+import { settings as settingsEl } from '../../i18n/resources/el/settings'
 
 jest.mock('react-markdown', () => ({
   __esModule: true,
@@ -364,7 +366,13 @@ describe('AC-6: what the menu marks', () => {
     expect(within(section('rider-pay')).getByDisplayValue('65')).toBeInTheDocument()
     expect(menuLink('rider-pay')).toHaveTextContent('unsaved changes')
 
-    fireEvent.click(within(section('rider-pay')).getByRole('button', { name: 'Discard' }))
+    const discard = within(section('rider-pay')).getByRole('button', { name: 'Discard' })
+    discard.focus()
+    fireEvent.click(discard)
+    // The button goes away, so the focus moves to its neighbour.
+    expect(document.activeElement).toBe(
+      within(section('rider-pay')).getByRole('button', { name: 'Save payout policies' }),
+    )
     expect(within(section('rider-pay')).getByDisplayValue('50')).toBeInTheDocument()
     expect(menuLink('rider-pay')).not.toHaveTextContent('unsaved changes')
     expect(section('rider-pay')).not.toHaveTextContent('Unsaved changes to the policies')
@@ -579,8 +587,31 @@ describe('AC-15: loading and failing', () => {
 
     expect(config1.refetch).toHaveBeenCalledTimes(configFails ? 1 : 0)
     expect(options1.refetch).toHaveBeenCalledTimes(optionsFail ? 1 : 0)
-    // The button goes away with the box, so the keyboard's place moves to the menu first.
-    expect(document.activeElement).toBe(menuLink('pricing'))
+  })
+
+  const failedThenArrives = (beforeArrival: () => void) => {
+    mockConfigQuery.mockReturnValue(configAnswer({ data: undefined, error: { status: 500 } }))
+    const view = renderAt('#box')
+    const retry = screen.getByRole('button', { name: 'Try again' })
+    retry.focus()
+    fireEvent.click(retry)
+    beforeArrival()
+
+    mockConfigQuery.mockReturnValue(configAnswer())
+    view.rerender(<InstanceConfigurationPage />)
+  }
+
+  it("AC-15: after Try again, once the settings are there, the focus lands on the section's heading", () => {
+    failedThenArrives(() => {})
+
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+    expect(document.activeElement).toBe(heading('box'))
+  })
+
+  it('AC-15: after Try again, a focus the reader has moved elsewhere meanwhile is not taken back', () => {
+    failedThenArrives(() => menuLink('offers').focus())
+
+    expect(document.activeElement).toBe(menuLink('offers'))
   })
 
   it('AC-15: a failed refresh keeps the sections and what was typed', () => {
@@ -685,5 +716,117 @@ describe('AC-13: the public page editor', () => {
     )
     expect(textarea.value).toBe('New rules')
     jest.restoreAllMocks()
+  })
+  it('AC-13: a save that finishes after another section was opened leaves the focus where it is', async () => {
+    let finish: (value: unknown) => void = () => {}
+    save.mockReturnValue({ unwrap: () => new Promise((resolve) => { finish = resolve }) })
+    fireEvent.change(openEditor(), { target: { value: 'New rules' } })
+    fireEvent.click(within(section('public-pages')).getByRole('button', { name: 'Save' }))
+    await goToHash('#box')
+    const elsewhere = menuLink('offers')
+    elsewhere.focus()
+
+    await act(async () => {
+      finish({})
+      await Promise.resolve()
+    })
+
+    // The editor closed, so the save did finish.
+    expect(screen.queryByRole('textbox', { name: 'Content (Markdown)' })).toBeNull()
+    expect(document.activeElement).toBe(elsewhere)
+  })
+
+  it('AC-12, AC-13: "Leave without saving?" closes when the section changes under it; the draft stays', async () => {
+    const textarea = openEditor()
+    fireEvent.change(textarea, { target: { value: 'New rules' } })
+    cancel()
+    expect(screen.getByRole('alertdialog', { name: 'Leave without saving?' })).toBeInTheDocument()
+
+    // The browser's Back.
+    await goToHash('#box')
+
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    // The dialog hands the focus back a tick after it has gone.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(document.activeElement).toBe(heading('box'))
+    expect(menuLink('public-pages')).toHaveTextContent('unsaved changes')
+    await goToHash('#public-pages')
+    expect((screen.getByRole('textbox', { name: 'Content (Markdown)' }) as HTMLTextAreaElement).value).toBe('New rules')
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+})
+
+describe('AC-9: the two Saves never run at once', () => {
+  // A save that never answers.
+  const hang = () => save.mockReturnValue({ unwrap: () => new Promise(() => {}) })
+  const barSave = () => within(bar()).getByRole('button', { name: /^Sav/ })
+  const pageSave = () => within(section('public-pages')).getByRole('button', { name: /^Sav/ })
+  const openEditorWithText = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Courier rules' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Content (Markdown)' }), { target: { value: 'New rules' } })
+  }
+
+  it('AC-9: while the bar saves, the public page Save is disabled and sends nothing', async () => {
+    hang()
+    renderAt('#pricing')
+    type('quoteBaseFee', '333')
+    fireEvent.click(barSave())
+    await goToHash('#public-pages')
+    openEditorWithText()
+
+    expect(pageSave()).toBeDisabled()
+    fireEvent.click(pageSave())
+
+    expect(save).toHaveBeenCalledTimes(1)
+  })
+
+  it('AC-9: while a public page saves, the bar Save is disabled and sends nothing', async () => {
+    hang()
+    renderAt('#pricing')
+    type('quoteBaseFee', '333')
+    await goToHash('#public-pages')
+    openEditorWithText()
+    fireEvent.click(pageSave())
+    await goToHash('#pricing')
+
+    expect(barSave()).toBeDisabled()
+    fireEvent.click(barSave())
+
+    expect(save).toHaveBeenCalledTimes(1)
+  })
+
+  it('AC-9: while the settings are fetched again, neither Save can be pressed', async () => {
+    renderAt('#pricing')
+    type('quoteBaseFee', '333')
+    mockConfigQuery.mockReturnValue(configAnswer({ isFetching: true }))
+    await goToHash('#public-pages')
+    openEditorWithText()
+
+    expect(pageSave()).toBeDisabled()
+    fireEvent.click(pageSave())
+    await goToHash('#pricing')
+    expect(barSave()).toBeDisabled()
+    fireEvent.click(barSave())
+
+    expect(save).not.toHaveBeenCalled()
+  })
+})
+
+describe('AC-11: no help sentence reads as the state of its switch', () => {
+  // A sentence that starts with a bare "On:" or "Off:", at the start of the text or after another sentence.
+  const bareState = /(^|[.!?;\u00b7\u0387]\s+)(On|Off|Ενεργό|Ανενεργό):/
+
+  it.each([
+    ['English', settingsEn],
+    ['Greek', settingsEl],
+  ])('AC-11: two orders, delay pay and timed offers help texts in %s', (_language, words) => {
+    const texts = [
+      words.twoOrders.stackingHelp,
+      words.twoOrders.addOnHelp,
+      words.restaurantDelays.waitPayHelp,
+      words.offers.timingHelp,
+    ]
+
+    for (const text of texts) expect(text).not.toMatch(bareState)
   })
 })

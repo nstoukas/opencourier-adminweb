@@ -53,11 +53,11 @@ describe('SectionMenu (spec 0102, AC-1 to AC-3 and AC-6)', () => {
     expect(link('matching')).not.toHaveClass('lg:bg-accent')
   })
 
-  it('AC-2: stays in sight, never taller than the window less the SOS strip and the save bar', () => {
+  it('AC-2: stays in sight, never taller than the window less the SOS strip, the page\'s title and the save bar', () => {
     render(<SectionMenu open={null} marks={{}} />)
     expect(menu()).toHaveClass('lg:sticky', 'lg:overflow-y-auto')
     expect(menu().className).toContain(
-      'lg:max-h-[calc(100svh_-_var(--alerts-height,0px)_-_var(--save-bar-height,0px)_-_2rem)]',
+      'lg:max-h-[calc(100svh_-_var(--alerts-height,0px)_-_var(--save-bar-height,0px)_-_6rem)]',
     )
   })
 

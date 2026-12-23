@@ -2280,9 +2280,9 @@ describe('InstanceConfigurationPage (Co-op settings redesign, spec 0010, row 87)
       const momentSelect = document.getElementById('addOnMoment') as HTMLSelectElement
       expect(momentSelect).toBeInTheDocument()
       expect(momentSelect.value).toBe('BEFORE_PICKUP')
-      expect(within(momentSelect).getByText('Before the rider picks up the first order')).toBeInTheDocument()
+      expect(within(momentSelect).getByText('Before the first pickup')).toBeInTheDocument()
       expect(within(momentSelect).getByText('Any time before the first drop off')).toBeInTheDocument()
-      expect(within(momentSelect).getByText('Only at the same restaurant, before the pickup')).toBeInTheDocument()
+      expect(within(momentSelect).getByText('Same restaurant, before the pickup')).toBeInTheDocument()
     })
 
     it('shows the switch on when the saved setting is true', () => {
@@ -2570,7 +2570,7 @@ describe('InstanceConfigurationPage (Co-op settings redesign, spec 0010, row 87)
       const item = within(saveBar).getByRole('listitem')
       // Spec 0048 (row 81): save bar names addOnMoment in card's words, not raw enum codes
       expect(item).toHaveTextContent(
-        /When one more order may be offered.*Before the rider picks up the first order.*→.*Any time before the first drop off/
+        /When one more order may be offered.*Before the first pickup.*→.*Any time before the first drop off/
       )
       expect(item).not.toHaveTextContent('BEFORE_PICKUP')
       expect(item).not.toHaveTextContent('BEFORE_DROPOFF')
@@ -2593,7 +2593,7 @@ describe('InstanceConfigurationPage (Co-op settings redesign, spec 0010, row 87)
       const saveBar = screen.getByTestId('save-bar')
       const item = within(saveBar).getByRole('listitem')
       expect(item).toHaveTextContent(
-        /When one more order may be offered.*Before the rider picks up the first order.*→.*Only at the same restaurant, before the pickup/
+        /When one more order may be offered.*Before the first pickup.*→.*Same restaurant, before the pickup/
       )
       expect(item).not.toHaveTextContent('SAME_RESTAURANT')
 

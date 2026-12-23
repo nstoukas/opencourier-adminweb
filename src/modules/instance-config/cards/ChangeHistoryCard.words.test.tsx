@@ -135,7 +135,7 @@ describe('ChangeHistoryCard shows choices in words (row 255)', () => {
   it('in Greek: Before and After in words', () => {
     const rows = rowsIn('el')
     expect(rows[0]?.slice(2, 4)).toEqual([
-      'Μόνο όταν κανένας ελεύθερος διανομέας δεν ταιριάζει',
+      'Μόνο αν λείπει κατάλληλος διανομέας',
       'Όποτε ταιριάζουν οι δύο παραγγελίες',
     ])
     expect(rows[1]?.slice(2, 4)).toEqual(['Πλήρης αποζημίωση: 100', 'Πλήρης αποζημίωση: 100, Μισή αποζημίωση: 50'])

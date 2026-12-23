@@ -1055,7 +1055,7 @@ describe('SettingsCards components (row 87 review fixes)', () => {
 
       expect(
         screen.getByText(
-          /Pays a rider per minute once the restaurant's promised time plus the free minutes below has passed and the rider is still waiting, and charges the restaurant all of it\. A rider who arrives after that, to food already marked ready, is not paid and the restaurant is not charged\. Off: nothing is paid or charged\. The waiting clock and leaving still work\./i
+          /Pays a rider per minute once the restaurant's promised time plus the free minutes below has passed and the rider is still waiting, and charges the restaurant all of it\. A rider who arrives after that, to food already marked ready, is not paid and the restaurant is not charged\. While off, nothing is paid or charged\. The waiting clock and leaving still work\./i
         )
       ).toBeInTheDocument()
 
@@ -2280,7 +2280,7 @@ describe('SettingsCards components (row 87 review fixes)', () => {
       // Check field description covers safety rule, no auto accept, free decline, deadline, calm offer, policy and override
       expect(
         screen.getByText(
-          /On: a rider on a job may be offered one more order on the way, showing the km and minutes it adds\./
+          /While on, a rider on a job may be offered one more order on the way, showing the km and minutes it adds\./
         )
       ).toBeInTheDocument()
       expect(
@@ -2314,7 +2314,7 @@ describe('SettingsCards components (row 87 review fixes)', () => {
         )
       ).toBeInTheDocument()
       expect(
-        screen.getByText(/Off: no rider on a job is offered anything\./)
+        screen.getByText(/While off, no rider on a job is offered anything\./)
       ).toBeInTheDocument()
 
       const momentSelect = screen.getByLabelText('When one more order may be offered') as HTMLSelectElement

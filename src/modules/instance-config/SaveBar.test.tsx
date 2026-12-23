@@ -228,6 +228,19 @@ describe('SaveBar links, refusal and place (spec 0102, AC-7 to AC-9)', () => {
     expect(onGoTo).toHaveBeenCalledTimes(3)
   })
 
+  it.each(['ctrlKey', 'metaKey', 'shiftKey', 'altKey'])(
+    'AC-7: a click with %s held opens elsewhere, so this page goes nowhere',
+    (held) => {
+      const { onGoTo } = renderBar({ blockers })
+
+      for (const name of ['Base fee', 'History is too long']) {
+        fireEvent.click(screen.getByRole('link', { name }), { [held]: true })
+      }
+
+      expect(onGoTo).not.toHaveBeenCalled()
+    },
+  )
+
   it('AC-7: a thing that stops Save is a link to its first key, the changed one', () => {
     const { onGoTo } = renderBar({ blockers })
     const link = screen.getByRole('link', { name: 'History is too long' })

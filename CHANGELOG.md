@@ -16,6 +16,8 @@ Scope row 318 (the detail pages in the new design, spec 0100) was built on the b
 
 Scope row 319 (the Dispatch board and Messages in the new design, spec 0101) was built on the branch `feat/dispatch-messages` on 23 December. The panel that stops dispatch moved from Deliveries to the board; Deliveries keeps one line, only while dispatch is stopped. What needs attention stands before the map, each row with an icon for its kind, and the three marks on the map differ by shape as well as colour. A dialog opened from a row stays open when the row changes or leaves the board; before, it closed and lost the choice. In Messages an icon says rider or restaurant, an unread conversation says "New" beside its dot, and the name opens the person's page. A failed "Show earlier messages" can be tried again, where it used to vanish for good, and a conversation that did not load is no longer marked read. The unused Avatar component and its package are gone. 6,442 tests pass.
 
+Scope row 320 (the settings page in the new design, spec 0102) was built on the branch `feat/admin-settings` on 23 December. A menu lists the 17 sections and one shows at a time; each has its own address, so Back, a reload and a bookmark work. On a phone the menu is a page of its own. One save bar holds the changes of every section, says what stops the save and why a save was refused, and each line leads to its box. The menu marks sections with unsaved changes. The rider pay policies have a Discard, the public page editor asks before it drops typed text, and the change history is asked for only when opened.
+
 The test suite went from **no test runner** to **141 passing tests**, and lint went from
 **impossible to run** to **74 problems, then 2**.
 
