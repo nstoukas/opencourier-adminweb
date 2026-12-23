@@ -44,6 +44,15 @@ const DISPATCH_PHONE_SAMPLES = [
   '++302421021421',
   '24210+21421',
   '+',
+  // Row 349: the extra 0 of a Greek number.
+  '+30 (0)24210 21421',
+  '+30 (0)24210 2142',
+  '+30 (0)24210 214210',
+  '+30 (0)04210 21421',
+  '+300',
+  '3001234567',
+  '0030 24210 21421',
+  '+39 06 6982 1234',
 ]
 
 const EMERGENCY_PHONE_SAMPLES = [
@@ -62,6 +71,14 @@ const EMERGENCY_PHONE_SAMPLES = [
   '+30 690abc0000',
   '++306900000000',
   '+',
+  // Row 349: the extra 0 of a Greek number.
+  '+30 (0)691 234 5678',
+  '+30 (0)691 234 567',
+  '+30 (0)691 234 56789',
+  '+30 (0)091 234 5678',
+  '+39 06 6982 1234',
+  '+33 (0)6 12 34 56 78',
+  '+1 300 555 0199',
 ]
 
 // Reads every regex literal inside a named top-level function (or const) from a TypeScript file.
@@ -226,16 +243,21 @@ describe('Phone rule parity with opencourier-backend (row 264 ruling)', () => {
       }
     }
 
-    it('fails when PHONE_NUMBER drifts ({3,15} vs {3,16})', () => {
-      const driftedBackend = [
-        'const PHONE_NUMBER = /^\\+?[0-9]{3,16}$/',
+    it('passes on a matching dispatch-phone-number.ts and fails when PHONE_NUMBER drifts ({3,15} vs {3,16})', () => {
+      const matchingBackend = [
+        'const PHONE_NUMBER = /^(?!\\+300)\\+?[0-9]{3,15}$/',
         'export function normalizeDispatchPhoneNumber(typed: string): string | null {',
-        '  const compact = typed.replace(/[\\s().-]/g, "")',
+        '  const compact = typed.replace(/[\\s().-]/g, "").replace(/^\\+300(?=[0-9]{10}$)/, "+30")',
         '  if (compact === "") return ""',
         '  return PHONE_NUMBER.test(compact) ? compact : null',
         '}',
       ].join('\n')
 
+      withTempFile('dispatch-phone-number.ts', matchingBackend, (scratchPath) => {
+        expect(() => assertDispatchPhoneParity(ADMIN_PHONE_FILE, compactPhone, scratchPath)).not.toThrow()
+      })
+
+      const driftedBackend = matchingBackend.replace('{3,15}', '{3,16}')
       withTempFile('dispatch-phone-number.ts', driftedBackend, (scratchPath) => {
         expect(() => assertDispatchPhoneParity(ADMIN_PHONE_FILE, compactPhone, scratchPath)).toThrow()
       })
@@ -243,9 +265,9 @@ describe('Phone rule parity with opencourier-backend (row 264 ruling)', () => {
 
     it('passes on a matching emergency-contact-phone.ts and fails when INTERNATIONAL_NUMBER drifts', () => {
       const matchingBackend = [
-        'const INTERNATIONAL_NUMBER = /^\\+[1-9][0-9]{6,14}$/',
+        'const INTERNATIONAL_NUMBER = /^\\+(?!300)[1-9][0-9]{6,14}$/',
         'export function normalizeEmergencyContactPhone(typed: string): string | null {',
-        '  const compact = typed.replace(/[\\s().-]/g, "")',
+        '  const compact = typed.replace(/[\\s().-]/g, "").replace(/^\\+300(?=[0-9]{10}$)/, "+30")',
         '  if (compact === "") return ""',
         '  return INTERNATIONAL_NUMBER.test(compact) ? compact : null',
         '}',
