@@ -25,7 +25,7 @@ export const reviews: Translations['reviews'] = {
   daysLeft_one: 'Απομένει {{count}} ημέρα',
   daysLeft_other: 'Απομένουν {{count}} ημέρες',
   list: {
-    loadFailed: 'Δεν φορτώθηκαν τα αιτήματα επανεξέτασης. Η λίστα παρακάτω μπορεί να μην είναι ενημερωμένη.',
+    loadFailed: 'Δεν φορτώθηκαν τα αιτήματα επανεξέτασης.',
     noneOpen: 'Κανένα αίτημα δεν περιμένει απάντηση.',
     noneYet: 'Κανένα ακόμα.',
     due: 'Προθεσμία',
@@ -43,9 +43,6 @@ export const reviews: Translations['reviews'] = {
     payCorrection: 'Διόρθωση αμοιβής: {{amount}}',
     answeredBy: 'Απάντησε: {{name}}',
     removedAdmin: 'διαχειριστής που έχει αφαιρεθεί',
-    previous: 'Προηγούμενη',
-    next: 'Επόμενη',
-    page: 'Σελίδα {{current}} από {{total}}',
   },
   badge: {
     notCounted: 'Δεν μετρήθηκαν τα ανοιχτά αιτήματα επανεξέτασης',

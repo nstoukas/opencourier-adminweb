@@ -1,25 +1,24 @@
-import React, { useEffect, useState } from 'react'
+import React, { useState } from 'react'
 import Link from 'next/link'
 import { useTranslation } from 'react-i18next'
 import {
   Button,
+  DataTable,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
   Tabs,
   TabsList,
   TabsTrigger,
+  type DataTableColumn,
 } from '@/admin-web-components'
 import type { ComplaintAbout, ComplaintAdminDto, ComplaintFinding, ComplaintStatus } from '@/backend-admin-sdk'
 import { useGetComplaintsQuery } from '@/api/complaintApi'
+import { ListBody } from '@/components/lists/ListBody'
+import { ListPager } from '@/components/lists/ListPager'
+import { useListPage, useListPager } from '@/components/lists/useListPage'
 import { PageHeader } from '@/components/layouts/PageHeader'
 import { EAdminRoutes } from '@/hooks/useAdminPageNavigator'
 import { usePageVisible } from '@/hooks/usePageVisible'
@@ -51,30 +50,97 @@ export function ComplaintsPage() {
   // Spec 0075: only a decided complaint has a finding, so choosing one sets the status to Decided and
   // holds it there until the finding is back to "Any finding".
   const [finding, setFinding] = useState<ComplaintFinding | 'ALL'>('ALL')
-  const [page, setPage] = useState(1)
+  const list = useListPage(JSON.stringify([status, about, finding]), COMPLAINTS_PAGE_SIZE)
   // `currentData`, not `data`: after a filter or page change, the last list's rows must not sit under
   // the new filter while the new list loads (as Reviews).
-  const { currentData: data, isError, isFetching } = useGetComplaintsQuery(
+  const query = useGetComplaintsQuery(
     {
       status: status === 'ALL' ? undefined : status,
       about: about === 'ALL' ? undefined : about,
       finding: finding === 'ALL' ? undefined : finding,
-      page,
-      perPage: COMPLAINTS_PAGE_SIZE,
+      page: list.page,
+      perPage: list.perPage,
     },
     // Riders and restaurants file from their own apps, which invalidates nothing here.
     { pollingInterval: pageVisible ? COMPLAINTS_POLL_MS : 0 }
   )
 
-  const rows = data?.data ?? []
-  const pagination = data?.pagination
+  const data = query.currentData
+  const pager = useListPager(list, data?.pagination?.totalItems)
 
-  // Deciding the last row of a later page under a status filter leaves that page empty: step back.
-  useEffect(() => {
-    if (page > 1 && data && data.data.length === 0) {
-      setPage(Math.max(1, Math.min(page - 1, data.pagination?.totalPages ?? 1)))
-    }
-  }, [data, page])
+  const columns: DataTableColumn<ComplaintAdminDto>[] = [
+    {
+      id: 'made',
+      head: t('complaints.fields.made'),
+      className: 'align-top md:whitespace-nowrap',
+      cell: (complaint) => athensDayTime(complaint.createdAt),
+    },
+    {
+      id: 'from',
+      head: t('complaints.fields.from'),
+      className: 'align-top',
+      cell: (complaint) => filerText(t, complaint),
+    },
+    {
+      id: 'about',
+      head: t('complaints.fields.about'),
+      className: 'align-top',
+      cell: (complaint) => aboutText(t, complaint),
+    },
+    {
+      id: 'what',
+      head: t('complaints.fields.what'),
+      className: 'align-top',
+      cell: (complaint) => (
+        <>
+          <p className="font-medium">{categoryText(t, complaint.category)}</p>
+          <p className="line-clamp-2 whitespace-pre-wrap break-words text-muted-foreground">
+            {caseText(complaint.text, complaint.textErasedAt, t)}
+          </p>
+        </>
+      ),
+    },
+    {
+      id: 'delivery',
+      head: t('complaints.fields.delivery'),
+      className: 'align-top',
+      cell: (complaint) => (
+        <Link
+          href={{ pathname: EAdminRoutes.DELIVERY_DETAILS, query: { deliveryId: complaint.delivery.id } }}
+          className="underline underline-offset-2"
+        >
+          {`${complaint.delivery.pickupName}, ${athensDayTime(complaint.delivery.createdAt)}`}
+        </Link>
+      ),
+    },
+    {
+      // Spec 0075: the finding after the status ("Decided · Upheld"); never the note.
+      id: 'status',
+      head: t('complaints.fields.status'),
+      className: 'align-top',
+      cell: (complaint) => statusCellText(t, complaint),
+    },
+    {
+      id: 'open',
+      head: t('complaints.fields.open'),
+      actions: true,
+      className: 'align-top',
+      cell: (complaint) => (
+        <Button asChild size="sm" variant="outline">
+          <Link href={{ pathname: EAdminRoutes.COMPLAINT_DETAILS, query: { complaintId: complaint.id } }}>
+            {t('complaints.fields.open')}
+          </Link>
+        </Button>
+      ),
+    },
+  ]
+
+  // The status tabs are the page's own places, not a filter to clear.
+  const filtered = about !== 'ALL' || finding !== 'ALL'
+  const clearFilters = () => {
+    setAbout('ALL')
+    setFinding('ALL')
+  }
 
   return (
     <div className="space-y-6">
@@ -87,7 +153,6 @@ export function ComplaintsPage() {
           value={status}
           onValueChange={(value) => {
             setStatus(value as ComplaintStatus | 'ALL')
-            setPage(1)
           }}
         >
           <TabsList>
@@ -107,10 +172,9 @@ export function ComplaintsPage() {
           value={about}
           onValueChange={(value) => {
             setAbout(value as ComplaintAbout | 'ALL')
-            setPage(1)
           }}
         >
-          <SelectTrigger className="w-48" aria-label={t('complaints.fields.about')}>
+          <SelectTrigger className="w-48 max-md:h-12" aria-label={t('complaints.fields.about')}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -127,10 +191,9 @@ export function ComplaintsPage() {
             const next = value as ComplaintFinding | 'ALL'
             setFinding(next)
             if (next !== 'ALL') setStatus('DECIDED')
-            setPage(1)
           }}
         >
-          <SelectTrigger className="w-56" aria-label={t('complaints.findingFilterLabel')}>
+          <SelectTrigger className="w-56 max-md:h-12" aria-label={t('complaints.findingFilterLabel')}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -146,94 +209,25 @@ export function ComplaintsPage() {
         ) : null}
       </div>
 
-      {isError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {t('complaints.list.loadFailed')}
-        </p>
-      ) : null}
-
-      {rows.length === 0 ? (
-        // Row 83 review: "No complaint here." only when a list arrived; after a failed first load the
-        // alert above stands alone, since the page never received an empty list.
-        isError && !data ? null : (
-          <p className="text-sm text-muted-foreground">{isFetching && !data ? t('common.loading') : t('complaints.list.empty')}</p>
-        )
-      ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t('complaints.fields.made')}</TableHead>
-              <TableHead>{t('complaints.fields.from')}</TableHead>
-              <TableHead>{t('complaints.fields.about')}</TableHead>
-              <TableHead>{t('complaints.fields.what')}</TableHead>
-              <TableHead>{t('complaints.fields.delivery')}</TableHead>
-              <TableHead>{t('complaints.fields.status')}</TableHead>
-              <TableHead className="sr-only">{t('complaints.fields.open')}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((complaint) => (
-              <ComplaintRow key={complaint.id} complaint={complaint} />
-            ))}
-          </TableBody>
-        </Table>
-      )}
-
-      {pagination && pagination.totalPages > 1 ? (
-        <div className="flex items-center justify-between gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={!pagination.prevPage || isFetching}
-            onClick={() => setPage((current) => Math.max(1, current - 1))}
-          >
-            {t('complaints.list.previous')}
-          </Button>
-          <span className="text-sm text-muted-foreground">
-            {t('complaints.list.page', { current: pagination.currentPage, total: pagination.totalPages })}
-          </span>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={!pagination.nextPage || isFetching}
-            onClick={() => setPage((current) => current + 1)}
-          >
-            {t('complaints.list.next')}
-          </Button>
-        </div>
-      ) : null}
-    </div>
-  )
-}
-
-function ComplaintRow({ complaint }: { complaint: ComplaintAdminDto }) {
-  const { t } = useTranslation()
-  return (
-    <TableRow data-testid="complaint-row">
-      <TableCell className="whitespace-nowrap align-top">{athensDayTime(complaint.createdAt)}</TableCell>
-      <TableCell className="align-top">{filerText(t, complaint)}</TableCell>
-      <TableCell className="align-top">{aboutText(t, complaint)}</TableCell>
-      <TableCell className="align-top">
-        <p className="font-medium">{categoryText(t, complaint.category)}</p>
-        <p className="line-clamp-2 whitespace-pre-wrap break-words text-muted-foreground">
-          {caseText(complaint.text, complaint.textErasedAt, t)}
-        </p>
-      </TableCell>
-      <TableCell className="align-top">
-        <Link
-          href={{ pathname: EAdminRoutes.DELIVERY_DETAILS, query: { deliveryId: complaint.delivery.id } }}
-          className="underline underline-offset-2"
+      <div>
+        <ListBody
+          query={query}
+          label={t('complaints.title')}
+          isEmpty={data?.data.length === 0}
+          empty={t('complaints.list.empty')}
+          failed={t('complaints.list.loadFailed')}
+          onClearFilters={filtered ? clearFilters : undefined}
         >
-          {`${complaint.delivery.pickupName}, ${athensDayTime(complaint.delivery.createdAt)}`}
-        </Link>
-      </TableCell>
-      {/* Spec 0075: the finding after the status ("Decided · Upheld"); never the note. */}
-      <TableCell className="align-top">{statusCellText(t, complaint)}</TableCell>
-      <TableCell className="text-right align-top">
-        <Button asChild size="sm" variant="outline">
-          <Link href={{ pathname: EAdminRoutes.COMPLAINT_DETAILS, query: { complaintId: complaint.id } }}>{t('complaints.fields.open')}</Link>
-        </Button>
-      </TableCell>
-    </TableRow>
+          <DataTable
+            label={t('complaints.title')}
+            columns={columns}
+            data={data?.data ?? []}
+            rowKey={(complaint) => complaint.id}
+            rowTestId="complaint-row"
+          />
+        </ListBody>
+        <ListPager pager={pager} />
+      </div>
+    </div>
   )
 }

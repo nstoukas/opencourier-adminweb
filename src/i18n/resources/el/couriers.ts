@@ -27,6 +27,8 @@ export const couriers: Translations['couriers'] = {
     placeholder: '{{min}} έως {{max}} χαρακτήρες',
   },
   list: {
+    empty: 'Κανένας διανομέας ακόμα.',
+    loadFailed: 'Οι διανομείς δεν φορτώθηκαν.',
     title: 'Διανομείς',
     courier: 'Διανομέας',
     status: 'Κατάσταση',

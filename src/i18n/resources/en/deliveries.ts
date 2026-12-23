@@ -106,6 +106,8 @@ export const deliveries = {
     CUSTOMER: 'The customer',
   },
   list: {
+    empty: 'No deliveries yet.',
+    loadFailed: 'The deliveries could not be loaded.',
     title: 'Deliveries',
     order: 'Order',
     status: 'Status',

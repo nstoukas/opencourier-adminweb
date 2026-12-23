@@ -45,8 +45,6 @@ export const productReports = {
     },
     loadFailed: 'Could not load the product reports.',
     none: 'No product reports here.',
-    previous: 'Previous',
-    next: 'Next',
-    pageOf: 'Page {{page}} of {{pages}}',
+    show: 'Show reports',
   },
 }

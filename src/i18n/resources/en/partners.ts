@@ -3,6 +3,8 @@
 export const partners = {
   // The restaurants list (src/pages/partners/index.tsx).
   list: {
+    empty: 'No restaurants yet.',
+    loadFailed: 'The restaurants could not be loaded.',
     title: 'Restaurants',
     addRestaurant: 'Add Restaurant',
     noPickupAddress: 'No pickup address',

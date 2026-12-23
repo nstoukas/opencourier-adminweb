@@ -3,8 +3,10 @@ import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { useTranslation } from 'react-i18next'
 import { CaretLeft, CaretRight, DownloadSimple } from '@phosphor-icons/react'
-import { Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/admin-web-components'
+import { Button, DataTable, type DataTableColumn } from '@/admin-web-components'
 import { useGetPartnerChargeMonthQuery } from '@/api/partnerChargeApi'
+import { ListBody } from '@/components/lists/ListBody'
+import type { PartnerChargeMonthDto } from '@/backend-admin-sdk'
 import { PageHeader } from '@/components/layouts/PageHeader'
 import { EAdminRoutes } from '@/hooks/useAdminPageNavigator'
 import { toLanguage } from '@/i18n/language'
@@ -12,6 +14,8 @@ import { FIRST_MONTH, currentAthensMonth, isMonth, monthTitle, shiftMonth } from
 import { buildChargesCsv, downloadCsv } from './chargesCsv'
 import { formatTotals } from './chargeTotals'
 import { DELIVERY_FEE_NOTE_KEY } from './chargeWording'
+
+type RestaurantRow = PartnerChargeMonthDto['restaurants'][number]
 
 // The month a Charges page shows: `?month=YYYY-MM`, else this month in Athens.
 export function useChargesMonth(): { month: string; ready: boolean } {
@@ -39,6 +43,45 @@ export function ChargesOverviewPage() {
 
   const goToMonth = (next: string) => router.push({ pathname: EAdminRoutes.CHARGES, query: { month: next } })
 
+  const columns: DataTableColumn<RestaurantRow>[] = [
+    {
+      id: 'restaurant',
+      head: t('charges.columns.restaurant'),
+      className: 'font-medium',
+      cell: (restaurant) => (
+        <Link
+          className="underline underline-offset-2"
+          href={{
+            pathname: EAdminRoutes.CHARGES_PARTNER_MONTH,
+            query: { month, partnerId: restaurant.partnerId },
+          }}
+        >
+          {restaurant.partnerName}
+        </Link>
+      ),
+    },
+    { id: 'charges', head: t('charges.columns.charges'), numeric: true, cell: (restaurant) => restaurant.count },
+    {
+      id: 'charged',
+      head: t('charges.columns.charged'),
+      numeric: true,
+      cell: (restaurant) => formatTotals(restaurant.totals, 'charged', language),
+    },
+    {
+      id: 'billed',
+      head: t('charges.columns.billed'),
+      numeric: true,
+      cell: (restaurant) => formatTotals(restaurant.totals, 'billed', language),
+    },
+    {
+      id: 'unbilled',
+      head: t('charges.columns.unbilled'),
+      numeric: true,
+      className: 'font-medium',
+      cell: (restaurant) => formatTotals(restaurant.totals, 'unbilled', language),
+    },
+  ]
+
   return (
     <>
       <PageHeader
@@ -57,23 +100,31 @@ export function ChargesOverviewPage() {
         }
       />
 
-      <nav aria-label={t('charges.overview.monthNav')} className="mb-4 flex items-center gap-2">
+      <nav aria-label={t('charges.overview.monthNav')} className="mb-4 flex items-center gap-2 max-md:justify-between">
         <Button
           type="button"
           variant="outline"
           size="sm"
+          className="max-md:size-12 max-md:p-0"
           disabled={month <= FIRST_MONTH}
           onClick={() => goToMonth(shiftMonth(month, -1))}
         >
-          <CaretLeft aria-hidden="true" className="mr-1 h-4 w-4" />
-          {t('charges.previous')}
+          <CaretLeft aria-hidden="true" className="h-4 w-4 md:mr-1" />
+          {/* On a phone the arrow alone, so the month fits between the two; the word is still read out. */}
+          <span className="max-md:sr-only">{t('charges.previous')}</span>
         </Button>
-        <h2 className="min-w-[10rem] text-center text-lg font-semibold" aria-live="polite">
+        <h2 className="md:min-w-[10rem] text-center text-lg font-semibold" aria-live="polite">
           {title}
         </h2>
-        <Button type="button" variant="outline" size="sm" onClick={() => goToMonth(shiftMonth(month, 1))}>
-          {t('charges.next')}
-          <CaretRight aria-hidden="true" className="ml-1 h-4 w-4" />
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="max-md:size-12 max-md:p-0"
+          onClick={() => goToMonth(shiftMonth(month, 1))}
+        >
+          <span className="max-md:sr-only">{t('charges.next')}</span>
+          <CaretRight aria-hidden="true" className="h-4 w-4 md:ml-1" />
         </Button>
       </nav>
 
@@ -94,51 +145,21 @@ export function ChargesOverviewPage() {
         </p>
       ) : null}
 
-      {!ready || query.isLoading || (query.isFetching && !data) ? (
-        <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
-      ) : query.isError ? (
-        <p className="text-sm text-destructive">{t('charges.loadFailed')}</p>
-      ) : !data || data.restaurants.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t('charges.noChargesIn', { month: title })}</p>
-      ) : (
-        <>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t('charges.columns.restaurant')}</TableHead>
-                <TableHead className="text-right">{t('charges.columns.charges')}</TableHead>
-                <TableHead className="text-right">{t('charges.columns.charged')}</TableHead>
-                <TableHead className="text-right">{t('charges.columns.billed')}</TableHead>
-                <TableHead className="text-right">{t('charges.columns.unbilled')}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {data.restaurants.map((restaurant) => (
-                <TableRow key={restaurant.partnerId}>
-                  <TableCell className="font-medium">
-                    <Link
-                      className="underline underline-offset-2"
-                      href={{
-                        pathname: EAdminRoutes.CHARGES_PARTNER_MONTH,
-                        query: { month, partnerId: restaurant.partnerId },
-                      }}
-                    >
-                      {restaurant.partnerName}
-                    </Link>
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">{restaurant.count}</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatTotals(restaurant.totals, 'charged', language)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatTotals(restaurant.totals, 'billed', language)}</TableCell>
-                  <TableCell className="text-right tabular-nums font-medium">
-                    {formatTotals(restaurant.totals, 'unbilled', language)}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          <p className="mt-4 text-sm text-muted-foreground">{t(DELIVERY_FEE_NOTE_KEY)}</p>
-        </>
-      )}
+      <ListBody
+        query={query}
+        label={t('charges.title')}
+        isEmpty={data?.restaurants.length === 0}
+        empty={t('charges.noChargesIn', { month: title })}
+        failed={t('charges.loadFailed')}
+      >
+        <DataTable
+          label={t('charges.title')}
+          columns={columns}
+          data={data?.restaurants ?? []}
+          rowKey={(restaurant) => restaurant.partnerId}
+        />
+        <p className="mt-4 text-sm text-muted-foreground">{t(DELIVERY_FEE_NOTE_KEY)}</p>
+      </ListBody>
     </>
   )
 }

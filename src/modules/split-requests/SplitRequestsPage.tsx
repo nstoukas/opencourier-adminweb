@@ -20,12 +20,16 @@ import {
   useGetSplitRequestsQuery,
   useRefuseSplitRequestMutation,
 } from '@/api/splitRequestApi'
+import { ListBody } from '@/components/lists/ListBody'
 import { PageHeader } from '@/components/layouts/PageHeader'
 import { usePageVisible } from '@/hooks/usePageVisible'
 import { shortId } from '@/utils/shortId'
 import { useFormat } from '@/i18n/useFormat'
 import { useServerText } from '@/i18n/useServerText'
 import { SPLIT_COUNT_POLL_MS } from './SplitRequestsBadge'
+
+// 48px to press on a phone (spec 0099, AC-2).
+const BIG_CONTROLS = 'max-md:[&_button]:min-h-12 max-md:[&_input]:h-12 max-md:[&_select]:h-12'
 
 const SIZES: SplitBoxSize[] = ['SMALL', 'MEDIUM', 'LARGE']
 
@@ -52,10 +56,10 @@ export function legsWords(legs: SplitLegAdmin[], t: TFunction): string {
 export function SplitRequestsPage() {
   const { t } = useTranslation()
   const pageVisible = usePageVisible()
-  const { data, isError, isLoading } = useGetSplitRequestsQuery(undefined, {
+  const query = useGetSplitRequestsQuery(undefined, {
     pollingInterval: pageVisible ? SPLIT_COUNT_POLL_MS : 0,
   })
-  const rows = data ?? []
+  const rows = query.currentData ?? []
 
   return (
     <div className="space-y-4">
@@ -63,11 +67,15 @@ export function SplitRequestsPage() {
         title={t('splitRequests.title')}
         description={t('splitRequests.description')}
       />
-      {isLoading ? <p className="text-sm text-muted-foreground">{t('splitRequests.loading')}</p> : null}
-      {isError && !data ? <p className="text-sm text-destructive">{t('splitRequests.loadFailed')}</p> : null}
-      {data && rows.length === 0 ? <p className="text-sm text-muted-foreground">{t('splitRequests.empty')}</p> : null}
-      {rows.length > 0 ? (
-        <Table>
+      <ListBody
+        query={query}
+        label={t('splitRequests.title')}
+        isEmpty={rows.length === 0}
+        empty={t('splitRequests.empty')}
+        failed={t('splitRequests.loadFailed')}
+      >
+        {/* Each row holds what is being typed in it, so it is a component of its own and not DataTable's columns. */}
+        <Table stacked aria-label={t('splitRequests.title')}>
           <TableHeader>
             <TableRow>
               <TableHead>{t('splitRequests.columns.restaurant')}</TableHead>
@@ -83,7 +91,7 @@ export function SplitRequestsPage() {
             ))}
           </TableBody>
         </Table>
-      ) : null}
+      </ListBody>
     </div>
   )
 }
@@ -117,7 +125,7 @@ function SplitRequestRow({ request }: { request: SplitRequestAdminDto }) {
 
   return (
     <TableRow data-testid={`split-request-${request.id}`}>
-      <TableCell>
+      <TableCell className="max-md:text-base max-md:font-semibold">
         <div className="font-medium">{request.restaurantName || '—'}</div>
         <Link href={`/deliveries/${request.deliveryId}`} className="font-mono text-xs underline">
           {shortId(request.deliveryId)}
@@ -128,8 +136,8 @@ function SplitRequestRow({ request }: { request: SplitRequestAdminDto }) {
           </div>
         ) : null}
       </TableCell>
-      <TableCell>{request.courierName || '—'}</TableCell>
-      <TableCell>
+      <TableCell label={t('splitRequests.columns.rider')} empty={!request.courierName}>{request.courierName || '—'}</TableCell>
+      <TableCell label={t('splitRequests.columns.proposed')} className={BIG_CONTROLS}>
         <div>{legsWords(request.proposedLegs, t)}</div>
         <div className="text-xs text-muted-foreground">
           {t('splitRequests.sentAs', { size: sizeWord(t, request.currentBoxSize) })}
@@ -177,7 +185,7 @@ function SplitRequestRow({ request }: { request: SplitRequestAdminDto }) {
           </fieldset>
         ) : null}
       </TableCell>
-      <TableCell>
+      <TableCell label={t('splitRequests.columns.waiting')}>
         {t('common.minutes', { count: request.waitedMinutes })}
         {/* Row 11 review: when the rider may leave the order unsplit, in Athens time. */}
         {request.leaveFrom ? (
@@ -186,7 +194,8 @@ function SplitRequestRow({ request }: { request: SplitRequestAdminDto }) {
           </span>
         ) : null}
       </TableCell>
-      <TableCell className="space-y-2">
+      <TableCell className={BIG_CONTROLS}>
+        <div className="space-y-2">
         <div className="flex flex-wrap gap-2">
           <Button type="button" size="sm" disabled={busy} onClick={sendConfirm}>
             {legs ? t('splitRequests.splitInto', { number: legs.length }) : t('common.confirm')}
@@ -222,6 +231,7 @@ function SplitRequestRow({ request }: { request: SplitRequestAdminDto }) {
             {errorText(problem.error, t('splitRequests.saveFailed'))}
           </p>
         ) : null}
+        </div>
       </TableCell>
     </TableRow>
   )

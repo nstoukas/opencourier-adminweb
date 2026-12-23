@@ -72,11 +72,8 @@ export const complaints = {
   list: {
     description:
       "Complaints from riders about restaurants and customers, and from restaurants or callers about riders. A person decides each one; a complaint about a rider waits for the rider's reply first.",
-    loadFailed: 'The complaints could not be loaded. The list below may be out of date.',
+    loadFailed: 'The complaints could not be loaded.',
     empty: 'No complaint here.',
-    previous: 'Previous',
-    next: 'Next',
-    page: 'Page {{current}} of {{total}}',
   },
   file: {
     title: 'Complaint about the rider',

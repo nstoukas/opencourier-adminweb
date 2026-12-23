@@ -1,8 +1,11 @@
 import React, { useState } from 'react'
 import type { NextPage } from 'next'
-import { Button } from '@/admin-web-components'
 import { useGetProductReportsQuery } from '@/api/deliveriesApi'
 import { DefaultLayout } from '@/components/layouts/DefaultLayout'
+import { ListBody } from '@/components/lists/ListBody'
+import { ListFilterButtons, ListFilters } from '@/components/lists/ListFilters'
+import { ListPager } from '@/components/lists/ListPager'
+import { useListPage, useListPager } from '@/components/lists/useListPage'
 import { PageHeader } from '@/components/layouts/PageHeader'
 import { ProductReportRow } from '@/modules/product-reports/ProductReportRow'
 import { useTranslation } from 'react-i18next'
@@ -10,60 +13,44 @@ import { useTranslation } from 'react-i18next'
 type State = 'open' | 'resolved' | 'all'
 
 const PER_PAGE = 20
-// The tabs; each one's words are `productReports.page.states.<key>`, looked up when drawn.
-const STATES: State[] = ['open', 'resolved', 'all']
+const STATES: { value: State; labelKey: string }[] = [
+  { value: 'open', labelKey: 'productReports.page.states.open' },
+  { value: 'resolved', labelKey: 'productReports.page.states.resolved' },
+  { value: 'all', labelKey: 'productReports.page.states.all' },
+]
 
 // Spec 0032 (AC-6): the co-op's product reports, newest first.
 const ProductReportsPage: NextPage = () => {
   // useTranslation gives t, which looks a key up in the reader's language.
   const { t } = useTranslation()
   const [state, setState] = useState<State>('open')
-  const [page, setPage] = useState(1)
-  const reportsQuery = useGetProductReportsQuery({ state, page, perPage: PER_PAGE })
-  const reports = reportsQuery.currentData?.data ?? []
-  const pageCount = reportsQuery.currentData?.pagination?.totalPages ?? 1
+  const list = useListPage(state, PER_PAGE)
+  const reportsQuery = useGetProductReportsQuery({ state, page: list.page, perPage: list.perPage })
+  // `currentData`: only the answer to this very filter, never the reports of the one before.
+  const reports = reportsQuery.currentData
+  const pager = useListPager(list, reports?.pagination?.totalItems)
 
   return (
     <DefaultLayout>
       <PageHeader title={t('productReports.page.title')} description={t('productReports.page.description')} />
-      <div className="flex flex-col gap-4">
-        <div className="flex gap-2">
-          {STATES.map((option) => (
-            <Button
-              key={option}
-              type="button"
-              size="sm"
-              variant={state === option ? 'default' : 'outline'}
-              onClick={() => {
-                setState(option)
-                setPage(1)
-              }}
-            >
-              {t(`productReports.page.states.${option}`)}
-            </Button>
+      <ListFilters>
+        <ListFilterButtons label={t('productReports.page.show')} value={state} options={STATES} onChange={setState} />
+      </ListFilters>
+      <ListBody
+        query={reportsQuery}
+        label={t('productReports.page.title')}
+        isEmpty={reports?.data.length === 0}
+        empty={t('productReports.page.none')}
+        failed={t('productReports.page.loadFailed')}
+        onClearFilters={state !== 'open' ? () => setState('open') : undefined}
+      >
+        <div className="flex flex-col gap-3">
+          {reports?.data.map((report) => (
+            <ProductReportRow key={report.id} report={report} />
           ))}
         </div>
-        {reportsQuery.isError ? <p className="text-sm text-destructive">{t('productReports.page.loadFailed')}</p> : null}
-        {!reportsQuery.isError && !reportsQuery.isLoading && reports.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t('productReports.page.none')}</p>
-        ) : null}
-        {reports.map((report) => (
-          <ProductReportRow key={report.id} report={report} />
-        ))}
-        {pageCount > 1 ? (
-          <div className="flex items-center gap-2">
-            <Button type="button" variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>
-              {t('productReports.page.previous')}
-            </Button>
-            <span className="text-sm text-muted-foreground">
-              {t('productReports.page.pageOf', { page, pages: pageCount })}
-            </span>
-            <Button type="button" variant="outline" size="sm" disabled={page >= pageCount} onClick={() => setPage(page + 1)}>
-              {t('productReports.page.next')}
-            </Button>
-          </div>
-        ) : null}
-      </div>
+      </ListBody>
+      <ListPager pager={pager} />
     </DefaultLayout>
   )
 }

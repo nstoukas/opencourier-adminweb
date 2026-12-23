@@ -101,7 +101,7 @@ export function AddressNoteRow({ note }: { note: AddressNoteAdminDto }) {
 
   return (
     <div
-      className="p-3 rounded-lg border border-border bg-card space-y-2"
+      className="space-y-2 rounded-xl border bg-card p-4 max-md:[&_button]:min-h-12"
       data-testid="address-note-row"
     >
       <p className="text-sm whitespace-pre-wrap break-words">{note.note}</p>

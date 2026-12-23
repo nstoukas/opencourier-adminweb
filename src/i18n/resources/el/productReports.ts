@@ -42,8 +42,6 @@ export const productReports: Translations['productReports'] = {
     },
     loadFailed: 'Οι αναφορές προϊόντων δεν φορτώθηκαν.',
     none: 'Καμία αναφορά προϊόντος εδώ.',
-    previous: 'Προηγούμενη',
-    next: 'Επόμενη',
-    pageOf: 'Σελίδα {{page}} από {{pages}}',
+    show: 'Εμφάνιση αναφορών',
   },
 }

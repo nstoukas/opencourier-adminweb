@@ -26,6 +26,8 @@ export const couriers = {
     placeholder: '{{min}} to {{max}} characters',
   },
   list: {
+    empty: 'No couriers yet.',
+    loadFailed: 'The couriers could not be loaded.',
     title: 'Couriers',
     courier: 'Courier',
     status: 'Status',

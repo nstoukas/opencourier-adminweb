@@ -1,20 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import Link from 'next/link'
 import { useTranslation } from 'react-i18next'
-import {
-  Button,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  Tabs,
-  TabsList,
-  TabsTrigger,
-} from '@/admin-web-components'
+import { DataTable, Tabs, TabsList, TabsTrigger, type DataTableColumn } from '@/admin-web-components'
 import type { DataRequestAdminDto, DataRequestStatus } from '@/backend-admin-sdk'
 import { useGetDataRequestsQuery } from '@/api/dataRequestApi'
+import { ListBody } from '@/components/lists/ListBody'
+import { ListPager } from '@/components/lists/ListPager'
+import { useListPage, useListPager } from '@/components/lists/useListPage'
 import { PageHeader } from '@/components/layouts/PageHeader'
 import { EAdminRoutes } from '@/hooks/useAdminPageNavigator'
 import { usePageVisible } from '@/hooks/usePageVisible'
@@ -32,24 +24,64 @@ export function DataRequestsPage() {
   // useTranslation gives t, which looks a key up in the reader's language.
   const { t } = useTranslation()
   const [status, setStatus] = useState<DataRequestStatus>('OPEN')
-  const [page, setPage] = useState(1)
+  const list = useListPage(status, DATA_REQUESTS_PAGE_SIZE)
   // `currentData`, not `data`: after a tab or page change the last tab's rows must not stay under the new header.
-  const { currentData: data, isError, isFetching } = useGetDataRequestsQuery(
-    { status, page, perPage: DATA_REQUESTS_PAGE_SIZE },
+  const query = useGetDataRequestsQuery(
+    { status, page: list.page, perPage: list.perPage },
     { pollingInterval: pageVisible ? DATA_REQUESTS_POLL_MS : 0 }
   )
-  const rows = data?.data ?? []
-  const pages = data ? Math.max(1, Math.ceil(data.total / data.perPage)) : 1
+  const data = query.currentData
+  const pager = useListPager(list, data?.total)
 
-  // Closing the last request of a later page leaves it empty: go back to the last page that has rows.
-  useEffect(() => {
-    if (page > 1 && data && data.data.length === 0) setPage(Math.max(1, Math.min(page - 1, pages)))
-  }, [data, page, pages])
-
-  const changeTab = (value: string) => {
-    setStatus(value as DataRequestStatus)
-    setPage(1)
-  }
+  const columns: DataTableColumn<DataRequestAdminDto>[] = [
+    {
+      id: 'due',
+      head: status === 'OPEN' ? t('privacy.requests.columns.due') : t('privacy.requests.columns.state'),
+      className: 'align-top md:whitespace-nowrap',
+      cell: (request) => {
+        const due = dueText(t, request.dueAt)
+        return request.status === 'OPEN' ? (
+          <>
+            <span className={due.overdue ? 'font-semibold text-destructive' : undefined}>{due.text}</span>
+            <div className="text-xs font-normal text-muted-foreground">{athensDayTime(request.dueAt)}</div>
+          </>
+        ) : (
+          <>
+            {request.outcome ? outcomeText(t, request.outcome) : null}
+            {request.closedAt ? (
+              <div className="text-xs font-normal text-muted-foreground">{athensDayTime(request.closedAt)}</div>
+            ) : null}
+          </>
+        )
+      },
+    },
+    {
+      id: 'kind',
+      head: t('privacy.requests.columns.kind'),
+      className: 'align-top',
+      cell: (request) => (
+        // Underlined always: the only way into the request, and a phone has no hover to show it.
+        <Link
+          className="font-medium underline underline-offset-2"
+          href={{ pathname: EAdminRoutes.DATA_REQUEST_DETAILS, query: { requestId: request.id } }}
+        >
+          {kindText(t, request.kind)}
+        </Link>
+      ),
+    },
+    {
+      id: 'about',
+      head: t('privacy.requests.columns.about'),
+      className: 'align-top',
+      cell: (request) => subjectText(t, request),
+    },
+    {
+      id: 'received',
+      head: t('privacy.requests.columns.received'),
+      className: 'align-top md:whitespace-nowrap',
+      cell: (request) => athensDayTime(request.receivedAt),
+    },
+  ]
 
   return (
     <div className="space-y-6">
@@ -58,7 +90,7 @@ export function DataRequestsPage() {
         description={t('privacy.requests.description')}
         action={<OpenDataRequestButton />}
       />
-      <Tabs value={status} onValueChange={changeTab}>
+      <Tabs value={status} onValueChange={(value) => setStatus(value as DataRequestStatus)}>
         <TabsList>
           {DATA_REQUEST_TABS.map((tab) => (
             <TabsTrigger key={tab.value} value={tab.value}>
@@ -68,87 +100,23 @@ export function DataRequestsPage() {
         </TabsList>
       </Tabs>
 
-      {isError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {t('privacy.requests.loadFailed')}
-        </p>
-      ) : null}
-
-      {isError && rows.length === 0 ? null : rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          {isFetching && !data ? t('common.loading') : t(`privacy.requests.empty.${status}`)}
-        </p>
-      ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{status === 'OPEN' ? t('privacy.requests.columns.due') : t('privacy.requests.columns.state')}</TableHead>
-              <TableHead>{t('privacy.requests.columns.kind')}</TableHead>
-              <TableHead>{t('privacy.requests.columns.about')}</TableHead>
-              <TableHead>{t('privacy.requests.columns.received')}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((request) => (
-              <DataRequestRow key={request.id} request={request} />
-            ))}
-          </TableBody>
-        </Table>
-      )}
-
-      {pages > 1 ? (
-        <div className="flex items-center justify-between gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={page <= 1 || isFetching}
-            onClick={() => setPage((current) => Math.max(1, current - 1))}
-          >
-            {t('privacy.requests.previous')}
-          </Button>
-          <span className="text-sm text-muted-foreground">{t('privacy.requests.page', { page, pages })}</span>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={page >= pages || isFetching}
-            onClick={() => setPage((current) => current + 1)}
-          >
-            {t('privacy.requests.next')}
-          </Button>
-        </div>
-      ) : null}
-    </div>
-  )
-}
-
-function DataRequestRow({ request }: { request: DataRequestAdminDto }) {
-  const { t } = useTranslation()
-  const due = dueText(t, request.dueAt)
-  return (
-    <TableRow>
-      <TableCell className="whitespace-nowrap align-top">
-        {request.status === 'OPEN' ? (
-          <>
-            <span className={due.overdue ? 'font-semibold text-destructive' : undefined}>{due.text}</span>
-            <div className="text-xs text-muted-foreground">{athensDayTime(request.dueAt)}</div>
-          </>
-        ) : (
-          <>
-            {request.outcome ? outcomeText(t, request.outcome) : null}
-            {request.closedAt ? <div className="text-xs text-muted-foreground">{athensDayTime(request.closedAt)}</div> : null}
-          </>
-        )}
-      </TableCell>
-      <TableCell className="align-top">
-        <Link
-          className="font-medium underline-offset-4 hover:underline"
-          href={{ pathname: EAdminRoutes.DATA_REQUEST_DETAILS, query: { requestId: request.id } }}
+      <div>
+        <ListBody
+          query={query}
+          label={t('privacy.requests.title')}
+          isEmpty={data?.data.length === 0}
+          empty={t(`privacy.requests.empty.${status}`)}
+          failed={t('privacy.requests.loadFailed')}
         >
-          {kindText(t, request.kind)}
-        </Link>
-      </TableCell>
-      <TableCell className="align-top">{subjectText(t, request)}</TableCell>
-      <TableCell className="whitespace-nowrap align-top">{athensDayTime(request.receivedAt)}</TableCell>
-    </TableRow>
+          <DataTable
+            label={t('privacy.requests.title')}
+            columns={columns}
+            data={data?.data ?? []}
+            rowKey={(request) => request.id}
+          />
+        </ListBody>
+        <ListPager pager={pager} />
+      </div>
+    </div>
   )
 }

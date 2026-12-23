@@ -1,16 +1,18 @@
-import React, { useMemo, useRef, useState } from 'react'
+import React, { useRef, useState } from 'react'
 import type { NextPage } from 'next'
-import { ColumnDef, PaginationState } from '@tanstack/react-table'
 import { useGetPartnersQuery } from '@/api/partnersApi'
 import { DefaultLayout } from '@/components/layouts/DefaultLayout'
 import { PageHeader } from '@/components/layouts/PageHeader'
 import { useAdminPageNavigator } from '@/hooks/useAdminPageNavigator'
-import { Button, DEFAULT_PAGE_SIZE, DataTable } from '@/admin-web-components'
+import { ListBody } from '@/components/lists/ListBody'
+import { ListFilters, ListSearch } from '@/components/lists/ListFilters'
+import { ListPager } from '@/components/lists/ListPager'
+import { DEFAULT_PAGE_SIZE, useListPage, useListPager, useListSearch } from '@/components/lists/useListPage'
+import { Button, DataTable, type DataTableColumn } from '@/admin-web-components'
 import type { PartnerAdminDto } from '@/backend-admin-sdk'
 import { formatPickupAddressForDisplay } from '@/utils/partnerPickupAddress'
 import { useFormat } from '@/i18n/useFormat'
 import { PartnerFormDialog } from '@/modules/partners/components/PartnerFormDialog'
-import { RestaurantSearch } from '@/modules/partners/RestaurantSearch'
 import { Plus } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 
@@ -26,75 +28,67 @@ const PartnersPage: NextPage = () => {
   // The Add Restaurant button, which gets focus back when the dialog closes.
   const addButtonRef = useRef<HTMLButtonElement>(null)
   // The search text, sent to the backend (row 106).
-  const [search, setSearch] = useState<string | undefined>(undefined)
-  const [pagination, setPagination] = useState<PaginationState>({
-    pageIndex: 0,
-    pageSize: DEFAULT_PAGE_SIZE,
-  })
+  // It ignores case and accents and wants every word to match (decision 106.1).
+  const { text, setText, search, clear: clearSearch } = useListSearch()
+  const list = useListPage(search ?? '', DEFAULT_PAGE_SIZE)
 
-  const columns: ColumnDef<PartnerAdminDto>[] = useMemo(
-    () => [
-      {
-        id: 'restaurant',
-        header: t('partners.list.columns.restaurant'),
-        cell: ({ row }) => {
-          const address = row.original.pickupAddress ? formatPickupAddressForDisplay(row.original.pickupAddress) : null
-          return (
-            <div className="flex min-w-0 max-w-xs flex-col">
-              <span className="text-sm font-medium">{row.original.name}</span>
-              {address ? (
-                // One line; the full address is in the tooltip when it is cut.
-                <span className="truncate text-xs text-muted-foreground" title={address}>
-                  {address}
-                </span>
-              ) : (
-                // A restaurant with no pickup address cannot send a delivery, so it stands out.
-                <span className="text-xs font-medium text-warning-foreground">{t('partners.list.noPickupAddress')}</span>
-              )}
-            </div>
-          )
-        },
-      },
-      {
-        accessorKey: 'phoneNumber',
-        header: t('partners.list.columns.phone'),
-        cell: ({ row }) => <span className="text-sm">{row.original.phoneNumber ?? '—'}</span>,
-      },
-      {
-        accessorKey: 'email',
-        header: t('partners.list.columns.signInEmail'),
-        cell: ({ row }) => <span className="font-mono text-sm">{row.original.email ?? '—'}</span>,
-      },
-      {
-        id: 'memberSince',
-        header: t('partners.list.columns.memberSince'),
-        // The SDK builds createdAt with `new Date(...)`, so it is always a Date here.
-        cell: ({ row }) => <span className="text-sm">{f.monthYear(row.original.createdAt)}</span>,
-      },
-      {
-        id: 'action',
-        header: () => <span className="sr-only">{t('partners.list.columns.action')}</span>,
-        cell: ({ row }) => (
-          // The row itself opens the restaurant; this keeps the click from firing twice.
-          <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>
-            <Button type="button" variant="outline" size="sm" onClick={() => goToPartnerDetails(row.original.id)}>
-              {t('common.open')}
-            </Button>
+  const columns: DataTableColumn<PartnerAdminDto>[] = [
+    {
+      id: 'restaurant',
+      head: t('partners.list.columns.restaurant'),
+      cell: (partner) => {
+        const address = partner.pickupAddress ? formatPickupAddressForDisplay(partner.pickupAddress) : null
+        return (
+          <div className="flex min-w-0 flex-col md:max-w-xs">
+            <span className="font-medium">{partner.name}</span>
+            {address ? (
+              // One line; the full address is in the tooltip when it is cut.
+              <span className="truncate text-xs font-normal text-muted-foreground" title={address}>
+                {address}
+              </span>
+            ) : (
+              // A restaurant with no pickup address cannot send a delivery, so it stands out.
+              <span className="text-xs font-medium text-warning-foreground">{t('partners.list.noPickupAddress')}</span>
+            )}
           </div>
-        ),
+        )
       },
-    ],
-    // goToPartnerDetails is left out on purpose: it calls Next's router, whose push always reaches
-    // the one live router, so the first render's copy keeps working (as on the couriers list).
-    // t and f change when the language does, so the headers and dates follow a switch.
-    [t, f],
-  )
+    },
+    {
+      id: 'phoneNumber',
+      head: t('partners.list.columns.phone'),
+      isEmpty: (partner) => !partner.phoneNumber,
+      cell: (partner) => partner.phoneNumber ?? '—',
+    },
+    {
+      id: 'email',
+      head: t('partners.list.columns.signInEmail'),
+      isEmpty: (partner) => !partner.email,
+      cell: (partner) => <span className="break-all font-mono">{partner.email ?? '—'}</span>,
+    },
+    {
+      id: 'memberSince',
+      head: t('partners.list.columns.memberSince'),
+      // The SDK builds createdAt with `new Date(...)`, so it is always a Date here.
+      cell: (partner) => f.monthYear(partner.createdAt),
+    },
+    {
+      id: 'action',
+      head: t('partners.list.columns.action'),
+      actions: true,
+      // The row itself opens the restaurant; this is the keyboard's way.
+      cell: (partner) => (
+        <Button type="button" variant="outline" size="sm" onClick={() => goToPartnerDetails(partner.id)}>
+          {t('common.open')}
+        </Button>
+      ),
+    },
+  ]
 
-  const getPartnersResponse = useGetPartnersQuery({
-    search,
-    page: pagination.pageIndex + 1,
-    perPage: pagination.pageSize,
-  })
+  const getPartnersResponse = useGetPartnersQuery({ search, page: list.page, perPage: list.perPage })
+  // `currentData`: only the answer to this very search, never the rows of the one before.
+  const partners = getPartnersResponse.currentData
+  const pager = useListPager(list, partners?.pagination?.totalItems)
 
   return (
     <DefaultLayout>
@@ -108,25 +102,32 @@ const PartnersPage: NextPage = () => {
         }
       />
 
-      <RestaurantSearch
-        onSearchChange={(next) => {
-          setSearch(next)
-          // A new search starts again from the first page.
-          setPagination({ pageSize: DEFAULT_PAGE_SIZE, pageIndex: 0 })
-        }}
-      />
+      <ListFilters>
+        <ListSearch
+          label={t('partners.search.label')}
+          placeholder={t('partners.search.placeholder')}
+          text={text}
+          onChange={setText}
+        />
+      </ListFilters>
 
-      <div>
+      <ListBody
+        query={getPartnersResponse}
+        label={t('partners.list.title')}
+        isEmpty={partners?.data.length === 0}
+        empty={t('partners.list.empty')}
+        failed={t('partners.list.loadFailed')}
+        onClearFilters={search ? clearSearch : undefined}
+      >
         <DataTable
+          label={t('partners.list.title')}
           columns={columns}
-          data={getPartnersResponse.data?.data ?? []}
-          serverPagination={true}
-          pagination={pagination}
-          onPaginationChange={setPagination}
-          totalCount={getPartnersResponse.data?.pagination?.totalItems ?? 0}
+          data={partners?.data ?? []}
+          rowKey={(partner) => partner.id}
           onRowClick={(partner) => goToPartnerDetails(partner.id)}
         />
-      </div>
+      </ListBody>
+      <ListPager pager={pager} />
 
       <PartnerFormDialog
         open={createDialogOpen}

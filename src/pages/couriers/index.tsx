@@ -3,16 +3,18 @@ import { DefaultLayout } from '@/components/layouts/DefaultLayout'
 import { PageHeader } from '@/components/layouts/PageHeader'
 import { useAdminPageNavigator } from '@/hooks/useAdminPageNavigator'
 import { usePageVisible } from '@/hooks/usePageVisible'
-import { Button, DEFAULT_PAGE_SIZE, DataTable, StatusBadge } from '../../admin-web-components'
+import { ListBody } from '@/components/lists/ListBody'
+import { ListPager } from '@/components/lists/ListPager'
+import { DEFAULT_PAGE_SIZE, useListPage, useListPager, useListSearch } from '@/components/lists/useListPage'
+import { Button, DataTable, StatusBadge, type DataTableColumn } from '../../admin-web-components'
 import type { CourierAdminDto } from '../../backend-admin-sdk'
 import { courierName, deliverySettingLabel } from '@/modules/couriers/courierDisplay'
 import { useFormat } from '@/i18n/useFormat'
 import { CouriersListFilters, type CourierListStatus } from '@/modules/couriers/CouriersListFilters'
 import { AddCourierDialog } from '@/modules/couriers/AddCourierDialog'
 import { UserPlus } from '@phosphor-icons/react'
-import { ColumnDef, PaginationState } from '@tanstack/react-table'
 import type { NextPage } from 'next'
-import { useMemo, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 const CouriersPage: NextPage = () => {
@@ -25,68 +27,57 @@ const CouriersPage: NextPage = () => {
   const addButtonRef = useRef<HTMLButtonElement>(null)
   // Which riders to show and the search text, both sent to the backend (row 97).
   const [status, setStatus] = useState<CourierListStatus>('all')
-  const [search, setSearch] = useState<string | undefined>(undefined)
-  const [pagination, setPagination] = useState<PaginationState>({
-    pageIndex: 0,
-    pageSize: DEFAULT_PAGE_SIZE,
-  })
+  const { text, setText, search, clear: clearSearch } = useListSearch()
+  const list = useListPage(JSON.stringify([status, search]), DEFAULT_PAGE_SIZE)
 
   // The board's columns (spec 0012, AC-1). Nothing here rates, counts or tracks a rider (value 5):
   // no acceptance rate, no online time, no totals, no location, no vehicle (all mopeds).
-  const columns: ColumnDef<CourierAdminDto>[] = useMemo(
-    () => [
-      {
-        id: 'courier',
-        header: t('couriers.list.courier'),
-        cell: ({ row }) => (
-          <div className="flex flex-col">
-            <span className="text-sm font-medium">{courierName(row.original, t)}</span>
-            <span className="text-xs text-muted-foreground">{row.original.phoneNumber ?? '—'}</span>
-          </div>
+  const columns: DataTableColumn<CourierAdminDto>[] = [
+    {
+      id: 'courier',
+      head: t('couriers.list.courier'),
+      cell: (courier) => (
+        <div className="flex flex-col">
+          <span className="font-medium">{courierName(courier, t)}</span>
+          <span className="text-xs font-normal text-muted-foreground">{courier.phoneNumber ?? '—'}</span>
+        </div>
+      ),
+    },
+    {
+      id: 'status',
+      head: t('couriers.list.status'),
+      // Spec 0051 (AC-6, cross check 14): a deactivated rider is labelled, never hidden.
+      cell: (courier) =>
+        courier.deactivatedAt ? (
+          <span className="inline-flex items-center rounded-md border border-border px-2 py-0.5 text-xs font-medium">
+            {t('couriers.list.deactivated')}
+          </span>
+        ) : (
+          <StatusBadge kind="courier" status={courier.status} />
         ),
-      },
-      {
-        accessorKey: 'status',
-        header: t('couriers.list.status'),
-        // Spec 0051 (AC-6, cross check 14): a deactivated rider is labelled, never hidden.
-        cell: ({ row }) =>
-          row.original.deactivatedAt ? (
-            <span className="inline-flex items-center rounded-md border border-border px-2 py-0.5 text-xs font-medium">
-              {t('couriers.list.deactivated')}
-            </span>
-          ) : (
-            <StatusBadge kind="courier" status={row.original.status} />
-          ),
-      },
-      {
-        id: 'offers',
-        header: t('couriers.field.deliverySetting'),
-        cell: ({ row }) => <span className="text-sm">{deliverySettingLabel(row.original.deliverySetting, t)}</span>,
-      },
-      {
-        id: 'memberSince',
-        header: t('couriers.list.memberSince'),
-        cell: ({ row }) => <span className="text-sm">{f.monthYear(row.original.createdAt)}</span>,
-      },
-      {
-        id: 'action',
-        header: () => <span className="sr-only">{t('couriers.list.action')}</span>,
-        cell: ({ row }) => (
-          // The row itself opens the courier; this keeps the click from firing twice.
-          <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>
-            <Button type="button" variant="outline" size="sm" onClick={() => goToCourierDetails(row.original.id)}>
-              {t('common.open')}
-            </Button>
-          </div>
-        ),
-      },
-    ],
-    // goToCourierDetails is left out on purpose. That is safe here only because it calls Next's
-    // router, whose push always reaches the one live router, so the first render's copy keeps
-    // working. A function that read state or props could not be left out like this. `t` and `f` change
-    // with the language, so the columns are built again then.
-    [t, f],
-  )
+    },
+    {
+      id: 'offers',
+      head: t('couriers.field.deliverySetting'),
+      cell: (courier) => deliverySettingLabel(courier.deliverySetting, t),
+    },
+    {
+      id: 'memberSince',
+      head: t('couriers.list.memberSince'),
+      cell: (courier) => f.monthYear(courier.createdAt),
+    },
+    {
+      id: 'action',
+      head: t('couriers.list.action'),
+      actions: true,
+      // The row itself opens the courier; this is the keyboard's way.
+      cell: (courier) => (
+        <Button type="button" variant="outline" size="sm" onClick={() => goToCourierDetails(courier.id)}>
+          {t('common.open')}
+        </Button>
+      ),
+    },
+  ]
 
   // Riders go Online and Offline on their own, so the list asks again every 30 s while the tab is
   // visible, as the deliveries list does (row 97 review); 0 while hidden: RTK Query does not poll at 0.
@@ -95,11 +86,20 @@ const CouriersPage: NextPage = () => {
     {
       status,
       search,
-      page: pagination.pageIndex + 1,
-      perPage: pagination.pageSize,
+      page: list.page,
+      perPage: list.perPage,
     },
     { pollingInterval: pageVisible ? 30_000 : 0 },
   )
+  // `currentData`: only the answer to these very filters, never the rows of the ones before.
+  const couriers = getCouriersResponse.currentData
+  const pager = useListPager(list, couriers?.pagination?.totalItems)
+
+  const filtered = status !== 'all' || !!search
+  const clearFilters = () => {
+    setStatus('all')
+    clearSearch()
+  }
 
   return (
     <DefaultLayout>
@@ -120,32 +120,25 @@ const CouriersPage: NextPage = () => {
         onOpenCourier={(id) => goToCourierDetails(id)}
       />
 
-      <CouriersListFilters
-        status={status}
-        onStatusChange={(next) => {
-          // The tab already shown: nothing changes, so the page stays where it is.
-          if (next === status) return
-          setStatus(next)
-          // A new tab starts again from the first page.
-          setPagination({ pageSize: DEFAULT_PAGE_SIZE, pageIndex: 0 })
-        }}
-        onSearchChange={(next) => {
-          setSearch(next)
-          setPagination({ pageSize: DEFAULT_PAGE_SIZE, pageIndex: 0 })
-        }}
-      />
+      <CouriersListFilters status={status} onStatusChange={setStatus} text={text} onTextChange={setText} />
 
-      <div>
+      <ListBody
+        query={getCouriersResponse}
+        label={t('couriers.list.title')}
+        isEmpty={couriers?.data.length === 0}
+        empty={t('couriers.list.empty')}
+        failed={t('couriers.list.loadFailed')}
+        onClearFilters={filtered ? clearFilters : undefined}
+      >
         <DataTable
+          label={t('couriers.list.title')}
           columns={columns}
-          data={getCouriersResponse.data?.data ?? []}
-          serverPagination={true}
-          pagination={pagination}
-          onPaginationChange={setPagination}
-          totalCount={getCouriersResponse.data?.pagination?.totalItems ?? 0}
+          data={couriers?.data ?? []}
+          rowKey={(courier) => courier.id}
           onRowClick={(courier) => goToCourierDetails(courier.id)}
         />
-      </div>
+      </ListBody>
+      <ListPager pager={pager} />
     </DefaultLayout>
   )
 }

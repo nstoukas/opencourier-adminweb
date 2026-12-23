@@ -49,6 +49,8 @@ export const sos = {
     openNow: 'Open now',
     unreachable: 'Cannot reach the server, so this list may be out of date. It is asked again every 10 s.',
     none: 'No rider has an open SOS.',
+    noneClosed: 'No closed SOS yet.',
+    closedFailed: 'The closed SOS could not be loaded.',
     closed: 'Closed',
     state: 'State',
     riderEnd: 'Safe or false alarm',

@@ -25,6 +25,8 @@ export function ProductReportRow({ report }: { report: ProductReportAdminDto }) 
   const f = useFormat()
   const [resolving, setResolving] = useState(false)
   const [resolution, setResolution] = useState('')
+  // True once Cancel was pressed: Resolve then takes the keyboard's place back.
+  const [cancelled, setCancelled] = useState(false)
   const [resolveReport, state] = useResolveProductReportMutation()
 
   const save = async () => {
@@ -37,7 +39,7 @@ export function ProductReportRow({ report }: { report: ProductReportAdminDto }) 
   }
 
   return (
-    <div className="p-3 rounded-lg border border-border bg-card space-y-1" data-testid="product-report-row">
+    <div className="space-y-1 rounded-xl border bg-card p-4" data-testid="product-report-row">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <span className="font-semibold">
           {t(`productReports.kind.${report.kind}`, { defaultValue: report.kind })}
@@ -72,12 +74,35 @@ export function ProductReportRow({ report }: { report: ProductReportAdminDto }) 
             maxLength={500}
             onChange={(event) => setResolution(event.target.value)}
           />
-          <Button type="button" size="sm" disabled={state.isLoading} onClick={save}>
-            {t('common.save')}
-          </Button>
+          <div className="flex gap-2">
+            <Button type="button" size="sm" className="max-md:min-h-12" disabled={state.isLoading} onClick={save}>
+              {t('common.save')}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="max-md:min-h-12"
+              disabled={state.isLoading}
+              onClick={() => {
+                setResolution('')
+                setCancelled(true)
+                setResolving(false)
+              }}
+            >
+              {t('common.cancel')}
+            </Button>
+          </div>
         </div>
       ) : (
-        <Button type="button" variant="outline" size="sm" onClick={() => setResolving(true)}>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="max-md:min-h-12"
+          autoFocus={cancelled}
+          onClick={() => setResolving(true)}
+        >
           {t('productReports.row.resolve')}
         </Button>
       )}

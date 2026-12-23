@@ -4,7 +4,6 @@ export const splitRequests = {
   title: 'Split requests',
   description:
     'Riders at a restaurant whose order does not fit one box. The rider keeps the first box; each other box goes as its own delivery, paid in full and charged to the restaurant.',
-  loading: 'Loading split requests…',
   loadFailed: 'The split requests could not be loaded.',
   empty: 'No rider is waiting for a split.',
   columns: {

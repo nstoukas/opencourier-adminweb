@@ -1,38 +1,70 @@
 import { cn } from '../../../ui-shared-utils'
 import Image from 'next/image'
 import * as React from 'react'
-// useTranslation gives t, which looks a key up in the reader's language.
-import { useTranslation } from 'react-i18next'
 import { Icons } from './Icons'
-import {
-  Pagination,
-  PaginationContent,
-  PaginationFirst,
-  PaginationItem,
-  PaginationLast,
-  PaginationLink,
-  PaginationNext,
-  PaginationPrevious,
-} from './Pagination'
 
-const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement>>(
-  ({ className, ...props }, ref) => (
-    <div className="relative w-full overflow-auto">
-      <table ref={ref} className={cn('w-full caption-bottom text-sm', className)} {...props} />
-    </div>
+// True inside a table that turns into blocks on a phone (spec 0099, AC-2). A context hands a value to every component
+// below without passing it through each one, so a row and a cell know which kind of table they stand in.
+const StackedContext = React.createContext(false)
+
+type TableProps = React.HTMLAttributes<HTMLTableElement> & {
+  // Under 768px each row becomes a block, one line per cell. For the list pages; other tables scroll sideways.
+  stacked?: boolean
+}
+
+// `role` is written out on every part of a stacked table: `display: block` makes browsers forget it is a table.
+const Table = React.forwardRef<HTMLTableElement, TableProps>(
+  ({ className, stacked = false, 'aria-label': label, ...props }, ref) => (
+    <StackedContext.Provider value={stacked}>
+      <div
+        className={cn(
+          'relative w-full overflow-auto',
+          stacked && 'rounded-md border border-transparent focus-visible:border-ring focus-visible:outline-none',
+        )}
+        // A table wider than its box scrolls inside it, and only a focusable box scrolls from the keyboard.
+        {...(stacked ? { tabIndex: 0, role: 'region', 'aria-label': label } : {})}
+      >
+        <table
+          ref={ref}
+          role={stacked ? 'table' : undefined}
+          aria-label={label}
+          className={cn('w-full caption-bottom text-sm', stacked && 'max-md:block', className)}
+          {...props}
+        />
+      </div>
+    </StackedContext.Provider>
   )
 )
 Table.displayName = 'Table'
 
 const TableHeader = React.forwardRef<HTMLTableSectionElement, React.HTMLAttributes<HTMLTableSectionElement>>(
-  ({ className, ...props }, ref) => <thead ref={ref} className={cn('', className)} {...props} />
+  ({ className, ...props }, ref) => {
+    const stacked = React.useContext(StackedContext)
+    return (
+      <thead
+        ref={ref}
+        role={stacked ? 'rowgroup' : undefined}
+        // Out of sight on a phone, still there for a screen reader.
+        className={cn(stacked && 'max-md:sr-only', className)}
+        {...props}
+      />
+    )
+  }
 )
 TableHeader.displayName = 'TableHeader'
 
 const TableBody = React.forwardRef<HTMLTableSectionElement, React.HTMLAttributes<HTMLTableSectionElement>>(
-  ({ className, ...props }, ref) => (
-    <tbody ref={ref} className={cn('[&_tr:last-child]:border-0', className)} {...props} />
-  )
+  ({ className, ...props }, ref) => {
+    const stacked = React.useContext(StackedContext)
+    return (
+      <tbody
+        ref={ref}
+        role={stacked ? 'rowgroup' : undefined}
+        className={cn('[&_tr:last-child]:border-0', stacked && 'max-md:block', className)}
+        {...props}
+      />
+    )
+  }
 )
 TableBody.displayName = 'TableBody'
 
@@ -42,31 +74,76 @@ const TableFooter = React.forwardRef<HTMLTableSectionElement, React.HTMLAttribut
 TableFooter.displayName = 'TableFooter'
 
 const TableRow = React.forwardRef<HTMLTableRowElement, React.HTMLAttributes<HTMLTableRowElement>>(
-  ({ className, children, ...props }, ref) => (
-    <tr ref={ref} className={cn('relative border-b transition-colors', className)} {...props}>
-      {children}
-    </tr>
-  )
+  ({ className, children, ...props }, ref) => {
+    const stacked = React.useContext(StackedContext)
+    return (
+      <tr
+        ref={ref}
+        role={stacked ? 'row' : undefined}
+        className={cn('relative border-b transition-colors', stacked && 'max-md:block max-md:py-3', className)}
+        {...props}
+      >
+        {children}
+      </tr>
+    )
+  }
 )
 
 //
 TableRow.displayName = 'TableRow'
 
 const TableHead = React.forwardRef<HTMLTableCellElement, React.ThHTMLAttributes<HTMLTableCellElement>>(
-  ({ className, ...props }, ref) => (
-    <th
-      ref={ref}
-      className={cn('h-10 px-2 text-left align-middle font-medium text-foreground [&:has([role=checkbox])]:pr-0', className)}
-      {...props}
-    />
-  )
+  ({ className, ...props }, ref) => {
+    const stacked = React.useContext(StackedContext)
+    return (
+      <th
+        ref={ref}
+        role={stacked ? 'columnheader' : undefined}
+        className={cn('h-10 px-2 text-left align-middle font-medium text-foreground [&:has([role=checkbox])]:pr-0', className)}
+        {...props}
+      />
+    )
+  }
 )
 TableHead.displayName = 'TableHead'
 
-const TableCell = React.forwardRef<HTMLTableCellElement, React.TdHTMLAttributes<HTMLTableCellElement>>(
-  ({ className, ...props }, ref) => (
-    <td ref={ref} className={cn('p-2 align-middle [&:has([role=checkbox])]:pr-0', className)} {...props} />
-  )
+type TableCellProps = React.TdHTMLAttributes<HTMLTableCellElement> & {
+  // In a stacked table on a phone, the words before the value. None: the cell takes the whole line.
+  label?: string
+  // Nothing to say in this cell: its line is left out on a phone. By sight only, so the cells keep their columns.
+  empty?: boolean
+}
+const TableCell = React.forwardRef<HTMLTableCellElement, TableCellProps>(
+  ({ className, label, empty = false, children, ...props }, ref) => {
+    const stacked = React.useContext(StackedContext)
+    if (!stacked) {
+      return (
+        <td ref={ref} className={cn('p-2 align-middle [&:has([role=checkbox])]:pr-0', className)} {...props}>
+          {children}
+        </td>
+      )
+    }
+    return (
+      <td
+        ref={ref}
+        role="cell"
+        className={cn(
+          'p-2 align-middle max-md:flex max-md:gap-3 max-md:whitespace-normal max-md:px-0 max-md:py-1 max-md:text-left',
+          className,
+          empty && 'max-md:sr-only',
+        )}
+        {...props}
+      >
+        {label ? (
+          // Hidden from a screen reader, which already says the column's head with each cell.
+          <span aria-hidden="true" className="w-28 shrink-0 font-normal text-muted-foreground md:hidden">
+            {label}
+          </span>
+        ) : null}
+        <div className="min-w-0 max-md:flex-1">{children}</div>
+      </td>
+    )
+  }
 )
 TableCell.displayName = 'TableCell'
 
@@ -107,77 +184,6 @@ const TableCaption = React.forwardRef<HTMLTableCaptionElement, React.HTMLAttribu
 )
 TableCaption.displayName = 'TableCaption'
 
-// How many page numbers the pager shows at most, around the current page (row 256): 46 numbered
-// buttons made the deliveries list 2271 px wide.
-export const PAGE_WINDOW = 5
-
-// The page indexes (0 based) the pager shows as numbers: at most `size` of them, the current
-// page in the middle where it can be, slid inward at either end. First and Last reach the rest.
-export function pageWindow(pageIndex: number, pageCount: number, size: number = PAGE_WINDOW): number[] {
-  if (pageCount <= 0) return []
-  const count = Math.min(size, pageCount)
-  // Start half a window before the current page, but never before page 0 nor so late the window runs off the end.
-  const start = Math.max(0, Math.min(pageIndex - Math.floor(count / 2), pageCount - count))
-  return Array.from({ length: count }, (_, i) => start + i)
-}
-
-type TablePaginationProps = {
-  canPreviousPage: boolean
-  canNextPage: boolean
-  previousPage: () => void
-  nextPage: () => void
-  pageIndex: number
-  pageCount: number
-  setPageIndex: (pageIndex: number) => void
-  className?: string
-}
-const TablePagination = ({
-  canPreviousPage,
-  canNextPage,
-  previousPage,
-  nextPage,
-  pageIndex,
-  pageCount,
-  className,
-  setPageIndex,
-}: TablePaginationProps) => {
-  const lastIndex = pageCount - 1
-  const { t } = useTranslation()
-  return (
-    // flex-wrap and items-center: "Page X of Y" sits beside the buttons, or under them on a narrow pane.
-    <Pagination className={cn('flex-wrap items-center gap-x-3 gap-y-1', className)}>
-      {/* flex-wrap: on a narrow pane the pager takes two lines rather than widening the page. */}
-      <PaginationContent className="flex-wrap justify-center">
-        <PaginationItem>
-          <PaginationFirst onClick={() => setPageIndex(0)} disabled={!canPreviousPage} />
-        </PaginationItem>
-        <PaginationItem>
-          <PaginationPrevious onClick={previousPage} disabled={!canPreviousPage} />
-        </PaginationItem>
-
-        {pageWindow(pageIndex, pageCount).map((idx) => (
-          <PaginationItem key={idx}>
-            <PaginationLink onClick={() => setPageIndex(idx)} isActive={pageIndex === idx}>
-              {idx + 1}
-            </PaginationLink>
-          </PaginationItem>
-        ))}
-
-        <PaginationItem>
-          <PaginationNext onClick={nextPage} disabled={!canNextPage} />
-        </PaginationItem>
-        <PaginationItem>
-          <PaginationLast onClick={() => setPageIndex(lastIndex)} disabled={!canNextPage} pageCount={pageCount} />
-        </PaginationItem>
-      </PaginationContent>
-      {/* The page count in plain sight (row 256 review): a tablet has no hover to read Last's label. */}
-      <span className="whitespace-nowrap text-sm text-muted-foreground">
-        {t('components.pagination.pageOf', { page: pageIndex + 1, total: pageCount })}
-      </span>
-    </Pagination>
-  )
-}
-TablePagination.displayName = 'TablePagination'
 export {
   Table,
   TableBody,
@@ -187,6 +193,5 @@ export {
   TableHead,
   TableHeader,
   TableLabeledImageCell,
-  TablePagination,
   TableRow,
 }

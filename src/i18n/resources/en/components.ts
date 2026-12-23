@@ -2,8 +2,13 @@
 // The shared building blocks (src/admin-web-components, src/components): generic words a table, a
 // dialog or the sidebar says on every page. The corner X of a dialog, sheet or toast uses common.close.
 export const components = {
-  dataTable: {
-    noResults: 'No results.',
+  // What stands where a list goes, and its search box (spec 0099, src/components/lists).
+  list: {
+    noMatch: 'Nothing matches',
+    clearFilters: 'Clear filters',
+    clearSearch: 'Clear the search',
+    refreshFailed: 'Could not refresh.',
+    asOf: 'Shown as of {{time}}.',
   },
   pagination: {
     label: 'pagination',
@@ -15,6 +20,8 @@ export const components = {
     lastLabel: 'Go to the last page, page {{page}}',
     morePages: 'More pages',
     pageOf: 'Page {{page}} of {{total}}',
+    // Which rows of the whole list show.
+    range: '{{from}} to {{to}} of {{total}}',
   },
   sidebar: {
     menu: 'Menu',

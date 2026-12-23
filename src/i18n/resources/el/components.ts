@@ -4,8 +4,13 @@ import type { Translations } from '../en'
 
 // `: Translations['components']` makes TypeScript refuse a key missing here or added only here.
 export const components: Translations['components'] = {
-  dataTable: {
-    noResults: 'Κανένα αποτέλεσμα.',
+  // What stands where a list goes, and its search box (spec 0099, src/components/lists).
+  list: {
+    noMatch: 'Δεν βρέθηκε κάτι',
+    clearFilters: 'Καθαρισμός φίλτρων',
+    clearSearch: 'Καθαρισμός αναζήτησης',
+    refreshFailed: 'Δεν ανανεώθηκε.',
+    asOf: 'Εικόνα από τις {{time}}.',
   },
   pagination: {
     label: 'σελίδες',
@@ -17,6 +22,8 @@ export const components: Translations['components'] = {
     lastLabel: 'Μετάβαση στην τελευταία σελίδα, σελίδα {{page}}',
     morePages: 'Περισσότερες σελίδες',
     pageOf: 'Σελίδα {{page}} από {{total}}',
+    // Which rows of the whole list show.
+    range: '{{from}} έως {{to}} από {{total}}',
   },
   sidebar: {
     menu: 'Μενού',

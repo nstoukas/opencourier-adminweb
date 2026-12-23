@@ -117,9 +117,6 @@ export const privacy: Translations['privacy'] = {
     due: { left_one: 'Απομένει {{count}} ημέρα', left_other: 'Απομένουν {{count}} ημέρες', today: 'Λήγει σήμερα', overdue: 'Εκπρόθεσμο' },
     empty: { OPEN: 'Κανένα ανοιχτό αίτημα.', CLOSED: 'Κανένα κλειστό αίτημα.' },
     loadFailed: 'Τα αιτήματα δεν φορτώθηκαν. Δοκιμάστε ξανά σε λίγο.',
-    previous: 'Προηγούμενη',
-    next: 'Επόμενη',
-    page: 'Σελίδα {{page}} από {{pages}}',
     open: {
       title: 'Νέο Αίτημα',
       description: 'Κάθε ματιά στα στοιχεία κάποιου περνά από αίτημα, ώστε να καταγράφεται.',

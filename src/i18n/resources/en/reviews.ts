@@ -25,7 +25,7 @@ export const reviews = {
   daysLeft_one: '{{count}} day left',
   daysLeft_other: '{{count}} days left',
   list: {
-    loadFailed: 'The review requests could not be loaded. The list below may be out of date.',
+    loadFailed: 'The review requests could not be loaded.',
     noneOpen: 'No request is waiting for an answer.',
     noneYet: 'None yet.',
     due: 'Due',
@@ -43,9 +43,6 @@ export const reviews = {
     payCorrection: 'Pay correction: {{amount}}',
     answeredBy: 'Answered by {{name}}',
     removedAdmin: 'a removed admin',
-    previous: 'Previous',
-    next: 'Next',
-    page: 'Page {{current}} of {{total}}',
   },
   // The sidebar's count of open requests.
   badge: {

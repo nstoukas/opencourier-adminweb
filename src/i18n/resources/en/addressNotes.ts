@@ -6,7 +6,6 @@ export const addressNotes = {
     title: 'Address notes',
     description:
       'What riders wrote about places. Notes describe the place, never the person; delete any that break the rules.',
-    loading: 'Loading',
     flaggedHeading: 'Flagged by riders',
     flaggedFailed: 'Could not load the flagged notes.',
     noFlagged: 'No flagged notes.',
@@ -14,10 +13,6 @@ export const addressNotes = {
     searchLabel: 'Street, address or coordinates',
     searchFailed: 'Could not load the notes.',
     typePrompt: 'Type a street, an address or coordinates to see the notes there.',
-    noMatch: 'No notes match.',
-    previous: 'Previous',
-    next: 'Next',
-    pageOf: 'Page {{page}} of {{pages}}',
   },
   // One note (AddressNoteRow).
   row: {

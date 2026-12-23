@@ -114,9 +114,6 @@ export const privacy = {
     due: { left_one: '{{count}} day left', left_other: '{{count}} days left', today: 'Due today', overdue: 'Overdue' },
     empty: { OPEN: 'No open requests.', CLOSED: 'No closed requests.' },
     loadFailed: 'The requests could not be loaded. Try again in a moment.',
-    previous: 'Previous',
-    next: 'Next',
-    page: 'Page {{page}} of {{pages}}',
     open: {
       title: 'New Request',
       description: 'Every look at someone’s data goes through a request, so it is on record.',

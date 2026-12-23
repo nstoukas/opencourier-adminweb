@@ -5,6 +5,8 @@ import type { Translations } from '../en'
 // `: Translations['partners']` makes TypeScript refuse a key missing here or added only here.
 export const partners: Translations['partners'] = {
   list: {
+    empty: 'Κανένα κατάστημα ακόμα.',
+    loadFailed: 'Τα καταστήματα δεν φορτώθηκαν.',
     title: 'Καταστήματα',
     addRestaurant: 'Προσθήκη καταστήματος',
     noPickupAddress: 'Χωρίς διεύθυνση παραλαβής',

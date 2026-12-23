@@ -7,91 +7,87 @@ import { closedByName, outcomeLabel, riderEnd, sosTime } from '@/modules/sos/sos
 import { SosStateBadge } from '@/modules/sos/SosStateBadge'
 import { NextPageWithLayout } from '@/pages/_app'
 import { caseText } from '@/utils/caseText'
-import { Button, DEFAULT_PAGE_SIZE, DataTable } from '../../admin-web-components'
+import { ListBody } from '@/components/lists/ListBody'
+import { ListPager } from '@/components/lists/ListPager'
+import { DEFAULT_PAGE_SIZE, useListPage, useListPager } from '@/components/lists/useListPage'
+import { Button, DataTable, type DataTableColumn } from '../../admin-web-components'
 import type { SosIncidentAdminDto } from '../../backend-admin-sdk'
-import { ColumnDef, PaginationState } from '@tanstack/react-table'
 import { useRouter } from 'next/router'
-import { ReactElement, useMemo, useState } from 'react'
+import { ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 
 const openPath = (id: string) => `/sos/${encodeURIComponent(id)}`
 
 // The columns both lists share (AC-9): the rider, when it started, how the rider ended it, the
 // close, the outcome and the note. Never a count of a rider's incidents (decision 73.7).
-function useColumns(): ColumnDef<SosIncidentAdminDto>[] {
+function useColumns(): DataTableColumn<SosIncidentAdminDto>[] {
   const router = useRouter()
   // useTranslation gives t, which looks a key up in the reader's language; useFormat gives times in it.
   const { t } = useTranslation()
   const f = useFormat()
-  return useMemo(
-    () => [
-      {
-        id: 'rider',
-        header: t('sos.details.rider'),
-        cell: ({ row }) => <span className="text-sm font-medium">{riderName(row.original)}</span>,
-      },
-      {
-        id: 'state',
-        header: t('sos.list.state'),
-        cell: ({ row }) => <SosStateBadge state={row.original.state} />,
-      },
-      {
-        id: 'started',
-        header: t('sos.details.started'),
-        cell: ({ row }) => <span className="text-sm">{sosTime(f, row.original.startedAt)}</span>,
-      },
-      {
-        id: 'riderEnd',
-        header: t('sos.list.riderEnd'),
-        cell: ({ row }) => <span className="text-sm">{riderEnd(row.original, t, f) ?? t('common.dash')}</span>,
-      },
-      {
-        id: 'closed',
-        header: t('sos.details.closed'),
-        cell: ({ row }) =>
-          row.original.closedAt ? (
-            <div className="flex flex-col text-sm">
-              <span>{sosTime(f, row.original.closedAt)}</span>
-              <span className="text-xs text-muted-foreground">{closedByName(row.original, t)}</span>
-            </div>
-          ) : (
-            <span className="text-sm">{t('common.dash')}</span>
-          ),
-      },
-      {
-        id: 'outcome',
-        header: t('sos.details.outcome'),
-        cell: ({ row }) => (
-          <span className="text-sm">
-            {row.original.outcome ? outcomeLabel(row.original.outcome, t) : t('common.dash')}
-          </span>
-        ),
-      },
-      {
-        id: 'note',
-        header: t('sos.details.note'),
-        cell: ({ row }) => (
-          <span className="line-clamp-2 max-w-xs text-sm">
-            {caseText(row.original.note, row.original.textErasedAt, t) ?? t('common.dash')}
-          </span>
-        ),
-      },
-      {
-        id: 'action',
-        header: () => <span className="sr-only">{t('sos.list.action')}</span>,
-        cell: ({ row }) => (
-          <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>
-            <Button type="button" variant="outline" size="sm" onClick={() => void router.push(openPath(row.original.id))}>
-              {t('common.open')}
-            </Button>
+  return [
+    {
+      id: 'rider',
+      head: t('sos.details.rider'),
+      cell: (incident) => <span className="font-medium">{riderName(incident)}</span>,
+    },
+    {
+      id: 'state',
+      head: t('sos.list.state'),
+      cell: (incident) => <SosStateBadge state={incident.state} />,
+    },
+    {
+      id: 'started',
+      head: t('sos.details.started'),
+      cell: (incident) => sosTime(f, incident.startedAt),
+    },
+    {
+      id: 'riderEnd',
+      head: t('sos.list.riderEnd'),
+      isEmpty: (incident) => !riderEnd(incident, t, f),
+      cell: (incident) => riderEnd(incident, t, f) ?? t('common.dash'),
+    },
+    {
+      id: 'closed',
+      head: t('sos.details.closed'),
+      isEmpty: (incident) => !incident.closedAt,
+      cell: (incident) =>
+        incident.closedAt ? (
+          <div className="flex flex-col">
+            <span>{sosTime(f, incident.closedAt)}</span>
+            <span className="text-xs text-muted-foreground">{closedByName(incident, t)}</span>
           </div>
+        ) : (
+          t('common.dash')
         ),
-      },
-    ],
-    // router.push always reaches the one live router, so the first render's copy keeps working. `t` and
-    // `f` change with the language, so the columns are built again then.
-    [t, f],
-  )
+    },
+    {
+      id: 'outcome',
+      head: t('sos.details.outcome'),
+      isEmpty: (incident) => !incident.outcome,
+      cell: (incident) => (incident.outcome ? outcomeLabel(incident.outcome, t) : t('common.dash')),
+    },
+    {
+      id: 'note',
+      head: t('sos.details.note'),
+      isEmpty: (incident) => !caseText(incident.note, incident.textErasedAt, t),
+      cell: (incident) => (
+        <span className="line-clamp-2 md:max-w-xs">
+          {caseText(incident.note, incident.textErasedAt, t) ?? t('common.dash')}
+        </span>
+      ),
+    },
+    {
+      id: 'action',
+      head: t('sos.list.action'),
+      actions: true,
+      cell: (incident) => (
+        <Button type="button" variant="outline" size="sm" onClick={() => void router.push(openPath(incident.id))}>
+          {t('common.open')}
+        </Button>
+      ),
+    },
+  ]
 }
 
 // Spec 0022 (AC-9): riders' SOS incidents. Active and awaiting close on top, all of them; then the
@@ -102,8 +98,9 @@ const SosPage: NextPageWithLayout = () => {
   const columns = useColumns()
   // The same query the banner polls every 10 s, so this list stays as fresh as the banner.
   const current = useGetCurrentSosQuery()
-  const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: DEFAULT_PAGE_SIZE })
-  const closed = useGetClosedSosQuery({ page: pagination.pageIndex + 1, limit: pagination.pageSize })
+  const list = useListPage('closed', DEFAULT_PAGE_SIZE)
+  const closed = useGetClosedSosQuery({ page: list.page, limit: list.perPage })
+  const pager = useListPager(list, closed.currentData?.pagination.totalItems)
 
   return (
     <>
@@ -115,44 +112,44 @@ const SosPage: NextPageWithLayout = () => {
         <h2 id="sos-current" className="text-lg font-semibold">
           {t('sos.list.openNow')}
         </h2>
-        {/* A failed ask is said in words, never shown as "No rider has an open SOS." (row 73 review). */}
-        {current.isError && (
-          <p
-            role="status"
-            className="rounded-md border border-destructive bg-destructive/10 p-4 text-sm font-semibold text-destructive"
-          >
-            {t('sos.list.unreachable')}
-          </p>
-        )}
-        {current.isLoading ? (
-          <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
-        ) : current.isError && (current.data ?? []).length === 0 ? null : (current.data ?? []).length === 0 ? (
-          <p className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
-            {t('sos.list.none')}
-          </p>
-        ) : (
+        {/* A failed ask is said in words, in red, never shown as "No rider has an open SOS." (row 73 review). */}
+        <ListBody
+          query={current}
+          label={t('sos.list.openNow')}
+          isEmpty={current.currentData?.length === 0}
+          empty={t('sos.list.none')}
+          failed={t('sos.list.unreachable')}
+          urgent
+        >
           <DataTable
+            label={t('sos.list.openNow')}
             columns={columns}
-            data={current.data ?? []}
-            // Every open SOS on one page: never more than a few at once.
-            pageSize={100}
+            data={current.currentData ?? []}
+            rowKey={(incident) => incident.id}
             onRowClick={(incident) => void router.push(openPath(incident.id))}
           />
-        )}
+        </ListBody>
       </section>
       <section aria-labelledby="sos-closed" className="flex flex-col gap-3">
         <h2 id="sos-closed" className="text-lg font-semibold">
           {t('sos.list.closed')}
         </h2>
-        <DataTable
-          columns={columns}
-          data={closed.data?.data ?? []}
-          serverPagination={true}
-          pagination={pagination}
-          onPaginationChange={setPagination}
-          totalCount={closed.data?.pagination.totalItems ?? 0}
-          onRowClick={(incident) => void router.push(openPath(incident.id))}
-        />
+        <ListBody
+          query={closed}
+          label={t('sos.list.closed')}
+          isEmpty={closed.currentData?.data.length === 0}
+          empty={t('sos.list.noneClosed')}
+          failed={t('sos.list.closedFailed')}
+        >
+          <DataTable
+            label={t('sos.list.closed')}
+            columns={columns}
+            data={closed.currentData?.data ?? []}
+            rowKey={(incident) => incident.id}
+            onRowClick={(incident) => void router.push(openPath(incident.id))}
+          />
+        </ListBody>
+        <ListPager pager={pager} hideTotal />
       </section>
     </>
   )

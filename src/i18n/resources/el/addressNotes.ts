@@ -8,7 +8,6 @@ export const addressNotes: Translations['addressNotes'] = {
     title: 'Σημειώσεις διευθύνσεων',
     description:
       'Τι έγραψαν οι διανομείς για διάφορα σημεία. Οι σημειώσεις περιγράφουν το σημείο, ποτέ το άτομο· διαγράψτε όσες παραβαίνουν τους κανόνες.',
-    loading: 'Φόρτωση',
     flaggedHeading: 'Αναφορές από διανομείς',
     flaggedFailed: 'Οι σημειώσεις με αναφορά δεν φορτώθηκαν.',
     noFlagged: 'Καμία σημείωση με αναφορά.',
@@ -16,10 +15,6 @@ export const addressNotes: Translations['addressNotes'] = {
     searchLabel: 'Οδός, διεύθυνση ή συντεταγμένες',
     searchFailed: 'Οι σημειώσεις δεν φορτώθηκαν.',
     typePrompt: 'Γράψτε μια οδό, μια διεύθυνση ή συντεταγμένες για να δείτε τις σημειώσεις εκεί.',
-    noMatch: 'Καμία σημείωση δεν ταιριάζει.',
-    previous: 'Προηγούμενη',
-    next: 'Επόμενη',
-    pageOf: 'Σελίδα {{page}} από {{pages}}',
   },
   row: {
     aRider: 'Διανομέας',

@@ -98,6 +98,8 @@ export const deliveries: Translations['deliveries'] = {
     CUSTOMER: 'Ο πελάτης',
   },
   list: {
+    empty: 'Καμία παραγγελία ακόμα.',
+    loadFailed: 'Οι παραγγελίες δεν φορτώθηκαν.',
     title: 'Παραγγελίες',
     order: 'Παραγγελία',
     status: 'Κατάσταση',

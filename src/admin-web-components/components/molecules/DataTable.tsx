@@ -1,152 +1,93 @@
-import {
-  ColumnDef,
-  flexRender,
-  getCoreRowModel,
-  getPaginationRowModel,
-  useReactTable,
-  type OnChangeFn,
-  type PaginationState,
-  type TableOptions,
-} from '@tanstack/react-table'
-// useTranslation gives t, which looks a key up in the reader's language.
-import { useTranslation } from 'react-i18next'
+import React from 'react'
+import { cn } from '../../../ui-shared-utils'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../atoms/Table'
 
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TablePagination,
-  TableRow,
-} from '../atoms/Table'
-
-type DataTableProps<TData> = {
-  columns: ColumnDef<TData, any>[]
-  onRowClick?: (value: TData) => void
-  data: TData[]
-  hideHeader?: boolean
-  serverPagination?: boolean
-} & (
-  | {
-      serverPagination: true
-      pagination: PaginationState
-      onPaginationChange?: OnChangeFn<PaginationState>
-      totalCount: number
-      pageSize?: number
-    }
-  | { serverPagination?: never; pageSize?: number }
-)
-
-interface ObjectWithId {
+export type DataTableColumn<Row> = {
   id: string
+  // The column's head, and on a phone the words before each value.
+  head: string
+  // A plain function, called while the table draws. So a page may make its columns anew at every draw: what stands
+  // in a cell (an open dialog, a typed text) stays, because React sees the same elements in the same row.
+  cell: (row: Row) => React.ReactNode
+  // Says when the cell has only a dash; a phone leaves that line out.
+  isEmpty?: (row: Row) => boolean
+  // The buttons' column: its head is read but not seen, and on a phone the buttons stand below the facts.
+  actions?: boolean
+  // Right aligned, with even digits.
+  numeric?: boolean
+  className?: string
 }
 
-export const DEFAULT_PAGE_SIZE = 10
+type DataTableProps<Row> = {
+  // The table's name, for a screen reader.
+  label: string
+  columns: DataTableColumn<Row>[]
+  data: Row[]
+  // What tells one row from another. Rows are tied to it, so a refresh never mixes them up.
+  rowKey: (row: Row) => string
+  onRowClick?: (row: Row) => void
+  rowTestId?: string
+}
 
-export function DataTable<TData extends ObjectWithId>({
+// Anything that already does something of its own when clicked.
+const CONTROLS = 'a, button, input, select, textarea, label'
+
+// The list pages' table (spec 0099): a table from 768px, one block per row on a phone.
+export function DataTable<Row>({
+  label,
   columns,
   data,
+  rowKey,
   onRowClick,
-  hideHeader = false,
-  ...props
-}: DataTableProps<TData>) {
-  const { t } = useTranslation()
-  const options: TableOptions<TData> = {
-    data,
-    columns,
-    getCoreRowModel: getCoreRowModel(),
-    debugTable: true,
+  rowTestId,
+}: DataTableProps<Row>) {
+  const openRow = (row: Row) => (event: React.MouseEvent<HTMLTableRowElement>) => {
+    const target = event.target as Element
+    // A button's or link's click is its own. A click in a dialog opened from the row gets here too, through React,
+    // though the dialog stands elsewhere on the page: `contains` tells it apart.
+    if (!event.currentTarget.contains(target) || target.closest(CONTROLS)) return
+    onRowClick?.(row)
   }
-
-  if (props.serverPagination) {
-    if (!options.state) {
-      options.state = {
-        pagination: props.pagination,
-      }
-    } else {
-      options.state.pagination = props.pagination
-    }
-    options.onPaginationChange = props.onPaginationChange
-    options.manualPagination = true
-    options.pageCount = props.totalCount ? Math.ceil(props.totalCount / (props.pageSize ?? DEFAULT_PAGE_SIZE)) : -1
-  } else {
-    if (props.pageSize) {
-      const pagination = { pageIndex: 0, pageSize: props.pageSize }
-      if (!options.state) {
-        options.state = {
-          pagination,
-        }
-      } else {
-        options.state.pagination = pagination
-      }
-    }
-    options.manualPagination = false
-    options.getPaginationRowModel = getPaginationRowModel()
-  }
-
-  const table = useReactTable(options)
 
   return (
-    <div>
-      <Table>
-        {hideHeader ? null : (
-          <TableHeader>
-            {table.getHeaderGroups().map((headerGroup) => (
-              <TableRow key={headerGroup.id}>
-                {headerGroup.headers.map((header) => {
-                  return (
-                    <TableHead key={header.id}>
-                      {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
-                    </TableHead>
-                  )
-                })}
-              </TableRow>
-            ))}
-          </TableHeader>
-        )}
-        <TableBody>
-          {table.getRowModel().rows.length ? (
-            table.getRowModel().rows.map((row) => {
-              const clickable = !!onRowClick
-              return (
-                <TableRow
-                  className={clickable ? 'cursor-pointer hover:bg-muted/50' : ''}
-                  onClick={() => onRowClick && onRowClick(row.original)}
-                  key={row.id}
-                  data-state={row.getIsSelected() && 'selected'}
-                  data-clickable={clickable}
-                >
-                  {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>
-                  ))}
-                </TableRow>
-              )
-            })
-          ) : (
-            <TableRow>
-              <TableCell colSpan={columns.length} className="h-24 text-center">
-                {t('components.dataTable.noResults')}
+    <Table stacked aria-label={label}>
+      <TableHeader>
+        <TableRow>
+          {columns.map((column) => (
+            <TableHead key={column.id} className={cn(column.numeric && 'text-right')}>
+              {column.actions ? <span className="sr-only">{column.head}</span> : column.head}
+            </TableHead>
+          ))}
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {data.map((row) => (
+          <TableRow
+            key={rowKey(row)}
+            data-testid={rowTestId}
+            data-clickable={!!onRowClick}
+            className={onRowClick ? 'cursor-pointer hover:bg-muted/50' : ''}
+            onClick={onRowClick ? openRow(row) : undefined}
+          >
+            {columns.map((column, index) => (
+              <TableCell
+                key={column.id}
+                // The first cell is the block's title, so it needs no words before it.
+                label={index === 0 || column.actions ? undefined : column.head}
+                empty={column.isEmpty?.(row)}
+                className={cn(
+                  index === 0 && 'max-md:text-base max-md:font-semibold',
+                  column.numeric && 'text-right tabular-nums',
+                  column.actions && 'md:text-right max-md:[&_a]:min-h-12 max-md:[&_button]:min-h-12',
+                  column.className,
+                )}
+              >
+                {column.cell(row)}
               </TableCell>
-            </TableRow>
-          )}
-        </TableBody>
-      </Table>
-
-      {/* The pager sits below the table, not in a footer row of it: a row's cell is as wide as the
-          table, so a pager inside one set the table's width (row 256: 2271 px in a 976 px pane). */}
-      {table.getPageCount() > 1 ? (
-        <TablePagination
-          className="mt-4"
-          pageIndex={table.getState().pagination.pageIndex}
-          pageCount={table.getPageCount()}
-          canPreviousPage={table.getCanPreviousPage()}
-          canNextPage={table.getCanNextPage()}
-          previousPage={() => table.previousPage()}
-          nextPage={() => table.nextPage()}
-          setPageIndex={(idx) => table.setPageIndex(idx)}
-        />
-      ) : null}
-    </div>
+            ))}
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
   )
 }

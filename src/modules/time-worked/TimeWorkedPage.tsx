@@ -2,23 +2,15 @@ import React from 'react'
 import { useRouter } from 'next/router'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  Tabs,
-  TabsList,
-  TabsTrigger,
-} from '@/admin-web-components'
+import { DataTable, Tabs, TabsList, TabsTrigger, type DataTableColumn } from '@/admin-web-components'
 import { useGetTimeWorkedTotalsQuery } from '@/api/timeWorkedApi'
-import type { TimeWorkedTotalsBy } from '@/backend-admin-sdk'
+import type { TimeWorkedTotalsBy, TimeWorkedTotalsDto } from '@/backend-admin-sdk'
+import { ListBody } from '@/components/lists/ListBody'
 import { PageHeader } from '@/components/layouts/PageHeader'
 import { EAdminRoutes } from '@/hooks/useAdminPageNavigator'
 import { useFormat } from '@/i18n/useFormat'
 import { useServerText } from '@/i18n/useServerText'
+import type { ServerError } from '@/i18n/serverText'
 import { showMessage } from '@/i18n/shownMessage'
 import type { Language } from '@/i18n/language'
 import { DayRangeForm } from './DayRangeForm'
@@ -31,6 +23,8 @@ import {
   rangeFromQuery,
   weekPart,
 } from './timeWorkedFormat'
+
+type Row = TimeWorkedTotalsDto['rows'][number]
 
 // The default range: the last four weeks.
 const DEFAULT_DAYS = 28
@@ -72,6 +66,43 @@ export function TimeWorkedPage() {
       query: { from: next.from, to: next.to, by: nextBy },
     })
 
+  // Spec 0078: the server refuses days it no longer keeps. Asking again would bring the same answer.
+  const refused = (query.error as ServerError | undefined)?.statusCode === 400
+
+  // One column of hours or money. No total under them: "per hour" leaves out money outside a shift, so a sum would lie.
+  const figure = (id: string, head: string, cell: (row: Row) => React.ReactNode): DataTableColumn<Row> => ({
+    id,
+    head,
+    numeric: true,
+    cell,
+  })
+  const columns: DataTableColumn<Row>[] = [
+    {
+      id: 'period',
+      head: by === 'week' ? t('timeWorked.page.week') : t('timeWorked.page.day'),
+      className: 'font-medium',
+      cell: (row) => {
+        // A week cut by the range says so, or its few days would read like a bad week.
+        const part = by === 'week' ? weekPart(row.period, range, t, f.language) : null
+        return (
+          <>
+            {periodLabel(row.period, by, t, f.language)}
+            {part ? <span className="block text-xs font-normal text-muted-foreground">{part}</span> : null}
+          </>
+        )
+      },
+    },
+    figure('riders', t('timeWorked.page.riders'), (row) => row.riderCount),
+    figure('timeWorked', t('timeWorked.page.timeWorked'), (row) => formatDuration(row.workSeconds, t)),
+    figure('jobs', t('timeWorked.page.jobs'), (row) => formatDuration(row.jobSeconds, t)),
+    figure('paidWaiting', t('timeWorked.page.paidWaiting'), (row) => formatDuration(row.paidWaitSeconds, t)),
+    figure('unpaid', t('timeWorked.page.unpaid'), (row) => formatDuration(row.unpaidSeconds, t)),
+    figure('unpaidShare', t('timeWorked.page.unpaidShare'), (row) => formatShare(row.unpaidSeconds, row.workSeconds)),
+    figure('money', t('timeWorked.page.money'), (row) => money(row.moneyCents)),
+    figure('notInShift', t('timeWorked.page.notInShift'), (row) => money(row.unlinkedMoneyCents)),
+    { ...figure('perHour', t('timeWorked.page.perHour'), (row) => money(row.centsPerHour)), isEmpty: (row) => row.centsPerHour === null },
+  ]
+
   return (
     <>
       <PageHeader
@@ -100,60 +131,22 @@ export function TimeWorkedPage() {
         </p>
       ) : null}
 
-      {!router.isReady || query.isLoading || (query.isFetching && !data) ? (
-        <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
-      ) : query.isError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {errorText(query.error, t('timeWorked.page.loadFailed'))}
-        </p>
-      ) : !data || data.rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t('timeWorked.page.noDays')}</p>
-      ) : (
-        <>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{by === 'week' ? t('timeWorked.page.week') : t('timeWorked.page.day')}</TableHead>
-                <TableHead className="text-right">{t('timeWorked.page.riders')}</TableHead>
-                <TableHead className="text-right">{t('timeWorked.page.timeWorked')}</TableHead>
-                <TableHead className="text-right">{t('timeWorked.page.jobs')}</TableHead>
-                <TableHead className="text-right">{t('timeWorked.page.paidWaiting')}</TableHead>
-                <TableHead className="text-right">{t('timeWorked.page.unpaid')}</TableHead>
-                <TableHead className="text-right">{t('timeWorked.page.unpaidShare')}</TableHead>
-                <TableHead className="text-right">{t('timeWorked.page.money')}</TableHead>
-                <TableHead className="text-right">{t('timeWorked.page.notInShift')}</TableHead>
-                <TableHead className="text-right">{t('timeWorked.page.perHour')}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {data.rows.map((row) => {
-                // A week cut by the range says so, or its few days would read like a bad week.
-                const part = by === 'week' ? weekPart(row.period, range, t, f.language) : null
-                return (
-                  <TableRow key={row.period}>
-                    <TableCell className="font-medium">
-                      {periodLabel(row.period, by, t, f.language)}
-                      {part ? <span className="block text-xs font-normal text-muted-foreground">{part}</span> : null}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">{row.riderCount}</TableCell>
-                    <TableCell className="text-right tabular-nums">{formatDuration(row.workSeconds, t)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{formatDuration(row.jobSeconds, t)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{formatDuration(row.paidWaitSeconds, t)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{formatDuration(row.unpaidSeconds, t)}</TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {formatShare(row.unpaidSeconds, row.workSeconds)}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">{money(row.moneyCents)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{money(row.unlinkedMoneyCents)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{money(row.centsPerHour)}</TableCell>
-                  </TableRow>
-                )
-              })}
-            </TableBody>
-          </Table>
-          <p className="mt-4 text-sm text-muted-foreground">{t('timeWorked.page.footnote')}</p>
-        </>
-      )}
+      <ListBody
+        query={query}
+        label={t('timeWorked.page.title')}
+        isEmpty={data?.rows.length === 0}
+        empty={t('timeWorked.page.noDays')}
+        failed={errorText(query.error, t('timeWorked.page.loadFailed'))}
+        canRetry={!refused}
+      >
+        <DataTable
+          label={t('timeWorked.page.title')}
+          columns={columns}
+          data={data?.rows ?? []}
+          rowKey={(row) => row.period}
+        />
+        <p className="mt-4 text-sm text-muted-foreground">{t('timeWorked.page.footnote')}</p>
+      </ListBody>
     </>
   )
 }
