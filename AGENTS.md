@@ -124,6 +124,8 @@ Yarn 1.22, **not Corepack**: run `node node_modules/.bin/next dev -p 3080` and
   never a cached one, and a refresh never overwrites typed text. One choice out of a few is `ChoiceRows` (`src/components`). A form's
   main button is not grey for something missing: pressing it says what, under its box, and focuses the first. Locked boxes are
   `readOnly`, not `disabled`, which drops the cursor. A new rider's password stays in `AddCourierPage`'s own state.
+- The look comes from the workspace's `design-system-new/` (spec 0082): `src/admin-web-components/styles/theme.css` and
+  `src/tailwind-config/opencourier-theme.ts` are generated copies, never edited here. `opencourier-design-system/` is the old one.
 - The restaurant form (spec 0105, `src/modules/partners/form/`): Leaflet says `moveend` for a zoom, a resize and our own placing too, so
   `PinFollower` counts only a drag or an arrow key as the admin's move; a new way to move the map must set its `byHand` flag. What Edit sends
   is what differs from the values the page opened with, never from the newest answer. `typedHouseNumber` and `townOf` are copies of

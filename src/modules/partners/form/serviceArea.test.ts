@@ -23,6 +23,10 @@ const POINT = { type: 'Point', coordinates: [22.95, 39.36] }
 // Rings drawn badly by hand: only two corners, and four that do not come back to the first.
 const TWO_POINTS = { type: 'Polygon', coordinates: [ring(22.88, 39.33, 23.02, 39.41).slice(0, 2)] }
 const NOT_CLOSED = { type: 'Polygon', coordinates: [ring(22.88, 39.33, 23.02, 39.41).slice(0, 4)] }
+// A corner saved as `null`, which the types do not allow but a saved drawing can hold. Both sides of it are then left out.
+const [sw, se, ne, nw] = ring(22.88, 39.33, 23.02, 39.41)
+const NULL_SOUTH = { type: 'Polygon', coordinates: [[sw, null, se, ne, nw, sw]] }
+const NULL_EAST = { type: 'Polygon', coordinates: [[sw, se, null, ne, nw, sw]] }
 const feature = (geometry: unknown) => ({ type: 'Feature', properties: {}, geometry })
 const collection = (...geometries: unknown[]) => ({ type: 'FeatureCollection', features: geometries.map(feature) })
 
@@ -41,6 +45,8 @@ const SHAPES: [string, unknown, boolean[]][] = [
   ['a polygon with a hole', HOLED, [false, true, true, true, true]],
   ['a ring of two points: nobody is inside', TWO_POINTS, [true, true, true, true, true]],
   ['a ring of four points that is not closed', NOT_CLOSED, [false, true, false, true, true]],
+  ['a null corner on a side the line to the east never crosses', NULL_SOUTH, [false, true, false, true, true]],
+  ['a null corner that leaves out the east side', NULL_EAST, [true, true, true, true, true]],
   ['one feature', feature(VOLOS), [false, true, false, true, true]],
   ['a drawing of one polygon', collection(VOLOS), [false, true, false, true, true]],
   ['a drawing of two polygons', collection(VOLOS, LARISA), [false, false, false, true, true]],

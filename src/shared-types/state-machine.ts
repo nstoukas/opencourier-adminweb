@@ -2,7 +2,7 @@ import { EnumDeliveryEventType, EnumDeliveryStatus } from "./delivery-events";
 
 // The one list of the words a person reads for each delivery status. StatusBadge, the event
 // timeline and the admin status page all read it, so a status has one name everywhere. The
-// words are the design system's (opencourier-design-system, components/StatusBadge).
+// words are the design system's (design-system-new, DESIGN.md).
 export const STATUS_TO_HUMAN: Record<EnumDeliveryStatus, string> = {
 	CREATED: 'Created',
 	ASSIGNING_COURIER: 'Assigning Courier',

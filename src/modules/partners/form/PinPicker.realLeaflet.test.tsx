@@ -542,3 +542,97 @@ describe('after a locked map, and after the map’s own moves (AC-5, AC-10)', ()
     atCentre(moves[1] as Point)
   })
 })
+
+// The point the map reported, as the page hands it back.
+const handedBack = (point: Point) => ({
+  latitude: Number(point.latitude.toFixed(6)),
+  longitude: Number(point.longitude.toFixed(6)),
+})
+
+describe('the point the map reported, coming back from the page (AC-10)', () => {
+  it('AC-10: arriving in the middle of a new drag, it neither snaps the map back nor changes the zoom', async () => {
+    const { give } = await show({ zoom: 13, placed: false })
+    await drag(80, 0)
+    const [first] = moves as [Point]
+    // The next drag is under way, the button still down, when the page hands the first point back.
+    const mouse = (x: number) => ({ clientX: x, clientY: 150, button: 0, which: 1 })
+    fireEvent.mouseDown(box(), mouse(200))
+    fireEvent.mouseMove(box(), mouse(230))
+    fireEvent.mouseMove(box(), mouse(260))
+    const under = theMap().getCenter()
+    expect(theMap().distance(under, [first.latitude, first.longitude])).toBeGreaterThan(1)
+    give({ center: handedBack(first), zoom: 16, placed: true })
+    expect(theMap().getCenter()).toEqual(under)
+    expect(theMap().getZoom()).toBe(13)
+    fireEvent.mouseUp(box(), mouse(260))
+    await settle()
+    expect(moves).toHaveLength(2)
+    expect(Math.round(pixels(first, moves[1] as Point).x)).toBe(-60)
+    atCentre(moves[1] as Point)
+  })
+
+  it('AC-8: after another point from the page, the reported one again moves the map there', async () => {
+    const { give } = await show()
+    await drag(80, 0)
+    const first = handedBack(moves[0] as Point)
+    give({ center: first })
+    give({ center: ATHENS })
+    await settle()
+    atCentre(ATHENS)
+    give({ center: first })
+    await settle()
+    atCentre(first)
+    expect(moves).toHaveLength(1)
+  })
+})
+
+describe('the zoom buttons after the page moves the map (AC-10)', () => {
+  it('AC-10: "Zoom in", off at the closest zoom, works again after a chosen place zooms out', async () => {
+    const { give } = await show()
+    act(() => {
+      theMap().setZoom(19)
+    })
+    const zoomIn = screen.getByRole('button', { name: 'Zoom in' })
+    expect(zoomIn).toHaveAttribute('aria-disabled', 'true')
+    give({ center: ATHENS, zoom: 16 })
+    await settle()
+    expect(theMap().getZoom()).toBe(16)
+    expect(zoomIn).toHaveAttribute('aria-disabled', 'false')
+    fireEvent.click(zoomIn)
+    await settle()
+    expect(theMap().getZoom()).toBe(17)
+  })
+})
+
+describe('how far the map may drift from the pin by itself (AC-10)', () => {
+  // Moves the map as Leaflet itself would, with no drag and no key. That move draws the whole map once (`reset`), so a
+  // second draw is the pin being put back.
+  async function drift(x: number, y: number) {
+    const redrawn = jest.fn()
+    const zoom = theMap().getZoom()
+    const at = theMap().project([VOLOS.latitude, VOLOS.longitude], zoom)
+    const to = theMap().unproject(at.add([x, y]), zoom)
+    theMap().on('viewprereset', redrawn)
+    act(() => {
+      theMap().setView(to, zoom, { animate: false, reset: true })
+    })
+    await settle()
+    return { to, redrawn }
+  }
+
+  it('AC-10: less than a pixel is left alone, without drawing the map again', async () => {
+    await show()
+    const { to, redrawn } = await drift(0.4, 0.4)
+    expect(redrawn).toHaveBeenCalledTimes(1)
+    expect(theMap().getCenter()).toEqual(to)
+    expect(moves).toEqual([])
+  })
+
+  it('AC-10: several pixels are put back exactly', async () => {
+    await show()
+    const { redrawn } = await drift(5.4, -3.6)
+    expect(redrawn).toHaveBeenCalledTimes(2)
+    expect(theMap().getCenter()).toEqual({ lat: VOLOS.latitude, lng: VOLOS.longitude })
+    expect(moves).toEqual([])
+  })
+})
