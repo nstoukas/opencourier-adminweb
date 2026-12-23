@@ -99,7 +99,7 @@ export const partners = {
     open: 'Open {{name}}',
     erased: "This restaurant's details were erased. They cannot be changed.",
   },
-  // The form's checks: the zod schema (usePartnerForm) and the builders (src/utils/partnerFormInput.ts).
+  // The form's checks: the builders (src/utils/partnerFormInput.ts).
   validation: {
     restaurantNameRequired: 'Restaurant name is required',
     restaurantNameEmpty: 'Restaurant name cannot be empty',

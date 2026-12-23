@@ -19,7 +19,7 @@ type StatusEntry = { label: string; variant: NonNullable<BadgeProps['variant']> 
 // compiling until the new status has a label here.
 // The looks are the design system's (design-system-new, DESIGN.md).
 // The words come from the label maps in src/shared-types, the one place a status is named,
-// so the badge, the event timeline and the status page never call a status two things.
+// so the badge and the event timeline never call a status two things.
 const DELIVERY_STATUSES: Record<EnumDeliveryStatus, StatusEntry> = {
   CREATED: { label: STATUS_TO_HUMAN.CREATED, variant: 'secondary' },
   ASSIGNING_COURIER: { label: STATUS_TO_HUMAN.ASSIGNING_COURIER, variant: 'secondary' },

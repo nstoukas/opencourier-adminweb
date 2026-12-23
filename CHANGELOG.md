@@ -8,7 +8,7 @@ Everything below sits on top of upstream `main` on the branch
 `fix/accepted-event-courier-id` (139 commits, 26 July to 2 November 2026). Each entry names
 its commit, and the commit message has the full reasoning and verification notes.
 
-Scope row 346 (the old status page is gone) was built on the branch `chore/remove-old-status-page` on 23 December. `/deliveries/<id>/status` was linked from nowhere: Change status and Cancel delivery on the delivery's own page do its work. The page, its form, its texts and its tests are deleted; its address is now a 404.
+Scope row 346 (the old status page is gone) was built on the branch `chore/remove-old-status-page` on 23 December. `/deliveries/<id>/status` was linked from nowhere: Change status and Cancel delivery on the delivery's own page do its work. The page, its form, its texts and its tests are deleted, with three packages only it used (`lodash`, `zod`, `@hookform/resolvers`); its address is now a 404.
 
 Scope row 332 (a restaurant's address is checked before it is stored) was built in the backend on 23 December; here only the copied type changes: the street of a delivery's address may be missing.
 

@@ -29,8 +29,7 @@ const DISALLOWED_EVENTS: EnumDeliveryEventType[] = [EnumDeliveryEventType.FAILED
 
 /**
  * The events an admin may submit by hand for a delivery in `status`.
- * Shared by the delivery page's "Trigger event" menu and the status page,
- * so the two admin paths cannot drift apart. When the delivery's rider ids are
+ * Used by the delivery page (Change status and Cancel delivery). When the delivery's rider ids are
  * passed, ACCEPTED is left out while there is no rider to accept it for, and the
  * rider's own steps (DISPATCHED, PICKED_UP) while no rider holds it (row 254),
  * because the backend would refuse them.

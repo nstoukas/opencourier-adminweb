@@ -1,5 +1,5 @@
 // deliveries: English texts (spec 0054, row 47). Every key here has its Greek in ../el/deliveries.ts.
-// The deliveries list, a delivery's page and its cards, the status page, and the helpers in src/utils
+// The deliveries list, a delivery's page and its cards, and the helpers in src/utils
 // they use (event names, legs, box size, offer expiry, reassignment payout).
 export const deliveries = {
   // A delivery event's type, as the record and the event menus name it. A type added later reads as
