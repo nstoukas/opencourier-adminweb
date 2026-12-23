@@ -136,4 +136,21 @@ describe('UndoBillDialog (spec 0036, AC-7)', () => {
     expect(mockOnSaved).not.toHaveBeenCalled()
     expect(mockUndoPartnerBill).not.toHaveBeenCalled()
   })
+
+  it('a failure stands in a red box, and the sentence, the reason and its hint stay (spec 0103, AC-17)', async () => {
+    mockUndoPartnerBill.mockReturnValue({
+      unwrap: () => Promise.reject({ statusCode: 500 }),
+    })
+    renderDialog()
+    fireEvent.change(screen.getByLabelText('Why'), { target: { value: 'Wrong lines' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Undo bill' }))
+
+    const box = await screen.findByRole('alert')
+    expect(box).toHaveClass('text-destructive')
+    expect(box).toHaveTextContent('The bill could not be undone. Try again in a moment.')
+    expect(screen.getByText(/3 lines become unbilled again/i)).toBeInTheDocument()
+    expect(screen.getByLabelText('Why')).toHaveValue('Wrong lines')
+    expect(screen.getByText('For example: wrong lines, or the invoice was cancelled.')).toBeInTheDocument()
+    expect(mockOnClose).not.toHaveBeenCalled()
+  })
 })

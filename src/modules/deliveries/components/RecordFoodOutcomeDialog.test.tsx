@@ -539,7 +539,7 @@ describe('RecordFoodOutcomeDialog component (spec 0081, AC-11)', () => {
       )
       fireEvent.click(screen.getByRole('button', { name: 'Καταγράψτε τι έγινε' }))
       fireEvent.click(await screen.findByLabelText('Επιστράφηκε στο κατάστημα'))
-      fireEvent.change(screen.getByLabelText('Ώρα επιστροφής (ώρα Αθήνας)'), { target: { value: '2026-01-15T11:30' } })
+      fireEvent.change(screen.getByLabelText('Ώρα επιστροφής (ώρα Ελλάδας)'), { target: { value: '2026-01-15T11:30' } })
       fireEvent.change(screen.getByLabelText('Σημείωση (υποχρεωτική)'), { target: { value: 'Λάθος ώρα' } })
       fireEvent.click(screen.getByRole('button', { name: 'Καταγραφή' }))
 
@@ -666,7 +666,7 @@ describe('RecordFoodOutcomeDialog component (spec 0081, AC-11)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Συμπληρώστε πότε επιστράφηκε.')
 
     // > 3 hours warning in Greek
-    fireEvent.change(screen.getByLabelText('Ώρα επιστροφής (ώρα Αθήνας)'), { target: { value: '2026-01-15T16:00' } })
+    fireEvent.change(screen.getByLabelText('Ώρα επιστροφής (ώρα Ελλάδας)'), { target: { value: '2026-01-15T16:00' } })
     fireEvent.click(screen.getByRole('button', { name: 'Καταγραφή' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Πάνω από 3 ώρες μετά την ακύρωση. Πατήστε ξανά αν είναι σωστό.'

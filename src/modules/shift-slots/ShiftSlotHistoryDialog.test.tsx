@@ -1,15 +1,20 @@
 import React from 'react'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import type { ShiftSlotAdminDto, ShiftSlotChangeAdminDto } from '@/backend-admin-sdk'
-import { formatTime, formatWeekdayDate } from '@/i18n/format'
+import { I18nextProvider } from 'react-i18next'
+import { createI18n } from '@/i18n/createI18n'
+import { formatDate, formatTime } from '@/i18n/format'
 import { ShiftSlotHistoryDialog } from './ShiftSlotHistoryDialog'
 
 // Row 255: the admin labels hook asks the backend through RTK Query; here no admin is named, so ids show as before.
 jest.mock('../../hooks/useAdminLabels', () => ({ useAdminLabels: () => () => null }))
 
-const slotDateTime = (iso: string) => `${formatWeekdayDate(iso, 'en')}, ${formatTime(iso, 'en')}`
-
 const mockUseChanges = jest.fn()
+
+// The shape of an RTK Query result: `currentData` is the answer to this very question.
+function answer(data: unknown, extra: Record<string, unknown> = {}) {
+  return { data, currentData: data, error: undefined, isFetching: false, refetch: jest.fn(), ...extra }
+}
 
 jest.mock('../../api/shiftSlotApi', () => ({
   useGetShiftSlotChangesQuery: (arg: unknown) => mockUseChanges(arg),
@@ -63,7 +68,7 @@ describe('ShiftSlotHistoryDialog (spec 0026, AC-3)', () => {
 
   beforeEach(() => {
     jest.clearAllMocks()
-    mockUseChanges.mockReturnValue({ data: changes, isLoading: false, isError: false })
+    mockUseChanges.mockReturnValue(answer(changes))
   })
 
   const renderIt = () =>
@@ -79,24 +84,69 @@ describe('ShiftSlotHistoryDialog (spec 0026, AC-3)', () => {
     renderIt()
     const items = within(screen.getByRole('list')).getAllByRole('listitem')
     expect(items).toHaveLength(3)
-    expect(items[0]).toHaveTextContent(/^Removed/)
-    expect(items[1]).toHaveTextContent(/^Changed/)
-    expect(items[2]).toHaveTextContent(/^Added/)
+    expect(items[0]).toHaveTextContent('Removed')
+    expect(items[1]).toHaveTextContent('Changed')
+    expect(items[2]).toHaveTextContent('Added')
   })
 
+  // Spec 0103 (AC-7): the shared timeline writes the day and the time at each event, then what happened.
   it('says each action in words, when in Athens time, and the slot as times and cap', () => {
     renderIt()
-    const items = within(screen.getByRole('list')).getAllByRole('listitem')
-
-    expect(items[0]).toHaveTextContent(`Removed · ${slotDateTime('2026-11-03T08:00:00.000Z')} · by`)
-    expect(items[0]).toHaveTextContent('Friday 19:00 to 23:00, 8 riders')
-
-    expect(items[1]).toHaveTextContent(`Changed · ${slotDateTime('2026-11-02T10:00:00.000Z')} · by`)
-    expect(items[1]).toHaveTextContent('Friday 19:00 to 23:00, 6 riders → Friday 19:00 to 24:00, 8 riders')
-
-    expect(items[2]).toHaveTextContent(`Added · ${slotDateTime('2026-11-01T10:00:00.000Z')} · by`)
-    expect(items[2]).toHaveTextContent('Friday 19:00 to 23:00, 6 riders')
+    const items = within(screen.getByRole('list')).getAllByRole('listitem') as [HTMLElement, HTMLElement, HTMLElement]
+    const expected = [
+      { word: 'Removed', iso: '2026-11-03T08:00:00.000Z', change: 'Friday 19:00 to 23:00, 8 riders' },
+      {
+        word: 'Changed',
+        iso: '2026-11-02T10:00:00.000Z',
+        change: 'Friday 19:00 to 23:00, 6 riders → Friday 19:00 to 24:00, 8 riders',
+      },
+      { word: 'Added', iso: '2026-11-01T10:00:00.000Z', change: 'Friday 19:00 to 23:00, 6 riders' },
+    ]
+    expected.forEach(({ word, iso, change }, index) => {
+      const item = items[index] as HTMLElement
+      expect(within(item).getByText(word)).toBeInTheDocument()
+      const time = item.querySelector('time') as HTMLTimeElement
+      expect(time).toHaveAttribute('dateTime', iso)
+      expect(time).toHaveTextContent(`${formatDate(iso, 'en')} ${formatTime(iso, 'en')}`)
+      expect(within(item).getByText(change)).toBeInTheDocument()
+      expect(item).toHaveTextContent(/by (abc123|zyx987)/)
+    })
     expect(items[2]).not.toHaveTextContent('→')
+  })
+
+  it('in Greek says what happened, when, who and the change', () => {
+    render(
+      <I18nextProvider i18n={createI18n('el')}>
+        <ShiftSlotHistoryDialog slot={slot} onClose={onClose} onCloseAutoFocus={onCloseAutoFocus} />
+      </I18nextProvider>,
+    )
+    const items = within(screen.getByRole('list')).getAllByRole('listitem') as [HTMLElement, HTMLElement, HTMLElement]
+    expect(within(items[0]).getByText('Αφαιρέθηκε')).toBeInTheDocument()
+    expect(within(items[1]).getByText('Άλλαξε')).toBeInTheDocument()
+    expect(within(items[2]).getByText('Προστέθηκε')).toBeInTheDocument()
+    expect(items[0]).toHaveTextContent('από abc123')
+    expect(items[0].querySelector('time')).toHaveTextContent(formatDate('2026-11-03T08:00:00.000Z', 'el'))
+    expect(items[0]).toHaveTextContent('Παρασκευή 19:00 έως 23:00, 8 διανομείς')
+  })
+
+  it('a failed load has Try again, which reads again and leaves the keyboard on the dialog', () => {
+    const refetch = jest.fn()
+    mockUseChanges.mockReturnValue(answer(undefined, { error: { statusCode: 500 }, refetch }))
+    renderIt()
+    expect(screen.queryByText('Loading…')).toBeNull()
+    const again = screen.getByRole('button', { name: 'Try again' })
+    again.focus()
+    fireEvent.click(again)
+    expect(refetch).toHaveBeenCalledTimes(1)
+    expect(document.activeElement).toBe(screen.getByRole('dialog'))
+  })
+
+  it('a failed refresh keeps the changes under the failure line', () => {
+    mockUseChanges.mockReturnValue(answer(changes, { error: { statusCode: 500 } }))
+    renderIt()
+    expect(screen.getByText(/Could not refresh/)).toBeInTheDocument()
+    expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(3)
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
   })
 
   it('shows the admin as the last 6 characters in mono, with the full id in title', () => {
@@ -112,30 +162,30 @@ describe('ShiftSlotHistoryDialog (spec 0026, AC-3)', () => {
   })
 
   it('says it is loading, and says so in words when the history cannot load', () => {
-    mockUseChanges.mockReturnValue({ data: undefined, isLoading: true, isError: false })
+    mockUseChanges.mockReturnValue(answer(undefined, { isFetching: true }))
     const { unmount } = renderIt()
     expect(screen.getByText('Loading…')).toBeInTheDocument()
     unmount()
 
-    mockUseChanges.mockReturnValue({ data: undefined, isLoading: false, isError: true })
+    mockUseChanges.mockReturnValue(answer(undefined, { error: { statusCode: 500, message: 'boom' } }))
     renderIt()
     expect(screen.getByText('Could not load the history.')).toBeInTheDocument()
   })
 
   it('says "No changes recorded." for an empty record, and lists nothing', () => {
-    mockUseChanges.mockReturnValue({ data: [], isLoading: false, isError: false })
+    mockUseChanges.mockReturnValue(answer([]))
     renderIt()
     expect(screen.getByText('No changes recorded.')).toBeInTheDocument()
     expect(screen.queryByRole('list')).toBeNull()
   })
 
   it('does not say "No changes recorded." while loading, on an error, or with changes', () => {
-    mockUseChanges.mockReturnValue({ data: undefined, isLoading: true, isError: false })
+    mockUseChanges.mockReturnValue(answer(undefined, { isFetching: true }))
     const first = renderIt()
     expect(screen.queryByText('No changes recorded.')).toBeNull()
     first.unmount()
 
-    mockUseChanges.mockReturnValue({ data: undefined, isLoading: false, isError: true })
+    mockUseChanges.mockReturnValue(answer(undefined, { error: { statusCode: 500, message: 'boom' } }))
     const second = renderIt()
     expect(screen.queryByText('No changes recorded.')).toBeNull()
     second.unmount()

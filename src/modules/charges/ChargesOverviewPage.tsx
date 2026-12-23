@@ -19,7 +19,7 @@ import { MonthNav } from './MonthNav'
 type RestaurantRow = PartnerChargeMonthDto['restaurants'][number]
 
 // The month a Charges page shows: `?month=YYYY-MM`, else this month in Athens.
-export function useChargesMonth(): { month: string; ready: boolean } {
+function useChargesMonth(): { month: string; ready: boolean } {
   const router = useRouter()
   const fromUrl = router.query.month
   return { month: isMonth(fromUrl) ? fromUrl : currentAthensMonth(), ready: router.isReady }

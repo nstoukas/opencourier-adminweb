@@ -97,7 +97,9 @@ describe('ShiftOfflineEventsCard (spec 0049, AC-6)', () => {
       renderCard()
       await screen.findByText('Could not load this list.')
       expect(screen.queryByText('Nothing to follow up.')).toBeNull()
-      expect(screen.queryByRole('button')).toBeNull()
+      // Spec 0103 (AC-5): the one button is Try again.
+      expect(screen.getAllByRole('button')).toHaveLength(1)
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
     })
   })
 
@@ -290,6 +292,92 @@ describe('ShiftOfflineEventsCard (spec 0049, AC-6)', () => {
       fireEvent.click(screen.getByRole('button', { name: /Mark followed up/ }))
       await waitFor(() => expect(sdk.followUp).toHaveBeenCalledTimes(2))
       await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+    })
+  })
+
+  // Spec 0103 (row 342): AC-8, AC-9 and AC-25 on this list.
+  describe('spec 0103', () => {
+    const boom = () => new ApiError('INTERNAL_SERVER_ERROR' as never, 'boom', 500)
+
+    it.each([
+      [
+        'en' as const,
+        'A rider who stayed Offline past the break limit during their booked shift. Check in with them in person; nothing here changes their offers or pay, and the rider sees the same record.',
+      ],
+      [
+        'el' as const,
+        'Διανομέας που έμεινε Εκτός σύνδεσης πέρα από το όριο διαλείμματος στη βάρδια που είχε κλείσει. Μιλήστε μαζί του προσωπικά· τίποτα εδώ δεν αλλάζει τις προτάσεις ή την αμοιβή του, και ο διανομέας βλέπει την ίδια καταγραφή.',
+      ],
+    ])('AC-8: keeps the whole description, with its promise about offers and pay (%s)', (language, words) => {
+      renderCardIn(language)
+      expect(screen.getByText(words)).toBeInTheDocument()
+    })
+
+    it.each([
+      ['RIDER', 'The rider switched to Offline', 'Ο διανομέας πέρασε σε Εκτός σύνδεσης'],
+      ['ADMIN', 'An admin set the rider Offline', 'Διαχειριστής έβαλε τον διανομέα Εκτός σύνδεσης'],
+      ['CUT_OFF', "A password change ended the rider's sessions", 'Μια αλλαγή κωδικού έκλεισε τις συνδέσεις του διανομέα'],
+      ['LAST_CALL_ACCEPTED', 'Offline after a Last Call job', 'Εκτός σύνδεσης μετά από «Τελευταία παραγγελία»'],
+      ['SYSTEM_START', 'Set Offline by the system', 'Εκτός σύνδεσης από το σύστημα'],
+      ['DEACTIVATED', "An admin deactivated the rider's account", 'Διαχειριστής απενεργοποίησε τον λογαριασμό του διανομέα'],
+    ])('AC-8: words the cause %s in both languages', async (cause, english, greek) => {
+      sdk.list.mockResolvedValue([item({ cause: cause as never, causeText: 'server words' })])
+      const first = renderCardIn('en')
+      expect(await screen.findByRole('listitem')).toHaveTextContent(english)
+      first.unmount()
+      renderCardIn('el')
+      expect(await screen.findByRole('listitem')).toHaveTextContent(greek)
+    })
+
+    it('AC-8: a failed refresh keeps the rows, says so, and Try again reads the list again without dropping the keyboard', async () => {
+      sdk.list.mockResolvedValueOnce([item({ id: 'event-2', courierName: 'Nikos Georgiou' }), item()])
+      sdk.list.mockRejectedValue(boom())
+      renderCard()
+      // The follow up makes the list be read again, and that read fails.
+      fireEvent.click(await screen.findByRole('button', { name: /Mark followed up: Maria/ }))
+
+      const again = await screen.findByRole('button', { name: 'Try again' })
+      expect(screen.getByText(/Could not refresh/)).toBeInTheDocument()
+      expect(screen.getAllByRole('listitem')).toHaveLength(2)
+      expect(screen.getByText('Nikos Georgiou')).toBeInTheDocument()
+      expect(screen.queryByText('Nothing to follow up.')).toBeNull()
+
+      again.focus()
+      fireEvent.click(again)
+      expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Offline during a booked shift' }))
+      await waitFor(() => expect(sdk.list).toHaveBeenCalledTimes(3))
+    })
+
+    it.each([
+      ['after Mark as talked to', () => Promise.resolve(undefined)],
+      ['when another admin was first', () => Promise.reject(new ApiError('CONFLICT' as never, 'taken', 409))],
+    ])('AC-9: %s the button goes away and the keyboard is on that row', async (_when, outcome) => {
+      const open = [item({ id: 'event-2', courierName: 'Nikos Georgiou' }), item()]
+      sdk.list.mockResolvedValueOnce(open)
+      sdk.list.mockResolvedValue([
+        open[0],
+        item({ followedUpAt: '2026-11-21T08:00:00.000Z', followedUpByEmail: 'other@coop.example' }),
+      ])
+      sdk.followUp.mockImplementation(outcome)
+      renderCard()
+      const button = await screen.findByRole('button', { name: /Mark followed up: Maria/ })
+      const row = button.closest('li') as HTMLElement
+      button.focus()
+      fireEvent.click(button)
+
+      await waitFor(() => expect(screen.queryByRole('button', { name: /Mark followed up: Maria/ })).toBeNull())
+      expect(row.isConnected).toBe(true)
+      expect(row).toHaveTextContent('Maria Papadopoulou')
+      expect(document.activeElement).toBe(row)
+    })
+
+    it('AC-9: the refusal stands above the list', async () => {
+      sdk.followUp.mockRejectedValue(new ApiError('CONFLICT' as never, 'taken', 409))
+      sdk.list.mockResolvedValue([item()])
+      renderCard()
+      fireEvent.click(await screen.findByRole('button', { name: /Mark followed up/ }))
+      const alert = await screen.findByRole('alert')
+      expect(alert.compareDocumentPosition(screen.getByRole('list')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     })
   })
 })

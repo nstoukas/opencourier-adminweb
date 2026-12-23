@@ -2,6 +2,8 @@ import React from 'react'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { makeStore } from '@/redux/store'
+import { I18nextProvider } from 'react-i18next'
+import { createI18n } from '@/i18n/createI18n'
 import { PartnerMonthPage } from './PartnerMonthPage'
 import { useGetPartnerChargePartnerMonthQuery } from '@/api/partnerChargeApi'
 import { DELIVERY_FEE_NOTE } from './chargeWording'
@@ -402,5 +404,243 @@ describe('PartnerMonthPage (spec 0036, AC-3 to AC-8, AC-10)', () => {
 
     expect(sanitized).not.toMatch(/\bfee\b/i)
     expect(sanitized).not.toMatch(/delivery price/i)
+  })
+})
+
+describe('PartnerMonthPage (spec 0103, AC-10, AC-12 to AC-16, AC-18)', () => {
+  let store: ReturnType<typeof makeStore>
+
+  const answer = (over: Record<string, unknown> = {}) => {
+    mockUseGetPartnerChargePartnerMonthQuery.mockReturnValue({
+      data: sampleData,
+      currentData: sampleData,
+      error: undefined,
+      isFetching: false,
+      refetch: jest.fn(),
+      ...over,
+    })
+  }
+
+  const unanswered = (over: Record<string, unknown> = {}) => answer({ data: undefined, currentData: undefined, ...over })
+
+  const month = (data: Partial<PartnerChargePartnerMonthDto>) => {
+    const whole = { ...sampleData, ...data }
+    answer({ data: whole, currentData: whole })
+  }
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    store = makeStore()
+    mockRouter = {
+      pathname: '/charges/[month]/[partnerId]',
+      query: { month: '2026-11', partnerId: 'p-1' },
+      isReady: true,
+      push: jest.fn(),
+    }
+    answer()
+  })
+
+  afterEach(() => {
+    jest.useRealTimers()
+  })
+
+  const renderIn = (language: 'en' | 'el') =>
+    render(
+      <Provider store={store}>
+        <I18nextProvider i18n={createI18n(language)}>
+          <PartnerMonthPage />
+        </I18nextProvider>
+      </Provider>
+    )
+
+  const wayBack = () => within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', { name: 'Charges' })
+
+  it('has the restaurant as h1 and the month as h2, and the arrows keep the restaurant', () => {
+    jest.useFakeTimers({ now: new Date('2026-12-23T10:00:00Z') })
+    renderIn('en')
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Nosh' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'November 2026' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Previous' }))
+    expect(mockRouter.push).toHaveBeenLastCalledWith({
+      pathname: '/charges/[month]/[partnerId]',
+      query: { month: '2026-10', partnerId: 'p-1' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(mockRouter.push).toHaveBeenLastCalledWith({
+      pathname: '/charges/[month]/[partnerId]',
+      query: { month: '2026-12', partnerId: 'p-1' },
+    })
+  })
+
+  it('leads no further than the present month', () => {
+    jest.useFakeTimers({ now: new Date('2026-11-15T10:00:00Z') })
+    renderIn('en')
+
+    const next = screen.getByRole('button', { name: 'Next' })
+    expect(next).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(next)
+    expect(mockRouter.push).not.toHaveBeenCalled()
+  })
+
+  it('leads back to the same month of all restaurants', () => {
+    renderIn('en')
+
+    expect(wayBack()).toHaveAttribute('href', '/charges?month=2026-11')
+    fireEvent.click(wayBack())
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/charges', query: { month: '2026-11' } })
+  })
+
+  it('says not found only when the server says so, and keeps the way back and the arrows', () => {
+    unanswered({ error: { statusCode: 404 } })
+    renderIn('en')
+
+    expect(screen.getByText('This restaurant was not found.')).toBeInTheDocument()
+    expect(wayBack()).toHaveAttribute('href', '/charges?month=2026-11')
+    expect(screen.getByRole('button', { name: 'Previous' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+  })
+
+  it('says a failed load is a failed load, with Try again that keeps the keyboard place', () => {
+    const refetch = jest.fn()
+    unanswered({ error: { statusCode: 500 }, refetch })
+    renderIn('en')
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not load the charges.')
+    expect(screen.queryByText('This restaurant was not found.')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(refetch).toHaveBeenCalledTimes(1)
+    expect(document.activeElement).not.toBe(document.body)
+  })
+
+  it('keeps what stands after a failed refresh', () => {
+    answer({ error: { statusCode: 500 } })
+    renderIn('en')
+
+    expect(screen.getByRole('status')).toHaveTextContent('Could not refresh.')
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'ORD-1 · 111111' })).toBeInTheDocument()
+  })
+
+  it('an address that names no month has the sentence, the way back and no arrows', () => {
+    mockRouter.query = { month: '2026-13', partnerId: 'p-1' }
+    unanswered()
+    renderIn('en')
+
+    expect(screen.getByText('This address does not name a month (YYYY-MM).')).toBeInTheDocument()
+    expect(wayBack()).toHaveAttribute('href', '/charges')
+    expect(screen.queryByRole('button', { name: 'Previous' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Next' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Mark as billed/ })).toBeNull()
+  })
+
+  // Each total is a term and what stands under it, read together.
+  const totalText = (label: string, region: string) => {
+    const term = within(screen.getByRole('region', { name: region })).getByText(label, { selector: 'dt' })
+    return Array.from(term.parentElement!.querySelectorAll('dd')).map((dd) => dd.textContent)
+  }
+
+  it('gives each total its own number of lines', () => {
+    month({
+      charges: [...sampleData.charges, { ...sampleData.charges[0]!, id: 'charge-3' }],
+    })
+    renderIn('en')
+
+    expect(totalText('Charged', 'Totals')).toEqual(['€20.40', '3 lines'])
+    expect(totalText('Billed', 'Totals')).toEqual(['€8.00', '1 line'])
+    expect(totalText('Unbilled', 'Totals')).toEqual(['€12.40', '2 lines'])
+  })
+
+  it('words the totals in Greek, with "καμία" where a total has no line', () => {
+    month({
+      charges: [sampleData.charges[0]!],
+      totals: [{ currencyCode: 'EUR', charged: 1240, billed: 0, unbilled: 1240 }],
+    })
+    renderIn('el')
+
+    expect(totalText('Χρεώθηκαν', 'Σύνολα')[1]).toBe('1 γραμμή')
+    expect(totalText('Τιμολογήθηκαν', 'Σύνολα')[1]).toBe('καμία')
+    expect(totalText('Προς τιμολόγηση', 'Σύνολα')[1]).toBe('1 γραμμή')
+  })
+
+  it('a month with no charge shows zero totals with "none", one sentence for the lines, the note under it, and the bills', () => {
+    month({ charges: [], totals: [] })
+    renderIn('en')
+
+    expect(totalText('Charged', 'Totals')).toEqual(['€0.00', 'none'])
+    expect(totalText('Billed', 'Totals')).toEqual(['€0.00', 'none'])
+    expect(totalText('Unbilled', 'Totals')).toEqual(['€0.00', 'none'])
+    const sentence = screen.getByText('No charges in November 2026')
+    const feeNote = screen.getByText(DELIVERY_FEE_NOTE)
+    expect(sentence.compareDocumentPosition(feeNote) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByRole('table')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Undo INV-001' })).toBeInTheDocument()
+  })
+
+  it('puts the note on delivery fees under the lines, before the bills', () => {
+    renderIn('en')
+
+    const feeNote = screen.getByText(DELIVERY_FEE_NOTE)
+    expect(screen.getByRole('table').compareDocumentPosition(feeNote) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const bills = screen.getByRole('heading', { name: 'Bills' })
+    expect(feeNote.compareDocumentPosition(bills) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('makes each line a block on a phone: the table stacks and its cells carry their words', () => {
+    renderIn('en')
+
+    const table = screen.getByRole('table', { name: 'Lines' })
+    expect(table).toHaveClass('max-md:block')
+    const cells = within(within(table).getAllByRole('row')[1]!).getAllByRole('cell')
+    expect(cells.map((cell) => cell.querySelector('[aria-hidden="true"]')?.textContent ?? null)).toEqual([
+      null,
+      'Order',
+      'Reason',
+      'Amount',
+      'Billing',
+    ])
+  })
+
+  it('lists the lines oldest first, as the server gives them', () => {
+    renderIn('en')
+
+    const rows = within(screen.getByRole('table', { name: 'Lines' })).getAllByRole('row').slice(1)
+    expect(rows[0]).toHaveTextContent('10/11/2026 10:00')
+    expect(rows[0]).toHaveTextContent('Not billed')
+    expect(rows[1]).toHaveTextContent('12/11/2026 12:00')
+    expect(rows[1]).toHaveTextContent('INV-001')
+  })
+
+  it('strikes through the name of an undone bill only, and gives each bill its Statement', () => {
+    renderIn('en')
+
+    const items = screen.getAllByRole('listitem').filter((item) => within(item).queryByText('Statement'))
+    expect(items).toHaveLength(2)
+    expect(within(items[0]!).getByText('INV-001')).not.toHaveClass('line-through')
+    expect(within(items[1]!).getByText(/^Billed 14\/11\/2026/, { selector: 'p.font-medium' })).toHaveClass('line-through')
+    expect(items[1]).toHaveTextContent('Mistake in lines')
+    expect(within(items[1]!).queryByRole('button')).toBeNull()
+  })
+
+  it('the Mark as billed total follows a line that another admin billed while the dialog was open', () => {
+    const second = { ...sampleData.charges[0]!, id: 'charge-3', amount: 300 }
+    month({ charges: [sampleData.charges[0]!, second] })
+    const page = () => (
+      <Provider store={store}>
+        <PartnerMonthPage />
+      </Provider>
+    )
+    const { rerender } = render(page())
+    fireEvent.click(screen.getByRole('button', { name: 'Mark as billed' }))
+    const dialog = () => within(screen.getByRole('dialog'))
+    expect(dialog().getByText('€15.40')).toBeInTheDocument()
+
+    month({ charges: [second] })
+    rerender(page())
+
+    expect(dialog().getAllByRole('checkbox')).toHaveLength(1)
+    expect(dialog().queryByText('€15.40')).toBeNull()
+    expect(dialog().getByText('Total').parentElement).toHaveTextContent('€3.00')
   })
 })

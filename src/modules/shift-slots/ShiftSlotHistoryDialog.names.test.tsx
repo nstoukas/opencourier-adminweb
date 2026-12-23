@@ -60,7 +60,7 @@ describe('ShiftSlotHistoryDialog names the admin (row 255)', () => {
     jest.clearAllMocks()
     mockPrepareAdminSdk.mockReturnValue({ adminLabels: () => ({ getAdminLabels }) })
     getAdminLabels.mockResolvedValue([{ id: KNOWN, label: 'maria@coop.gr' }])
-    mockUseChanges.mockReturnValue({ data: changes, isLoading: false, isError: false })
+    mockUseChanges.mockReturnValue({ data: changes, currentData: changes, error: undefined, isFetching: false, refetch: jest.fn() })
   })
 
   function renderIn(language: 'en' | 'el') {
@@ -80,7 +80,7 @@ describe('ShiftSlotHistoryDialog names the admin (row 255)', () => {
     await screen.findByText('maria@coop.gr')
     expect(known).toHaveTextContent(/^maria@coop\.gr$/)
     expect(known).not.toHaveClass('font-mono')
-    expect(items[1]).toHaveTextContent(/· by maria@coop\.gr/)
+    expect(items[1]).toHaveTextContent(/by maria@coop\.gr/)
     const unknown = within(items[0]).getByTitle(UNKNOWN)
     expect(unknown).toHaveTextContent(/^zyx987$/)
     expect(unknown).toHaveClass('font-mono')
@@ -91,7 +91,7 @@ describe('ShiftSlotHistoryDialog names the admin (row 255)', () => {
     renderIn('el')
     await screen.findByText('maria@coop.gr')
     const items = within(screen.getByRole('list')).getAllByRole('listitem') as [HTMLElement, HTMLElement]
-    expect(items[1]).toHaveTextContent(/· από maria@coop\.gr/)
+    expect(items[1]).toHaveTextContent(/από maria@coop\.gr/)
   })
 
   it('while the labels load, the end of the id in code type, as before', () => {

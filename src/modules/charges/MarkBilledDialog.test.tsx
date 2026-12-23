@@ -2,6 +2,8 @@ import React from 'react'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { makeStore } from '@/redux/store'
+import { I18nextProvider } from 'react-i18next'
+import { createI18n } from '@/i18n/createI18n'
 import { MarkBilledDialog, REFERENCE_MAX } from './MarkBilledDialog'
 import { refreshPartnerCharges } from '@/api/partnerChargeApi'
 import type { PartnerChargeBilledLineDto } from '@/backend-admin-sdk'
@@ -257,5 +259,83 @@ describe('MarkBilledDialog (spec 0036, AC-5, AC-6)', () => {
 
     expect(mockOnOpenChange).toHaveBeenCalledWith(false)
     expect(mockOnSaved).not.toHaveBeenCalled()
+  })
+
+  // Spec 0103, AC-16.
+  const totalLine = (label = 'Total') => screen.getByText(label).parentElement as HTMLElement
+  const before = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+
+  it('shows the total of the ticked lines above the invoice number, and follows the ticks', () => {
+    renderDialog()
+
+    expect(totalLine()).toHaveTextContent('€25.00')
+    expect(before(totalLine(), screen.getByLabelText(/Invoice number/i))).toBe(true)
+
+    fireEvent.click(screen.getAllByRole('checkbox')[0] as HTMLElement)
+    expect(totalLine()).toHaveTextContent('€15.00')
+
+    fireEvent.click(screen.getAllByRole('checkbox')[1] as HTMLElement)
+    expect(totalLine()).toHaveTextContent('€0.00')
+  })
+
+  it('a screen reader hears the whole total line when it changes', () => {
+    renderDialog()
+
+    expect(totalLine()).toHaveAttribute('aria-live', 'polite')
+    expect(totalLine()).toHaveAttribute('aria-atomic', 'true')
+  })
+
+  it('never adds two currencies together', () => {
+    renderDialog([sampleUnbilled[0]!, { ...sampleUnbilled[1]!, currencyCode: 'USD' }])
+
+    expect(totalLine()).toHaveTextContent('€10.00 · US$15.00')
+    expect(totalLine()).not.toHaveTextContent('25.00')
+  })
+
+  it('words the total in Greek', () => {
+    render(
+      <Provider store={store}>
+        <I18nextProvider i18n={createI18n('el')}>
+          <MarkBilledDialog
+            open
+            partnerId="partner-1"
+            month="2026-11"
+            unbilled={sampleUnbilled}
+            onOpenChange={mockOnOpenChange}
+            onCloseAutoFocus={mockOnCloseAutoFocus}
+          />
+        </I18nextProvider>
+      </Provider>
+    )
+
+    expect(totalLine('Σύνολο').textContent).toMatch(/25,00\s€/)
+  })
+
+  it('"someone billed one first" stands in a yellow box above the lines', async () => {
+    mockCreatePartnerBill.mockReturnValue({
+      unwrap: () => Promise.reject({ statusCode: 409, alreadyBilled: ['charge-1'] }),
+    })
+    renderDialog()
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm 2 lines' }))
+
+    const box = await screen.findByRole('alert')
+    expect(box).toHaveClass('bg-warning-soft')
+    expect(box).not.toHaveClass('text-destructive')
+    expect(before(box, screen.getAllByRole('checkbox')[0]!)).toBe(true)
+  })
+
+  it('every other refusal stands in a red box above the buttons, and what was typed stays', async () => {
+    mockCreatePartnerBill.mockReturnValue({
+      unwrap: () => Promise.reject({ statusCode: 400, message: 'Unknown charge in request' }),
+    })
+    renderDialog()
+    fireEvent.change(screen.getByLabelText(/Invoice number/i), { target: { value: 'INV-7' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm 2 lines' }))
+
+    const box = await screen.findByRole('alert')
+    expect(box).toHaveClass('text-destructive')
+    expect(before(screen.getByLabelText(/Invoice number/i), box)).toBe(true)
+    expect(before(box, screen.getByRole('button', { name: 'Cancel' }))).toBe(true)
+    expect(screen.getByLabelText(/Invoice number/i)).toHaveValue('INV-7')
   })
 })

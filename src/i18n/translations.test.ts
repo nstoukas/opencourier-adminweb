@@ -1014,7 +1014,7 @@ describe('Spec 0081 (row 324): cancelled food words, event codes, refusals, and 
       riderCanAnswer: 'Ο διανομέας μπορεί ακόμη να απαντήσει από το κινητό του.',
       returned: 'Επιστράφηκε στο κατάστημα',
       notReturned: 'Δεν επιστράφηκε',
-      time: 'Ώρα επιστροφής (ώρα Αθήνας)',
+      time: 'Ώρα επιστροφής (ώρα Ελλάδας)',
       cancelledAt: 'Ακυρώθηκε: {{time}}',
       note: 'Σημείωση (υποχρεωτική)',
       noteHint: 'Χωρίς στοιχεία πελάτη.',
@@ -1028,5 +1028,25 @@ describe('Spec 0081 (row 324): cancelled food words, event codes, refusals, and 
       done: 'Καταγράφηκε.',
       failed: 'Δεν καταγράφηκε. Δοκιμάστε ξανά.',
     })
+  })
+})
+
+// Spec 0103 (row 342, AC-24): admin says "ώρα Ελλάδας" everywhere, in Greek never "ώρα Αθήνας".
+describe('spec 0103 AC-24: Greek time is "ώρα Ελλάδας"', () => {
+  const greek = Array.from(leaves(el)).map(([key, text]) => [key, String(text)] as const)
+
+  it('no Greek text says "ώρα Αθήνας", in any case or form', () => {
+    expect(greek.filter(([, text]) => /ώρ\p{L}*\s+(της\s+)?Αθήνας/iu.test(text))).toEqual([])
+  })
+
+  it.each([
+    'deliveries.finishDialog.time',
+    'deliveries.foodDialog.time',
+    'shiftSlots.page.description',
+    'shiftSlots.dialog.description',
+    'timeWorked.form.hint',
+    'charges.partnerMonth.description',
+  ])('%s says "ώρα Ελλάδας"', (key) => {
+    expect(new Map(greek).get(key)).toContain('ώρα Ελλάδας')
   })
 })

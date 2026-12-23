@@ -189,6 +189,23 @@ describe('load states (AC-9)', () => {
   })
 })
 
+describe('what stands under the head whatever became of the record (spec 0103, AC-10, AC-12)', () => {
+  it.each([
+    ['loading', query()],
+    ['failed', query({ error: { statusCode: 500 } })],
+    ['not found', query({ error: { statusCode: 404 } })],
+    ['answered', query({ currentData: {} })],
+  ])('stands while the record is %s, between the head and the rest', (_state, state) => {
+    render(page({ query: state, nav: <p>The arrows</p> }))
+
+    const arrows = screen.getByText('The arrows')
+    const heading = screen.getByRole('heading', { level: 1 })
+    expect(heading.compareDocumentPosition(arrows) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const below = screen.queryByRole('alert') ?? screen.queryByRole('status')
+    if (below) expect(arrows.compareDocumentPosition(below) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+})
+
 describe('the columns (AC-3)', () => {
   it('the main column comes before the side one, the order they are read in', () => {
     render(<DetailColumns main={<p>main</p>} side={<p>side</p>} />)

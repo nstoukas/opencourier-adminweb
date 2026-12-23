@@ -4,6 +4,7 @@ import { I18nextProvider } from 'react-i18next'
 import { createI18n } from '@/i18n/createI18n'
 import { BillStatementPage } from './BillStatementPage'
 import { useGetPartnerBillStatementQuery } from '@/api/partnerChargeApi'
+import BillStatementRoute from '@/pages/charges/statement/[billId]'
 import { el } from '@/i18n/resources/el'
 import type { PartnerBillStatementDto } from '@/backend-admin-sdk'
 
@@ -114,8 +115,8 @@ describe('BillStatementPage (spec 0036, AC-9)', () => {
     expect(screen.getByText('Nosh')).toBeInTheDocument()
     expect(screen.getByText('Iasonos 42, Volos')).toBeInTheDocument()
     expect(screen.getByText('Νοέμβριος 2026')).toBeInTheDocument()
-    // Reference and Athens time (12:05 UTC = 14:05 Athens)
-    expect(screen.getByText(/ΤΠΥ 41 · 18\/11\/2026 14:05/)).toBeInTheDocument()
+    // The bill with its day (spec 0103, AC-19), on Athens' clock (12:05 UTC = 14:05 Athens)
+    expect(screen.getByText('ΤΠΥ 41, 18/11/2026 14:05')).toBeInTheDocument()
   })
 
   it('omits pickup address when pickupAddress is null', () => {
@@ -241,5 +242,148 @@ describe('BillStatementPage (spec 0036, AC-9)', () => {
 
     render(<BillStatementPage />)
     expect(screen.getByText('This bill was not found.')).toBeInTheDocument()
+  })
+})
+
+describe('BillStatementPage, the printed bill (spec 0103, AC-19 to AC-22)', () => {
+  const refetch = jest.fn()
+  // The shape of an RTK Query result.
+  const answer = (over: Record<string, unknown>) =>
+    mockUseGetPartnerBillStatementQuery.mockReturnValue({
+      data: undefined,
+      currentData: undefined,
+      error: undefined,
+      isFetching: false,
+      refetch,
+      ...over,
+    })
+  const inLanguage = (language: 'en' | 'el') =>
+    render(
+      <I18nextProvider i18n={createI18n(language)}>
+        <BillStatementPage />
+      </I18nextProvider>,
+    )
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    mockRouter = { pathname: '/charges/statement/[billId]', query: { billId: 'bill-1' }, isReady: true }
+    answer({ currentData: sampleStatement, data: sampleStatement })
+  })
+
+  it('stands outside the admin frame', () => {
+    expect(BillStatementRoute.getLayout).toBeUndefined()
+  })
+
+  it.each(['en', 'el'] as const)('is Greek for a reader of %s: column heads, names of the parts, lang="el"', (language) => {
+    inLanguage(language)
+    expect(screen.getByRole('main')).toHaveAttribute('lang', 'el')
+    expect(screen.getAllByRole('columnheader').map((th) => th.textContent)).toEqual(
+      ['when', 'order', 'reason', 'amount'].map((key) => (el.charges.statement.columns as Record<string, string>)[key]),
+    )
+    expect(screen.getByText(el.charges.statement.csv.restaurant)).toBeInTheDocument()
+    expect(screen.getByText(el.charges.statement.csv.bill)).toBeInTheDocument()
+    expect(screen.getByText('Νοέμβριος 2026')).toBeInTheDocument()
+  })
+
+  // On a phone each line is shown as a block, which makes a browser forget it is a table unless the roles are said.
+  it('says the table roles out loud on the table, its groups, rows, heads and cells', () => {
+    const { container } = render(<BillStatementPage />)
+    const roles = (selector: string) =>
+      Array.from(container.querySelectorAll(selector), (node) => node.getAttribute('role'))
+    expect(roles('table')).toEqual(['table'])
+    expect(roles('thead, tbody')).toEqual(['rowgroup', 'rowgroup'])
+    expect(roles('tr')).toEqual(['row', 'row', 'row'])
+    expect(roles('th')).toEqual(Array(4).fill('columnheader'))
+    expect(roles('td')).toEqual(Array(8).fill('cell'))
+  })
+
+  it('keeps each line, the total and the closing sentences whole on a sheet, with the total after the table', () => {
+    const { container } = render(<BillStatementPage />)
+    for (const row of Array.from(container.querySelectorAll('tbody tr'))) expect(row).toHaveClass('break-inside-avoid')
+    // A table foot is printed again on every sheet, so the total is not in the table.
+    expect(container.querySelector('tfoot')).toBeNull()
+    const total = screen.getByText(GREEK.total).parentElement!
+    expect(total.closest('table')).toBeNull()
+    expect(total).toHaveClass('break-inside-avoid')
+    expect(container.querySelector('footer')).toHaveClass('break-inside-avoid')
+    expect(container.querySelector('thead')).toHaveClass('print:table-header-group')
+  })
+
+  it('carries the sign, and no file to download', () => {
+    const { container } = render(<BillStatementPage />)
+    expect(container.querySelector('img')).toHaveAttribute('src', '/opencourier-sign.png')
+    expect(screen.queryByRole('link')).toBeNull()
+    expect(screen.getAllByRole('button')).toHaveLength(1)
+  })
+
+  it('an undone bill has a black framed box with the word and the day, and never the reason', () => {
+    const undone = {
+      ...sampleStatement,
+      bill: {
+        ...sampleStatement.bill,
+        undoneAt: '2026-11-19T14:00:00Z',
+        undoneByLabel: 'someone@coop.gr',
+        undoReason: 'λάθος αριθμός τιμολογίου',
+      },
+    }
+    answer({ currentData: undone })
+    const { container } = render(<BillStatementPage />)
+    const box = screen.getByRole('status')
+    expect(box).toHaveTextContent('Ακυρώθηκε')
+    expect(box).toHaveTextContent('19/11/2026')
+    expect(box).toHaveClass('border-2', 'border-black')
+    expect(box.className).not.toMatch(/print:hidden|bg-/)
+    expect(container).not.toHaveTextContent('λάθος αριθμός τιμολογίου')
+    expect(container).not.toHaveTextContent('someone@coop.gr')
+  })
+
+  it.each([
+    ['en', 'Loading…'],
+    ['el', el.common.loading],
+  ] as const)('says it is loading in the reader\'s language (%s), with nothing to print', (language, words) => {
+    answer({ isFetching: true })
+    inLanguage(language)
+    expect(screen.getByRole('status').textContent).toBe(createI18n(language).t('common.loading'))
+    expect(words).toBeTruthy()
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it.each(['en', 'el'] as const)('says "not found" in %s, with no Try again', (language) => {
+    answer({ error: { statusCode: 404 } })
+    inLanguage(language)
+    const words = createI18n(language).t('charges.statementPage.notFound')
+    expect(screen.getByRole('alert')).toHaveTextContent(words)
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it.each([
+    ['en', 'Try again'],
+    ['el', el.common.tryAgain],
+  ] as const)('says the load failed in %s, and Try again asks again', (language, tryAgain) => {
+    answer({ error: { statusCode: 500 } })
+    inLanguage(language)
+    const i18n = createI18n(language)
+    expect(screen.getByRole('alert')).toHaveTextContent(i18n.t('charges.statementPage.loadFailed'))
+    expect(screen.getByRole('alert')).not.toHaveTextContent(i18n.t('charges.statementPage.notFound'))
+    fireEvent.click(screen.getByRole('button', { name: tryAgain }))
+    expect(refetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps Try again, and the keyboard on it, while the new try runs', () => {
+    answer({ error: { statusCode: 500 } })
+    const { rerender } = render(<BillStatementPage />)
+    const button = screen.getByRole('button', { name: 'Try again' })
+    button.focus()
+    answer({ error: { statusCode: 500 }, isFetching: true })
+    rerender(<BillStatementPage />)
+    expect(screen.getByRole('button', { name: 'Try again' })).toBe(button)
+    expect(button).toHaveFocus()
+    expect(screen.queryByText('Loading…')).toBeNull()
+  })
+
+  it('never shows another bill\'s answer while this one loads', () => {
+    answer({ data: sampleStatement, currentData: undefined, isFetching: true })
+    render(<BillStatementPage />)
+    expect(screen.queryByText('Nosh')).toBeNull()
   })
 })

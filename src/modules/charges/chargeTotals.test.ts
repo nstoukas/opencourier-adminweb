@@ -1,4 +1,4 @@
-import { formatTotals, formatAmounts, unbilledThisMonthText } from './chargeTotals'
+import { formatTotals, formatAmounts, unbilledThisMonthText, amountsOf, lineCounts } from './chargeTotals'
 import type { AmountTotalDto, PartnerChargeTotalsDto } from '@/backend-admin-sdk'
 import { createI18n } from '@/i18n/createI18n'
 
@@ -74,5 +74,29 @@ describe('chargeTotals (spec 0036, AC-4, AC-11, decision 109.4)', () => {
       ]
       expect(unbilledThisMonthText(tEnglish, lines, 'en')).toBe('Unbilled charges this month: €5.00 · US$10.00')
     })
+  })
+})
+
+describe('chargeTotals (spec 0103, AC-13, AC-16)', () => {
+  it('counts the lines behind each total', () => {
+    expect(lineCounts([{ billId: 'b-1' }, { billId: null }, { billId: null }])).toEqual({
+      charged: 3,
+      billed: 1,
+      unbilled: 2,
+    })
+    expect(lineCounts([])).toEqual({ charged: 0, billed: 0, unbilled: 0 })
+  })
+
+  it('adds lines up per currency, never across them', () => {
+    expect(
+      amountsOf([
+        { amount: 100, currencyCode: 'USD' },
+        { amount: 200, currencyCode: 'EUR' },
+        { amount: 50, currencyCode: 'USD' },
+      ])
+    ).toEqual([
+      { currencyCode: 'EUR', amount: 200 },
+      { currencyCode: 'USD', amount: 150 },
+    ])
   })
 })

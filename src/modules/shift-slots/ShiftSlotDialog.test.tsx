@@ -1,6 +1,8 @@
 import React from 'react'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { Provider } from 'react-redux'
+import { I18nextProvider } from 'react-i18next'
+import { createI18n } from '@/i18n/createI18n'
 import { makeStore } from '@/redux/store'
 import type { ShiftSlotAdminDto } from '@/backend-admin-sdk'
 import { ShiftSlotDialog } from './ShiftSlotDialog'
@@ -54,6 +56,7 @@ const rejected = (error: unknown) => ({ unwrap: () => Promise.reject(error) })
 
 const box = (id: string) => document.getElementById(id) as HTMLInputElement
 const type = (id: string, value: string) => fireEvent.change(box(id), { target: { value } })
+const problem = (id: string) => document.getElementById(`${id}-problem`)?.textContent ?? null
 
 // Spec 0026 (row 77, AC-6 and the precisions): the one dialog for Add and Edit.
 describe('ShiftSlotDialog (spec 0026, AC-6)', () => {
@@ -123,27 +126,133 @@ describe('ShiftSlotDialog (spec 0026, AC-6)', () => {
     }
 
     it.each([
-      ['an empty start', { start: '' }, START_SENTENCE],
-      ['a start of 7:00 (one digit hour)', { start: '7:00' }, START_SENTENCE],
-      ['a start of 24:00 (midnight is an end only)', { start: '24:00', end: '24:00' }, START_SENTENCE],
-      ['a start of 19:60', { start: '19:60' }, START_SENTENCE],
-      ['a start typed as text', { start: 'seven' }, START_SENTENCE],
-      ['an empty end', { end: '' }, END_SENTENCE],
-      ['an end of 24:01', { end: '24:01' }, END_SENTENCE],
-      ['an end of 7:00', { end: '7:00' }, END_SENTENCE],
-      ['an end equal to the start', { start: '19:00', end: '19:00' }, ORDER_SENTENCE],
-      ['an end before the start (crossing midnight)', { start: '22:00', end: '02:00' }, ORDER_SENTENCE],
-      ['an empty cap', { cap: '' }, CAP_SENTENCE],
-      ['a cap of 0', { cap: '0' }, CAP_SENTENCE],
-      ['a cap of 51', { cap: '51' }, CAP_SENTENCE],
-      ['a fractional cap', { cap: '2.5' }, CAP_SENTENCE],
-      ['a cap typed as text', { cap: 'six' }, CAP_SENTENCE],
-    ])('refuses %s with its sentence', async (_label, fields, sentence) => {
+      ['an empty start', { start: '' }, 'shift-slot-start', START_SENTENCE],
+      ['a start of 7:00 (one digit hour)', { start: '7:00' }, 'shift-slot-start', START_SENTENCE],
+      ['a start of 24:00 (midnight is an end only)', { start: '24:00', end: '24:00' }, 'shift-slot-start', START_SENTENCE],
+      ['a start of 19:60', { start: '19:60' }, 'shift-slot-start', START_SENTENCE],
+      ['a start typed as text', { start: 'seven' }, 'shift-slot-start', START_SENTENCE],
+      ['an empty end', { end: '' }, 'shift-slot-end', END_SENTENCE],
+      ['an end of 24:01', { end: '24:01' }, 'shift-slot-end', END_SENTENCE],
+      ['an end of 7:00', { end: '7:00' }, 'shift-slot-end', END_SENTENCE],
+      ['an end equal to the start', { start: '19:00', end: '19:00' }, 'shift-slot-end', ORDER_SENTENCE],
+      ['an end before the start (crossing midnight)', { start: '22:00', end: '02:00' }, 'shift-slot-end', ORDER_SENTENCE],
+      ['an empty cap', { cap: '' }, 'shift-slot-cap', CAP_SENTENCE],
+      ['a cap of 0', { cap: '0' }, 'shift-slot-cap', CAP_SENTENCE],
+      ['a cap of 51', { cap: '51' }, 'shift-slot-cap', CAP_SENTENCE],
+      ['a fractional cap', { cap: '2.5' }, 'shift-slot-cap', CAP_SENTENCE],
+      ['a cap typed as text', { cap: 'six' }, 'shift-slot-cap', CAP_SENTENCE],
+    ])('refuses %s with its sentence', (_label, fields, id, sentence) => {
       fillAndSave(fields)
-      expect(await screen.findByRole('alert')).toHaveTextContent(sentence)
+      // Spec 0103 (AC-6): said under the box it is about, and the box is marked.
+      expect(problem(id)).toBe(sentence)
+      expect(box(id)).toHaveAttribute('aria-invalid', 'true')
+      expect(box(id)).toHaveAttribute('aria-describedby', `${id}-problem`)
+      expect(document.activeElement).toBe(box(id))
       expect(mockCreateSlot).not.toHaveBeenCalled()
       expect(mockUpdateSlot).not.toHaveBeenCalled()
       expect(onOpenChange).not.toHaveBeenCalled()
+    })
+  })
+
+  // Spec 0103 (row 342, AC-6).
+  describe('what is wrong, under its box', () => {
+    const save = () => fireEvent.click(screen.getByRole('button', { name: 'Add slot' }))
+    const ids = ['shift-slot-start', 'shift-slot-end', 'shift-slot-cap']
+    const said = () => ids.map(problem)
+    const marked = () => ids.map((id) => box(id).getAttribute('aria-invalid'))
+
+    it('says everything at once on Save, under each box, and the first takes the focus', () => {
+      renderAdd()
+      expect(said()).toEqual([null, null, null])
+      expect(marked()).toEqual(['false', 'false', 'false'])
+      save()
+      expect(said()).toEqual([START_SENTENCE, END_SENTENCE, CAP_SENTENCE])
+      expect(marked()).toEqual(['true', 'true', 'true'])
+      expect(document.activeElement).toBe(box('shift-slot-start'))
+      for (const id of ids) {
+        // Under its own box: in the same field.
+        expect(document.getElementById(`${id}-problem`)?.parentElement).toContainElement(box(id))
+      }
+    })
+
+    it('says nothing before Save, while typing', () => {
+      renderAdd()
+      type('shift-slot-start', 'x')
+      type('shift-slot-cap', '0')
+      expect(said()).toEqual([null, null, null])
+    })
+
+    it('typing in a box takes its message away, and only its', () => {
+      renderAdd()
+      save()
+      type('shift-slot-start', '1')
+      expect(said()).toEqual([null, END_SENTENCE, CAP_SENTENCE])
+      expect(box('shift-slot-start')).toHaveAttribute('aria-invalid', 'false')
+      expect(box('shift-slot-start')).not.toHaveAttribute('aria-describedby')
+      type('shift-slot-cap', '1')
+      expect(said()).toEqual([null, END_SENTENCE, null])
+      type('shift-slot-end', '1')
+      expect(said()).toEqual([null, null, null])
+    })
+
+    it.each(['shift-slot-start', 'shift-slot-end'])('typing in %s takes the message about their order away', (id) => {
+      renderAdd()
+      type('shift-slot-start', '22:00')
+      type('shift-slot-end', '02:00')
+      type('shift-slot-cap', '6')
+      save()
+      expect(problem('shift-slot-end')).toBe(ORDER_SENTENCE)
+      type(id, '01:00')
+      expect(problem('shift-slot-end')).toBeNull()
+      expect(box('shift-slot-end')).toHaveAttribute('aria-invalid', 'false')
+    })
+
+    it('typing the start leaves a message that is only about the end', () => {
+      renderAdd()
+      type('shift-slot-start', '19:00')
+      save()
+      type('shift-slot-start', '18:00')
+      expect(problem('shift-slot-end')).toBe(END_SENTENCE)
+    })
+
+    it('the focus goes to the first wrong box, not the first box', () => {
+      renderAdd()
+      type('shift-slot-start', '19:00')
+      type('shift-slot-end', '18:00')
+      save()
+      expect(document.activeElement).toBe(box('shift-slot-end'))
+    })
+
+    it('says it in Greek', () => {
+      renderWithStore(
+        <I18nextProvider i18n={createI18n('el')}>
+          <ShiftSlotDialog open slot={null} onOpenChange={onOpenChange} returnFocusTo={returnFocusTo} />
+        </I18nextProvider>
+      )
+      fireEvent.click(screen.getByRole('button', { name: 'Προσθήκη βάρδιας' }))
+      expect(said()).toEqual([
+        'Γράψτε την έναρξη ως ΩΩ:λλ σε 24ωρη μορφή, για παράδειγμα 19:00.',
+        'Γράψτε τη λήξη ως ΩΩ:λλ σε 24ωρη μορφή, για παράδειγμα 23:00, ή 24:00 για τα μεσάνυχτα.',
+        'Το όριο διανομέων πρέπει να είναι ακέραιος αριθμός από 1 έως 50.',
+      ])
+    })
+
+    it('a refusal of the server stands above the buttons, and what was typed stays', async () => {
+      mockCreateSlot.mockReturnValue(rejected({ statusCode: 400, message: 'The server says no.' }))
+      renderAdd()
+      type('shift-slot-start', '19:00')
+      type('shift-slot-end', '23:00')
+      type('shift-slot-cap', '6')
+      save()
+      const alert = await screen.findByRole('alert')
+      expect(alert).toHaveTextContent('The server says no.')
+      const cancel = screen.getByRole('button', { name: 'Cancel' })
+      expect(alert.compareDocumentPosition(cancel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(box('shift-slot-cap').compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect([box('shift-slot-start').value, box('shift-slot-end').value, box('shift-slot-cap').value]).toEqual([
+        '19:00', '23:00', '6',
+      ])
+      expect(said()).toEqual([null, null, null])
     })
   })
 

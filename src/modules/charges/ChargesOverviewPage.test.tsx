@@ -1,5 +1,7 @@
 import React from 'react'
 import { render, screen, fireEvent } from '@testing-library/react'
+import { I18nextProvider } from 'react-i18next'
+import { createI18n } from '@/i18n/createI18n'
 import { ChargesOverviewPage } from './ChargesOverviewPage'
 import { useGetPartnerChargeMonthQuery } from '@/api/partnerChargeApi'
 import { FIRST_MONTH } from '@/utils/athensMonth'
@@ -185,6 +187,8 @@ describe('ChargesOverviewPage (spec 0036, AC-1, AC-2, AC-4, AC-10)', () => {
   })
 
   it('Previous and Next buttons push ?month= to router', () => {
+    // The arrows stop at this month in Athens (spec 0103, AC-10), so the clock is fixed.
+    jest.useFakeTimers({ now: new Date('2026-12-23T10:00:00Z') })
     mockUseGetPartnerChargeMonthQuery.mockReturnValue({
       currentData: {
         month: '2026-11',
@@ -212,6 +216,7 @@ describe('ChargesOverviewPage (spec 0036, AC-1, AC-2, AC-4, AC-10)', () => {
       pathname: '/charges',
       query: { month: '2026-12' },
     })
+    jest.useRealTimers()
   })
 
   it('Previous is disabled at ?month=1970-01 and enabled at 1970-02; while router.isReady is false the month query is skipped', () => {
@@ -232,11 +237,16 @@ describe('ChargesOverviewPage (spec 0036, AC-1, AC-2, AC-4, AC-10)', () => {
     const { rerender } = render(<ChargesOverviewPage />)
 
     const prevButton = screen.getByRole('button', { name: /Previous/i })
-    expect(prevButton).toBeDisabled()
+    // Spec 0103, AC-10: it leads nowhere and says so, without dropping the keyboard's place.
+    expect(prevButton).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(prevButton)
+    expect(mockRouter.push).not.toHaveBeenCalled()
 
     mockRouter.query = { month: '1970-02' }
     rerender(<ChargesOverviewPage />)
-    expect(screen.getByRole('button', { name: /Previous/i })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /Previous/i })).toHaveAttribute('aria-disabled', 'false')
+    fireEvent.click(screen.getByRole('button', { name: /Previous/i }))
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/charges', query: { month: '1970-01' } })
 
     mockRouter.isReady = false
     mockRouter.query = {}
@@ -325,5 +335,151 @@ describe('ChargesOverviewPage (spec 0036, AC-1, AC-2, AC-4, AC-10)', () => {
 
     expect(sanitized).not.toMatch(/\bfee\b/i)
     expect(sanitized).not.toMatch(/delivery price/i)
+  })
+})
+
+describe('ChargesOverviewPage (spec 0103, AC-5, AC-10, AC-11, AC-18)', () => {
+  const restaurant = {
+    partnerId: 'p-1',
+    partnerName: 'Nosh',
+    count: 1,
+    totals: [{ currencyCode: 'EUR', charged: 1000, billed: 0, unbilled: 1000 }],
+  }
+
+  const answer = (over: Partial<PartnerChargeMonthDto> = {}, query: Record<string, unknown> = {}) => {
+    const data = { month: '2026-11', restaurants: [], charges: [], earlierUnbilled: [], ...over }
+    mockUseGetPartnerChargeMonthQuery.mockReturnValue({
+      data,
+      currentData: data,
+      error: undefined,
+      isFetching: false,
+      refetch: jest.fn(),
+      ...query,
+    })
+  }
+
+  const renderGreek = () =>
+    render(
+      <I18nextProvider i18n={createI18n('el')}>
+        <ChargesOverviewPage />
+      </I18nextProvider>
+    )
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    mockRouter = { pathname: '/charges', query: { month: '2026-11' }, isReady: true, push: jest.fn() }
+  })
+
+  afterEach(() => {
+    jest.useRealTimers()
+  })
+
+  const next = () => screen.getByRole('button', { name: 'Next' })
+  const previous = () => screen.getByRole('button', { name: 'Previous' })
+
+  it('stands the month as the page h2 between the two arrows', () => {
+    answer()
+    render(<ChargesOverviewPage />)
+
+    const heading = screen.getByRole('heading', { level: 2, name: 'November 2026' })
+    expect(previous().compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(heading.compareDocumentPosition(next()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('writes the month in Greek for a Greek reader', () => {
+    answer()
+    renderGreek()
+
+    expect(screen.getByRole('heading', { level: 2, name: 'Νοέμβριος 2026' })).toBeInTheDocument()
+  })
+
+  it('leads no further than the present month', () => {
+    jest.useFakeTimers({ now: new Date('2026-11-15T10:00:00Z') })
+    answer()
+    render(<ChargesOverviewPage />)
+
+    expect(next()).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(next())
+    expect(mockRouter.push).not.toHaveBeenCalled()
+    expect(previous()).toHaveAttribute('aria-disabled', 'false')
+  })
+
+  it('takes the present month from Athens, not from UTC', () => {
+    // 22:30 UTC on 30 November is already 1 December in Athens.
+    jest.useFakeTimers({ now: new Date('2026-11-30T22:30:00Z') })
+    answer()
+    render(<ChargesOverviewPage />)
+
+    expect(next()).toHaveAttribute('aria-disabled', 'false')
+    fireEvent.click(next())
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/charges', query: { month: '2026-12' } })
+  })
+
+  it('opens an address with a later month and leads back from it, but no further on', () => {
+    jest.useFakeTimers({ now: new Date('2026-12-23T10:00:00Z') })
+    mockRouter.query = { month: '2027-05' }
+    answer({ month: '2027-05' })
+    render(<ChargesOverviewPage />)
+
+    expect(screen.getByRole('heading', { level: 2, name: 'May 2027' })).toBeInTheDocument()
+    fireEvent.click(next())
+    expect(mockRouter.push).not.toHaveBeenCalled()
+    fireEvent.click(previous())
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/charges', query: { month: '2027-04' } })
+  })
+
+  it('says earlier unbilled charges in a blue note, not as an alert, in Greek too', () => {
+    answer({ earlierUnbilled: [{ month: '2026-09', count: 2 }] })
+    renderGreek()
+
+    const note = screen.getByRole('note')
+    expect(note).toHaveTextContent('2 χρεώσεις προς τιμολόγηση σε προηγούμενους μήνες:')
+    expect(note).toHaveClass('bg-info-soft')
+    expect(screen.getByRole('link', { name: 'Σεπτέμβριος 2026' })).toHaveAttribute('href', '/charges?month=2026-09')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('has no note when nothing earlier is unbilled', () => {
+    answer()
+    render(<ChargesOverviewPage />)
+
+    expect(screen.queryByRole('note')).toBeNull()
+  })
+
+  it('keeps the note on delivery fees under the sentence that stands for the lines', () => {
+    answer()
+    render(<ChargesOverviewPage />)
+
+    const empty = screen.getByText('No charges in November 2026')
+    const feeNote = screen.getByText(DELIVERY_FEE_NOTE)
+    expect(empty.compareDocumentPosition(feeNote) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('offers Try again when the first load fails, and never says there are no charges', () => {
+    const refetch = jest.fn()
+    mockUseGetPartnerChargeMonthQuery.mockReturnValue({
+      data: undefined,
+      currentData: undefined,
+      error: { statusCode: 500 },
+      isFetching: false,
+      refetch,
+    })
+    render(<ChargesOverviewPage />)
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not load the charges.')
+    expect(screen.queryByText('No charges in November 2026')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(refetch).toHaveBeenCalledTimes(1)
+    // Try again never drops the keyboard's place (AC-25).
+    expect(document.activeElement).not.toBe(document.body)
+  })
+
+  it('keeps the rows after a failed refresh, with Try again', () => {
+    answer({ restaurants: [restaurant] }, { error: { statusCode: 500 } })
+    render(<ChargesOverviewPage />)
+
+    expect(screen.getByRole('link', { name: 'Nosh' })).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Could not refresh.')
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
   })
 })

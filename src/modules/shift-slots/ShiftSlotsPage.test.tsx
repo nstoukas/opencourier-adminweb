@@ -1,6 +1,8 @@
 import React from 'react'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { Provider } from 'react-redux'
+import { I18nextProvider } from 'react-i18next'
+import { createI18n } from '@/i18n/createI18n'
 import { makeStore } from '@/redux/store'
 import type { ShiftSlotAdminDto } from '@/backend-admin-sdk'
 import { ShiftSlotsPage } from './ShiftSlotsPage'
@@ -66,9 +68,11 @@ const currentSlots: ShiftSlotAdminDto[] = [
 
 const removedSlot = slot({ id: 'tue-old', weekday: 2, startMinute: 600, endMinute: 720, riderCap: 4, removedAt: '2026-11-02T10:00:00.000Z' })
 
-function slotsResult(data: ShiftSlotAdminDto[] | undefined, extra: Record<string, unknown> = {}) {
-  return { data, isLoading: false, isError: false, ...extra }
+// The shape of an RTK Query result: `currentData` is the answer to this very question.
+function answer(data: unknown, extra: Record<string, unknown> = {}) {
+  return { data, currentData: data, error: undefined, isFetching: false, refetch: jest.fn(), ...extra }
 }
+const slotsResult = (data: ShiftSlotAdminDto[] | undefined, extra: Record<string, unknown> = {}) => answer(data, extra)
 
 // Spec 0026 (row 77, AC-6): the Shift slots page.
 describe('ShiftSlotsPage (spec 0026, AC-6)', () => {
@@ -78,19 +82,24 @@ describe('ShiftSlotsPage (spec 0026, AC-6)', () => {
     mockUseGetShiftSlotsQuery.mockImplementation(({ includeRemoved }: { includeRemoved: boolean }) =>
       slotsResult(includeRemoved ? [...currentSlots.slice(0, 1), removedSlot, ...currentSlots.slice(1)] : currentSlots)
     )
-    mockUseGetShiftSlotChangesQuery.mockReturnValue({ data: [], isLoading: false, isError: false })
+    mockUseGetShiftSlotChangesQuery.mockReturnValue(answer([]))
     mockUseGetInstanceConfigQuery.mockReturnValue({ data: { shiftsEnabled: true } })
-    mockUseGetShiftOfflineEventsQuery.mockReturnValue({ data: [], isLoading: false, isError: false })
+    mockUseGetShiftOfflineEventsQuery.mockReturnValue(answer([]))
   })
 
-  const dayCards = () => screen.getAllByRole('list').map((list) => list.parentElement?.parentElement as HTMLElement)
-  const dayTitles = () =>
-    dayCards().map((card) => within(card).getByText(/day$/).textContent)
+  // Spec 0103 (AC-1): the week is one list of seven days, each with its name and its own list of slots.
+  const day = (name: string) => screen.getByRole('heading', { level: 2, name }).closest('li') as HTMLElement
+  const weekColumns = () => Array.from(day('Monday').parentElement?.children ?? []) as HTMLElement[]
+  const daysWithSlots = () =>
+    weekColumns()
+      .filter((column) => within(column).queryByRole('list') !== null)
+      .map((column) => within(column).getByRole('heading', { level: 2 }).textContent)
+  const slotsOf = (name: string) => within(within(day(name)).getByRole('list')).getAllByRole('listitem')
 
   // Spec 0049 (AC-6): "Adminweb's Shifts page gains 'Offline during a booked shift'".
   it('holds the "Offline during a booked shift" card, below the slots', () => {
-    mockUseGetShiftOfflineEventsQuery.mockReturnValue({
-      data: [
+    mockUseGetShiftOfflineEventsQuery.mockReturnValue(
+      answer([
         {
           id: 'event-1',
           courierId: 'rider-1',
@@ -104,10 +113,8 @@ describe('ShiftSlotsPage (spec 0026, AC-6)', () => {
           followedUpAt: null,
           followedUpByEmail: null,
         },
-      ],
-      isLoading: false,
-      isError: false,
-    })
+      ])
+    )
     renderPage()
     const title = screen.getByText('Offline during a booked shift')
     expect(title).toBeInTheDocument()
@@ -139,23 +146,27 @@ describe('ShiftSlotsPage (spec 0026, AC-6)', () => {
         slotsResult([3, 1, 0, 2].map((index) => currentSlots[index] as ShiftSlotAdminDto))
       )
       renderPage()
-      expect(dayTitles()).toEqual(['Monday', 'Friday', 'Sunday'])
-      expect(screen.queryByText('Tuesday')).toBeNull()
+      expect(daysWithSlots()).toEqual(['Monday', 'Friday', 'Sunday'])
+      // Below 1280 px only those days show.
+      expect(day('Tuesday')).toHaveClass('max-xl:hidden')
+      expect(day('Friday')).not.toHaveClass('max-xl:hidden')
     })
 
     it('shows each slot with its times on the 24 hour clock and its cap', () => {
       renderPage()
-      const [monday, friday, sunday] = dayCards() as [HTMLElement, HTMLElement, HTMLElement]
-      const mondayRows = within(monday).getAllByRole('listitem')
-      expect(mondayRows).toHaveLength(1)
-      expect(mondayRows[0]).toHaveTextContent('07:00 to 11:00 · 1 rider')
-
-      const fridayRows = within(friday).getAllByRole('listitem')
-      expect(fridayRows).toHaveLength(2)
-      expect(fridayRows[0]).toHaveTextContent('19:00 to 23:00 · 6 riders')
-      expect(fridayRows[1]).toHaveTextContent('22:00 to 24:00 · 2 riders')
-
-      expect(within(sunday).getAllByRole('listitem')[0]).toHaveTextContent('12:00 to 15:00 · 3 riders')
+      const expected: [string, [string, string][]][] = [
+        ['Monday', [['07:00 to 11:00', '1 rider']]],
+        ['Friday', [['19:00 to 23:00', '6 riders'], ['22:00 to 24:00', '2 riders']]],
+        ['Sunday', [['12:00 to 15:00', '3 riders']]],
+      ]
+      for (const [name, rows] of expected) {
+        const items = slotsOf(name)
+        expect(items).toHaveLength(rows.length)
+        rows.forEach(([times, riders], index) => {
+          expect(within(items[index] as HTMLElement).getByText(times)).toBeInTheDocument()
+          expect(within(items[index] as HTMLElement).getByText(riders)).toBeInTheDocument()
+        })
+      }
     })
 
     it('gives each current slot Edit, Remove and History, named by day, start and end', () => {
@@ -173,7 +184,7 @@ describe('ShiftSlotsPage (spec 0026, AC-6)', () => {
     })
 
     it('says it is loading', () => {
-      mockUseGetShiftSlotsQuery.mockReturnValue({ data: undefined, isLoading: true, isError: false })
+      mockUseGetShiftSlotsQuery.mockReturnValue(slotsResult(undefined, { isFetching: true }))
       renderPage()
       // The Offline card below is loaded (see the mock above), so this is the slots list's own line.
       expect(screen.getByText('Loading…')).toBeInTheDocument()
@@ -181,16 +192,16 @@ describe('ShiftSlotsPage (spec 0026, AC-6)', () => {
     })
 
     it('the slots list does not say it is loading just because the Offline card is', () => {
-      mockUseGetShiftOfflineEventsQuery.mockReturnValue({ data: undefined, isLoading: true, isError: false })
+      mockUseGetShiftOfflineEventsQuery.mockReturnValue(answer(undefined, { isFetching: true }))
       renderPage()
       // One "Loading…", inside the Offline card; the slots are listed.
       const loading = screen.getAllByText('Loading…')
       expect(loading).toHaveLength(1)
-      expect(dayTitles()).toEqual(['Monday', 'Friday', 'Sunday'])
+      expect(daysWithSlots()).toEqual(['Monday', 'Friday', 'Sunday'])
     })
 
     it('says so in words when the slots cannot load, never "No shift slots yet."', () => {
-      mockUseGetShiftSlotsQuery.mockReturnValue({ data: undefined, isLoading: false, isError: true })
+      mockUseGetShiftSlotsQuery.mockReturnValue(slotsResult(undefined, { error: { statusCode: 500, message: 'boom' } }))
       renderPage()
       expect(screen.getByText('Could not load the shift slots.')).toBeInTheDocument()
       expect(screen.queryByText('No shift slots yet.')).toBeNull()
@@ -201,7 +212,7 @@ describe('ShiftSlotsPage (spec 0026, AC-6)', () => {
     it('shows on top when the config says Shifts are off, and the page still lets the admin prepare slots', () => {
       mockUseGetInstanceConfigQuery.mockReturnValue({ data: { shiftsEnabled: false } })
       renderPage()
-      expect(screen.getByText(OFF_NOTICE)).toBeInTheDocument()
+      expect(screen.getByRole('note')).toHaveTextContent(OFF_NOTICE)
       expect(screen.getByRole('button', { name: 'Add slot' })).not.toBeDisabled()
       expect(screen.getByRole('button', { name: 'Edit Friday 19:00 to 23:00' })).not.toBeDisabled()
     })
@@ -209,19 +220,19 @@ describe('ShiftSlotsPage (spec 0026, AC-6)', () => {
     it('treats a missing switch in a loaded config as off', () => {
       mockUseGetInstanceConfigQuery.mockReturnValue({ data: {} })
       renderPage()
-      expect(screen.getByText(OFF_NOTICE)).toBeInTheDocument()
+      expect(screen.getByRole('note')).toHaveTextContent(OFF_NOTICE)
     })
 
     it('does not show when Shifts are on', () => {
       mockUseGetInstanceConfigQuery.mockReturnValue({ data: { shiftsEnabled: true } })
       renderPage()
-      expect(screen.queryByText(OFF_NOTICE)).toBeNull()
+      expect(screen.queryByRole('note')).toBeNull()
     })
 
     it('does not show before the config has loaded', () => {
       mockUseGetInstanceConfigQuery.mockReturnValue({ data: undefined })
       renderPage()
-      expect(screen.queryByText(OFF_NOTICE)).toBeNull()
+      expect(screen.queryByRole('note')).toBeNull()
     })
   })
 
@@ -239,25 +250,28 @@ describe('ShiftSlotsPage (spec 0026, AC-6)', () => {
       expect(mockUseGetShiftSlotsQuery).toHaveBeenLastCalledWith({ includeRemoved: false })
     })
 
-    it('shows a removed slot struck through and marked removed, with only History', () => {
+    // Spec 0103 (AC-3) replaced the strike through: a dashed edge, muted text and the word.
+    it('shows a removed slot dashed, muted and marked removed, not struck through, with only History', () => {
       renderPage()
       fireEvent.click(screen.getByLabelText('Show removed slots'))
 
-      const tuesday = dayCards().find((card) => within(card).queryByText('Tuesday')) as HTMLElement
-      expect(tuesday).toBeDefined()
-      const row = within(tuesday).getByRole('listitem')
-      expect(row).toHaveTextContent('10:00 to 12:00 · 4 riders · removed')
-      expect(row.querySelector('.line-through')).not.toBeNull()
+      const [row, ...others] = slotsOf('Tuesday') as [HTMLElement]
+      expect(others).toHaveLength(0)
+      expect(within(row).getByText('10:00 to 12:00')).toBeInTheDocument()
+      expect(within(row).getByText('4 riders')).toBeInTheDocument()
+      expect(within(row).getByText('removed')).toBeInTheDocument()
+      expect(row).toHaveClass('border-dashed', 'text-muted-foreground')
+      expect(row.querySelector('.line-through')).toBeNull()
+      expect(row).not.toHaveClass('line-through')
 
       const buttons = within(row).getAllByRole('button')
       expect(buttons).toHaveLength(1)
       expect(buttons[0]).toHaveAccessibleName('History of Tuesday 10:00 to 12:00')
-      expect(within(row).queryByRole('button', { name: /^Edit/ })).toBeNull()
-      expect(within(row).queryByRole('button', { name: /^Remove/ })).toBeNull()
 
-      // Current slots keep their Edit and are not struck through.
+      // A current slot has neither mark.
       const fridayRow = screen.getByRole('button', { name: 'Edit Friday 19:00 to 23:00' }).closest('li') as HTMLElement
-      expect(fridayRow.querySelector('.line-through')).toBeNull()
+      expect(fridayRow).not.toHaveClass('border-dashed')
+      expect(within(fridayRow).queryByText('removed')).toBeNull()
     })
 
     it('a removed slot History opens its record', () => {
@@ -466,6 +480,103 @@ describe('ShiftSlotsPage (spec 0026, AC-6)', () => {
       const closing = screen.getByRole('dialog', { hidden: true })
       expect(closing).toHaveAttribute('data-state', 'closed')
       expect(within(closing).getByRole('heading', { name: 'Edit slot', hidden: true })).toBeInTheDocument()
+    })
+  })
+
+  // Spec 0103 (row 342): what the new look promises.
+  describe('spec 0103', () => {
+    const renderGreek = () =>
+      render(
+        <Provider store={store}>
+          <I18nextProvider i18n={createI18n('el')}>
+            <ShiftSlotsPage />
+          </I18nextProvider>
+        </Provider>
+      )
+
+    it('AC-1: seven days Monday to Sunday, in columns parted by lines from 1280 px', () => {
+      renderPage()
+      expect(weekColumns().map((column) => within(column).getByRole('heading', { level: 2 }).textContent)).toEqual([
+        'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday',
+      ])
+      expect(day('Monday').parentElement).toHaveClass('xl:grid', 'xl:grid-cols-7', 'xl:divide-x')
+    })
+
+    it('AC-1: a day with none says "no slots" to a screen reader, and only such a day', () => {
+      renderPage()
+      for (const name of ['Tuesday', 'Wednesday', 'Thursday', 'Saturday']) {
+        expect(within(day(name)).getByText('No slots')).toHaveClass('sr-only')
+      }
+      for (const name of ['Monday', 'Friday', 'Sunday']) expect(within(day(name)).queryByText('No slots')).toBeNull()
+    })
+
+    it('AC-1: in Greek an empty day says "Καμία βάρδια"', () => {
+      renderGreek()
+      expect(within(day('Τρίτη')).getByText('Καμία βάρδια')).toBeInTheDocument()
+    })
+
+    it.each([
+      ['en', 'Friday', ['Edit Friday 19:00 to 23:00', 'Remove Friday 19:00 to 23:00', 'History of Friday 19:00 to 23:00']],
+      [
+        'el',
+        'Παρασκευή',
+        [
+          'Επεξεργασία: Παρασκευή 19:00 έως 23:00',
+          'Αφαίρεση: Παρασκευή 19:00 έως 23:00',
+          'Ιστορικό: Παρασκευή 19:00 έως 23:00',
+        ],
+      ],
+    ])('AC-2: three icon buttons, each named and with the same tip, 48 px on a phone (%s)', (language, name, labels) => {
+      if (language === 'el') renderGreek()
+      else renderPage()
+      const buttons = within(slotsOf(name)[0] as HTMLElement).getAllByRole('button')
+      expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual(labels)
+      expect(buttons.map((button) => button.getAttribute('title'))).toEqual(labels)
+      for (const button of buttons) {
+        expect(button).toHaveTextContent('')
+        expect(button.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+        expect(button).toHaveClass('max-md:size-12')
+      }
+    })
+
+    it.each([
+      ['en', 'Settings'],
+      ['el', 'Ρυθμίσεις'],
+    ])('AC-4: the last word of the note leads to the shifts settings (%s)', (language, word) => {
+      mockUseGetInstanceConfigQuery.mockReturnValue({ data: { shiftsEnabled: false } })
+      if (language === 'el') renderGreek()
+      else renderPage()
+      const note = screen.getByRole('note')
+      const link = within(note).getByRole('link', { name: word })
+      expect(link).toHaveAttribute('href', '/instance-configuration#shifts')
+      expect(note.textContent?.endsWith(`${word}.`)).toBe(true)
+    })
+
+    it('AC-5: a failed load has Try again, which asks again and never drops the keyboard', () => {
+      const refetch = jest.fn()
+      mockUseGetShiftSlotsQuery.mockReturnValue(slotsResult(undefined, { error: { statusCode: 500 }, refetch }))
+      renderPage()
+      const again = screen.getByRole('button', { name: 'Try again' })
+      again.focus()
+      fireEvent.click(again)
+      expect(refetch).toHaveBeenCalledTimes(1)
+      expect(document.activeElement).toBe(screen.getByRole('group', { name: 'Shift slots' }))
+    })
+
+    it('AC-5: a failed refresh keeps the week and says it could not refresh', () => {
+      mockUseGetShiftSlotsQuery.mockReturnValue(slotsResult(currentSlots, { error: { statusCode: 500 } }))
+      renderPage()
+      expect(screen.getByText(/Could not refresh/)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+      expect(daysWithSlots()).toEqual(['Monday', 'Friday', 'Sunday'])
+    })
+
+    it('AC-5: while the other list loads, the old one never stands under the new tick', () => {
+      // RTK Query keeps `data` from the last question; `currentData` is empty until this one is answered.
+      mockUseGetShiftSlotsQuery.mockReturnValue({ ...answer(undefined, { isFetching: true }), data: currentSlots })
+      renderPage()
+      expect(screen.queryByRole('heading', { level: 2, name: 'Monday' })).toBeNull()
+      expect(screen.getByText('Loading…')).toBeInTheDocument()
     })
   })
 })
