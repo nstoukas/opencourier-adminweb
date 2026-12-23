@@ -158,6 +158,16 @@ describe('DispatchPanel (spec 0014, AC-3, AC-8, AC-9)', () => {
       )
     })
 
+    it('asks again on arrival even when an answer is already held (spec 0101, AC-2)', () => {
+      // Deliveries leaves its answer in the cache; without this option the board would show that old one.
+      render(<DispatchPanel />)
+
+      expect(mockUseGetDispatchStopsQuery).toHaveBeenCalledWith(
+        undefined,
+        expect.objectContaining({ refetchOnMountOrArgChange: true }),
+      )
+    })
+
     it('stops polling (pollingInterval: 0) while the page is hidden', () => {
       mockUsePageVisible.mockReturnValue(false)
       render(<DispatchPanel />)

@@ -161,13 +161,18 @@ describe('which answer decides (spec 0101, AC-2)', () => {
     expect(within(panel()).getAllByRole('button').map((b) => b.textContent)).toEqual(['Try again'])
   })
 
-  it('stays with the board while the next try runs, and Try again is off', () => {
+  it('stays with the board while the next try runs, and Try again does nothing but keeps its place', () => {
     // RTK Query drops isError during a retry and keeps the error.
     mockUseGetDispatchStopsQuery.mockReturnValue({ ...failed(null), isError: false, isFetching: true })
     render(<DispatchPanel board={BOARD_STOPPED} />)
     expect(panel()).toHaveTextContent('Dispatch is stopped. Until 18:00.')
     expect(button('Stop now')).not.toBeInTheDocument()
-    expect(button('Try again')).toBeDisabled()
+    const tryAgain = within(panel()).getByRole('button', { name: 'Try again' })
+    expect(tryAgain).toHaveAttribute('aria-disabled', 'true')
+    // Never `disabled`, which would drop the keyboard's place.
+    expect(tryAgain).toBeEnabled()
+    fireEvent.click(tryAgain)
+    expect(mockRefetch).not.toHaveBeenCalled()
   })
 })
 
@@ -238,6 +243,24 @@ describe('the dialogs stay open through every change of state (spec 0101, AC-2)'
         "Riders who lose a delivery are paid by the co-op's reassignment setting.",
       )
     })
+  })
+
+  it('Stop now, closed after the refresh failed under it, leaves the keyboard on Try again', () => {
+    const { rerender } = start(null)
+    const stopNow = screen.getByRole('button', { name: 'Stop now' })
+    stopNow.focus()
+    fireEvent.click(stopNow)
+    mockUseGetDispatchStopsQuery.mockReturnValue(failed(null))
+    rerender(<DispatchPanel board={BOARD_RUNNING} />)
+
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
+    // Radix moves focus on a timer after a dialog closes.
+    act(() => {
+      jest.runOnlyPendingTimers()
+    })
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Try again' })).toHaveFocus()
   })
 
   it('Schedule a stop keeps what was typed', () => {

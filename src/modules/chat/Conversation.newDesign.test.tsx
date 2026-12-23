@@ -10,12 +10,13 @@ const mockThreadQuery = jest.fn()
 const mockMessagesQuery = jest.fn()
 const mockLoadOlder = jest.fn()
 const mockSend = jest.fn()
+const mockMarkRead = jest.fn()
 
 jest.mock('../../api/chatApi', () => ({
   useGetChatThreadQuery: () => mockThreadQuery(),
   useGetChatMessagesQuery: () => mockMessagesQuery(),
   useLazyGetChatMessagesQuery: () => [mockLoadOlder, { isFetching: false }],
-  useMarkChatThreadReadMutation: () => [jest.fn().mockResolvedValue({ data: {} })],
+  useMarkChatThreadReadMutation: () => [mockMarkRead],
   useSendChatMessageMutation: () => [mockSend],
 }))
 jest.mock('./ChatLive', () => ({ useChatLive: () => true }))
@@ -80,6 +81,7 @@ const answerBox = () => screen.getByLabelText('Message to Kostas Karas')
 
 beforeEach(() => {
   jest.clearAllMocks()
+  mockMarkRead.mockResolvedValue({ data: {} })
   threadIs(thread)
   messagesAre([message('1')])
 })
@@ -237,6 +239,43 @@ describe('AC-16: the thread itself', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(threadRefetch).toHaveBeenCalledTimes(1)
+  })
+
+  const messagesGroup = () => screen.getByRole('group', { name: /Kostas Karas/ })
+
+  it('gives the keyboard’s place to the messages when Try again worked', () => {
+    mockThreadQuery.mockReturnValue(failure(threadRefetch, 500))
+    const view = show()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+
+    threadIs(thread)
+    view.rerender(<Conversation threadId="t-1" />)
+
+    expect(messagesGroup()).toHaveFocus()
+  })
+
+  it('does not take the focus when the thread loads without a retry', () => {
+    mockThreadQuery.mockReturnValue(failure(threadRefetch, 500))
+    const view = show()
+
+    // A poll, not the button, brought the answer.
+    threadIs(thread)
+    view.rerender(<Conversation threadId="t-1" />)
+
+    expect(messagesGroup()).not.toHaveFocus()
+    expect(document.body).toHaveFocus()
+  })
+
+  it('does not mark the thread read while the thread itself has failed, only once it is on screen', () => {
+    mockThreadQuery.mockReturnValue(failure(threadRefetch, 500))
+    const view = show()
+    expect(mockMarkRead).not.toHaveBeenCalled()
+
+    threadIs(thread)
+    view.rerender(<Conversation threadId="t-1" />)
+
+    expect(mockMarkRead).toHaveBeenCalledTimes(1)
+    expect(mockMarkRead).toHaveBeenCalledWith('t-1')
   })
 
   it('keeps the head and says nothing when only a refresh failed', () => {

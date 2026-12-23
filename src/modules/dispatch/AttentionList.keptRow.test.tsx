@@ -42,9 +42,10 @@ const mockWithdraw = jest.fn()
 const mockDecline = jest.fn()
 const mockLoadDelivery = jest.fn()
 // Each mutation answers like RTK Query's: a call that returns an object with `unwrap`.
+// A spy that returns a promise of its own decides when the server answers.
 const mockAnswer = (spy: jest.Mock) => (arg: unknown) => {
-  spy(arg)
-  return { unwrap: () => Promise.resolve({ riderSetOffline: true }) }
+  const later = spy(arg)
+  return { unwrap: () => later ?? Promise.resolve({ riderSetOffline: true }) }
 }
 
 jest.mock('../../api/deliveriesApi', () => ({
@@ -215,6 +216,34 @@ describe.each(dialogs)('the $name dialog of a board row (spec 0101, AC-7)', (dia
   })
 })
 
+describe('a slow Assign from one row (spec 0101, AC-7)', () => {
+  it('closing after another row’s dialog has opened does not drop that row when it leaves', async () => {
+    const other = row('other', { kind: 'WAITING_FOR_RIDER' })
+    let answer: (value: unknown) => void = () => {}
+    mockAssign.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    const view = render(<AttentionList rows={[waiting, other]} more={0} nowMs={nowMs} />)
+    const openOn = async (index: number) => {
+      const li = screen.getAllByTestId('attention-row')[index] as HTMLElement
+      fireEvent.click(within(li).getByRole('button', { name: /^Assign courier$/i }))
+      await settle()
+    }
+
+    await openOn(0)
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('option', { name: /Alice Rider/ }))
+    await press(/^Assign courier$/i)
+    // Not answered yet: the admin gives up on this dialog and opens the other row's.
+    await press('Cancel')
+    await openOn(1)
+    answer({})
+    await settle()
+
+    view.rerender(<AttentionList rows={[waiting]} more={0} nowMs={nowMs} />)
+    await settle()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(rowsOnScreen()).toEqual(['Words of mid', 'Words of other'])
+  })
+})
+
 describe('the keyboard place when a row leaves (spec 0101, AC-7)', () => {
   const list = (rows: DispatchAttentionRowDto[]) => (
     <>
@@ -227,6 +256,30 @@ describe('the keyboard place when a row leaves (spec 0101, AC-7)', () => {
   it('goes to the list heading when the row that leaves had it', () => {
     const view = render(list([first, last]))
     linkOf('Words of last').focus()
+    view.rerender(list([first]))
+    expect(document.activeElement).toBe(title())
+  })
+
+  it('is not fetched to the heading once the admin has left the row for nothing, as by a click elsewhere', async () => {
+    const view = render(list([first, last]))
+    const link = linkOf('Words of last')
+    link.focus()
+    link.blur()
+    expect(document.activeElement).toBe(document.body)
+    // The list looks a moment after the blur.
+    await settle()
+    view.rerender(list([first]))
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  it('still goes to the heading when the row had it for a while before leaving', async () => {
+    const view = render(list([first, last]))
+    const link = linkOf('Words of last')
+    link.focus()
+    // Away and straight back, as some browsers do around a window switch: that is not leaving.
+    link.blur()
+    link.focus()
+    await settle()
     view.rerender(list([first]))
     expect(document.activeElement).toBe(title())
   })

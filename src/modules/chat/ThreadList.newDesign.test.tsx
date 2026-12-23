@@ -208,10 +208,34 @@ describe('AC-13: the states of the list', () => {
     fireEvent.click(older)
 
     expect(screen.getByText('Loading conversations…')).toBeInTheDocument()
-    expect(screen.getByText('Page 1 of 3')).toBeInTheDocument()
+    // The asked page's own number: the way back open, the way on closed.
+    expect(screen.getByText('Page 2 of 3')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Newer' })).toBeEnabled()
     // The same button, so the keyboard's place stays on it.
     expect(screen.getByRole('button', { name: 'Older' })).toBe(older)
+    expect(older).toHaveAttribute('aria-disabled', 'true')
+    expect(older).toBeEnabled()
     expect(older).toHaveFocus()
+
+    fireEvent.click(older)
+    expect(screen.getByText('Page 2 of 3')).toBeInTheDocument()
+    expect(mockThreadsQuery).not.toHaveBeenCalledWith(expect.objectContaining({ page: 3 }), expect.anything())
+  })
+
+  it('lets you go back to page 1 when page 2 failed to load', () => {
+    const first = page([nikos], 1, 3)
+    mockThreadsQuery.mockImplementation((args: Args) =>
+      args.page === 1 ? loaded(first) : answer({ data: first, error: { statusCode: 500 }, isError: true })
+    )
+    render(<ThreadList activeThreadId={null} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Older' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('The conversations could not be loaded.')
+    expect(screen.getByText('Page 2 of 3')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Newer' }))
+
+    expect(screen.getByText('Page 1 of 3')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Nikos Pappas/ })).toBeInTheDocument()
   })
 
   it.each([
