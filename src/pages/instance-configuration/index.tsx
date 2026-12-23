@@ -36,14 +36,12 @@ import { ReassignmentPayoutPolicyEditor } from "@/modules/instance-config/compon
 import { SaveBar } from "@/modules/instance-config/SaveBar";
 import { SectionMenu, SectionSkeleton, sectionMarks } from "@/modules/instance-config/SectionMenu";
 import {
-  FIRST_SECTION,
   sectionOf,
   type SectionId,
 } from "@/modules/instance-config/settingSections";
 import {
   OpenSectionContext,
   focusSection,
-  menuLinkId,
   useOpenSection,
   useSectionFocus,
 } from "@/modules/instance-config/openSection";
@@ -205,7 +203,7 @@ const InstanceConfigurationPage: NextPage = () => {
   };
 
   const handleSave = async () => {
-    if (changes.length === 0 || blockers.length > 0 || refetching) return;
+    if (changes.length === 0 || blockers.length > 0 || refetching || isSavingPage) return;
     setIsSaving(true);
     setSaveError(null);
     try {
@@ -276,13 +274,15 @@ const InstanceConfigurationPage: NextPage = () => {
   useEffect(() => {
     if (shownView.current === currentView) return;
     shownView.current = currentView;
-    focusSection("public-pages");
-  }, [currentView]);
+    // A page can finish saving after another section was opened: then the keyboard stays where it is.
+    if (open === "public-pages") focusSection(open);
+  }, [currentView, open]);
   // The draft of a page stays while another section is open (AC-13), so the menu marks it.
   const pageDirty = currentView !== "main" && pageText !== savedPageText(currentView);
 
   const handleSavePage = async () => {
-    if (currentView === "main") return;
+    // `details` goes whole, so two saves at once would write each other's old values back.
+    if (currentView === "main" || isSaving || refetching) return;
     const page = pageOf(currentView);
     setIsSavingPage(true);
     try {
@@ -316,6 +316,15 @@ const InstanceConfigurationPage: NextPage = () => {
 
   const marks = sectionMarks({ changes, blockers, policiesDirty, pageDirty });
 
+  // "Try again" goes away once the settings are here, so the keyboard moves to the section's heading.
+  const retried = useRef(false);
+  useEffect(() => {
+    if (!retried.current || !ready || load.error !== undefined) return;
+    retried.current = false;
+    // Only when the button took the keyboard's place with it, not when the reader has moved on.
+    if (document.activeElement === document.body) focusSection(open);
+  }, [ready, load.error, open]);
+
   const cardProps = { form: edited, set, options, loaded, saved };
   const section = useMemo(() => ({ open }), [open]);
 
@@ -343,7 +352,9 @@ const InstanceConfigurationPage: NextPage = () => {
           <LoadNotice
             query={load}
             failed={t("settings.page.loadFailed")}
-            onRetry={() => document.getElementById(menuLinkId(open ?? FIRST_SECTION))?.focus()}
+            onRetry={() => {
+              retried.current = true;
+            }}
             className="mb-4 max-w-[45rem]"
           />
 
@@ -396,7 +407,7 @@ const InstanceConfigurationPage: NextPage = () => {
                     value={pageText}
                     dirty={pageDirty}
                     placeholder={t(pageOf(currentView).placeholderKey)}
-                    isSaving={isSavingPage}
+                    isSaving={isSavingPage || isSaving || refetching}
                     onChange={setPageText}
                     onSave={handleSavePage}
                     onCancel={closePage}
@@ -414,7 +425,7 @@ const InstanceConfigurationPage: NextPage = () => {
         <SaveBar
           changes={changes}
           blockers={blockers}
-          isSaving={isSaving || refetching}
+          isSaving={isSaving || refetching || isSavingPage}
           saveError={saveError}
           onGoTo={goTo}
           onDiscard={handleDiscard}

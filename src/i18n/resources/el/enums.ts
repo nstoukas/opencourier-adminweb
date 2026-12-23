@@ -61,7 +61,7 @@ export const enums: Translations['enums'] = {
     FAIRNESS: 'Δικαιοσύνη (βάρη του συνεταιρισμού)',
   },
   courierCompensationType: {
-    FROM_QUOTE_FROM: 'Απλή (ο διανομέας παίρνει τη βασική χρέωση της τιμής συν τη χρέωση απόστασης)',
+    FROM_QUOTE_FROM: 'Βασική χρέωση συν χρέωση απόστασης',
   },
   currency: {
     USD: 'USD (δολάριο ΗΠΑ)',
@@ -69,7 +69,7 @@ export const enums: Translations['enums'] = {
   },
   deliveryDurationType: {
     SIMPLE: 'Απλή (απόσταση × 2)',
-    OSRM: 'Διάρκεια διαδρομής OSRM (προφίλ μοτοποδηλάτου)',
+    OSRM: 'Χρόνος διαδρομής (OSRM, μηχανάκι)',
   },
   distanceUnit: {
     KILOMETERS: 'Χιλιόμετρα',
@@ -80,7 +80,7 @@ export const enums: Translations['enums'] = {
     GOOGLE_MATRIX_API: 'Google Matrix API',
     // Row 173 (Fable's review): a random distance feeds the per km fee, so it randomises courier pay too.
     RANDOM: '⚠ Τυχαίες αποστάσεις, ΜΟΝΟ ΓΙΑ ΔΟΚΙΜΕΣ (η τιμή και η αμοιβή του διανομέα γίνονται τυχαίες)',
-    OSRM: 'Οδική διαδρομή OSRM (προφίλ μοτοποδηλάτου)',
+    OSRM: 'Οδική διαδρομή (OSRM, μηχανάκι)',
   },
   quoteCalculationType: {
     BY_DISTANCE: 'Με βάση την απόσταση',

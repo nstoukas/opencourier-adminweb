@@ -49,8 +49,12 @@ export function SaveBar({ changes, blockers, isSaving, saveError, onGoTo, onDisc
   const link = (key: SettingKey, words: ReactNode) => (
     <a
       href={`#${sectionOf[key]}`}
-      onClick={() => onGoTo(key)}
-      className="rounded-sm underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:inline-block max-md:py-1"
+      onClick={(event) => {
+        // A click that opens a new tab leaves this page where it is.
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+        onGoTo(key)
+      }}
+      className="rounded-sm underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:py-1"
     >
       {words}
     </a>
@@ -84,7 +88,7 @@ export function SaveBar({ changes, blockers, isSaving, saveError, onGoTo, onDisc
               {showBlockers && (
                 <div id="save-all-blockers" className="text-destructive">
                   <p>{t('settings.bar.blockedTitle')}</p>
-                  <ul className="ml-2 list-inside list-disc">
+                  <ul className="list-disc pl-5 max-md:leading-7">
                     {blockers.map((blocker) => (
                       <li key={blocker.text}>{blocker.keys[0] ? link(blocker.keys[0], blocker.text) : blocker.text}</li>
                     ))}
@@ -96,7 +100,7 @@ export function SaveBar({ changes, blockers, isSaving, saveError, onGoTo, onDisc
                   {count}
                   {':'}
                 </p>
-                <ul className="mt-1 flex flex-col gap-0.5 text-muted-foreground">
+                <ul className="mt-1 flex flex-col gap-0.5 text-muted-foreground max-md:leading-7">
                   {changes.map((change) => (
                     <li key={change.key} className="break-words">
                       <span className="text-foreground">{link(change.key, change.label)}</span>{' '}

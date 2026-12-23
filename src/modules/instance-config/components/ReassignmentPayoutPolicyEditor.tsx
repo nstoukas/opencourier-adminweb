@@ -39,6 +39,7 @@ export function ReassignmentPayoutPolicyEditor({
     setErrors([])
   }, [policies, defaultPolicy])
   useEffect(reset, [reset])
+  const saveRef = useRef<HTMLButtonElement>(null)
 
   // Each row as it would be saved, with a star on the default one. Two equal texts are the same policies.
   const asText = (state: PayoutPolicyFormState) =>
@@ -173,6 +174,7 @@ export function ReassignmentPayoutPolicyEditor({
       )}
       <div className="flex flex-wrap items-center gap-2">
         <Button
+          ref={saveRef}
           type="button"
           disabled={isSaving}
           onClick={handleSave}
@@ -181,7 +183,16 @@ export function ReassignmentPayoutPolicyEditor({
         </Button>
         {dirty ? (
           <>
-            <Button type="button" variant="secondary" disabled={isSaving} onClick={reset}>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={isSaving}
+              onClick={() => {
+                reset()
+                // This button goes away with the changes, so the keyboard moves to its neighbour.
+                saveRef.current?.focus()
+              }}
+            >
               {t('settings.bar.discard')}
             </Button>
             <span className="text-sm text-muted-foreground">{t('settings.payoutPolicies.unsaved')}</span>

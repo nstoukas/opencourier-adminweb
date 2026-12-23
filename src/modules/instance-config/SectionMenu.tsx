@@ -44,8 +44,8 @@ export function SectionMenu({ open, marks }: Props) {
     <nav
       aria-label={t('settings.page.sectionsNav')}
       className={cn(
-        // Never taller than the window less the SOS strip and the save bar; it then scrolls inside itself.
-        '-m-1 p-1 lg:sticky lg:top-[calc(var(--alerts-height,0px)_+_1rem)] lg:max-h-[calc(100svh_-_var(--alerts-height,0px)_-_var(--save-bar-height,0px)_-_2rem)] lg:self-start lg:overflow-y-auto',
+        // Never taller than the window less the SOS strip, the page's title and the save bar; it then scrolls inside itself.
+        '-m-1 p-1 lg:sticky lg:top-[calc(var(--alerts-height,0px)_+_1rem)] lg:max-h-[calc(100svh_-_var(--alerts-height,0px)_-_var(--save-bar-height,0px)_-_6rem)] lg:self-start lg:overflow-y-auto',
         open !== null && 'max-lg:hidden',
       )}
     >

@@ -224,7 +224,7 @@ export const settings = {
   twoOrders: {
     description: 'Whether one rider may be offered two orders at once, and within which limits.',
     stackingHelp:
-      'On: a free rider may be offered two waiting orders at once, from the same restaurant, or from two restaurants when both have marked the food ready. The rider takes or declines the pair; a rider on auto accept takes it like a single order (row 128). Each order is paid in full from its own quote; never more than two orders or one box. Off: every offer is a single order, as before.',
+      'While on, a free rider may be offered two waiting orders at once, from the same restaurant, or from two restaurants when both have marked the food ready. The rider takes or declines the pair; a rider on auto accept takes it like a single order (row 128). Each order is paid in full from its own quote; never more than two orders or one box. While off, every offer is a single order.',
     policyHelp:
       '"Only when no free rider is a good fit" pairs an order only with one that already found no free rider, and offers one more order to a rider on a job only when no free rider was found. "Whenever the two orders fit": with One more order offered while on a job on, a fitting order goes to a rider already on a job before a free rider, even when a free rider is waiting. Used while either switch is on.',
     pairBlockHelp:
@@ -232,7 +232,7 @@ export const settings = {
     delayHelp:
       "Whole minutes, 0 to 30. Neither customer's food may arrive more than this later than on a single trip by the same rider; 0 allows only pairs that delay nobody.",
     addOnHelp:
-      'On: a rider on a job may be offered one more order on the way, showing the km and minutes it adds. Declining is free and changes nothing about the job, and the phone never accepts it by itself. It pays in full from its own quote, and the limits above apply. It always ends after Seconds before an unanswered offer ends (under Offers), even with Offer expiry off, and goes back to matching. While the rider carries food it never rings insistently and gets twice that time. Under "Whenever the two orders fit" it goes before a free rider. Never while the matcher is "Fixed test courier". Off: no rider on a job is offered anything.',
+      'While on, a rider on a job may be offered one more order on the way, showing the km and minutes it adds. Declining is free and changes nothing about the job, and the phone never accepts it by itself. It pays in full from its own quote, and the limits above apply. It always ends after Seconds before an unanswered offer ends (under Offers), even with Offer expiry off, and goes back to matching. While the rider carries food it never rings insistently and gets twice that time. Under "Whenever the two orders fit" it goes before a free rider. Never while the matcher is "Fixed test courier". While off, no rider on a job is offered anything.',
     addOnMomentHelp: 'Used only while One more order offered while on a job is on.',
   },
   // When a pair may be offered, in plain words (spec 0048).
@@ -242,9 +242,9 @@ export const settings = {
   },
   // The moments an add on may come (spec 0048, row 81).
   addOnMoment: {
-    BEFORE_PICKUP: 'Before the rider picks up the first order',
+    BEFORE_PICKUP: 'Before the first pickup',
     BEFORE_DROPOFF: 'Any time before the first drop off',
-    SAME_RESTAURANT: 'Only at the same restaurant, before the pickup',
+    SAME_RESTAURANT: 'Same restaurant, before the pickup',
   },
   offers: {
     description: 'How long an offer to a rider lasts, when it goes out, and how long a rider is skipped after leaving an order.',
@@ -257,14 +257,14 @@ export const settings = {
     handBackHelp:
       'Whole seconds, 0 to 300; 0 switches it off. Counted from the accept, and only before the rider reaches the restaurant. The order goes back to matching and nothing is paid or charged. A change applies to the next accept.',
     timingHelp:
-      'Hold an offer until the rider needs to leave, so they arrive about when the food is ready, and pick the rider by road time. Off: every offer goes out at once, as before.',
+      'Hold an offer until the rider needs to leave, so they arrive about when the food is ready, and pick the rider by road time. While off, every offer goes out at once.',
     leadHelp: "Whole minutes, 0 to 30, added before the rider's road time. Used only while Timed offers is on.",
     candidatesHelp: 'How many of the nearest riders are compared, 1 to 20. Used only while Timed offers is on.',
   },
   restaurantDelays: {
     description: 'What a rider is paid when a restaurant keeps them past its promised time, and when they can leave.',
     waitPayHelp:
-      "Pays a rider per minute once the restaurant's promised time plus the free minutes below has passed and the rider is still waiting, and charges the restaurant all of it. A rider who arrives after that, to food already marked ready, is not paid and the restaurant is not charged. Off: nothing is paid or charged. The waiting clock and leaving still work.",
+      "Pays a rider per minute once the restaurant's promised time plus the free minutes below has passed and the rider is still waiting, and charges the restaurant all of it. A rider who arrives after that, to food already marked ready, is not paid and the restaurant is not charged. While off, nothing is paid or charged. The waiting clock and leaving still work.",
     freeMinutesHelp: 'Whole minutes, 0 to 60. Used only while Delay pay is on.',
     centsPerMinuteHelp: 'Whole cents, 0 to 200. The restaurant is charged the same. Used only while Delay pay is on.',
     waitLimitHelp:

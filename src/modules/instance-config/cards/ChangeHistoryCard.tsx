@@ -122,13 +122,13 @@ export function ChangeHistoryCard() {
                 <TableCell className="font-medium" label={t('settings.changeHistory.setting')}>
                   {settingLabel(t, i18n.language, change)}
                 </TableCell>
-                <TableCell className="max-w-xs [overflow-wrap:anywhere]" label={t('settings.changeHistory.before')}>
+                <TableCell className="max-w-xs break-words" label={t('settings.changeHistory.before')}>
                   {describeSettingValue(t, change.oldValue, change.key)}
                 </TableCell>
-                <TableCell className="max-w-xs [overflow-wrap:anywhere]" label={t('settings.changeHistory.after')}>
+                <TableCell className="max-w-xs break-words" label={t('settings.changeHistory.after')}>
                   {describeSettingValue(t, change.newValue, change.key)}
                 </TableCell>
-                <TableCell className="max-w-xs [overflow-wrap:anywhere]" label={t('settings.changeHistory.savedBy')}>
+                <TableCell className="max-w-xs break-words" label={t('settings.changeHistory.savedBy')}>
                   {savedByText(t, change)}
                 </TableCell>
               </TableRow>

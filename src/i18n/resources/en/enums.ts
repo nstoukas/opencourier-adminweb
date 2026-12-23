@@ -61,7 +61,7 @@ export const enums = {
     FAIRNESS: 'Fairness (co-op weights)',
   },
   courierCompensationType: {
-    FROM_QUOTE_FROM: "Simple (pays the rider the quote's base fee plus distance fee)",
+    FROM_QUOTE_FROM: 'Base fee plus distance fee',
   },
   currency: {
     USD: 'USD (US Dollar)',
@@ -69,7 +69,7 @@ export const enums = {
   },
   deliveryDurationType: {
     SIMPLE: 'Simple (Distance * 2)',
-    OSRM: 'OSRM routed duration (moped profile)',
+    OSRM: 'Route time (OSRM, moped)',
   },
   distanceUnit: {
     KILOMETERS: 'Kilometers',
@@ -80,7 +80,7 @@ export const enums = {
     GOOGLE_MATRIX_API: 'Google Matrix API',
     // Row 173 (Fable's review): a random distance feeds the per km fee, so it randomises courier pay too.
     RANDOM: '⚠ Random distances — DEVELOPMENT ONLY (randomises prices and courier pay)',
-    OSRM: 'OSRM road routing (moped profile)',
+    OSRM: 'Road route (OSRM, moped)',
   },
   quoteCalculationType: {
     BY_DISTANCE: 'By distance',

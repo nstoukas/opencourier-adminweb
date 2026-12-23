@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import { useTranslation } from 'react-i18next'
 import {
@@ -13,6 +13,8 @@ import {
   Label,
   Textarea,
 } from '@/admin-web-components'
+import { focusSection, useSection } from './openSection'
+import { sectionInHash } from './settingSections'
 
 // `node` is pulled out so react-markdown's AST node is never spread onto the DOM element.
 // Also used by the privacy notice preview (spec 0078), so both look the same.
@@ -53,6 +55,11 @@ export function PublicPageEditor({ title, value, dirty, placeholder, isSaving, o
   const { t } = useTranslation()
   const [asking, setAsking] = useState(false)
   const cancelRef = useRef<HTMLButtonElement>(null)
+  // The browser's Back can change the section under the open question: it closes, and the draft stays.
+  const { isOpen } = useSection('public-pages')
+  useEffect(() => {
+    if (!isOpen) setAsking(false)
+  }, [isOpen])
   return (
     <div>
       <h3 className="pb-2 text-lg font-semibold">{t('settings.publicPageEditor.editing', { title })}</h3>
@@ -103,7 +110,8 @@ export function PublicPageEditor({ title, value, dirty, placeholder, isSaving, o
           onCloseAutoFocus={(event) => {
             // Radix does not return focus here (adminweb AGENTS.md).
             event.preventDefault()
-            cancelRef.current?.focus()
+            if (isOpen) cancelRef.current?.focus()
+            else focusSection(sectionInHash(window.location.hash) ?? null, 'public-pages')
           }}
         >
           <AlertDialogHeader>
@@ -111,8 +119,8 @@ export function PublicPageEditor({ title, value, dirty, placeholder, isSaving, o
             <AlertDialogDescription>{t('settings.publicPageEditor.leaveText')}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t('settings.publicPageEditor.keepEditing')}</AlertDialogCancel>
-            <Button type="button" variant="destructive" onClick={onCancel}>
+            <AlertDialogCancel className="max-md:min-h-12">{t('settings.publicPageEditor.keepEditing')}</AlertDialogCancel>
+            <Button type="button" variant="destructive" className="max-md:min-h-12" onClick={onCancel}>
               {t('settings.publicPageEditor.leave')}
             </Button>
           </AlertDialogFooter>
