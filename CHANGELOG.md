@@ -12,6 +12,8 @@ Scope row 316 (the menu and page frame in the new design, spec 0098) was built o
 
 Scope row 317 (the lists in the new design, spec 0099) was built on the branch `feat/admin-lists` on 23 December. The twelve list pages share one table, one filter row, one pager and one set of states. On a phone each row is a block with all its facts and buttons, and no list scrolls sideways. A list says whether it loads, failed, is empty or matches nothing, where Deliveries, Couriers and Restaurants said "No results." for all of them; a failed refresh keeps the rows and says from when they are. The Assign dialog no longer closes by itself every 30 seconds. `@tanstack/react-table` is removed. No backend change.
 
+Scope row 318 (the detail pages in the new design, spec 0100) was built on the branch `feat/admin-details` on 23 December. A delivery, a courier, a restaurant, an SOS, a complaint and a data request share one head, one layout and one timeline. A delivery has a Rider card with the rider, their phone while the job is under way, and every action. Change status asks in a dialog of the app, and sends nothing if the offer moved to another rider while it was open. The five other dialogs no longer close when a refresh takes their button away. The table of the other riders compared left the screen; the server still records it. An SOS has a button that calls the rider. "Not found" shows only when the record does not exist. No backend change.
+
 The test suite went from **no test runner** to **141 passing tests**, and lint went from
 **impossible to run** to **74 problems, then 2**.
 

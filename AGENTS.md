@@ -117,5 +117,8 @@ Yarn 1.22, **not Corepack**: run `node node_modules/.bin/next dev -p 3080` and
   `useListPager`, then `<ListBody>` (the states) around `<DataTable>`, and `<ListPager>` after it. Pass the query's result whole:
   `ListBody` reads `currentData` and `error`. `DataTable` calls `cell(row)` as a plain function, so no hooks inside a cell; use a
   component there. `<Table stacked>` makes rows into blocks on a phone; other tables scroll sideways.
+- Detail pages (spec 0100, `src/components/details`): `<DetailPage>` (head and load states; pass the query's result whole, "not found"
+  only on a 404), `<DetailColumns main side>`, `<DetailCard>`, `<Timeline>`. The 30 s poll can take an action away while its dialog
+  is open: hide a dialog's button with `!can && !open`, and check again on yes that what was asked about has not moved.
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._
