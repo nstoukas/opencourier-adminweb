@@ -29,6 +29,7 @@ import { courierName } from '@/modules/couriers/courierDisplay'
 import { eventTypeLabel } from '@/utils/deliveryEventDisplay'
 import { adminIdsIn, namedEventParams } from '@/utils/eventPeople'
 import { payoutPolicyName } from '@/utils/payoutPolicyName'
+import { shownReference } from '@/utils/orderReference'
 import { shortId } from '@/utils/shortId'
 import { dayProblem, filtersFromQuery, type HistoryFilters } from './historyFilters'
 
@@ -226,19 +227,22 @@ function HistoryList({
       id: 'order',
       head: t('history.order'),
       className: 'align-top break-words',
-      cell: (event) => (
-        <>
-          <Link
-            href={{ pathname: EAdminRoutes.DELIVERY_DETAILS, query: { deliveryId: event.deliveryId } }}
-            className="underline underline-offset-2"
-          >
-            {/* The legs of one order share a reference, so the short id always stands beside it. */}
-            {event.orderReference ? `${event.orderReference} · ` : ''}
-            <span className="font-mono">{shortId(event.deliveryId)}</span>
-          </Link>
-          <span className="block text-muted-foreground">{event.pickupBusinessName}</span>
-        </>
-      ),
+      cell: (event) => {
+        const reference = shownReference(event.orderReference)
+        return (
+          <>
+            <Link
+              href={{ pathname: EAdminRoutes.DELIVERY_DETAILS, query: { deliveryId: event.deliveryId } }}
+              className="underline underline-offset-2"
+            >
+              {/* The legs of one order share a reference, so the short id always stands beside it. */}
+              {reference ? `${reference} · ` : ''}
+              <span className="font-mono">{shortId(event.deliveryId)}</span>
+            </Link>
+            <span className="block text-muted-foreground">{event.pickupBusinessName}</span>
+          </>
+        )
+      },
     },
   ]
 

@@ -2,6 +2,8 @@ import type { TFunction } from 'i18next'
 import type { PartnerChargeLineDto } from '@/backend-admin-sdk'
 import { en } from '@/i18n/resources/en'
 import { athensDayTime } from '@/utils/athensMonth'
+import { orderName, shownReference } from '@/utils/orderReference'
+import { shortId } from '@/utils/shortId'
 
 // Spec 0036, Wording table. A money figure beside a restaurant must never read as the customer's
 // delivery fee, so no fixed string says "fee" or "delivery price", except the one note that says
@@ -57,19 +59,19 @@ export function greekReason(tGreek: TFunction, line: ReasonLine): string {
   }
 }
 
-// The order a line belongs to: its reference, else the last 6 characters of the delivery id.
+// The order a line belongs to: its reference, else the last 6 characters of the delivery id; both for a leg of a split
+// order, whose stored reference ends in a machine made id (row 397).
 export function orderLabel(line: Pick<PartnerChargeLineDto, 'orderReference' | 'deliveryId'>): string {
-  const reference = line.orderReference?.trim()
-  return reference ? reference : line.deliveryId.slice(-6)
+  return orderName(line.orderReference, line.deliveryId)
 }
 
 // On the admin pages: the reference with the short id beside it, because the legs of one order share
 // a reference (adminweb AGENTS.md); the short id alone when there is no reference. The statement and
 // the CSV keep orderLabel (the CSV has its own delivery id column).
 export function adminOrderLabel(line: Pick<PartnerChargeLineDto, 'orderReference' | 'deliveryId'>): string {
-  const reference = line.orderReference?.trim()
-  const shortId = line.deliveryId.slice(-6)
-  return reference ? `${reference} · ${shortId}` : shortId
+  const reference = shownReference(line.orderReference)
+  const code = shortId(line.deliveryId)
+  return reference ? `${reference} · ${code}` : code
 }
 
 // A bill's name: the invoice number typed, else "Billed 18/11/2026 14:05" (Athens time), in the

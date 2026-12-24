@@ -46,6 +46,7 @@ import {
 import type { DeliveryAdminDto } from '../../../backend-admin-sdk'
 import { EnumDeliveryEventType } from '../../../shared-types'
 import { adminEventsForStatus } from '@/modules/deliveries/utils/adminEvents'
+import { shownReference } from '@/utils/orderReference'
 import { shortId } from '@/utils/shortId'
 import { DetailCard } from '@/components/details/DetailCard'
 import { DetailColumn, DetailPage } from '@/components/details/DetailPage'
@@ -221,8 +222,9 @@ export function DeliveryDetails(props: DeliveryDetailsProps) {
       delivery.pickupBusinessName
     )
   const phoneLink = (phone: string | null | undefined) => (phone ? <PhoneLink phone={phone} /> : null)
-  const title = delivery.orderReference
-    ? t('deliveries.details.titleWithReference', { reference: delivery.orderReference, id: shortId(delivery.id) })
+  const reference = shownReference(delivery.orderReference)
+  const title = reference
+    ? t('deliveries.details.titleWithReference', { reference, id: shortId(delivery.id) })
     : t('deliveries.details.title', { id: shortId(delivery.id) })
 
   return (
@@ -230,7 +232,10 @@ export function DeliveryDetails(props: DeliveryDetailsProps) {
       {...frame}
       title={title}
       badge={<StatusBadge status={delivery.status} />}
-      line={t('deliveries.details.created', { date: f.dateTime(delivery.createdAt) })}
+      // "Leg 2 of 3 · Created …": the legs of one order share the title's reference. No leg for a single delivery.
+      line={[legText(delivery, t), t('deliveries.details.created', { date: f.dateTime(delivery.createdAt) })]
+        .filter(Boolean)
+        .join(' · ')}
       // Spec 0078 (AC-5): no action on an erased delivery. It ended months ago and there is nobody left to deliver to.
       actions={
         erased ? null : (
@@ -314,7 +319,7 @@ export function DeliveryDetails(props: DeliveryDetailsProps) {
             <DetailCard title={t('deliveries.details.order')}>
               <DetailList
                 items={[
-                  { label: t('deliveries.details.orderReference'), value: delivery.orderReference },
+                  { label: t('deliveries.details.orderReference'), value: reference },
                   // Spec 0046 (AC-6): which leg of a multi leg order this is.
                   { label: t('deliveries.details.leg'), value: legText(delivery, t) },
                   // Spec 0043 (AC-8): "Medium, 50 units", with "assumed" when no size was sent.

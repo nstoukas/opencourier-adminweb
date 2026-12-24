@@ -2,6 +2,7 @@
 
 import type { TFunction } from 'i18next'
 import { LOCALES, type Language } from '@/i18n/language'
+import { orderName } from '@/utils/orderReference'
 
 // The instance's time zone: messages are shown in Volos time on the 24 hour clock, whatever the
 // browser's own zone (redesign notes: 24 hour clock).
@@ -55,9 +56,8 @@ export function roleLabel(kind: 'COURIER' | 'PARTNER', t: TFunction): string {
 
 // The order a message or thread is about, as the rest of admin names it.
 export function orderLabel(orderReference: string | null, deliveryId: string | null): string | null {
-  if (orderReference) return `#${orderReference}`
-  if (deliveryId) return `#${deliveryId.slice(-6)}`
-  return null
+  const name = orderName(orderReference, deliveryId)
+  return name ? `#${name}` : null
 }
 
 // What the Send button may send: trimmed, 1 to 1000 characters (AC-4).

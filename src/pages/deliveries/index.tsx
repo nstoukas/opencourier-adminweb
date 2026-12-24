@@ -21,6 +21,7 @@ import { customerText } from '@/modules/deliveries/utils/customerErased'
 import { OfferSummary } from '@/modules/deliveries/components/OfferSummary'
 import { Button, DataTable, StatusBadge, type DataTableColumn } from '../../admin-web-components'
 import { DeliveryAdminDto } from '../../backend-admin-sdk'
+import { shownReference } from '@/utils/orderReference'
 import { shortId } from '@/utils/shortId'
 import { useFormat } from '@/i18n/useFormat'
 import type { NextPage } from 'next'
@@ -129,15 +130,20 @@ const OrdersPage: NextPage = () => {
       cell: (d) => {
         // Spec 0046 (AC-6): one leg of an order sent as several deliveries.
         const leg = legText(d, t)
+        const reference = shownReference(d.orderReference)
         return (
           <div className="flex flex-col">
             {/* A long reference without spaces breaks, instead of pushing the other columns off the screen. */}
-            <span className="min-w-[6rem] font-medium [overflow-wrap:anywhere] md:max-w-[12rem]">
-              {d.orderReference || '—'}
-            </span>
+            {reference ? (
+              <span className="min-w-[6rem] font-medium [overflow-wrap:anywhere] md:max-w-[12rem]">{reference}</span>
+            ) : null}
             {leg ? <span className="text-xs font-medium">{leg}</span> : null}
-            {/* The last characters of the id, enough to tell deliveries apart; the full id on hover. */}
-            <span className="font-mono text-xs font-normal text-muted-foreground" title={d.id}>
+            {/* The last characters of the id, enough to tell deliveries apart; the full id on hover. It is the order's
+                main name when the restaurant gave no number of its own. */}
+            <span
+              className={reference ? 'font-mono text-xs font-normal text-muted-foreground' : 'font-mono font-medium'}
+              title={d.id}
+            >
               {shortId(d.id)}
             </span>
           </div>

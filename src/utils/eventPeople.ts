@@ -1,4 +1,5 @@
 import type { EventMessageParams, EventParamValue, EventPart } from '@/shared-types/event-messages'
+import { shortId } from './shortId'
 
 // Row 255: who a timeline line names, as people. The record keeps ids (and a pay policy by its code), which the
 // line showed as they were ("Offered to courier cmreq8l1q…"); a page that knows the names passes these lookups
@@ -13,6 +14,9 @@ export interface EventNames {
 // The params that hold a rider's id, across the backend's templates (src/localization/en.ts).
 const RIDER_PARAMS = ['courierId', 'droppedCourierId', 'newCourierId']
 
+// The params that hold an order's id: shown as the short code every other screen uses (row 397).
+const ORDER_PARAMS = ['deliveryId', 'otherDeliveryId', 'addOnId', 'jobId']
+
 // A type predicate: inside `if (isPart(value))` TypeScript knows the value is an EventPart.
 function isPart(value: EventParamValue): value is EventPart {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -22,6 +26,9 @@ function named(name: string, value: EventParamValue, names: EventNames): EventPa
   if (Array.isArray(value)) return value.map((part) => ({ part: part.part, params: namedEventParams(part.params, names) }))
   if (isPart(value)) return { part: value.part, params: namedEventParams(value.params, names) }
   if (typeof value !== 'string') return value
+  if (ORDER_PARAMS.includes(name)) return shortId(value)
+  // A split's new legs, stored as one text with commas (SPLIT_CONFIRMED).
+  if (name === 'newLegIds') return value.split(', ').map(shortId).join(', ')
   if (RIDER_PARAMS.includes(name)) return names.rider(value) ?? value
   if (name === 'partnerId') return names.restaurant(value) ?? value
   if (name === 'adminId') return names.admin(value) ?? value
@@ -29,7 +36,10 @@ function named(name: string, value: EventParamValue, names: EventNames): EventPa
   return value
 }
 
-/** The same params with every person's id (inside parts too) replaced by their name where it is known. */
+/**
+ * The same params with every person's id (inside parts too) replaced by their name where it is known, and every order's
+ * id by its short code.
+ */
 export function namedEventParams(params: EventMessageParams, names: EventNames): EventMessageParams {
   const result: EventMessageParams = {}
   for (const [name, value] of Object.entries(params)) result[name] = named(name, value, names)

@@ -19,6 +19,8 @@ import { CourierAccountCard, CourierAccountHistoryCard } from './CourierAccountC
 import { CourierStatementsCard } from './CourierStatementsCard'
 import { CourierStatusCard } from './CourierStatusCard'
 import { useIsAdmin } from '@/modules/auth/role'
+import { orderName } from '@/utils/orderReference'
+import { shortId } from '@/utils/shortId'
 import Link from 'next/link'
 import type { CourierOpenOfferAdmin } from '@/backend-admin-sdk'
 import { WithdrawOfferDialog } from '@/modules/deliveries/components/WithdrawOfferDialog'
@@ -41,7 +43,7 @@ function OpenOfferRow({ offer, courierId }: { offer: CourierOpenOfferAdmin; cour
       <span className="min-w-0">
         {t('couriers.details.openOffer')}{' '}
         <Link href={`/deliveries/${offer.deliveryId}`} className="underline">
-          {offer.orderReference ? `#${offer.orderReference}` : offer.deliveryId.slice(-6)}
+          {offer.orderReference ? `#${orderName(offer.orderReference, offer.deliveryId)}` : shortId(offer.deliveryId)}
         </Link>
         {` · ${offer.restaurantName}`}
         {age ? <span className="text-muted-foreground">{` · ${age}`}</span> : null}

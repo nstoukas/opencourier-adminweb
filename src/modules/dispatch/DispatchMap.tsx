@@ -7,6 +7,7 @@ import { CircleMarker, MapContainer, Marker, Popup, useMap } from 'react-leaflet
 import { CoopTileLayer } from '@/components/map/CoopTileLayer'
 import 'leaflet/dist/leaflet.css'
 import type { DispatchMapCourierDto, DispatchMapDto } from '@/backend-admin-sdk'
+import { orderName } from '@/utils/orderReference'
 import { BUSY_COLOR, FREE_COLOR, regionBounds, WAITING_COLOR } from './dispatchDisplay'
 
 // A square, so a waiting delivery differs from a rider by shape as well as colour.
@@ -41,7 +42,7 @@ function CourierPopup({ courier }: { courier: DispatchMapCourierDto }) {
       {courier.carrying.map((job) => (
         <p key={job.deliveryId}>
           <Link className="underline" href={`/deliveries/${job.deliveryId}`}>
-            {job.orderReference ? `#${job.orderReference}` : t('dispatch.map.delivery')}
+            {job.orderReference ? `#${orderName(job.orderReference, job.deliveryId)}` : t('dispatch.map.delivery')}
           </Link>
           {job.offered ? t('dispatch.map.offered') : ''}
           {/* Spec 0048 (AC-12): one of two orders offered or carried together. */}
@@ -93,7 +94,9 @@ function DispatchMap({ map, region }: Props) {
           <Marker key={delivery.deliveryId} position={[delivery.latitude, delivery.longitude]} icon={waitingIcon}>
             <Popup>
               <Link className="underline" href={`/deliveries/${delivery.deliveryId}`}>
-                {delivery.orderReference ? `#${delivery.orderReference}` : t('dispatch.map.delivery')}
+                {delivery.orderReference
+                  ? `#${orderName(delivery.orderReference, delivery.deliveryId)}`
+                  : t('dispatch.map.delivery')}
               </Link>
             </Popup>
           </Marker>

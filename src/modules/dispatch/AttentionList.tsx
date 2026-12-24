@@ -19,6 +19,7 @@ import { Button, useToast } from '@/admin-web-components'
 import type { DispatchAttentionRowDto } from '@/backend-admin-sdk'
 import { AssignCourierCell } from '@/modules/deliveries/components/AssignCourierCell'
 import { WithdrawOfferDialog } from '@/modules/deliveries/components/WithdrawOfferDialog'
+import { orderName, shownReference } from '@/utils/orderReference'
 import { shortId } from '@/utils/shortId'
 import { useServerText } from '@/i18n/useServerText'
 import { useFormat } from '@/i18n/useFormat'
@@ -139,6 +140,18 @@ const KIND_ICON: Record<string, Icon> = {
   UNREAD_MESSAGE: ChatCircle,
 }
 
+// The sentence about two orders names the other one by its stored reference, which can hold a machine made id (row 397),
+// so that one value is replaced by the order's shown name. The backend calls it `otherOrder`, or `job` for an add on.
+function shownDetailParams(row: DispatchAttentionRowDto): DispatchAttentionRowDto['detailParams'] {
+  if (!row.detailParams || !row.pairedDeliveryId) return row.detailParams
+  // `{ ...params }` is a copy, so the answer kept in the store is not changed.
+  const params = { ...row.detailParams }
+  const otherOrder = orderName(row.pairedOrderReference, row.pairedDeliveryId)
+  if (params.otherOrder) params.otherOrder = otherOrder
+  if (params.job) params.job = otherOrder
+  return params
+}
+
 function AttentionRow({
   row,
   nowMs,
@@ -155,8 +168,9 @@ function AttentionRow({
   // review of 2026-11-22). After the first line `detail` holds only a note, the person's own words, which
   // stays the second line as written.
   const [englishHeadline, ...rest] = row.detail.split('\n')
-  const headline = sentenceText('board', row.detailCode, row.detailParams, englishHeadline ?? '')
-  const reference = row.orderReference ? `#${row.orderReference} · ` : ''
+  const headline = sentenceText('board', row.detailCode, shownDetailParams(row), englishHeadline ?? '')
+  const reference = row.orderReference ? `#${orderName(row.orderReference, row.deliveryId)} · ` : ''
+  const pairedReference = shownReference(row.pairedOrderReference)
   // The offer row is the one kind that can arrive with no time (spec 0034, AC-5).
   const minutes = row.since === null ? null : minutesSince(row.since, nowMs)
   const whoAndWhere = [
@@ -219,8 +233,8 @@ function AttentionRow({
               {/* agy review of row 80: the short id beside the reference (this repo's AGENTS.md), and the short id
                   alone when the other order has no reference. */}
               <Link href={`/deliveries/${row.pairedDeliveryId}`} className="underline" title={row.pairedDeliveryId}>
-                {row.pairedOrderReference
-                  ? `#${row.pairedOrderReference} · ${shortId(row.pairedDeliveryId)}`
+                {pairedReference
+                  ? `#${pairedReference} · ${shortId(row.pairedDeliveryId)}`
                   : t('dispatch.attention.pairDelivery', { id: shortId(row.pairedDeliveryId) })}
               </Link>
             </p>

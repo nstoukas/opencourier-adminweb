@@ -1,6 +1,7 @@
 import React from 'react'
 import { StatusBadge } from '@/admin-web-components'
 import type { DeliveryAdminDto } from '@/backend-admin-sdk'
+import { shownReference } from '@/utils/orderReference'
 import { shortId } from '@/utils/shortId'
 import { useTranslation } from 'react-i18next'
 import { customerText } from '../utils/customerErased'
@@ -23,6 +24,7 @@ export function DeliveryRow({
 }) {
   // useTranslation gives t, which looks a key up in the reader's language.
   const { t } = useTranslation()
+  const reference = shownReference(delivery.orderReference)
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 border-b border-border py-2 last:border-b-0">
       <div className="min-w-0">
@@ -37,7 +39,7 @@ export function DeliveryRow({
           }}
           className="text-sm font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          {delivery.orderReference ? `${delivery.orderReference} · ` : ''}
+          {reference ? `${reference} · ` : ''}
           <span className="font-mono">{shortId(delivery.id)}</span>
         </a>
         <p className="text-xs text-muted-foreground">
