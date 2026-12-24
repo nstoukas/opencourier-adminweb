@@ -360,6 +360,50 @@ describe('an erased delivery (AC-14)', () => {
   })
 })
 
+// Row 364: where the rider collects and where they deliver, each in its own card.
+describe.each([
+  ['en', { pickup: 'Pickup', dropoff: 'Drop off', address: 'Address' }],
+  ['el', { pickup: 'Παραλαβή', dropoff: 'Παράδοση', address: 'Διεύθυνση' }],
+] as const)('the two addresses, in %s (row 364)', (language, words) => {
+  const PICKUP = 'Ermou 120, Volos 38221'
+  const DROPOFF = 'Iasonos 45, Volos 38221'
+
+  function show(fields: Record<string, unknown>) {
+    deliveryQuery.mockReturnValue(
+      answer({ currentData: delivery({ pickupAddress: PICKUP, dropoffAddress: DROPOFF, ...fields }) })
+    )
+    render(<I18nextProvider i18n={createI18n(language)}>{page()}</I18nextProvider>)
+  }
+  // What a card says under "Address": one entry per line, so none and two are both seen.
+  const addressesIn = (card: string) =>
+    cardOf(card)
+      .queryAllByText(words.address, { selector: 'dt' })
+      .map((term) => term.nextElementSibling?.textContent)
+
+  it('stand each in its own card', () => {
+    show({})
+
+    expect(addressesIn(words.pickup)).toEqual([PICKUP])
+    expect(addressesIn(words.dropoff)).toEqual([DROPOFF])
+  })
+
+  it('are a dash when nothing is known', () => {
+    show({ pickupAddress: null, dropoffAddress: null })
+
+    expect(addressesIn(words.pickup)).toEqual(['—'])
+    expect(addressesIn(words.dropoff)).toEqual(['—'])
+  })
+
+  // The drop off line is sent filled on purpose: the page itself must not show it.
+  it('once the customer is erased, the drop off one is gone and the pickup one stays', () => {
+    show({ customerErasedAt: new Date('2027-01-31T02:40:00.000Z') })
+
+    expect(addressesIn(words.pickup)).toEqual([PICKUP])
+    expect(addressesIn(words.dropoff)).toEqual([])
+    expect(document.body).not.toHaveTextContent(DROPOFF)
+  })
+})
+
 describe('the Cancel dialog while the page refreshes (AC-11)', () => {
   it('stays open with what was typed when the delivery ends, and through a failed refresh', () => {
     const { rerender } = render(page())

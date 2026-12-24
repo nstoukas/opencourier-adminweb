@@ -467,6 +467,12 @@ export interface DeliveryAdminDto {
      * carries them. `candidates` holds other riders' figures (admin only). Hand edited (rows 12 and 13).
      */
     offerReasons?: OfferReasonAdmin[];
+    /**
+     * Row 364: the two addresses on one line. Only the get by id answer carries them; null when nothing is known, and for
+     * the drop off once the customer's details were erased. Hand edited.
+     */
+    pickupAddress?: string | null;
+    dropoffAddress?: string | null;
     /** Spec 0069: whether the rider it is offered to holds a job (get by id only; null when nobody is offered it). Hand edited. */
     offeredRiderHasJob?: boolean | null;
     /** Spec 0069: on a withdraw's answer only, whether the rider was set Offline as asked. Hand edited. */
@@ -686,6 +692,8 @@ export function DeliveryAdminDtoFromJSONTyped(json: any, ignoreDiscriminator: bo
         'waitCharges': !exists(json, 'waitCharges') ? [] : json['waitCharges'],
         // Left undefined when absent, so the page can tell an older backend (which never sends them) from none.
         'payments': !exists(json, 'payments') ? undefined : json['payments'],
+        'pickupAddress': json['pickupAddress'],
+        'dropoffAddress': json['dropoffAddress'],
         'charges': !exists(json, 'charges') ? undefined : json['charges'],
         'offerReasons': !exists(json, 'offerReasons') ? [] : json['offerReasons'],
         'offeredRiderHasJob': !exists(json, 'offeredRiderHasJob') ? null : json['offeredRiderHasJob'],
@@ -784,6 +792,8 @@ export function DeliveryAdminDtoToJSON(value?: DeliveryAdminDto | null): any {
         'partnerCharge': value.partnerCharge,
         'waitCharges': value.waitCharges,
         'payments': value.payments,
+        'pickupAddress': value.pickupAddress,
+        'dropoffAddress': value.dropoffAddress,
         'charges': value.charges,
         'offerReasons': value.offerReasons,
         'legNumber': value.legNumber,

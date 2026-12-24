@@ -157,6 +157,7 @@ export const deliveries = {
     pickup: 'Pickup',
     dropoff: 'Drop off',
     business: 'Business',
+    address: 'Address',
     name: 'Name',
     phone: 'Phone',
     // Row 242: the pickup and drop off times, each named for what it holds by then.

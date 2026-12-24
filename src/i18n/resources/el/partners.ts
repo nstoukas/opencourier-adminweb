@@ -28,6 +28,8 @@ export const partners: Translations['partners'] = {
     failed: 'Το κατάστημα δεν φορτώθηκε.',
     accepting: 'Δέχεται παραγγελίες',
     notAccepting: 'Δεν δέχεται',
+    // Row 361: open for orders, but with no pickup address it cannot send one.
+    cannotSend: 'Δεν μπορεί να στείλει ακόμη',
     // The pickup phone in the head: press to call.
     call: 'Κλήση',
     memberSince: 'Μέλος από {{date}}',
@@ -94,6 +96,8 @@ export const partners: Translations['partners'] = {
     submitAdd: 'Προσθήκη καταστήματος',
     saveChanges: 'Αποθήκευση αλλαγών',
     addedLine: '{{name}}: μπορεί πλέον να στέλνει παραγγελίες',
+    addedNoPickupLine:
+      '{{name}}: προστέθηκε. Θα μπορεί να στέλνει παραγγελίες όταν οριστεί διεύθυνση παραλαβής.',
     open: 'Άνοιγμα: {{name}}',
     erased: 'Τα στοιχεία αυτού του καταστήματος έχουν διαγραφεί. Δεν αλλάζουν πια.',
   },
@@ -167,6 +171,7 @@ export const partners: Translations['partners'] = {
     title: 'Διαθεσιμότητα',
     accepting: 'Δέχεται παραγγελίες.',
     busyMode: 'Λειτουργία φόρτου: +{{minutes}} λεπτά στις νέες παραγγελίες.',
+    needsPickup: 'Δεν έχει ακόμη διεύθυνση παραλαβής, άρα δεν μπορεί να στείλει παραγγελίες.',
     enable: 'Ενεργοποίηση',
     disable: 'Απενεργοποίηση',
     history: 'Ιστορικό διαθεσιμότητας',
