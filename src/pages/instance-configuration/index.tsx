@@ -159,6 +159,8 @@ const InstanceConfigurationPage: NextPage = () => {
   const [isSavingPayoutPolicies, setIsSavingPayoutPolicies] = useState(false);
   // From a successful save until the saved values are read again: the bar still lists the changes, but nothing is unsaved.
   const [justSaved, setJustSaved] = useState(false);
+  // Counts the edits, so one typed while a save is on its way is not taken for saved.
+  const edits = useRef(0);
   // The policy editor keeps its own rows; it only says whether they differ from the saved ones.
   const [policiesDirty, setPoliciesDirty] = useState(false);
   // Why the last save was refused, in the bar until the next try, Discard or edit.
@@ -187,6 +189,7 @@ const InstanceConfigurationPage: NextPage = () => {
     <K extends SettingKey>(key: K, value: SettingsForm[K]) => {
       setSaveError(null);
       setJustSaved(false);
+      edits.current += 1;
       setOverrides((current) => ({ ...current, [key]: value }));
     },
     [],
@@ -214,6 +217,7 @@ const InstanceConfigurationPage: NextPage = () => {
   const handleSave = async () => {
     if (changes.length === 0 || blockers.length > 0 || busy) return;
     setIsSaving(true);
+    const editsSent = edits.current;
     setSaveError(null);
     try {
       // .unwrap() makes a refused save throw; configApi's queryFn returns `{ error }` instead of
@@ -223,7 +227,7 @@ const InstanceConfigurationPage: NextPage = () => {
         // basedOnUpdatedAt: the server refuses the save when the settings changed since they were read (row 399).
         { ...savePayload(changes, edited, savedDetails), basedOnUpdatedAt: data?.updatedAt } as any,
       ).unwrap();
-      setJustSaved(true);
+      setJustSaved(edits.current === editsSent);
       toast({ title: t("settings.page.saved"), description: successMessage(t, changes) });
     } catch (error: any) {
       // The backend's own reason (row 50); every change stays in the bar.

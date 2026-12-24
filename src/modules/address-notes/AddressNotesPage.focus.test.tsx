@@ -121,6 +121,15 @@ describe.each([
     expect(document.activeElement).toBe(heading())
   })
 
+  // A scroll would pull the page away from where the admin was reading.
+  it('moves the focus without scrolling', async () => {
+    open(where)
+    const focus = jest.spyOn(heading(), 'focus')
+    ask(...DELETE)
+    await answer('saved')
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]])
+  })
+
   it('a refused delete puts it back on Delete, not on a heading', async () => {
     open(where)
     ask(...DELETE)
@@ -138,6 +147,14 @@ describe('dismissing flags', () => {
 
     nextRead(() => (mockFlagged = []))
     expect(document.activeElement).toBe(flaggedHeading())
+  })
+
+  it('in the flagged list: without scrolling', async () => {
+    open('flagged')
+    const focus = jest.spyOn(flaggedHeading(), 'focus')
+    ask(...DISMISS)
+    await answer('saved')
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]])
   })
 
   it("in the search results: the note stays, and its Delete has the focus before and after Dismiss leaves", async () => {

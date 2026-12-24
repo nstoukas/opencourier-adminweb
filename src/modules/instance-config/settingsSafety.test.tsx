@@ -364,20 +364,52 @@ describe('leaving with something unsaved asks first (row 399)', () => {
     expect(unload()).toBe(false)
   })
 
-  it('after Back, which has already changed the address, the settings address is put back with its section', () => {
-    show('en', '#offers')
-    type('reviewAnswerDays', '9')
-    window.history.replaceState(null, '', '/couriers')
+  // What Next's own router writes for one entry, caught from its changeState, so the two shapes cannot drift apart.
+  function nextEntry(as: string) {
+    const Router = jest.requireActual('next/dist/shared/lib/router/router').default
+    const write = jest.spyOn(window.history, 'pushState').mockImplementation(() => {})
+    Router.prototype.changeState.call({}, 'pushState', SETTINGS_PATH, as, { shallow: true, scroll: false })
+    const state = write.mock.calls[0]![0]
+    write.mockRestore()
+    return state as { key: string }
+  }
 
-    expect(leaveFor('/couriers')).toBe('stopped')
-    expect(mockPush).toHaveBeenCalledWith(`${SETTINGS_PATH}#offers`, undefined, { shallow: true, scroll: false })
+  it.each([
+    ['with its section', '#offers'],
+    ['with no section', ''],
+  ])('after Back, which has already changed the address, a new entry puts the settings address back %s', (_name, section) => {
+    const as = `${SETTINGS_PATH}${section}`
+    const expected = nextEntry(as)
+    show('en', section)
+    type('reviewAnswerDays', '9')
+    const write = jest.spyOn(window.history, 'pushState')
+
+    const keys: string[] = []
+    // Twice: each Back gets its own new entry, also for the address the router already holds.
+    for (const times of [1, 2]) {
+      window.history.replaceState(null, '', '/couriers')
+      const length = window.history.length
+
+      expect(leaveFor('/couriers')).toBe('stopped')
+      expect(write).toHaveBeenCalledTimes(times)
+      expect(window.history.length).toBe(length + 1)
+      expect(window.location.pathname + window.location.hash).toBe(as)
+      expect(window.history.state).toEqual({ ...expected, key: expect.any(String) })
+      keys.push(window.history.state.key)
+    }
+    expect(keys[0]).not.toBe('')
+    expect(keys[1]).not.toBe(keys[0])
+    // router.push would write over the entry Back landed on.
+    expect(mockPush).not.toHaveBeenCalled()
   })
 
   it('by a link, with the address unchanged, nothing is pushed', () => {
     show()
     type('reviewAnswerDays', '9')
-    leaveFor('/couriers')
+    const write = jest.spyOn(window.history, 'pushState')
 
+    expect(leaveFor('/couriers')).toBe('stopped')
+    expect(write).not.toHaveBeenCalled()
     expect(mockPush).not.toHaveBeenCalled()
   })
 
@@ -398,6 +430,66 @@ describe('leaving with something unsaved asks first (row 399)', () => {
 
     expect(mockHandlers.size).toBe(0)
     expect(unload()).toBe(false)
+  })
+})
+
+describe('between a saved change and the reread, leaving does not ask (row 399)', () => {
+  const pressSave = () => act(() => Promise.resolve(void fireEvent.click(barSave())))
+  // Saved, and the saved values not read again yet: the bar still lists the change.
+  async function saved() {
+    show()
+    type('reviewAnswerDays', '9')
+    await pressSave()
+    expect(within(bar()).getByRole('listitem')).toHaveTextContent(/7.*9/)
+  }
+
+  it('neither a page change nor a reload asks', async () => {
+    await saved()
+
+    expect(leaveFor('/couriers')).toBe('left')
+    expect(question()).not.toBeInTheDocument()
+    expect(unload()).toBe(false)
+  })
+
+  it('a new edit asks again', async () => {
+    await saved()
+    type('reviewAnswerDays', '10')
+
+    expect(leaveFor('/couriers')).toBe('stopped')
+    expect(unload()).toBe(true)
+  })
+
+  it.each([
+    ['the payout policies', changePolicy],
+    ['a public page draft', () => (openRules(), draft('Ride safe.'))],
+  ])('an unsaved change in %s still asks', async (_name, change) => {
+    await saved()
+    change()
+
+    expect(leaveFor('/couriers')).toBe('stopped')
+  })
+
+  it('a refused save still asks', async () => {
+    show()
+    refuse({ code: 'SETTINGS_CHANGED' })
+    type('reviewAnswerDays', '9')
+    await pressSave()
+
+    expect(leaveFor('/couriers')).toBe('stopped')
+    expect(unload()).toBe(true)
+  })
+
+  // The boxes stay open while a save is on its way, and what is typed then was not sent.
+  it('an edit made while the save was on its way still asks once it succeeds', async () => {
+    show()
+    let succeed = () => {}
+    save.mockReturnValue({ unwrap: () => new Promise<void>((resolve) => (succeed = () => resolve())) })
+    type('reviewAnswerDays', '9')
+    await pressSave()
+    type('quoteBaseFee', '3')
+    await act(() => Promise.resolve(succeed()))
+
+    expect(leaveFor('/couriers')).toBe('stopped')
   })
 })
 
