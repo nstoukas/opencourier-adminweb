@@ -235,7 +235,6 @@ export const partners = {
     tryInAMoment: 'Try again in a moment.',
     columns: {
       name: 'Name',
-      phone: 'Phone',
       address: 'Address',
       lastUsed: 'Last used',
       actions: 'Actions',

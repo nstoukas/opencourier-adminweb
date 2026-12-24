@@ -22,7 +22,7 @@ export function OfferSummary({ delivery, now, nameStyle = 'short' }: OfferSummar
   if (!offer || !text) return null
   const Icon = offer.kind === 'waiting' ? HourglassMedium : Clock
   return (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap text-sm" data-offer-kind={offer.kind}>
+    <span className="inline-flex items-center gap-1 text-sm" data-offer-kind={offer.kind}>
       <Icon className="shrink-0 text-muted-foreground" />
       {text}
     </span>

@@ -72,14 +72,17 @@ export function ComplaintsPage() {
     {
       id: 'made',
       head: t('complaints.fields.made'),
-      className: 'align-top md:whitespace-nowrap',
+      className: 'align-top',
       cell: (complaint) => athensDayTime(complaint.createdAt),
     },
     {
       id: 'from',
       head: t('complaints.fields.from'),
       className: 'align-top',
-      cell: (complaint) => filerText(t, complaint),
+      // An admin's email breaks when it must, instead of widening the column.
+      cell: (complaint) => (
+        <span className="block min-w-[6.5rem] [overflow-wrap:anywhere]">{filerText(t, complaint)}</span>
+      ),
     },
     {
       id: 'about',
@@ -97,20 +100,17 @@ export function ComplaintsPage() {
           <p className="line-clamp-2 whitespace-pre-wrap break-words text-muted-foreground">
             {caseText(complaint.text, complaint.textErasedAt, t)}
           </p>
+          {/* Row 395: the order stands here and not in a column of its own, so Open fits on a narrow screen. */}
+          <p>
+            {t('complaints.fields.delivery')}:{' '}
+            <Link
+              href={{ pathname: EAdminRoutes.DELIVERY_DETAILS, query: { deliveryId: complaint.delivery.id } }}
+              className="underline underline-offset-2"
+            >
+              {`${complaint.delivery.pickupName}, ${athensDayTime(complaint.delivery.createdAt)}`}
+            </Link>
+          </p>
         </>
-      ),
-    },
-    {
-      id: 'delivery',
-      head: t('complaints.fields.delivery'),
-      className: 'align-top',
-      cell: (complaint) => (
-        <Link
-          href={{ pathname: EAdminRoutes.DELIVERY_DETAILS, query: { deliveryId: complaint.delivery.id } }}
-          className="underline underline-offset-2"
-        >
-          {`${complaint.delivery.pickupName}, ${athensDayTime(complaint.delivery.createdAt)}`}
-        </Link>
       ),
     },
     {

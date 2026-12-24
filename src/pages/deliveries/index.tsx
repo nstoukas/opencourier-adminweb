@@ -131,7 +131,10 @@ const OrdersPage: NextPage = () => {
         const leg = legText(d, t)
         return (
           <div className="flex flex-col">
-            <span className="font-medium">{d.orderReference || '—'}</span>
+            {/* A long reference without spaces breaks, instead of pushing the other columns off the screen. */}
+            <span className="min-w-[6rem] font-medium [overflow-wrap:anywhere] md:max-w-[12rem]">
+              {d.orderReference || '—'}
+            </span>
             {leg ? <span className="text-xs font-medium">{leg}</span> : null}
             {/* The last characters of the id, enough to tell deliveries apart; the full id on hover. */}
             <span className="font-mono text-xs font-normal text-muted-foreground" title={d.id}>
@@ -214,12 +217,13 @@ const OrdersPage: NextPage = () => {
     },
     {
       // "Assign courier" while the delivery waits for a rider; "Open" always, so the delivery can
-      // be opened from the keyboard too (the row click is mouse only).
+      // be opened from the keyboard too (the row click is mouse only). From 768 to 1279 px the two
+      // buttons stand one under the other, so the row fits.
       id: 'action',
       head: t('deliveries.list.action'),
       actions: true,
       cell: (d) => (
-        <div className="flex items-center gap-2 md:justify-end">
+        <div className="flex items-center gap-2 md:max-xl:flex-col md:max-xl:items-end xl:justify-end">
           {isLookingForRider(d) ? <AssignCourierCell delivery={d} /> : null}
           <Button type="button" variant="outline" size="sm" onClick={() => goToDeliveryDetails(d.id)}>
             {t('common.open')}

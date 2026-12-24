@@ -120,7 +120,7 @@ export function AssignCourierCell({
   }
 
   return (
-    <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
+    <div onClick={(e) => e.stopPropagation()}>
       <Dialog
         open={open}
         onOpenChange={(next) => {
@@ -131,7 +131,7 @@ export function AssignCourierCell({
         }}
       >
         <DialogTrigger asChild>
-          <Button type="button" variant="outline" size="sm" className="shrink-0 whitespace-normal">
+          <Button type="button" variant="outline" size="sm" className="whitespace-normal">
             {t('deliveries.assign.button')}
           </Button>
         </DialogTrigger>

@@ -181,7 +181,7 @@ export const ReassignCourierDialog: React.FC<ReassignCourierDialogProps> = ({ de
             {t('deliveries.reassign.button')}
           </Button>
         </DialogTrigger>
-        <DialogContent className="sm:max-w-md" onClick={(e) => e.stopPropagation()}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md" onClick={(e) => e.stopPropagation()}>
           <DialogHeader>
             <DialogTitle>{t('deliveries.reassign.button')}</DialogTitle>
             <DialogDescription>{t('deliveries.reassign.description', { code: shortId(delivery.id) })}</DialogDescription>

@@ -181,9 +181,7 @@ export const PartnerCustomersCard: React.FC<PartnerCustomersCardProps> = ({ part
             <TableHeader>
               <TableRow>
                 <TableHead>{t('partners.customers.columns.name')}</TableHead>
-                <TableHead>{t('partners.customers.columns.phone')}</TableHead>
                 <TableHead>{t('partners.customers.columns.address')}</TableHead>
-                <TableHead>{t('partners.customers.columns.lastUsed')}</TableHead>
                 <TableHead>
                   <span className="sr-only">{t('partners.customers.columns.actions')}</span>
                 </TableHead>
@@ -192,33 +190,37 @@ export const PartnerCustomersCard: React.FC<PartnerCustomersCardProps> = ({ part
             <TableBody>
               {list.items.map((customer) => (
                 <TableRow key={customer.id}>
-                  <TableCell className="font-medium">{customer.name}</TableCell>
-                  <TableCell label={t('partners.customers.columns.phone')} className="whitespace-nowrap">
-                    {customer.phone}
+                  {/* Row 395: the phone stands under the name and the last use under the address, so Edit and
+                      Delete fit on a narrow screen. */}
+                  <TableCell className="font-medium">
+                    <div>{customer.name}</div>
+                    <div className="whitespace-nowrap font-normal text-muted-foreground">{customer.phone}</div>
                   </TableCell>
                   <TableCell
                     label={t('partners.customers.columns.address')}
                     title={customer.formattedAddress || customer.addressLine1}
                   >
-                    {/* On the text itself: the dots of a cut line show only on the element that holds the text. */}
-                    <span className="md:block md:max-w-[16rem] md:truncate">
-                      {customer.formattedAddress || customer.addressLine1}
-                    </span>
-                  </TableCell>
-                  <TableCell label={t('partners.customers.columns.lastUsed')} className="whitespace-nowrap">
+                    {/* Two lines at most, the whole address in the title. On the text itself: the dots of a cut
+                        line show only on the element that holds the text. */}
+                    <span className="line-clamp-2">{customer.formattedAddress || customer.addressLine1}</span>
                     {/* Row 245: null means no order has used the customer yet. new Date(null) would
                           read as 1970 ("55 years ago"), so say it in words instead. */}
-                    {customer.lastUsedAt === null ? (
-                      <span>{t('partners.customers.notUsedYet')}</span>
-                    ) : (
-                      // <time> gives the exact moment to assistive tech; the text is the friendly form.
-                      <time dateTime={customer.lastUsedAt}>
-                        {formatDistanceToNow(new Date(customer.lastUsedAt), {
-                          addSuffix: true,
-                          locale: f.language === 'el' ? el : undefined,
-                        })}
-                      </time>
-                    )}
+                    <div className="text-xs text-muted-foreground">
+                      {customer.lastUsedAt === null ? (
+                        <span>{t('partners.customers.notUsedYet')}</span>
+                      ) : (
+                        <>
+                          {t('partners.customers.columns.lastUsed')}:{' '}
+                          {/* <time> gives the exact moment to assistive tech; the text is the friendly form. */}
+                          <time dateTime={customer.lastUsedAt}>
+                            {formatDistanceToNow(new Date(customer.lastUsedAt), {
+                              addSuffix: true,
+                              locale: f.language === 'el' ? el : undefined,
+                            })}
+                          </time>
+                        </>
+                      )}
+                    </div>
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-right">
                     <Button

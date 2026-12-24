@@ -224,7 +224,6 @@ export const partners: Translations['partners'] = {
     tryInAMoment: 'Δοκιμάστε ξανά σε λίγο.',
     columns: {
       name: 'Όνομα',
-      phone: 'Τηλέφωνο',
       address: 'Διεύθυνση',
       lastUsed: 'Τελευταία χρήση',
       actions: 'Ενέργειες',
