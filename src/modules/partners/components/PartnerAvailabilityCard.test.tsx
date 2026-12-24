@@ -50,7 +50,19 @@ describe('PartnerAvailabilityCard (spec 0029, AC-9)', () => {
     userId: 'u1',
     email: 'souvlaki@bar.gr',
     apiKeyCreatedAt: null,
-    pickupAddress: null,
+    // It has an address, so an open restaurant reads as accepting (row 361).
+    pickupAddress: {
+      id: 'loc-1',
+      street: 'Ermou',
+      houseNumber: '120',
+      city: 'Volos',
+      state: '',
+      zipCode: '38221',
+      countryCode: 'GR',
+      latitude: 39.36,
+      longitude: 22.94,
+      formattedAddress: 'Ermou 120, Volos',
+    } as PartnerAdminDto['pickupAddress'],
     createdAt: new Date('2026-10-01T10:00:00.000Z'),
     updatedAt: new Date('2026-10-01T10:00:00.000Z'),
     availability: {
@@ -95,6 +107,19 @@ describe('PartnerAvailabilityCard (spec 0029, AC-9)', () => {
       render(<PartnerAvailabilityCard partner={partnerNoAvail} />)
 
       expect(screen.getByTestId('availability-state')).toHaveTextContent('Accepting orders.')
+    })
+
+    // Row 361: this card alone, for a restaurant that never set an address.
+    it.each([
+      ['open for orders', samplePartner.availability],
+      ['with no availability answer', undefined],
+    ])('with no pickup address, %s: says why it cannot send orders, not that it accepts them', (_case, availability) => {
+      render(<PartnerAvailabilityCard partner={{ ...samplePartner, availability, pickupAddress: null }} />)
+
+      expect(screen.getByTestId('availability-state')).toHaveTextContent(
+        /^No pickup address yet, so it cannot send orders\.$/,
+      )
+      expect(screen.queryByText(/Accepting orders/)).toBeNull()
     })
 
     it('shows the server refusal reason when acceptingOrders is false (e.g. disabled)', () => {

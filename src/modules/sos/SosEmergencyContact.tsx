@@ -1,4 +1,5 @@
 import { useGetCourierAccountQuery } from '@/api/courierAccountApi'
+import { usePageVisible } from '@/hooks/usePageVisible'
 import Link from 'next/link'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
@@ -39,9 +40,11 @@ export function SosEmergencyContact({ courierId }: { courierId: string }) {
   const { t } = useTranslation()
   // `currentData`: never the previous rider's contact while the next incident's loads (adminweb AGENTS.md).
   // Polled like the incident (row 123's review): a failed load retries by itself, and a changed contact shows.
+  // 0 (no polling) while the tab is hidden, so forgotten tabs don't use up the request limit (row 360).
+  const pageVisible = usePageVisible()
   const { currentData: account, isError } = useGetCourierAccountQuery(
     { id: courierId },
-    { pollingInterval: CONTACT_POLL_MS },
+    { pollingInterval: pageVisible ? CONTACT_POLL_MS : 0 },
   )
 
   let body

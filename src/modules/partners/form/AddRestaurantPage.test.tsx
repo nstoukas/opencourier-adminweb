@@ -66,6 +66,7 @@ const WORDS = {
     noneYet: 'Without an address the restaurant cannot send orders. You can add it later.',
     createFailed: 'An error occurred while creating the restaurant.',
     added: 'Nosh as saved can now send orders',
+    addedNoAddress: 'Nosh as saved was added. It can send orders once it has a pickup address.',
     copyEmail: 'Copy: Email',
     copyPassword: 'Copy: Password',
     copyAll: 'Copy all',
@@ -96,6 +97,8 @@ const WORDS = {
     noneYet: 'Χωρίς διεύθυνση το κατάστημα δεν μπορεί να στείλει παραγγελίες. Μπορείτε να την προσθέσετε και αργότερα.',
     createFailed: 'Κάτι πήγε στραβά κατά την προσθήκη του καταστήματος.',
     added: 'Nosh as saved: μπορεί πλέον να στέλνει παραγγελίες',
+    addedNoAddress:
+      'Nosh as saved: προστέθηκε. Θα μπορεί να στέλνει παραγγελίες όταν οριστεί διεύθυνση παραλαβής.',
     copyEmail: 'Αντιγραφή: Email',
     copyPassword: 'Αντιγραφή: Κωδικός πρόσβασης',
     copyAll: 'Αντιγραφή όλων',
@@ -165,7 +168,11 @@ beforeEach(() => {
   writeText.mockImplementation(() => Promise.resolve())
   setClipboard({ writeText })
   mockPin.to = INSIDE
-  server.answers['partners.createPartner'] = () => SAVED
+  // As the server does, the answer carries the address it was given, or null.
+  server.answers['partners.createPartner'] = ({ partnerCreateAdminInput }) => ({
+    ...SAVED,
+    pickupAddress: partnerCreateAdminInput.pickupAddress ?? null,
+  })
   server.answers['config.getInstanceConfig'] = () => ({ details: { region: REGION } })
 })
 afterEach(() => {
@@ -681,7 +688,8 @@ describe('a refusal or no answer (AC-5)', () => {
 
   it('goes away when the next try is taken', async () => {
     await refused()
-    server.answers['partners.createPartner'] = () => SAVED
+    // What was typed holds an address, so the restaurant is saved with one (row 361).
+    server.answers['partners.createPartner'] = () => ({ ...SAVED, pickupAddress: { id: 'loc-7' } })
 
     await press()
 
@@ -693,9 +701,10 @@ describe('a refusal or no answer (AC-5)', () => {
 describe.each(['en', 'el'] as const)('after the restaurant is added, in %s (AC-15)', (language) => {
   const words = WORDS[language]
 
-  async function added() {
+  async function added({ address = true } = {}) {
     const shown = await open(language)
-    fill()
+    fill(address ? { street: 'Ermou', house: '120', city: 'Volos' } : {})
+    if (address) moveMap()
     await press(language)
     return shown
   }
@@ -714,6 +723,26 @@ describe.each(['en', 'el'] as const)('after the restaurant is added, in %s (AC-1
     expect(screen.getByRole('link', { name: words.done })).toHaveAttribute('href', '/partners')
     expect(screen.getByRole('link', { name: words.open })).toHaveAttribute('href', '/partners/partner-new-7')
     expect(document.querySelector('form')).toBeNull()
+  })
+
+  // Row 361: without an address it cannot send orders, so the line says it was added and what is missing.
+  it('with no address, does not say it can send orders now, and still shows the login', async () => {
+    await added({ address: false })
+
+    expect(sent()[0].pickupAddress).toBeUndefined()
+    const line = screen.getByText(words.addedNoAddress).closest('[role="status"]') as HTMLElement
+    expect(document.activeElement).toBe(line)
+    expect(screen.queryByText(words.added)).not.toBeInTheDocument()
+    expect(screen.getByText('nosh.volos@example.com')).toBeInTheDocument()
+    expect(screen.getByText(PASSWORD)).toBeInTheDocument()
+  })
+
+  it('with an address, says nothing is missing', async () => {
+    await added()
+
+    expect(sent()[0].pickupAddress).toMatchObject({ street: 'Ermou', city: 'Volos' })
+    expect(screen.getByText(words.added)).toBeInTheDocument()
+    expect(screen.queryByText(words.addedNoAddress)).not.toBeInTheDocument()
   })
 
   it('copies the email, the password, and both in one message', async () => {
@@ -771,7 +800,8 @@ describe('where the password is (AC-15)', () => {
 
     await press()
 
-    expect(screen.getByText('Typed Name can now send orders')).toBeInTheDocument()
+    // No address was given, so the line is the one that says so (row 361).
+    expect(screen.getByText('Typed Name was added. It can send orders once it has a pickup address.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Open Typed Name' })).toBeInTheDocument()
   })
 })

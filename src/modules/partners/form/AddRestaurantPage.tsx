@@ -11,7 +11,8 @@ import { EMPTY_RESTAURANT } from './restaurantBoxes'
 import { RestaurantForm } from './RestaurantForm'
 
 // What the admin sees once, after the restaurant is added.
-type Created = { id: string; name: string; email: string; password: string }
+// `hasPickup`: whether it was given a pickup address, without which it cannot send orders (row 361).
+type Created = { id: string; name: string; email: string; password: string; hasPickup: boolean }
 
 // Spec 0105 (AC-2, AC-15): a restaurant's login, its details and where riders collect. The password lives only in this
 // component, so leaving the page forgets it.
@@ -36,7 +37,7 @@ export function AddRestaurantPage() {
       {created ? (
         <div className="max-w-2xl">
           <NewLogin
-            done={t('partners.form.addedLine', { name: created.name })}
+            done={t(created.hasPickup ? 'partners.form.addedLine' : 'partners.form.addedNoPickupLine', { name: created.name })}
             email={created.email}
             password={created.password}
             copyAll={t('partners.form.clipboard', { email: created.email, password: created.password })}
@@ -71,6 +72,8 @@ export function AddRestaurantPage() {
               // As the server keeps it.
               email: input.value.email.toLowerCase(),
               password: input.value.password,
+              // `!!` turns "an address or nothing" into true or false.
+              hasPickup: !!saved.pickupAddress,
             })
           }}
         />

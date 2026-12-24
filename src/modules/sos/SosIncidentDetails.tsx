@@ -2,6 +2,7 @@ import { useGetSosIncidentQuery } from '@/api/sosApi'
 import { useGetCourierQuery } from '@/api/couriersApi'
 import { DetailCard } from '@/components/details/DetailCard'
 import { DetailColumns, DetailPage } from '@/components/details/DetailPage'
+import { usePageVisible } from '@/hooks/usePageVisible'
 import { useFormat } from '@/i18n/useFormat'
 import { caseText } from '@/utils/caseText'
 import { Button, DetailList } from '../../admin-web-components'
@@ -49,9 +50,11 @@ export function SosIncidentDetails({ incidentId }: { incidentId: string }) {
 
   // Row 318: who to ring. The SOS holds no phone, so it is read from the rider's record, and only while the SOS is open.
   // Asked again like the SOS itself, so one failed answer does not leave the page without its Call button.
+  // Not while the tab is hidden: these reads count towards the request limit, the SOS itself does not (row 360).
+  const pageVisible = usePageVisible()
   const riderQuery = useGetCourierQuery(
     { id: incident?.courier.id ?? '' },
-    { skip: !polling, pollingInterval: polling ? ACTIVE_POLL_MS : 0 },
+    { skip: !polling, pollingInterval: polling && pageVisible ? ACTIVE_POLL_MS : 0 },
   )
   const riderPhone = polling ? riderQuery.currentData?.phoneNumber : null
 

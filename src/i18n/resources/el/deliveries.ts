@@ -148,6 +148,7 @@ export const deliveries: Translations['deliveries'] = {
     pickup: 'Παραλαβή',
     dropoff: 'Παράδοση',
     business: 'Επιχείρηση',
+    address: 'Διεύθυνση',
     name: 'Όνομα',
     phone: 'Τηλέφωνο',
     // Row 242: the pickup and drop off times, each named for what it holds by then.

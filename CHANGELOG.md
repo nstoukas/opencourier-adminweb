@@ -8,6 +8,12 @@ Everything below sits on top of upstream `main` on the branch
 `fix/accepted-event-courier-id` (139 commits, 26 July to 2 November 2026). Each entry names
 its commit, and the commit message has the full reasoning and verification notes.
 
+Scope row 364 (the delivery page shows both addresses) was built on the branch `fix/second-round-majors` on 24 December, after its backend half. The pickup and drop off cards show the whole address. An erased customer's is not shown.
+
+Scope row 361 (a restaurant without a pickup address isn't said to send orders) was built on the branch `fix/second-round-majors` on 24 December. Its badge, its availability card and the page after adding it say what is missing.
+
+Scope row 360 (the SOS check is never refused by the request limit) was built on the branch `fix/second-round-majors` on 24 December, mostly in the backend. Here the SOS page's reads of the rider's phone and emergency contact stop while the browser tab is hidden.
+
 Scope row 347 (Change status says when the server changed nothing) was built on the branch `fix/change-status-says-nothing-changed` on 24 December. When two people act at once the server can answer 200 and leave the admin's step out. Change status now reads the answer and says where the delivery stands, and Cancel delivery no longer says "cancelled" unless it was. The unused `Form` component and the `react-hook-form` package are gone.
 
 Scope row 349 (a Greek number with an extra 0 is saved so it can be dialled) was built on the branch `fix/greek-number-extra-zero` on 24 December. "+30 (0)691 234 5678" is saved as +306912345678, for a rider's emergency contact and the co-op's dispatch line, as in the backend; any other number with a 0 after +30 is refused. Numbers of other countries stay as typed.

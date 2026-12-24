@@ -84,7 +84,8 @@ export function PartnerAvailabilityCard({ partner }: { partner: PartnerAdminDto 
               availability.notAcceptingParams,
               availability.notAcceptingReason ?? '',
             )
-          : t('partners.availability.accepting')}
+          : // Row 361: with no pickup address it cannot send an order, whatever its availability.
+            t(partner.pickupAddress ? 'partners.availability.accepting' : 'partners.availability.needsPickup')}
       </p>
       {availability?.busyExtraMinutes ? (
         <p>{t('partners.availability.busyMode', { minutes: availability.busyExtraMinutes })}</p>

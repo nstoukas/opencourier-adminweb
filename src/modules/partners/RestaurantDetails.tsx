@@ -105,7 +105,10 @@ export function RestaurantDetails({ partnerId }: { partnerId: string }) {
       {...frame}
       title={partner.name}
       badge={
-        erased || !partner.availability ? null : partner.availability.acceptingOrders ? (
+        erased || !partner.availability ? null : partner.availability.acceptingOrders && !pickup ? (
+          // Row 361: nothing stops it, but with no pickup address it cannot send an order.
+          <Badge variant="warning">{t('partners.details.cannotSend')}</Badge>
+        ) : partner.availability.acceptingOrders ? (
           <Badge variant="success">{t('partners.details.accepting')}</Badge>
         ) : (
           <Badge variant="warning">{t('partners.details.notAccepting')}</Badge>

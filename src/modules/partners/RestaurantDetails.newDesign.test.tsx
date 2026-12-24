@@ -2,6 +2,8 @@
 // only the server, the router and the map are stand ins.
 import React from 'react'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { I18nextProvider } from 'react-i18next'
+import { createI18n } from '@/i18n/createI18n'
 import type { PartnerAdminDto } from '@/backend-admin-sdk'
 import { RestaurantDetails } from './RestaurantDetails'
 
@@ -152,6 +154,102 @@ describe('the head (AC-18)', () => {
     expect(within(head()).getByRole('button', { name: /message/i })).toBeDisabled()
     expect(screen.queryByRole('button', { name: 'Set New Password' })).toBeNull()
     expect(screen.getByRole('link', { name: 'Edit Details' })).toBeInTheDocument()
+  })
+})
+
+// Row 361: with no pickup address a restaurant cannot send an order, so nothing on its page may say it takes them.
+describe.each([
+  [
+    'en',
+    {
+      badge: { open: 'Accepting orders', noAddress: 'Cannot send orders yet', closed: 'Not accepting' },
+      open: 'Accepting orders.',
+      noAddress: 'No pickup address yet, so it cannot send orders.',
+      disabled: 'The co-op has disabled this restaurant: Unpaid dues',
+      paused: 'Ordering is paused until 14:30.',
+    },
+  ],
+  [
+    'el',
+    {
+      badge: { open: 'Δέχεται παραγγελίες', noAddress: 'Δεν μπορεί να στείλει ακόμη', closed: 'Δεν δέχεται' },
+      open: 'Δέχεται παραγγελίες.',
+      noAddress: 'Δεν έχει ακόμη διεύθυνση παραλαβής, άρα δεν μπορεί να στείλει παραγγελίες.',
+      disabled: 'Ο συνεταιρισμός έχει απενεργοποιήσει αυτό το κατάστημα: Unpaid dues',
+      paused: 'Οι παραγγελίες έχουν παυθεί έως τις 14:30.',
+    },
+  ],
+] as const)('whether it can send orders, in %s (row 361)', (language, words) => {
+  const NO_ADDRESS = { pickupAddress: null } as unknown as Partial<PartnerAdminDto>
+  const closed = {
+    disabled: {
+      disabledAt: new Date('2026-12-01T10:00:00Z'),
+      disabledReason: 'Unpaid dues',
+      notAcceptingReason: 'The co-op has disabled this restaurant: Unpaid dues',
+      notAcceptingCode: 'PARTNER_DISABLED',
+      notAcceptingParams: { reason: 'Unpaid dues' },
+    },
+    paused: {
+      pausedUntil: new Date('2026-12-01T12:30:00Z'),
+      notAcceptingReason: 'Ordering is paused until 14:30.',
+      notAcceptingCode: 'PARTNER_PAUSED',
+      notAcceptingParams: { until: '2026-12-01T12:30:00.000Z' },
+    },
+  }
+
+  function showIn(over: Partial<PartnerAdminDto>) {
+    mockPartnerQuery.mockReturnValue({
+      isFetching: false,
+      refetch: () => Promise.resolve(),
+      currentData: restaurant(over),
+    })
+    render(
+      <I18nextProvider i18n={createI18n(language)}>
+        <RestaurantDetails partnerId="p-1" />
+      </I18nextProvider>,
+    )
+  }
+  const badges = () =>
+    Object.values(words.badge).filter((text) => within(head()).queryByText(text, { exact: true }) !== null)
+  const state = () => screen.getByTestId('availability-state').textContent
+
+  it('open and with an address: accepting, in the badge and the card', () => {
+    showIn({})
+
+    expect(badges()).toEqual([words.badge.open])
+    expect(state()).toBe(words.open)
+  })
+
+  it('open but with no address: the badge says it cannot send yet, the card says why', () => {
+    showIn(NO_ADDRESS)
+
+    expect(badges()).toEqual([words.badge.noAddress])
+    expect(state()).toBe(words.noAddress)
+    expect(document.body).not.toHaveTextContent(words.badge.open)
+  })
+
+  it.each([
+    ['disabled', 'with', {}],
+    ['disabled', 'without', NO_ADDRESS],
+    ['paused', 'with', {}],
+    ['paused', 'without', NO_ADDRESS],
+  ] as const)('%s, %s an address: keeps its own refusal', (why, _with, address) => {
+    showIn({
+      ...address,
+      availability: { ...availability, acceptingOrders: false, ...closed[why] },
+    } as unknown as Partial<PartnerAdminDto>)
+
+    expect(badges()).toEqual([words.badge.closed])
+    expect(state()).toBe(words[why])
+  })
+
+  it.each([
+    ['with', {}],
+    ['without', NO_ADDRESS],
+  ])('erased, %s an address: no badge', (_with, address) => {
+    showIn({ ...address, personalErasedAt: new Date('2026-12-01T00:00:00Z') } as Partial<PartnerAdminDto>)
+
+    expect(badges()).toEqual([])
   })
 })
 

@@ -28,6 +28,8 @@ export const partners = {
     failed: 'Could not load the restaurant.',
     accepting: 'Accepting orders',
     notAccepting: 'Not accepting',
+    // Row 361: open for orders, but with no pickup address it cannot send one.
+    cannotSend: 'Cannot send orders yet',
     // The pickup phone in the head: press to call.
     call: 'Call',
     memberSince: 'Member since {{date}}',
@@ -96,6 +98,8 @@ export const partners = {
     submitAdd: 'Add Restaurant',
     saveChanges: 'Save Changes',
     addedLine: '{{name}} can now send orders',
+    addedNoPickupLine:
+      '{{name}} was added. It can send orders once it has a pickup address.',
     open: 'Open {{name}}',
     erased: "This restaurant's details were erased. They cannot be changed.",
   },
@@ -173,6 +177,7 @@ export const partners = {
     title: 'Availability',
     accepting: 'Accepting orders.',
     busyMode: 'Busy mode: +{{minutes}} min on new orders.',
+    needsPickup: 'No pickup address yet, so it cannot send orders.',
     enable: 'Enable',
     disable: 'Disable',
     history: 'Availability history',

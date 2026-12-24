@@ -256,6 +256,8 @@ export function DeliveryDetails(props: DeliveryDetailsProps) {
               title={t('deliveries.details.pickup')}
               items={[
                 { label: t('deliveries.details.business'), value: restaurantLink },
+                // Row 364: where the rider collects and delivers, in words. The ids stay in the technical part below.
+                { label: t('deliveries.details.address'), value: delivery.pickupAddress },
                 { label: t('deliveries.details.name'), value: delivery.pickupName },
                 { label: t('deliveries.details.phone'), value: phoneLink(delivery.pickupPhoneNumber) },
                 ...timeItems(pickupTime, t, f),
@@ -275,6 +277,7 @@ export function DeliveryDetails(props: DeliveryDetailsProps) {
                   // Row 285: the one place on this page that names the customer. The server sends the name and phone as
                   // the drop off's.
                   { label: t('deliveries.details.customer'), value: customerText(delivery, t) },
+                  { label: t('deliveries.details.address'), value: delivery.dropoffAddress },
                   { label: t('deliveries.details.business'), value: displayText(delivery.dropoffBusinessName) },
                   { label: t('deliveries.details.customerPhone'), value: phoneLink(delivery.dropoffPhoneNumber) },
                   // Row 99: their own fields, not only inside the composed note.
