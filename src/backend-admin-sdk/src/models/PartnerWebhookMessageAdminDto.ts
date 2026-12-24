@@ -16,6 +16,9 @@ export interface PartnerWebhookMessageAdminDto {
     tries: number;
     // A short reason: "HTTP 500", "no answer in 5 s", "cannot sign", "no address".
     lastAnswer: string | null;
+    // Row 387: the same reason as a code and values (absent from an older server).
+    lastAnswerCode?: string | null;
+    lastAnswerParams?: Record<string, string | number | null> | null;
     occurredAt: Date;
     deliveredAt: Date | null;
     givenUpAt: Date | null;
@@ -51,6 +54,8 @@ export function PartnerWebhookMessageAdminDtoFromJSON(json: any): PartnerWebhook
         status: json['status'],
         tries: json['tries'],
         lastAnswer: json['lastAnswer'] ?? null,
+        lastAnswerCode: json['lastAnswerCode'] ?? null,
+        lastAnswerParams: json['lastAnswerParams'] ?? null,
         occurredAt: new Date(json['occurredAt']),
         deliveredAt: dateOrNull(json['deliveredAt']),
         givenUpAt: dateOrNull(json['givenUpAt']),

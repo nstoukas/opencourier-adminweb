@@ -263,6 +263,8 @@ function GivenUpList({
 }) {
   const { t } = useTranslation()
   const f = useFormat()
+  // sentenceText: a reason the server sent by code, in the reader's language, else its text as stored.
+  const { sentenceText } = useServerText()
   if (messages.givenUpCount === 0) return <p className="text-muted-foreground">{t('partners.webhook.noneGivenUp')}</p>
   return (
     <div className="space-y-2">
@@ -291,7 +293,11 @@ function GivenUpList({
               </p>
               <p className="text-xs text-muted-foreground">
                 {message.givenUpAt ? t('partners.webhook.givenUpAt', { date: f.dateTime(message.givenUpAt) }) : null}{' '}
-                {message.lastAnswer ? t('partners.webhook.lastAnswer', { answer: message.lastAnswer }) : null}
+                {message.lastAnswer
+                  ? t('partners.webhook.lastAnswer', {
+                      answer: sentenceText('notice', message.lastAnswerCode, message.lastAnswerParams, message.lastAnswer),
+                    })
+                  : null}
               </p>
             </div>
             {canResend ? (

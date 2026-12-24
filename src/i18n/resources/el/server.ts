@@ -209,6 +209,15 @@ export const serverEl: ServerTranslations = {
       dayWord: { ONE: 'ημέρα', MANY: 'ημέρες' },
       cancelledBy: { RESTAURANT: 'το κατάστημα', CUSTOMER: 'τον πελάτη', COOP: 'τον συνεταιρισμό' },
       dispatchStopReason: { HEAT: 'καύσωνας', STORM: 'καταιγίδα', OTHER: 'άλλοι λόγοι' },
+      // Row 387: why a rider went Offline during a shift.
+      riderOfflineCause: {
+        RIDER: 'το επιλέξατε εσείς',
+        ADMIN: 'σας όρισε εκτός σύνδεσης ένας διαχειριστής',
+        CUT_OFF: 'οι συνδέσεις σας έκλεισαν λόγω αλλαγής κωδικού',
+        LAST_CALL_ACCEPTED: 'μετά την «Τελευταία παραγγελία» σας',
+        SYSTEM_START: 'σας όρισε εκτός σύνδεσης το σύστημα',
+        DEACTIVATED: 'ο συνεταιρισμός απενεργοποίησε τον λογαριασμό σας',
+      },
       acceptGivenBackReason: {
         STOPPED: 'παύση διανομών',
         FAILING: 'δεν ολοκληρώθηκε μέσα σε δέκα λεπτά',
@@ -266,6 +275,16 @@ export const serverEl: ServerTranslations = {
       COMPLAINT_REPLY_LENGTH: 'Γράψτε την απάντησή σας με 1 έως 1000 χαρακτήρες.',
       COMPLAINT_TEXT_LENGTH: 'Γράψτε το παράπονο με 1 έως 1000 χαρακτήρες.',
       COMPLAINT_WITHDRAW_REASON_LENGTH: 'Γράψτε γιατί αποσύρεται το παράπονο, με 1 έως 1000 χαρακτήρες.',
+      COMPLAINT_NO_RIDER: 'Αυτή η παραγγελία δεν είχε διανομέα.',
+      COMPLAINT_ALREADY_OPEN: 'Έχετε ήδη ανοιχτό παράπονο για αυτή την παραγγελία.',
+      COMPLAINT_ORDER_NOT_ENDED: 'Μπορείτε να κάνετε παράπονο για τον διανομέα αφού παραδοθεί ή ακυρωθεί η παραγγελία.',
+      COMPLAINT_RIDER_NOT_ON_ORDER: 'Αυτός ο διανομέας δεν αποδέχτηκε ποτέ αυτή την παραγγελία.',
+      COMPLAINT_AWAITING_REPLY: 'Αναμένεται η απάντηση του διανομέα.',
+      COMPLAINT_CLOSED: 'Αυτό το παράπονο έχει ήδη αποφασιστεί ή αποσυρθεί.',
+      COMPLAINT_ALREADY_REPLIED: 'Αυτό το παράπονο έχει ήδη απάντηση.',
+      COMPLAINT_NOT_AWAITING_REPLY: 'Αυτό το παράπονο δεν περιμένει απάντηση.',
+      COMPLAINT_RIDER_CAN_REPLY:
+        'Ο λογαριασμός του διανομέα είναι ενεργός, οπότε απαντά ο ίδιος στην εφαρμογή. Μπορείτε να γράψετε απάντηση για αυτόν μόνο αν ο λογαριασμός του απενεργοποιηθεί.',
       ACCOUNT_HOLDS_JOB: 'Ο διανομέας έχει αναλάβει μια δουλειά. Μεταφέρετέ την πρώτα.',
       ACCOUNT_IN_SOS: 'Ο διανομέας έχει ανοιχτό SOS. Κλείστε το πρώτα.',
       ACCOUNT_IS_ADMIN: 'Αυτός ο λογαριασμός είναι και διαχειριστής. Αφαιρέστε πρώτα τον ρόλο του διαχειριστή.',
@@ -303,10 +322,10 @@ export const serverEl: ServerTranslations = {
       NOTICE_GREEK_BLANK: 'Το ελληνικό κείμενο είναι κενό. Γράψτε και τα δύο πριν την έγκριση.',
       NOTICE_ENGLISH_BLANK: 'Το αγγλικό κείμενο είναι κενό. Γράψτε και τα δύο πριν την έγκριση.',
       NOTICE_MARKER_UNKNOWN: 'Το πεδίο {{marker}} δεν υπάρχει. Διορθώστε το ή αφαιρέστε το.',
-      NOTICE_MARKER_EMPTY: 'Το πεδίο {{marker}} δεν έχει ακόμη τιμή. Συμπληρώστε το πρώτα στις Ρυθμίσεις εγκατάστασης.',
+      NOTICE_MARKER_EMPTY: 'Το πεδίο {{marker}} δεν έχει ακόμη τιμή. Συμπληρώστε το πρώτα στις Ρυθμίσεις.',
       PRIVACY_DETAIL_TOO_LONG: 'Η ρύθμιση {{setting}} μπορεί να έχει έως {{max}} χαρακτήρες.',
-      PRIVACY_EMAIL_INVALID: 'Η ρύθμιση privacyEmail πρέπει να είναι διεύθυνση email, για παράδειγμα privacy@example.coop',
-      PRIVACY_PHONE_INVALID: 'Η ρύθμιση privacyPhone πρέπει να είναι αριθμός τηλεφώνου: ψηφία, προαιρετικά με + μπροστά, για παράδειγμα +30 24210 12345',
+      PRIVACY_EMAIL_INVALID: 'Η ρύθμιση {{setting}} πρέπει να είναι διεύθυνση email, για παράδειγμα privacy@example.coop',
+      PRIVACY_PHONE_INVALID: 'Η ρύθμιση {{setting}} πρέπει να είναι αριθμός τηλεφώνου: ψηφία, προαιρετικά με + μπροστά, για παράδειγμα +30 24210 12345',
       PRIVACY_DETAIL_IN_USE: 'Η ρύθμιση {{setting}} δεν μπορεί να αδειάσει όσο υπάρχει εγκεκριμένη ενημέρωση απορρήτου: οι ενημερώσεις την τυπώνουν.',
       ACCOUNT_JUST_OFFERED: 'Μόλις προτάθηκε δουλειά σε αυτόν τον διανομέα. Δοκιμάστε ξανά σε λίγο.',
       ACCOUNT_WRONG_CURRENT_PASSWORD: 'Ο τρέχων κωδικός πρόσβασης δεν είναι σωστός.',
@@ -326,6 +345,34 @@ export const serverEl: ServerTranslations = {
       SETTING_MIN: 'Η ρύθμιση {{setting}} πρέπει να είναι τουλάχιστον {{min}}.',
       SETTING_MIN_OR_OFF: 'Η ρύθμιση {{setting}} πρέπει να είναι τουλάχιστον {{min}}, ή 0 για απενεργοποίηση.',
       SETTING_MAX: 'Η ρύθμιση {{setting}} πρέπει να είναι το πολύ {{max}}.',
+      // Row 252: οι υπόλοιπες αρνήσεις της αποθήκευσης ρυθμίσεων.
+      SETTING_NOT_BOOLEAN: 'Η ρύθμιση {{setting}} πρέπει να είναι true ή false.',
+      SETTINGS_CHANGED: 'Οι ρυθμίσεις άλλαξαν στο μεταξύ και δεν αποθηκεύτηκε τίποτα. Δείτε τις νέες τιμές και αποθηκεύστε ξανά.',
+      SETTING_NOT_A_CHOICE: 'Η ρύθμιση {{setting}} πρέπει να είναι ένα από: {{choices}}.',
+      SETTING_FEE_ABOVE_CEILING:
+        'Η ρύθμιση {{setting}} μπορεί να είναι το πολύ {{ceiling}}, το ανώτατο ποσοστό του συνεταιρισμού. Αν ο συνεταιρισμός αποφάσισε υψηλότερο ποσοστό, ανεβάστε πρώτα το ανώτατο.',
+      SETTING_CEILING_BELOW_FEE:
+        'Η ρύθμιση {{setting}} δεν μπορεί να είναι κάτω από το ποσοστό που ισχύει ({{fee}}). Χαμηλώστε πρώτα το ποσοστό, ή στην ίδια αποθήκευση.',
+      SETTING_BOX_ORDER:
+        'Το $t(server.enum.boxSize.{{smaller}}) ({{smallerUnits}} μονάδες) δεν μπορεί να πιάνει περισσότερο χώρο από το $t(server.enum.boxSize.{{larger}}) ({{largerUnits}} μονάδες).',
+      SETTING_FAIRNESS_ALL_ZERO:
+        'Τα τρία βασικά βάρη δικαιοσύνης (χρόνος διαδρομής, ωριαία αμοιβή, αναμονή) δεν μπορούν να είναι όλα 0: η αντιστοίχιση δεν θα είχε τίποτα να ζυγίσει.',
+      // Spec 0078 (AC-4): το ιστορικό παραγγελιών και ο χρόνος που κρατάμε τα στοιχεία του πελάτη.
+      SETTING_HISTORY_PAST_CUSTOMER_DETAILS:
+        'Τα καταστήματα θα άνοιγαν παραγγελίες με διαγραμμένο πελάτη: βλέπουν παραγγελίες {{days}} ημερών, ενώ τα στοιχεία του πελάτη κρατιούνται {{months}} μήνες (μετρούν ως {{maxDays}} ημέρες).',
+      SETTING_POLICY_VALUES: 'Η ρύθμιση {{setting}}: κάθε πολιτική αμοιβής πρέπει να είναι αριθμός από 0 έως 100.',
+      SETTING_POLICY_NOT_IN_MENU:
+        "Η πολιτική '{{policy}}' της ρύθμισης {{setting}} δεν υπάρχει στις πολιτικές αμοιβής. Επιτρέπονται: {{allowed}}.",
+      SETTING_MENU_DROPS_POLICY:
+        "Οι νέες πολιτικές αμοιβής αφήνουν έξω την '{{policy}}', που ισχύει για τη ρύθμιση {{setting}}. Επιτρέπονται: {{allowed}}. Στείλτε και τη ρύθμιση {{setting}} στην ίδια αποθήκευση.",
+      SETTING_PRESETS_NOT_LIST: 'Η ρύθμιση {{setting}} πρέπει να είναι λίστα γρήγορων απαντήσεων.',
+      SETTING_PRESETS_TOO_MANY: 'Η ρύθμιση {{setting}} μπορεί να έχει το πολύ {{max}} γρήγορες απαντήσεις.',
+      SETTING_PRESET_SHAPE:
+        'Η ρύθμιση {{setting}} πρέπει να είναι λίστα γρήγορων απαντήσεων, η καθεμία κείμενο ή { el, en }.',
+      SETTING_PRESET_EMPTY: 'Η ρύθμιση {{setting}} δεν μπορεί να έχει κενή γρήγορη απάντηση.',
+      SETTING_PRESET_TOO_LONG: 'Η ρύθμιση {{setting}}: κάθε γρήγορη απάντηση μπορεί να έχει το πολύ {{max}} χαρακτήρες.',
+      SETTING_DISPATCH_PHONE:
+        'Το τηλέφωνο συντονισμού πρέπει να είναι αριθμός τηλεφώνου: ψηφία, προαιρετικά με + στην αρχή, για παράδειγμα +30 24210 12345.',
       OFFLINE_POSITION_REFUSED: 'Είστε εκτός σύνδεσης, οπότε δεν αποθηκεύεται θέση',
       ADD_ON_NOT_AUTOMATIC:
         'Μια επιπλέον παραγγελία στον δρόμο δεν γίνεται ποτέ αποδεκτή αυτόματα. Ανοίξτε την και επιλέξτε.',
@@ -346,18 +393,26 @@ export const serverEl: ServerTranslations = {
       USUAL_PREP_MINUTES: 'Ο συνηθισμένος χρόνος προετοιμασίας είναι ακέραιος αριθμός λεπτών από 0 έως 90.',
       STACK_CHANGED:
         'Μία από τις δύο παραγγελίες άλλαξε πριν φτάσει η απάντησή σας, οπότε δεν έγινε αποδοχή. Ελέγξτε ξανά τις προτάσεις σας.',
-      FINISH_NOT_AFTER_PICKUP: 'Μόνο μια παραγγελία που έχει παραληφθεί μπορεί να σημειωθεί παραδομένη για τον διανομέα.',
+      FINISH_NOT_AFTER_PICKUP:
+        'Μόνο μια παραγγελία που έχει παραληφθεί μπορεί να σημειωθεί παραδομένη για τον διανομέα.',
       FINISH_NO_RIDER: 'Η παραγγελία δεν έχει διανομέα για να την ολοκληρώσετε.',
-      FINISH_TIME_OUT_OF_RANGE: 'Η ώρα παράδοσης πρέπει να είναι μετά το τελευταίο βήμα του διανομέα και όχι στο μέλλον.',
+      FINISH_TIME_OUT_OF_RANGE:
+        'Η ώρα παράδοσης πρέπει να είναι μετά το τελευταίο βήμα του διανομέα και όχι στο μέλλον.',
       FINISH_ALREADY_MOVED: 'Η παραγγελία έχει ήδη προχωρήσει.',
       OFFER_NOT_OPEN: 'Αυτή η πρόταση έχει ήδη λήξει ή αλλάξει.',
+      ORDER_HAS_RIDER: 'Η παραγγελία έχει ήδη διανομέα.',
+      ORDER_CHANGED_WHILE_OFFERING: 'Η παραγγελία άλλαξε όσο την προτείνατε. Δείτε την ξανά.',
+      // Row 387: said for every refusal with this code whose English carries an id.
+      CANT_UPDATE_DELIVERY_STATUS: 'Η παραγγελία έχει αλλάξει, οπότε η ενέργεια δεν έγινε. Ελέγξτε την ξανά.',
+      DELIVERY_CANT_BE_ACCEPTED: 'Η αποδοχή δεν ολοκληρώθηκε. Δοκιμάστε ξανά.',
       FINISH_FAILED: 'Η ολοκλήρωση δεν αποθηκεύτηκε. Ελέγξτε την παραγγελία πριν δοκιμάσετε ξανά.',
       FOOD_TIME_OUT_OF_RANGE: 'Η ώρα πρέπει να είναι από την ακύρωση έως 24 ώρες μετά, και όχι στο μέλλον.',
       FOOD_NOT_AFTER_PICKUP: 'Η παραγγελία δεν ακυρώθηκε μετά την παραλαβή.',
       FOOD_NO_RIDER: 'Η παραγγελία δεν έχει διανομέα.',
       FOOD_ALREADY_RECORDED: 'Έχει ήδη καταγραφεί τι έγινε το φαγητό.',
       FOOD_NOTHING_TO_CORRECT: 'Δεν υπάρχει ακόμη καταγραφή για διόρθωση.',
-      ADMIN_REJECTED_REFUSED: 'Η απόρριψη είναι απάντηση του διανομέα. Για να μετακινήσετε την πρόταση, δώστε τη σε άλλον διανομέα.',
+      ADMIN_REJECTED_REFUSED:
+        'Η απόρριψη είναι απάντηση του διανομέα. Για να μετακινήσετε την πρόταση, δώστε τη σε άλλον διανομέα.',
       ADMIN_REASON_ONLY_ON_CANCEL: 'Γραπτός λόγος στέλνεται μόνο με ακύρωση.',
       ADMIN_STEP_NEEDS_RIDER: 'Αυτό το βήμα χρειάζεται διανομέα στην παραγγελία. Δώστε την πρώτα σε έναν διανομέα.',
       THIRD_DELIVERY_REFUSED:
@@ -365,8 +420,16 @@ export const serverEl: ServerTranslations = {
       PERSONAL_DATA_WARNING:
         'Οι σημειώσεις περιγράφουν το μέρος, ποτέ το πρόσωπο. Αυτό μοιάζει να περιέχει όνομα, τηλέφωνο ή email.',
       INVALID_PHONE: 'Αυτός ο αριθμός τηλεφώνου δεν φαίνεται σωστός',
+      CUSTOMER_PHONE: 'Γράψτε ολόκληρο το τηλέφωνο του πελάτη. Ένας αριθμός άλλης χώρας χρειάζεται τον κωδικό της χώρας.',
+      CUSTOMER_NAME_LENGTH: 'Γράψτε το όνομα του πελάτη σε έως 100 χαρακτήρες.',
+      PICKUP_NAME_LENGTH: 'Γράψτε το όνομα επαφής παραλαβής σε έως 100 χαρακτήρες.',
+      PICKUP_BUSINESS_NAME_LENGTH: 'Γράψτε το όνομα καταστήματος παραλαβής σε έως 100 χαρακτήρες.',
+      DROPOFF_BUSINESS_NAME_LENGTH: 'Γράψτε το όνομα της επιχείρησης του πελάτη σε έως 100 χαρακτήρες.',
+      PICKUP_NOTE_LENGTH: 'Γράψτε τη σημείωση παραλαβής σε έως 255 χαρακτήρες.',
+      DROPOFF_NOTE_LENGTH: 'Γράψτε τη σημείωση παράδοσης σε έως 255 χαρακτήρες.',
       OUTSIDE_SERVICE_AREA: 'Αυτή η διεύθυνση είναι εκτός της περιοχής που εξυπηρετεί ο συνεταιρισμός',
       SOS_NOT_FOUND: 'Αυτό το SOS δεν βρέθηκε.',
+      SOS_CLOSED: 'Αυτό το SOS έχει ήδη κλείσει.',
       SOS_DELIVERY_NOT_YOURS: 'Αυτή η παραγγελία δεν είναι δική σας.',
       COURIER_IN_SOS: 'Ο διανομέας έχει ενεργό SOS και δεν μπορεί να πάρει παραγγελία μέχρι να λήξει.',
       SPLIT_NOT_AT_PICKUP: 'Μπορείτε να ζητήσετε διαχωρισμό μόνο στο κατάστημα, πριν παραλάβετε την παραγγελία.',
@@ -440,8 +503,18 @@ export const serverEl: ServerTranslations = {
       DISPATCH_STOPPED_ADMIN: 'Οι διανομές έχουν σταματήσει έως τις {{until, when}}.',
       DISPATCH_STOPPED_ADMIN_OPEN: 'Οι διανομές έχουν σταματήσει μέχρι να ξαναρχίσουν.',
       DISPATCH_STOP_REASON_TEXT_LENGTH: 'Γράψτε την αιτία με έως 140 χαρακτήρες.',
+      DISPATCH_STOP_START_PAST: 'Η προγραμματισμένη παύση πρέπει να ξεκινά στο μέλλον.',
+      DISPATCH_STOP_NEEDS_END: 'Η προγραμματισμένη παύση χρειάζεται ώρα λήξης.',
+      DISPATCH_STOP_END_NOT_AFTER_START:
+        'Η λήξη πρέπει να είναι μετά την έναρξη. Για παύση που περνά τα μεσάνυχτα, βάλτε λήξη την επόμενη ημέρα.',
+      DISPATCH_STOP_OVERLAP: 'Μια άλλη παύση καλύπτει ήδη μέρος αυτής της ώρας.',
+      DISPATCH_STOP_ALREADY_ON: 'Οι διανομές είναι ήδη σε παύση. Κάντε πρώτα επανέναρξη ή αλλάξτε εκείνη την παύση.',
+      DISPATCH_STOP_ALREADY_ENDED: 'Αυτή η παύση έχει ήδη λήξει ή ακυρωθεί.',
+      DISPATCH_STOP_START_NO_SUCH_TIME: 'Η ώρα έναρξης δεν υπάρχει εκείνη την ημέρα, λόγω αλλαγής ώρας.',
+      DISPATCH_STOP_END_NO_SUCH_TIME: 'Η ώρα λήξης δεν υπάρχει εκείνη την ημέρα, λόγω αλλαγής ώρας.',
       ADMIN_DISPLAY_NAME_LENGTH: 'Γράψτε το όνομά σας με έως 60 χαρακτήρες.',
       ADMIN_DISPLAY_NAME_MISSING: 'Στείλτε ένα όνομα, ή ένα κενό για να το σβήσετε.',
+      // Spec 0108: οι λογαριασμοί του πίνακα διαχείρισης.
       LOGIN_CLOSED: 'Ο λογαριασμός είναι κλειστός. Μιλήστε με έναν διαχειριστή.',
       RESTAURANT_EMAIL_ADMIN_ONLY: 'Μόνο διαχειριστής μπορεί να δώσει νέο email σύνδεσης σε κατάστημα.',
       DASHBOARD_LOGIN_NOT_FOUND: 'Ο λογαριασμός δεν βρέθηκε.',
@@ -452,39 +525,6 @@ export const serverEl: ServerTranslations = {
       DASHBOARD_LOGIN_ALREADY_OPEN: 'Ο λογαριασμός είναι ήδη ανοιχτός.',
       DASHBOARD_LOGIN_SAME_ROLE: 'Ο λογαριασμός έχει ήδη αυτόν τον ρόλο.',
       DASHBOARD_LOGIN_NAME_MISSING: 'Γράψτε ένα όνομα.',
-      SETTING_NOT_BOOLEAN: 'Η ρύθμιση {{setting}} πρέπει να είναι true ή false.',
-      SETTING_NOT_A_CHOICE: 'Η ρύθμιση {{setting}} πρέπει να είναι ένα από: {{choices}}.',
-      SETTING_FEE_ABOVE_CEILING:
-        'Η ρύθμιση {{setting}} μπορεί να είναι το πολύ {{ceiling}}, το ανώτατο ποσοστό του συνεταιρισμού. Αν ο συνεταιρισμός αποφάσισε υψηλότερο ποσοστό, ανεβάστε πρώτα το ανώτατο.',
-      SETTING_CEILING_BELOW_FEE:
-        'Η ρύθμιση {{setting}} δεν μπορεί να είναι κάτω από το ποσοστό που ισχύει ({{fee}}). Χαμηλώστε πρώτα το ποσοστό, ή στην ίδια αποθήκευση.',
-      SETTING_BOX_ORDER:
-        'Το $t(server.enum.boxSize.{{smaller}}) ({{smallerUnits}} μονάδες) δεν μπορεί να πιάνει περισσότερο χώρο από το $t(server.enum.boxSize.{{larger}}) ({{largerUnits}} μονάδες).',
-      SETTING_FAIRNESS_ALL_ZERO:
-        'Τα τρία βασικά βάρη δικαιοσύνης (χρόνος διαδρομής, ωριαία αμοιβή, αναμονή) δεν μπορούν να είναι όλα 0: η αντιστοίχιση δεν θα είχε τίποτα να ζυγίσει.',
-      // Spec 0078 (AC-4): το ιστορικό παραγγελιών και ο χρόνος που κρατάμε τα στοιχεία του πελάτη.
-      SETTING_HISTORY_PAST_CUSTOMER_DETAILS:
-        'Τα καταστήματα θα άνοιγαν παραγγελίες με διαγραμμένο πελάτη: βλέπουν παραγγελίες {{days}} ημερών, ενώ τα στοιχεία του πελάτη κρατιούνται {{months}} μήνες (μετρούν ως {{maxDays}} ημέρες).',
-      SETTING_POLICY_VALUES: 'Η ρύθμιση {{setting}}: κάθε πολιτική αμοιβής πρέπει να είναι αριθμός από 0 έως 100.',
-      SETTING_POLICY_NOT_IN_MENU:
-        "Η πολιτική '{{policy}}' της ρύθμισης {{setting}} δεν υπάρχει στις πολιτικές αμοιβής. Επιτρέπονται: {{allowed}}.",
-      SETTING_MENU_DROPS_POLICY:
-        "Οι νέες πολιτικές αμοιβής αφήνουν έξω την '{{policy}}', που ισχύει για τη ρύθμιση {{setting}}. Επιτρέπονται: {{allowed}}. Στείλτε και τη ρύθμιση {{setting}} στην ίδια αποθήκευση.",
-      SETTING_PRESETS_NOT_LIST: 'Η ρύθμιση {{setting}} πρέπει να είναι λίστα γρήγορων απαντήσεων.',
-      SETTING_PRESETS_TOO_MANY: 'Η ρύθμιση {{setting}} μπορεί να έχει το πολύ {{max}} γρήγορες απαντήσεις.',
-      SETTING_PRESET_SHAPE:
-        'Η ρύθμιση {{setting}} πρέπει να είναι λίστα γρήγορων απαντήσεων, η καθεμία κείμενο ή { el, en }.',
-      SETTING_PRESET_EMPTY: 'Η ρύθμιση {{setting}} δεν μπορεί να έχει κενή γρήγορη απάντηση.',
-      SETTING_PRESET_TOO_LONG: 'Η ρύθμιση {{setting}}: κάθε γρήγορη απάντηση μπορεί να έχει το πολύ {{max}} χαρακτήρες.',
-      SETTING_DISPATCH_PHONE:
-        'Το τηλέφωνο συντονισμού πρέπει να είναι αριθμός τηλεφώνου: ψηφία, προαιρετικά με + στην αρχή, για παράδειγμα +30 24210 12345.',
-      CUSTOMER_PHONE: 'Γράψτε ολόκληρο το τηλέφωνο του πελάτη. Ένας αριθμός άλλης χώρας χρειάζεται τον κωδικό της χώρας.',
-      CUSTOMER_NAME_LENGTH: 'Γράψτε το όνομα του πελάτη σε έως 100 χαρακτήρες.',
-      PICKUP_NAME_LENGTH: 'Γράψτε το όνομα επαφής παραλαβής σε έως 100 χαρακτήρες.',
-      PICKUP_BUSINESS_NAME_LENGTH: 'Γράψτε το όνομα καταστήματος παραλαβής σε έως 100 χαρακτήρες.',
-      DROPOFF_BUSINESS_NAME_LENGTH: 'Γράψτε το όνομα της επιχείρησης του πελάτη σε έως 100 χαρακτήρες.',
-      PICKUP_NOTE_LENGTH: 'Γράψτε τη σημείωση παραλαβής σε έως 255 χαρακτήρες.',
-      DROPOFF_NOTE_LENGTH: 'Γράψτε τη σημείωση παράδοσης σε έως 255 χαρακτήρες.',
     },
 
     notice: {
@@ -504,6 +544,21 @@ export const serverEl: ServerTranslations = {
         'Οι διανομές σταματούν {{startsAt, day}} {{startsAt, clock}} έως {{endsAt, clock}} ($t(server.enum.dispatchStopReason.{{reason}})).',
       DISPATCH_STOPS_RESTAURANT_OPEN:
         'Οι διανομές σταματούν {{startsAt, day}} από τις {{startsAt, clock}} μέχρι να ξαναρχίσουν ($t(server.enum.dispatchStopReason.{{reason}})).',
+      // Row 387: the rider's own Offline records on the Shifts screen.
+      SHIFT_WENT_OFFLINE:
+        'Περάσατε εκτός σύνδεσης στις {{offlineAt, clock}} κατά τη βάρδιά σας {{shiftStartsAt, day}}, {{startTime}} έως {{endTime}}: $t(server.enum.riderOfflineCause.{{cause}}).',
+      SHIFT_WENT_OFFLINE_NO_CAUSE:
+        'Περάσατε εκτός σύνδεσης στις {{offlineAt, clock}} κατά τη βάρδιά σας {{shiftStartsAt, day}}, {{startTime}} έως {{endTime}}.',
+      SHIFT_OFFLINE_NO_EFFECT: 'Δεν αλλάζει τίποτα στις προτάσεις ή στην αμοιβή σας.',
+      // Row 387: why a webhook message failed. They follow "Last answer:", so no capital and no full stop.
+      WEBHOOK_NO_ADDRESS: 'δεν υπάρχει διεύθυνση',
+      WEBHOOK_CANNOT_SIGN: 'δεν μπορεί να υπογραφεί',
+      WEBHOOK_INTERNAL_ERROR: 'εσωτερικό σφάλμα',
+      WEBHOOK_NO_ANSWER: 'καμία απάντηση σε {{seconds}} δευτ.',
+      WEBHOOK_CONNECTION_REFUSED: 'η σύνδεση απορρίφθηκε',
+      WEBHOOK_ADDRESS_NOT_FOUND: 'η διεύθυνση δεν βρέθηκε',
+      WEBHOOK_CONNECTION_ERROR: 'σφάλμα σύνδεσης',
+      WEBHOOK_REDIRECT: 'ανακατεύθυνση {{status}}',
     },
 
     board: {
@@ -516,6 +571,7 @@ export const serverEl: ServerTranslations = {
         '{{rider}}: προτάθηκε ως μία ακόμα παραγγελία στον δρόμο, μαζί με την παραγγελία {{job}} (+{{extraKm, decimal}} χλμ., +{{extraMinutes}} λεπτά), χωρίς απάντηση',
       OFFERED_ADD_ON_NO_FIGURES:
         '{{rider}}: προτάθηκε ως μία ακόμα παραγγελία στον δρόμο, μαζί με την παραγγελία {{job}}, χωρίς απάντηση',
+      // Spec 0069 (AC-2): μια πρόταση χωρίς προθεσμία, αναπάντητη πέρα από το offerStuckMinutes του συνεταιρισμού.
       STUCK_OFFER: 'Κολλημένη πρόταση: {{rider}}, χωρίς απάντηση',
       STUCK_OFFER_PAIR: 'Κολλημένη πρόταση: {{rider}}, μαζί με την παραγγελία {{otherOrder}}, χωρίς απάντηση',
       STUCK_OFFER_ADD_ON: 'Κολλημένη πρόταση: {{rider}}, μία ακόμα παραγγελία με την παραγγελία {{job}}, χωρίς απάντηση',

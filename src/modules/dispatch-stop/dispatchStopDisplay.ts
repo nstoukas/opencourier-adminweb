@@ -67,6 +67,18 @@ export function athensToday(now: Date = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: INSTANCE_TIMEZONE }).format(now)
 }
 
+// Row 387: the day the plan a stop dialog opens on: today while 12:00 (Athens) is still ahead, else tomorrow, so the
+// times it suggests are never already past.
+export function plannedStopDay(now: Date = new Date()): string {
+  const today = athensToday(now)
+  // "HH:mm" on the 24 hour clock, so comparing the two as text compares the times.
+  if (athensTime(now.toISOString(), 'en') < '12:00') return today
+  // Noon plus one calendar day lands on tomorrow's date whatever the clock change does.
+  const next = new Date(`${today}T12:00:00Z`)
+  next.setUTCDate(next.getUTCDate() + 1)
+  return next.toISOString().slice(0, 10)
+}
+
 // What happened to a stop, in words, for the history. It takes `t` (from useTranslation) because its
 // sentence carries a time and a user, and the language for the time's words.
 // Who ended or cancelled it is named by `adminLabel` (row 255: their email or username), else by the end of their

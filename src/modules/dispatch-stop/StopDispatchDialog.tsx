@@ -18,7 +18,7 @@ import type { DispatchStopReason } from '@/backend-admin-sdk'
 import { useTranslation } from 'react-i18next'
 import { useServerText } from '@/i18n/useServerText'
 import { keyMessage, showMessage, textMessage, type ShownMessage } from '@/i18n/shownMessage'
-import { REASON_KEYS, athensToday, reasonLabel } from './dispatchStopDisplay'
+import { REASON_KEYS, athensToday, plannedStopDay, reasonLabel } from './dispatchStopDisplay'
 
 type Props = {
   open: boolean
@@ -57,13 +57,13 @@ export function StopDispatchDialog({ open, onOpenChange, mode, returnFocusTo }: 
 
   useEffect(() => {
     if (open) {
-      const today = athensToday()
+      const day = mode === 'schedule' ? plannedStopDay() : athensToday()
       setReason('HEAT')
       setReasonText('')
       setHasEnd(mode === 'schedule')
-      setStartDate(today)
+      setStartDate(day)
       setStartTime('12:00')
-      setEndDate(today)
+      setEndDate(day)
       setEndTime(mode === 'schedule' ? '17:00' : '')
       setError(null)
     }

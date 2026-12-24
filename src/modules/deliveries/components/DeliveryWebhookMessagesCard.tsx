@@ -3,6 +3,7 @@ import React from 'react'
 import { useGetDeliveryWebhookMessagesQuery } from '@/api/deliveriesApi'
 import { usePageVisible } from '@/hooks/usePageVisible'
 import { useFormat } from '@/i18n/useFormat'
+import { useServerText } from '@/i18n/useServerText'
 import { eventTypeLabel } from '@/utils/deliveryEventDisplay'
 import { useTranslation } from 'react-i18next'
 
@@ -14,6 +15,8 @@ export function DeliveryWebhookMessagesCard({ deliveryId }: { deliveryId: string
   // useTranslation gives t, which looks a key up in the reader's language.
   const { t } = useTranslation()
   const f = useFormat()
+  // sentenceText: a reason the server sent by code, in the reader's language, else its text as stored.
+  const { sentenceText } = useServerText()
   const pageVisible = usePageVisible()
   // The same 30 s poll as the rest of the page, while it is visible (adminweb AGENTS.md). `currentData`: never
   // another order's messages while this one's load.
@@ -42,7 +45,11 @@ export function DeliveryWebhookMessagesCard({ deliveryId }: { deliveryId: string
               </p>
               <p className="text-xs text-muted-foreground">
                 {t('deliveries.webhook.tries', { count: message.tries })}
-                {message.lastAnswer ? ` · ${t('deliveries.webhook.lastAnswer', { answer: message.lastAnswer })}` : null}
+                {message.lastAnswer
+                  ? ` · ${t('deliveries.webhook.lastAnswer', {
+                      answer: sentenceText('notice', message.lastAnswerCode, message.lastAnswerParams, message.lastAnswer),
+                    })}`
+                  : null}
                 {message.resentAt
                   ? ` · ${t('deliveries.webhook.resentAt', { date: f.dateTime(message.resentAt) })}`
                   : null}

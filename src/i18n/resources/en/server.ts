@@ -26,7 +26,9 @@ export const serverEn = {
         'Box size changed by the restaurant from $t(server.enum.boxSize.{{fromSize}}) ({{fromUnits}} units) to $t(server.enum.boxSize.{{toSize}}) ({{toUnits}} units)',
       BOX_SIZE_CONFIRMED_BY_RESTAURANT:
         'Box size confirmed by the restaurant: $t(server.enum.boxSize.{{size}}) ({{units}} units)',
-      BOX_SIZE_SET_BY_SPLIT: 'Admin {{adminId}} set the size to $t(server.enum.boxSize.{{size}}) with the split (was $t(server.enum.boxSize.{{wasSize}}))',
+      // Row 193: the size words, as the Greek line and every other box line show them, never the raw codes.
+      BOX_SIZE_SET_BY_SPLIT:
+        'Admin {{adminId}} set the size to $t(server.enum.boxSize.{{size}}) with the split (was $t(server.enum.boxSize.{{wasSize}}))',
       BOX_SIZE_CONFIRMED_BY_SPLIT:
         'Admin {{adminId}} confirmed the size $t(server.enum.boxSize.{{size}}) ({{units}} units) with the split',
       BOX_OVER_CAPACITY_CONFIRMED:
@@ -197,6 +199,15 @@ export const serverEn = {
       dayWord: { ONE: 'day', MANY: 'days' },
       cancelledBy: { RESTAURANT: 'the restaurant', CUSTOMER: 'the customer', COOP: 'the co-op' },
       dispatchStopReason: { HEAT: 'heat', STORM: 'storm', OTHER: 'other reasons' },
+      // Row 387: why a rider went Offline during a shift.
+      riderOfflineCause: {
+        RIDER: 'you switched to Offline',
+        ADMIN: 'an admin set you Offline',
+        CUT_OFF: 'your sessions were ended by a password change',
+        LAST_CALL_ACCEPTED: 'you went Offline after your Last Call job',
+        SYSTEM_START: 'the system set you Offline',
+        DEACTIVATED: 'your account was deactivated by the co-op',
+      },
       acceptGivenBackReason: {
         STOPPED: 'dispatch stopped',
         FAILING: 'not completed within ten minutes',
@@ -254,6 +265,16 @@ export const serverEn = {
       COMPLAINT_REPLY_LENGTH: 'Write your reply in 1 to 1000 characters.',
       COMPLAINT_TEXT_LENGTH: 'Write the complaint in 1 to 1000 characters.',
       COMPLAINT_WITHDRAW_REASON_LENGTH: 'Write why the complaint is withdrawn, in 1 to 1000 characters.',
+      COMPLAINT_NO_RIDER: 'This order had no rider',
+      COMPLAINT_ALREADY_OPEN: 'You already have an open complaint about this order.',
+      COMPLAINT_ORDER_NOT_ENDED: 'You can complain about the rider once the order is delivered or cancelled.',
+      COMPLAINT_RIDER_NOT_ON_ORDER: 'That rider never accepted this order.',
+      COMPLAINT_AWAITING_REPLY: "Waiting for the rider's reply",
+      COMPLAINT_CLOSED: 'This complaint is already decided or withdrawn.',
+      COMPLAINT_ALREADY_REPLIED: 'This complaint already has a reply.',
+      COMPLAINT_NOT_AWAITING_REPLY: 'This complaint is not waiting for a reply.',
+      COMPLAINT_RIDER_CAN_REPLY:
+        "The rider's account is active: the rider replies in the app. A reply can be entered for a rider only once their account is deactivated.",
       ACCOUNT_HOLDS_JOB: 'This rider holds a job. Move it first.',
       ACCOUNT_IN_SOS: 'This rider has an open SOS. Close it first.',
       ACCOUNT_IS_ADMIN: 'This login is also an admin. Take the admin role away first.',
@@ -290,10 +311,10 @@ export const serverEn = {
       NOTICE_GREEK_BLANK: 'The Greek text is empty. Write both before approving.',
       NOTICE_ENGLISH_BLANK: 'The English text is empty. Write both before approving.',
       NOTICE_MARKER_UNKNOWN: 'The marker {{marker}} does not exist. Correct it or remove it.',
-      NOTICE_MARKER_EMPTY: 'The marker {{marker}} has no value yet. Fill it in on Instance configuration first.',
+      NOTICE_MARKER_EMPTY: 'The marker {{marker}} has no value yet. Fill it in under Settings first.',
       PRIVACY_DETAIL_TOO_LONG: '{{setting}} can be at most {{max}} characters.',
-      PRIVACY_EMAIL_INVALID: 'privacyEmail must be an email address, for example privacy@example.coop',
-      PRIVACY_PHONE_INVALID: 'privacyPhone must be a phone number: digits, optionally starting with +, for example +30 24210 12345',
+      PRIVACY_EMAIL_INVALID: '{{setting}} must be an email address, for example privacy@example.coop',
+      PRIVACY_PHONE_INVALID: '{{setting}} must be a phone number: digits, optionally starting with +, for example +30 24210 12345',
       PRIVACY_DETAIL_IN_USE: "{{setting}} can't be emptied while a privacy notice is approved: the notices print it.",
       ACCOUNT_JUST_OFFERED: 'This rider was just offered a job. Try again in a moment.',
       ACCOUNT_WRONG_CURRENT_PASSWORD: 'Your current password is not right.',
@@ -313,6 +334,32 @@ export const serverEn = {
       SETTING_MIN: '{{setting}} must be {{min}} or more',
       SETTING_MIN_OR_OFF: '{{setting}} must be {{min}} or more, or 0 to switch it off',
       SETTING_MAX: '{{setting}} must be {{max}} or less',
+      // Row 252: the settings save's other refusals, coded like the number ones above.
+      SETTING_NOT_BOOLEAN: '{{setting}} must be true or false',
+      SETTINGS_CHANGED: 'The settings changed meanwhile, so nothing was saved. Look at the new values and save again.',
+      SETTING_NOT_A_CHOICE: '{{setting}} must be one of: {{choices}}',
+      SETTING_FEE_ABOVE_CEILING:
+        "{{setting}} can be at most {{ceiling}}, the co-op's fee ceiling. Raise the ceiling first if the co-op decided a higher fee.",
+      SETTING_CEILING_BELOW_FEE:
+        '{{setting}} cannot be below the fee % in effect ({{fee}}). Lower the fee first, or in the same save.',
+      SETTING_BOX_ORDER:
+        '$t(server.enum.boxSize.{{smaller}}) ({{smallerUnits}} units) cannot take more room than $t(server.enum.boxSize.{{larger}}) ({{largerUnits}} units).',
+      SETTING_FAIRNESS_ALL_ZERO:
+        'The three core fairness weights (road time, earnings, waiting) cannot all be 0: the fairness matcher would have nothing to weigh.',
+      // Spec 0078 (AC-4): the order history against the period customer details are kept.
+      SETTING_HISTORY_PAST_CUSTOMER_DETAILS:
+        'Restaurants would open orders whose customer is already erased: they see {{days}} days of orders, and customer details are kept for {{months}} months (counted as {{maxDays}} days).',
+      SETTING_POLICY_VALUES: '{{setting}}: each payout policy must be a number from 0 to 100',
+      SETTING_POLICY_NOT_IN_MENU: "{{setting}} '{{policy}}' is not in the payout policy menu. Allowed: {{allowed}}",
+      SETTING_MENU_DROPS_POLICY:
+        "The new payout policy menu leaves out '{{policy}}', the {{setting}} in force. Allowed: {{allowed}}. Send {{setting}} in the same save.",
+      SETTING_PRESETS_NOT_LIST: '{{setting}} must be a list of presets',
+      SETTING_PRESETS_TOO_MANY: '{{setting}} can have at most {{max}} presets',
+      SETTING_PRESET_SHAPE: '{{setting}} must be a list of presets, each a text or { el, en }',
+      SETTING_PRESET_EMPTY: '{{setting}} cannot have an empty preset',
+      SETTING_PRESET_TOO_LONG: '{{setting}}: each preset can be at most {{max}} characters',
+      SETTING_DISPATCH_PHONE:
+        'dispatchPhoneNumber must be a phone number: digits, optionally starting with +, for example +30 24210 12345',
       OFFLINE_POSITION_REFUSED: 'You are Offline, so no position is stored',
       ADD_ON_NOT_AUTOMATIC: 'One more order on the way is never accepted automatically. Open it and choose.',
       LEG_LABELS_LOCKED: 'This delivery is one leg of an order: its order reference and leg numbers cannot change.',
@@ -335,6 +382,11 @@ export const serverEn = {
       FINISH_TIME_OUT_OF_RANGE: "The delivery time must be after the rider's last step and not in the future.",
       FINISH_ALREADY_MOVED: 'This delivery has already moved on.',
       OFFER_NOT_OPEN: 'This offer has already ended or changed.',
+      ORDER_HAS_RIDER: 'A rider already has this order.',
+      ORDER_CHANGED_WHILE_OFFERING: 'This order changed while you were offering it. Look at it again.',
+      // Row 387: said for every refusal with this code whose English carries an id.
+      CANT_UPDATE_DELIVERY_STATUS: 'This order has changed, so this was not done. Check it again.',
+      DELIVERY_CANT_BE_ACCEPTED: 'The order could not be accepted. Try again.',
       FINISH_FAILED: 'The finish could not be saved. Check the delivery before trying again.',
       FOOD_TIME_OUT_OF_RANGE: 'The time must be from the cancellation to 24 hours after it, and not in the future.',
       FOOD_NOT_AFTER_PICKUP: 'This delivery was not cancelled after pickup.',
@@ -349,8 +401,16 @@ export const serverEn = {
       PERSONAL_DATA_WARNING:
         'Notes describe the place, never the person. This looks like it holds a name, phone or email.',
       INVALID_PHONE: 'This phone number does not look right',
+      CUSTOMER_PHONE: "Write the customer's whole phone number. A number from another country needs its country code.",
+      CUSTOMER_NAME_LENGTH: 'Write the customer name in 100 characters or fewer.',
+      PICKUP_NAME_LENGTH: 'Write the pickup contact name in 100 characters or fewer.',
+      PICKUP_BUSINESS_NAME_LENGTH: 'Write the pickup business name in 100 characters or fewer.',
+      DROPOFF_BUSINESS_NAME_LENGTH: "Write the customer's business name in 100 characters or fewer.",
+      PICKUP_NOTE_LENGTH: 'Write the pickup note in 255 characters or fewer.',
+      DROPOFF_NOTE_LENGTH: 'Write the drop off note in 255 characters or fewer.',
       OUTSIDE_SERVICE_AREA: 'This address is outside the area the co-op serves',
       SOS_NOT_FOUND: 'This SOS was not found.',
+      SOS_CLOSED: 'This SOS has already been closed.',
       SOS_DELIVERY_NOT_YOURS: 'This delivery is not yours.',
       COURIER_IN_SOS: 'This rider has an active SOS and cannot be given a delivery until it ends.',
       SPLIT_NOT_AT_PICKUP: 'You can ask to split an order only at the restaurant, before you pick it up.',
@@ -426,8 +486,18 @@ export const serverEn = {
       DISPATCH_STOPPED_ADMIN: 'Dispatch is stopped until {{until, when}}.',
       DISPATCH_STOPPED_ADMIN_OPEN: 'Dispatch is stopped until it is restarted.',
       DISPATCH_STOP_REASON_TEXT_LENGTH: 'Write the reason in 140 characters or fewer.',
+      DISPATCH_STOP_START_PAST: 'A scheduled stop must start in the future.',
+      DISPATCH_STOP_NEEDS_END: 'A scheduled stop needs an end time.',
+      DISPATCH_STOP_END_NOT_AFTER_START:
+        'The end must come after the start. For a stop through midnight, set the end on the next day.',
+      DISPATCH_STOP_OVERLAP: 'Another dispatch stop already covers part of that time.',
+      DISPATCH_STOP_ALREADY_ON: 'Dispatch is already stopped. Restart it first, or change that stop.',
+      DISPATCH_STOP_ALREADY_ENDED: 'This dispatch stop has already ended or been cancelled.',
+      DISPATCH_STOP_START_NO_SUCH_TIME: 'The start time does not exist in Athens time.',
+      DISPATCH_STOP_END_NO_SUCH_TIME: 'The end time does not exist in Athens time.',
       ADMIN_DISPLAY_NAME_LENGTH: 'Write your name in 60 characters or fewer.',
       ADMIN_DISPLAY_NAME_MISSING: 'Send a name, or an empty one to clear it.',
+      // Spec 0108: dashboard logins.
       LOGIN_CLOSED: 'This login is closed. Ask an admin.',
       RESTAURANT_EMAIL_ADMIN_ONLY: 'Only an admin can give a restaurant a new login email.',
       DASHBOARD_LOGIN_NOT_FOUND: 'This login was not found.',
@@ -438,37 +508,6 @@ export const serverEn = {
       DASHBOARD_LOGIN_ALREADY_OPEN: 'This login is already open.',
       DASHBOARD_LOGIN_SAME_ROLE: 'This login already has that role.',
       DASHBOARD_LOGIN_NAME_MISSING: 'Write a name.',
-      SETTING_NOT_BOOLEAN: '{{setting}} must be true or false',
-      SETTING_NOT_A_CHOICE: '{{setting}} must be one of: {{choices}}',
-      SETTING_FEE_ABOVE_CEILING:
-        "{{setting}} can be at most {{ceiling}}, the co-op's fee ceiling. Raise the ceiling first if the co-op decided a higher fee.",
-      SETTING_CEILING_BELOW_FEE:
-        '{{setting}} cannot be below the fee % in effect ({{fee}}). Lower the fee first, or in the same save.',
-      SETTING_BOX_ORDER:
-        '$t(server.enum.boxSize.{{smaller}}) ({{smallerUnits}} units) cannot take more room than $t(server.enum.boxSize.{{larger}}) ({{largerUnits}} units).',
-      SETTING_FAIRNESS_ALL_ZERO:
-        'The three core fairness weights (road time, earnings, waiting) cannot all be 0: the fairness matcher would have nothing to weigh.',
-      // Spec 0078 (AC-4): the order history against the period customer details are kept.
-      SETTING_HISTORY_PAST_CUSTOMER_DETAILS:
-        'Restaurants would open orders whose customer is already erased: they see {{days}} days of orders, and customer details are kept for {{months}} months (counted as {{maxDays}} days).',
-      SETTING_POLICY_VALUES: '{{setting}}: each payout policy must be a number from 0 to 100',
-      SETTING_POLICY_NOT_IN_MENU: "{{setting}} '{{policy}}' is not in the payout policy menu. Allowed: {{allowed}}",
-      SETTING_MENU_DROPS_POLICY:
-        "The new payout policy menu leaves out '{{policy}}', the {{setting}} in force. Allowed: {{allowed}}. Send {{setting}} in the same save.",
-      SETTING_PRESETS_NOT_LIST: '{{setting}} must be a list of presets',
-      SETTING_PRESETS_TOO_MANY: '{{setting}} can have at most {{max}} presets',
-      SETTING_PRESET_SHAPE: '{{setting}} must be a list of presets, each a text or { el, en }',
-      SETTING_PRESET_EMPTY: '{{setting}} cannot have an empty preset',
-      SETTING_PRESET_TOO_LONG: '{{setting}}: each preset can be at most {{max}} characters',
-      SETTING_DISPATCH_PHONE:
-        'dispatchPhoneNumber must be a phone number: digits, optionally starting with +, for example +30 24210 12345',
-      CUSTOMER_PHONE: "Write the customer's whole phone number. A number from another country needs its country code.",
-      CUSTOMER_NAME_LENGTH: 'Write the customer name in 100 characters or fewer.',
-      PICKUP_NAME_LENGTH: 'Write the pickup contact name in 100 characters or fewer.',
-      PICKUP_BUSINESS_NAME_LENGTH: 'Write the pickup business name in 100 characters or fewer.',
-      DROPOFF_BUSINESS_NAME_LENGTH: "Write the customer's business name in 100 characters or fewer.",
-      PICKUP_NOTE_LENGTH: 'Write the pickup note in 255 characters or fewer.',
-      DROPOFF_NOTE_LENGTH: 'Write the drop off note in 255 characters or fewer.',
     },
 
     // Sentences that are not refusals, by code (spec 0054, AC-2, review of 2026-11-22). A dispatch stop's
@@ -489,6 +528,21 @@ export const serverEn = {
         'Delivery stops {{startsAt, day}} {{startsAt, clock}} to {{endsAt, clock}} ($t(server.enum.dispatchStopReason.{{reason}})).',
       DISPATCH_STOPS_RESTAURANT_OPEN:
         'Delivery stops {{startsAt, day}} from {{startsAt, clock}} until dispatch restarts ($t(server.enum.dispatchStopReason.{{reason}})).',
+      // Row 387: the rider's own Offline records on the Shifts screen.
+      SHIFT_WENT_OFFLINE:
+        'You went Offline at {{offlineAt, clock}} during your shift {{shiftStartsAt, day}}, {{startTime}} to {{endTime}}: $t(server.enum.riderOfflineCause.{{cause}}).',
+      SHIFT_WENT_OFFLINE_NO_CAUSE:
+        'You went Offline at {{offlineAt, clock}} during your shift {{shiftStartsAt, day}}, {{startTime}} to {{endTime}}.',
+      SHIFT_OFFLINE_NO_EFFECT: 'This changes nothing about your offers or pay.',
+      // Row 387: why a webhook message failed. They follow "Last answer:", so no capital and no full stop.
+      WEBHOOK_NO_ADDRESS: 'no address',
+      WEBHOOK_CANNOT_SIGN: 'cannot sign',
+      WEBHOOK_INTERNAL_ERROR: 'internal error',
+      WEBHOOK_NO_ANSWER: 'no answer in {{seconds}} s',
+      WEBHOOK_CONNECTION_REFUSED: 'connection refused',
+      WEBHOOK_ADDRESS_NOT_FOUND: 'address not found',
+      WEBHOOK_CONNECTION_ERROR: 'connection error',
+      WEBHOOK_REDIRECT: 'redirect {{status}}',
     },
 
     // The dispatch board's row sentences (an attention row's `detailCode` and `detailParams`, beside its
@@ -503,6 +557,7 @@ export const serverEn = {
       OFFERED_ADD_ON:
         'Offered to {{rider}} as one more order on the way with {{job}} (+{{extraKm, decimal}} km, +{{extraMinutes}} min), unanswered',
       OFFERED_ADD_ON_NO_FIGURES: 'Offered to {{rider}} as one more order on the way with {{job}}, unanswered',
+      // Spec 0069 (AC-2): an offer with no deadline left unanswered past the co-op's offerStuckMinutes.
       STUCK_OFFER: 'Stuck offer: {{rider}} has not answered',
       STUCK_OFFER_PAIR: 'Stuck offer: {{rider}} has not answered, together with {{otherOrder}}',
       STUCK_OFFER_ADD_ON: 'Stuck offer: {{rider}} has not answered, one more order with {{job}}',
@@ -519,6 +574,7 @@ export const serverEn = {
     // Row 251: lines the server writes into a chat thread, in the thread owner's language.
     chat: {
       REPORT_LINE: 'Reported: $t(server.enum.deliveryIssueReason.{{reason}})',
+      // Spec 0078 (AC-17): no name and no number, only that it happened and why.
       SAVED_CUSTOMER_ERASED: 'The co-op deleted one of your saved customers, because they asked us to erase their data.',
     },
     // Mails (cross check 8), in the reader's User.language.
@@ -526,6 +582,7 @@ export const serverEn = {
       resetSubject: 'Password reset code for {{coop}}',
       resetBody:
         "Type this code in the app to set a new password. It works for 15 minutes. If you didn't ask for it, ignore this email.",
+      // Row 246: a restaurant's reset, typed on the website's sign in page.
       resetBodyWebsite:
         "Type this code on the sign in page to set a new password. It works for 15 minutes. If you didn't ask for it, ignore this email.",
       emailChangedSubject: 'Your login email for {{coop}} was changed',
