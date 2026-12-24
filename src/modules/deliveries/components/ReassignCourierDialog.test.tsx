@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
 import {
   ReassignCourierDialog,
@@ -74,11 +74,14 @@ jest.mock('@radix-ui/react-select', () => {
 // The Radix UI JSDOM polyfills this suite needs now live in jest.setup.js.
 
 // Row 369: the dialog asks whether dispatch is stopped. `data` undefined is "not read"; tests change it.
-let mockStops: { data?: { current: unknown } } = {}
+let mockStops: { data?: { current: unknown }; isError?: boolean } = {}
+const mockStopsQuery = jest.fn((_arg?: unknown, _options?: unknown) => mockStops)
 beforeEach(() => {
   mockStops = {}
 })
-jest.mock('../../../api/dispatchStopApi', () => ({ useGetDispatchStopsQuery: () => mockStops }))
+jest.mock('../../../api/dispatchStopApi', () => ({
+  useGetDispatchStopsQuery: (arg: unknown, options: unknown) => mockStopsQuery(arg, options),
+}))
 
 jest.mock('../../../api/deliveriesApi', () => ({
   useReassignDeliveryMutation: jest.fn(),
@@ -1130,6 +1133,8 @@ describe('the Reassign dialog says what really happens (row 369)', () => {
 
     expect(within(dialog).getByRole('status')).toHaveTextContent(WORDS[language].stopped)
     expect(confirm).toBeDisabled()
+    // A screen reader reads the reason with the disabled button.
+    expect(confirm).toHaveAccessibleDescription(WORDS[language].stopped)
     fireEvent.click(confirm)
     expect(mockReassignDeliveryMutation).not.toHaveBeenCalled()
   })
@@ -1137,6 +1142,7 @@ describe('the Reassign dialog says what really happens (row 369)', () => {
   it.each([
     ['there is no stop', { data: { current: null } }],
     ['the stop could not be read', {}],
+    ['the last read failed, though an older answer says stopped', { data: { current: { id: 'stop-1' } }, isError: true }],
   ])('when %s the button works and nothing says stopped', (_name, stops) => {
     mockStops = stops
 
@@ -1146,5 +1152,37 @@ describe('the Reassign dialog says what really happens (row 369)', () => {
     expect(confirm).toBeEnabled()
     fireEvent.click(confirm)
     expect(mockReassignDeliveryMutation).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['en', /^Offered to the new rider\. Nikos Papadopoulos is paid €4\.00\.$/],
+    ['el', /^Προτάθηκε στον νέο διανομέα\. Αποζημίωση για Nikos Papadopoulos: 4,00\s€$/],
+  ] as const)('%s: after it works the notice says it was offered, and what the first rider is paid', async (language, words) => {
+    render(
+      <I18nextProvider i18n={createI18n(language)}>
+        <Toaster />
+        <ReassignCourierDialog delivery={delivery} />
+      </I18nextProvider>
+    )
+    fireEvent.click(screen.getByRole('button', { name: WORDS[language].button }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('option', { name: /Eleni/ }))
+    fireEvent.click(within(dialog).getByRole('button', { name: WORDS[language].button }))
+
+    // The toast store outlives a test, so an element found at once may be an earlier toast being replaced: ask again.
+    await waitFor(() => expect(screen.getByText(words)).toBeInTheDocument())
+  })
+
+  it('asks about the stop only while open, then again every 30 s', () => {
+    render(<ReassignCourierDialog delivery={delivery} />)
+    expect(mockStopsQuery).toHaveBeenLastCalledWith(undefined, expect.objectContaining({ skip: true }))
+
+    cleanup()
+    openAndChoose('en')
+
+    expect(mockStopsQuery).toHaveBeenLastCalledWith(
+      undefined,
+      expect.objectContaining({ skip: false, pollingInterval: 30_000, refetchOnMountOrArgChange: true })
+    )
   })
 })

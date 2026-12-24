@@ -1,6 +1,6 @@
 import { useAssignDeliveryToCourierMutation } from '@/api/deliveriesApi'
 import { useGetAllCouriersQuery } from '@/api/couriersApi'
-import { useGetDispatchStopsQuery } from '@/api/dispatchStopApi'
+import { StoppedNote, useStoppedWhileOpen } from '@/modules/dispatch-stop/StoppedNote'
 import { shortId } from '@/utils/shortId'
 import { enumLabel } from '@/i18n/enumLabel'
 import { canBeGivenWork, ridersForAssignment } from '../utils/ridersForAssignment'
@@ -24,7 +24,7 @@ import {
 } from '../../../admin-web-components'
 import type { DeliveryAdminDto } from '../../../backend-admin-sdk'
 import { DeliveryAdminDtoStatusEnum } from '../../../backend-admin-sdk'
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useServerText } from '@/i18n/useServerText'
 import {
@@ -70,16 +70,7 @@ export function AssignCourierCell({
     refetchOnMountOrArgChange: true,
   })
 
-  // Row 369: the server refuses this during a dispatch stop, so the dialog says so before anyone tries. Asked again each
-  // time it opens and every 30 s while it is open; if it cannot be read, the server's own refusal still answers.
-  const { data: stops, isError: stopsUnknown } = useGetDispatchStopsQuery(undefined, {
-    skip: !open,
-    refetchOnMountOrArgChange: true,
-    pollingInterval: 30_000,
-  })
-  const stopped = !stopsUnknown && Boolean(stops?.current)
-  // useId makes an id no other element on the page has, to tie the button to the line that explains it.
-  const stoppedId = useId()
+  const { stopped, noteId: stoppedId } = useStoppedWhileOpen(open)
 
   const canAssign = isDeliveryAwaitingCourierAssignment(delivery)
   // The warning shown is about the rider now chosen; then the button waits for the tick.
@@ -148,14 +139,7 @@ export function AssignCourierCell({
           <DialogHeader>
             <DialogTitle>{t('deliveries.assign.button')}</DialogTitle>
             <DialogDescription>{t('deliveries.assign.description', { code: shortId(delivery.id) })}</DialogDescription>
-            {/* `role="status"` reads the line out when it appears after the dialog opened; the button names it too. */}
-            <div role="status">
-              {stopped ? (
-                <p id={stoppedId} className="text-sm font-medium text-destructive">
-                  {t('deliveries.assign.stopped')}
-                </p>
-              ) : null}
-            </div>
+            <StoppedNote stopped={stopped} id={stoppedId} />
           </DialogHeader>
           <div className="grid gap-2 py-2">
             <Label>{t('deliveries.assign.courier')}</Label>

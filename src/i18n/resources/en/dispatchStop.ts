@@ -10,6 +10,8 @@ export const dispatchStop = {
   },
   // Row 263: a reason with the admin's written words after it ("Other: road closed for the festival").
   reasonWithText: '{{reason}}: {{text}}',
+  // In the Assign and Reassign dialogs during a stop (StoppedNote, row 369).
+  unavailable: 'Not available now, dispatch is stopped.',
   // What happened to a stop, in the history (dispatchStopDisplay.ts stopOutcome).
   outcome: {
     cancelled: 'Cancelled {{time}}',

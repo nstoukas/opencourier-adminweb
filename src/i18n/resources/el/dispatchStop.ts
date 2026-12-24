@@ -11,6 +11,7 @@ export const dispatchStop: Translations['dispatchStop'] = {
   },
   // Row 263: η αιτία με τα γραπτά λόγια του διαχειριστή μετά.
   reasonWithText: '{{reason}}: {{text}}',
+  unavailable: 'Δεν γίνεται τώρα, οι διανομές έχουν σταματήσει.',
   outcome: {
     cancelled: 'Ακυρώθηκε {{time}}',
     cancelledBy: 'Ακυρώθηκε {{time}} από {{user}}',

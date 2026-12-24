@@ -1,5 +1,5 @@
 import React from 'react'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
 import {
   AssignCourierCell,
@@ -72,11 +72,14 @@ const mockAssignCourierUnwrap = jest.fn()
 const mockAssignCourier = jest.fn(() => ({ unwrap: mockAssignCourierUnwrap }))
 
 // Row 369: the dialog asks whether dispatch is stopped. `data` undefined is "not read"; tests change it.
-let mockStops: { data?: { current: unknown } } = {}
+let mockStops: { data?: { current: unknown }; isError?: boolean } = {}
+const mockStopsQuery = jest.fn((_arg?: unknown, _options?: unknown) => mockStops)
 beforeEach(() => {
   mockStops = {}
 })
-jest.mock('../../../api/dispatchStopApi', () => ({ useGetDispatchStopsQuery: () => mockStops }))
+jest.mock('../../../api/dispatchStopApi', () => ({
+  useGetDispatchStopsQuery: (arg: unknown, options: unknown) => mockStopsQuery(arg, options),
+}))
 
 jest.mock('../../../api/deliveriesApi', () => ({
   useAssignDeliveryToCourierMutation: jest.fn(),
@@ -820,6 +823,8 @@ describe('the Assign dialog says what really happens (row 369)', () => {
 
     expect(within(dialog).getByRole('status')).toHaveTextContent(WORDS[language].stopped)
     expect(confirm).toBeDisabled()
+    // A screen reader reads the reason with the disabled button.
+    expect(confirm).toHaveAccessibleDescription(WORDS[language].stopped)
     fireEvent.click(confirm)
     expect(mockAssignCourier).not.toHaveBeenCalled()
   })
@@ -827,6 +832,7 @@ describe('the Assign dialog says what really happens (row 369)', () => {
   it.each([
     ['there is no stop', { data: { current: null } }],
     ['the stop could not be read', {}],
+    ['the last read failed, though an older answer says stopped', { data: { current: { id: 'stop-1' } }, isError: true }],
   ])('when %s the button works and nothing says stopped', (_name, stops) => {
     mockStops = stops
 
@@ -839,9 +845,42 @@ describe('the Assign dialog says what really happens (row 369)', () => {
   })
 
   it.each([
-    ['en', 'Nothing changed. Look at the order again.'],
-    ['el', 'Δεν άλλαξε τίποτα. Δείτε ξανά την παραγγελία.'],
+    ['en', 'Sent to the rider'],
+    ['el', 'Στάλθηκε στον διανομέα'],
+  ] as const)('%s: after it works the notice says it was sent to the rider', async (language, words) => {
+    mockAssignCourierUnwrap.mockResolvedValueOnce({})
+    render(
+      <I18nextProvider i18n={createI18n(language)}>
+        <Toaster />
+        <AssignCourierCell delivery={delivery} />
+      </I18nextProvider>
+    )
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${WORDS[language].open}$`, 'i') }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('option'))
+    fireEvent.click(within(dialog).getByRole('button', { name: WORDS[language].confirm }))
+
+    // The toast store outlives a test, so an element found at once may be an earlier toast being replaced: ask again.
+    await waitFor(() => expect(screen.getByText(words)).toBeInTheDocument())
+  })
+
+  it.each([
+    ['en', 'It may not have gone through. Look at the order again.'],
+    ['el', 'Μπορεί να μην έγινε. Δείτε ξανά την παραγγελία.'],
   ] as const)('%s: the hint under a failure is in plain words', (language, hint) => {
     expect(createI18n(language).t('deliveries.assign.failedHint')).toBe(hint)
+  })
+
+  it('asks about the stop only while open, then again every 30 s', () => {
+    render(<AssignCourierCell delivery={delivery} />)
+    expect(mockStopsQuery).toHaveBeenLastCalledWith(undefined, expect.objectContaining({ skip: true }))
+
+    cleanup()
+    openAndChoose('en')
+
+    expect(mockStopsQuery).toHaveBeenLastCalledWith(
+      undefined,
+      expect.objectContaining({ skip: false, pollingInterval: 30_000, refetchOnMountOrArgChange: true })
+    )
   })
 })

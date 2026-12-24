@@ -414,7 +414,6 @@ export const deliveries = {
     // {{code}} is the order's short code (shortId).
     description:
       'Offers order {{code}} to the rider you choose, who still has to accept it. If it is already offered to them, this accepts it for them.',
-    stopped: 'Not available now, dispatch is stopped.',
     courier: 'Courier',
     selectCourier: 'Select courier',
     anyway: 'Assign anyway',
@@ -426,7 +425,6 @@ export const deliveries = {
     // {{code}} is the order's short code (shortId).
     description:
       'Takes order {{code}} from its rider and offers it to the one you choose, who still has to accept it. The first rider is paid by the policy below.',
-    stopped: 'Not available now, dispatch is stopped.',
     currentRider: 'Current rider',
     newRider: 'New rider',
     loadingRiders: 'Loading riders…',

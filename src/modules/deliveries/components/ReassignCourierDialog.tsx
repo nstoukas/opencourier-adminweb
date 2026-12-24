@@ -1,4 +1,4 @@
-import React, { useId, useState, useEffect } from 'react'
+import React, { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   BOX_OVER_CAPACITY_WARNING_ID,
@@ -29,7 +29,7 @@ import {
 import type { DeliveryAdminDto } from '@/backend-admin-sdk'
 import { useReassignDeliveryMutation } from '@/api/deliveriesApi'
 import { useGetAllCouriersQuery } from '@/api/couriersApi'
-import { useGetDispatchStopsQuery } from '@/api/dispatchStopApi'
+import { StoppedNote, useStoppedWhileOpen } from '@/modules/dispatch-stop/StoppedNote'
 import { shortId } from '@/utils/shortId'
 import { enumLabel } from '@/i18n/enumLabel'
 import { payoutPolicyName } from '@/utils/payoutPolicyName'
@@ -91,16 +91,7 @@ export const ReassignCourierDialog: React.FC<ReassignCourierDialogProps> = ({ de
     refetchOnMountOrArgChange: true,
   })
 
-  // Row 369: the server refuses this during a dispatch stop, so the dialog says so before anyone tries. Asked again each
-  // time it opens and every 30 s while it is open; if it cannot be read, the server's own refusal still answers.
-  const { data: stops, isError: stopsUnknown } = useGetDispatchStopsQuery(undefined, {
-    skip: !open,
-    refetchOnMountOrArgChange: true,
-    pollingInterval: 30_000,
-  })
-  const stopped = !stopsUnknown && Boolean(stops?.current)
-  // useId makes an id no other element on the page has, to tie the button to the line that explains it.
-  const stoppedId = useId()
+  const { stopped, noteId: stoppedId } = useStoppedWhileOpen(open)
 
   const { data: config } = useGetDispatchSettingsQuery(undefined, { skip: !open })
 
@@ -194,14 +185,7 @@ export const ReassignCourierDialog: React.FC<ReassignCourierDialogProps> = ({ de
           <DialogHeader>
             <DialogTitle>{t('deliveries.reassign.button')}</DialogTitle>
             <DialogDescription>{t('deliveries.reassign.description', { code: shortId(delivery.id) })}</DialogDescription>
-            {/* `role="status"` reads the line out when it appears after the dialog opened; the button names it too. */}
-            <div role="status">
-              {stopped ? (
-                <p id={stoppedId} className="text-sm font-medium text-destructive">
-                  {t('deliveries.reassign.stopped')}
-                </p>
-              ) : null}
-            </div>
+            <StoppedNote stopped={stopped} id={stoppedId} />
           </DialogHeader>
 
           <div className="space-y-4 py-2">
