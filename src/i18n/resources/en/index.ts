@@ -27,6 +27,7 @@ import { chat } from './chat'
 import { dispatch } from './dispatch'
 import { splitRequests } from './splitRequests'
 import { privacy } from './privacy'
+import { history } from './history'
 
 export const en = {
   common,
@@ -52,6 +53,7 @@ export const en = {
   dispatch,
   splitRequests,
   privacy,
+  history,
   // The server's own texts (event records, refusals), copied from the backend: `server.event.*` and so on.
   ...serverEn,
 }

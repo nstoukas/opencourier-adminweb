@@ -45,6 +45,7 @@ export const layout: Translations['layout'] = {
     complaints: 'Παράπονα',
     addressNotes: 'Σημειώσεις διευθύνσεων',
     timeWorked: 'Χρόνος εργασίας',
+    history: 'Ιστορικό ενεργειών',
     privacy: 'Απόρρητο',
     dataRequests: 'Αιτήματα δεδομένων',
   },

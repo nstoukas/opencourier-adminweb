@@ -38,6 +38,8 @@ export enum EAdminRoutes {
   SPLIT_REQUESTS = '/split-requests',
   // The co-op's time worked totals (spec 0040).
   TIME_WORKED = '/time-worked',
+  // What admins did on deliveries (spec 0107).
+  HISTORY = '/history',
   // What is erased on its own and whether it runs (spec 0078).
   PRIVACY = '/privacy',
   // Spec 0078 (AC-13 to AC-20): people's requests about their data.

@@ -1,5 +1,5 @@
 import { BaseAPI, Configuration, ConfigurationParameters } from './runtime'
-import { AddressSearchApi, AdminLabelsApi, AuthApi, ChatApi, ComplaintApi, ConfigApi, CourierApi, CourierSettingsApi, DeliveriesApi, DispatchBoardApi, DispatchStopApi, LocationsApi, PartnerApi, PartnerChargeApi, RemovalRequestApi, ReviewRequestApi, SavedCustomersApi, CourierAccountApi, ShiftOfflineEventApi, AddressNoteApi, StatementApi, SplitRequestApi, RetentionRunApi, DataRequestApi, PrivacyNoticeApi, ShiftSlotApi, SosApi, TimeWorkedApi } from "./apis";
+import { AddressSearchApi, AdminHistoryApi, AdminLabelsApi, AuthApi, ChatApi, ComplaintApi, ConfigApi, CourierApi, CourierSettingsApi, DeliveriesApi, DispatchBoardApi, DispatchStopApi, LocationsApi, PartnerApi, PartnerChargeApi, RemovalRequestApi, ReviewRequestApi, SavedCustomersApi, CourierAccountApi, ShiftOfflineEventApi, AddressNoteApi, StatementApi, SplitRequestApi, RetentionRunApi, DataRequestApi, PrivacyNoticeApi, ShiftSlotApi, SosApi, TimeWorkedApi } from "./apis";
 import { ApiError } from './errors'
 
 // The answers that are files, not JSON: their bytes must reach the caller untouched.
@@ -85,6 +85,11 @@ export class BackendAdminSdk {
   // Row 255: who an admin user id is, for records that keep only the id.
   adminLabels(): AdminLabelsApi {
     return this.getOrCreateApi(AdminLabelsApi)
+  }
+
+  // What admins did on deliveries, and the admins to filter by (spec 0107).
+  adminHistory(): AdminHistoryApi {
+    return this.getOrCreateApi(AdminHistoryApi)
   }
 
   // Stopping dispatch for heat or a storm (spec 0014).

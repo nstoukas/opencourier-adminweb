@@ -693,5 +693,82 @@ describe('Section H — Safety & Architectural Regression Guards', () => {
         expect(fires).toBe(true)
       }
     })
+
+    // Spec 0107 (AC-11): the History page is for looking something up, never for measuring a colleague. Nothing may group,
+    // count or sum events by the admin behind them.
+    const ADMIN = String.raw`(?:adminUserId|adminLabel|adminId|byAdmin|perAdmin|admin\.(?:id|label))`
+    const COUNTS_EVENTS_BY_ADMIN = [
+      // By name, whatever the code: adminEventCount, actsPerAdmin, countByAdmin…
+      /\badmin(?:User|History|Event|Act|Action|Line)?s?(?:Count|Total|Tally|Rate|Score|Rank|Ranking|Stats|Sum)s?\b/i,
+      /\b(?:events?|acts?|actions?|lines?|counts?|totals?|stats|group(?:ed)?)(?:By|Per)Admins?\b/i,
+      // By grouping: groupBy or reduce near an admin's id or label.
+      new RegExp(String.raw`\b(?:groupBy|countBy|reduce)\b[\s\S]{0,250}\b${ADMIN}`, 'i'),
+      new RegExp(String.raw`\b${ADMIN}\b[\s\S]{0,100}\b(?:groupBy|countBy|reduce)\b`, 'i'),
+      // By a tally kept under the admin's id or label: a Map's set, or an object's key.
+      new RegExp(String.raw`\.set\(\s*[\w.?!]*\b${ADMIN}\b[^\n]*\+\s*1`, 'i'),
+      new RegExp(String.raw`\[\s*[\w.?!]*\b${ADMIN}\b[^\]\n]*\]\s*(?:\+=|\+\+|=[^=>\n][^\n]*\+\s*1)`, 'i'),
+      // By the length of one admin's events.
+      new RegExp(String.raw`\.filter\([^\n]*\b${ADMIN}\b[^\n]*\)\s*\.length`, 'i'),
+    ]
+    // The History page's own files may not count or total at all, by admin or not.
+    const COUNTS_IN_HISTORY = [
+      /\b(?:\w*(?:Count|Total)|counts?|totals?|sum|tally)\s*\??\s*[:=](?!=)/,
+      /\b(?:groupBy|countBy|reduce)\b/,
+      // A length written on the page: {events.length} or t('…', { n: events.length }).
+      /[{:]\s*[\w.?]*\.length\s*\}/,
+      // Any other use of how many events there are; only "is it empty" is allowed.
+      /\bevents\??\.length\b(?!\s*===\s*0)/,
+    ]
+    const isHistoryFile = (file: string) => /modules\/history\/|pages\/history\/|adminHistoryApi|AdminHistoryApi/.test(file)
+    // Comments may say "no total"; only the code counts.
+    const codeOf = (source: string) => source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1')
+    const countsByAdmin = (file: string, source: string): string[] =>
+      [...COUNTS_EVENTS_BY_ADMIN, ...(isHistoryFile(file) ? COUNTS_IN_HISTORY : [])]
+        .filter((pattern) => pattern.test(codeOf(source)))
+        .map((pattern) => `${file}: ${pattern}`)
+
+    it('Value 5 guard: no source file groups or counts events by admin (spec 0107, AC-11)', () => {
+      const srcDir = path.resolve(__dirname, '..')
+      const files = (fs.readdirSync(srcDir, { recursive: true }) as string[])
+        .map((file) => file.split(path.sep).join('/'))
+        .filter((file) => /\.[jt]sx?$/.test(file) && !/\.(test|spec)\./.test(file))
+      // The page, its filters, its route, its API slice and its SDK client are really among them.
+      expect(files.filter(isHistoryFile).length).toBeGreaterThanOrEqual(5)
+      expect(files.flatMap((file) => countsByAdmin(file, fs.readFileSync(path.join(srcDir, file), 'utf-8')))).toEqual([])
+    })
+
+    it.each([
+      ['a name', 'const adminEventCounts = answer.rows'],
+      ['a name, the other way round', 'const rows = eventsPerAdmin(events)'],
+      ['lodash groupBy', 'const rows = groupBy(events, (event) => event.adminLabel)'],
+      ['a reduce', 'events.reduce((all, event) => {\n  const key = event.adminUserId\n  return all\n}, {})'],
+      ['a Map tally', 'tally.set(event.adminUserId, (tally.get(event.adminUserId) ?? 0) + 1)'],
+      ['an object tally', 'seen[event.adminLabel] = (seen[event.adminLabel] ?? 0) + 1'],
+      ['an object tally with +=', 'seen[event.adminLabel ?? NONE] += 1'],
+      ['one admin\'s length', 'const n = events.filter((event) => event.adminLabel === label).length'],
+    ])('Value 5 guard: refuses %s by admin, in any file (AC-11)', (_, code) => {
+      expect(countsByAdmin('modules/deliveries/Any.tsx', code)).not.toEqual([])
+    })
+
+    it.each([
+      ['a total in the answer', 'export interface PageDto { events: Dto[]; total: number }'],
+      ['a count prop', '<ListPager totalCount={9} />;const totalCount = 9'],
+      ['the length on the page', '<p>{events.length}</p>'],
+      ['the length added to a cell', 'cell: (event) => f.dateTime(event.createdAt) + events.length'],
+      ['the length in a sentence', "t('history.shown', { shown: page.events.length })"],
+    ])('Value 5 guard: refuses %s in the History page\'s own files (AC-11)', (_, code) => {
+      expect(countsByAdmin('modules/history/HistoryPage.tsx', code)).not.toEqual([])
+      expect(countsByAdmin('modules/deliveries/Any.tsx', code)).toEqual([])
+    })
+
+    it.each([
+      ['a lookup of names', 'new Map((data ?? []).map((admin) => [admin.id, admin.label]))'],
+      ['a name shown', '{event.adminLabel ?? t(\'enums.eventActor.ADMIN\')}'],
+      ['a filter by admin, sent to the server', "if (request.adminUserId) query['adminUserId'] = request.adminUserId"],
+      ['an empty list', 'isEmpty={page?.events.length === 0}'],
+      ['a comment that rules it out', '// no total: 0 and no groupBy adminLabel here'],
+    ])('Value 5 guard: lets %s through (AC-11)', (_, code) => {
+      expect(countsByAdmin('modules/history/HistoryPage.tsx', code)).toEqual([])
+    })
   })
 })

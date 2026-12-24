@@ -44,6 +44,9 @@ export interface DeliveryEventAdminDto {
     // (value 5). Hand edited. `?` (optional) as well as null: events built before this field
     // existed, such as the test fixtures, leave it out, and both mean "no rider".
     courierId?: string | null;
+    // Hand edited (spec 0107): the admin behind the event, by their label. On an ADMIN event, who did it; on a SYSTEM
+    // event, whose act set it off. Null when no admin is known, as on every event from before spec 0107.
+    adminLabel?: string | null;
     /**
      * When the event happened: a rider's tap for a step sent late from a phone with no signal,
      * otherwise the same moment as createdAt (spec 0009). Missing from a backend before row 20.
@@ -86,6 +89,7 @@ export function DeliveryEventAdminDtoFromJSONTyped(json: any, ignoreDiscriminato
         'messageParams': json['messageParams'] && typeof json['messageParams'] === 'object' ? json['messageParams'] : null,
         'createdAt': (new Date(json['createdAt'])),
         'courierId': json['courierId'] == null ? null : json['courierId'],
+        'adminLabel': json['adminLabel'] == null ? null : json['adminLabel'],
         // Guarded like waitingForCourierSince: new Date(undefined) would be an Invalid Date.
         'occurredAt': !exists(json, 'occurredAt') || json['occurredAt'] == null ? undefined : new Date(json['occurredAt']),
     };
@@ -111,6 +115,7 @@ export function DeliveryEventAdminDtoToJSON(value?: DeliveryEventAdminDto | null
         'messageParams': value.messageParams,
         'createdAt': (value.createdAt.toISOString()),
         'courierId': value.courierId,
+        'adminLabel': value.adminLabel,
         'occurredAt': value.occurredAt === undefined ? undefined : value.occurredAt.toISOString(),
     };
 }

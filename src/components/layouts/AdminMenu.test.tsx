@@ -8,6 +8,7 @@ import {
   CalendarBlank,
   ChatCircle,
   ClipboardText,
+  ClockCounterClockwise,
   Coins,
   GearSix,
   MapPin,
@@ -62,6 +63,7 @@ const MENU: [string, [string, string, unknown][]][] = [
       ['Data requests', '/data-requests', ClipboardText],
       ['Charges', '/charges', Coins],
       ['Time worked', '/time-worked', Timer],
+      ['History', '/history', ClockCounterClockwise],
     ],
   ],
 ]
@@ -74,10 +76,11 @@ const palette = () => document.querySelector<HTMLElement>('[data-go-to-page]') a
 // The phone's bar: the box that holds the menu button.
 const bar = () => screen.getByRole('button', { name: /Open menu|Άνοιγμα/, hidden: true }).parentElement as HTMLElement
 
-describe('the 17 links (AC-1, AC-8)', () => {
+// 18 since the History page (spec 0107).
+describe('the 18 links (AC-1, AC-8)', () => {
   it('stand in three groups, in this order, with their addresses and icons', () => {
     renderFrame()
-    expect(ALL).toHaveLength(17)
+    expect(ALL).toHaveLength(18)
     for (const [group, items] of MENU) {
       const links = within(screen.getByRole('list', { name: group })).getAllByRole('link')
       expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual(items.map(([n, h]) => [n, h]))

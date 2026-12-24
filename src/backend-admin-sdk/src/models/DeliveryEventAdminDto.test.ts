@@ -127,3 +127,16 @@ describe('DeliveryEventAdminDto (spec 0011, AC-5)', () => {
     expect(instanceOfDeliveryEventAdminDto({})).toBe(false)
   })
 })
+
+// Spec 0107 (AC-7, AC-8): the admin behind an event.
+describe('DeliveryEventAdminDto.adminLabel (spec 0107)', () => {
+  const json = { id: 'ev-1', type: 'CANCELED', actor: 'ADMIN', transitionSuccessful: true, createdAt: '2026-12-23T10:00:00.000Z' }
+
+  it('is read as sent', () => {
+    expect(DeliveryEventAdminDtoFromJSON({ ...json, adminLabel: 'Maria (maria@coop.test)' }).adminLabel).toBe('Maria (maria@coop.test)')
+  })
+
+  it.each([['null', { adminLabel: null }], ['missing, from an older backend', {}]])('is null when %s', (_, over) => {
+    expect(DeliveryEventAdminDtoFromJSON({ ...json, ...over }).adminLabel).toBeNull()
+  })
+})

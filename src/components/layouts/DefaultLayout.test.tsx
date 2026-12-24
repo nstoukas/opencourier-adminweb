@@ -273,7 +273,7 @@ describe('DefaultLayout and Admin shell (row 86)', () => {
     })
 
     // Spec 0098 (AC-1) regrouped the menu: Shift slots, Reviews, Complaints and Address notes stand under People, and
-    // Co-op keeps Settings, Privacy, Data requests, Charges and Time worked.
+    // Co-op keeps Settings, Privacy, Data requests, Charges, Time worked and, since spec 0107, History.
     it('lists the Co-op and People groups with their routes, and marks Shift slots active', () => {
       currentPathname = '/shift-slots'
       renderLayout()
@@ -282,8 +282,15 @@ describe('DefaultLayout and Admin shell (row 86)', () => {
       const names = (name: string) => linksOf(name).map((link) => link.textContent?.trim())
       const hrefs = (name: string) => linksOf(name).map((link) => link.getAttribute('href'))
 
-      expect(names('Co-op')).toEqual(['Settings', 'Privacy', 'Data requests', 'Charges', 'Time worked'])
-      expect(hrefs('Co-op')).toEqual(['/instance-configuration', '/privacy', '/data-requests', '/charges', '/time-worked'])
+      expect(names('Co-op')).toEqual(['Settings', 'Privacy', 'Data requests', 'Charges', 'Time worked', 'History'])
+      expect(hrefs('Co-op')).toEqual([
+        '/instance-configuration',
+        '/privacy',
+        '/data-requests',
+        '/charges',
+        '/time-worked',
+        '/history',
+      ])
       expect(names('People')).toEqual(['Couriers', 'Restaurants', 'Shift slots', 'Complaints', 'Reviews', 'Address notes'])
       expect(hrefs('People')).toEqual(['/couriers', '/partners', '/shift-slots', '/complaints', '/reviews', '/address-notes'])
       expect(EAdminRoutes.SHIFT_SLOTS).toBe('/shift-slots')
@@ -296,6 +303,7 @@ describe('DefaultLayout and Admin shell (row 86)', () => {
       expect(EAdminRoutes.COMPLAINTS).toBe('/complaints')
       expect(EAdminRoutes.ADDRESS_NOTES).toBe('/address-notes')
       expect(EAdminRoutes.TIME_WORKED).toBe('/time-worked')
+      expect(EAdminRoutes.HISTORY).toBe('/history')
 
       const shiftSlots = screen.getByRole('link', { name: /Shift slots/ })
       expect(shiftSlots).toHaveAttribute('aria-current', 'page')
@@ -303,7 +311,7 @@ describe('DefaultLayout and Admin shell (row 86)', () => {
       all.forEach((link) => {
         if (link !== shiftSlots) expect(link).not.toHaveAttribute('aria-current')
       })
-      for (const name of [/Shift slots/, /Data requests/, /Charges/, /Reviews/, /Complaints/, /Address notes/, /Time worked/]) {
+      for (const name of [/Shift slots/, /Data requests/, /Charges/, /Reviews/, /Complaints/, /Address notes/, /Time worked/, /History/]) {
         expect(screen.getAllByRole('link', { name })).toHaveLength(1)
       }
     })

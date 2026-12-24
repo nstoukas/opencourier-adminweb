@@ -378,7 +378,7 @@ describe('choosing, closing and the focus (AC-10, AC-11)', () => {
     fireEvent.keyDown(field(), { key: 'Escape' })
     keys()
     expect(field()).toHaveValue('')
-    expect(options()).toHaveLength(17)
+    expect(options()).toHaveLength(18)
     expect(marked()).toEqual(['Dispatch'])
   })
 

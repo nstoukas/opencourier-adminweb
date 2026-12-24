@@ -1,8 +1,10 @@
 import React, { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { Badge } from '@/admin-web-components'
 import { LoadNotice } from '@/components/LoadNotice'
 import { DetailCard } from '@/components/details/DetailCard'
+import { EventSentence } from '@/components/details/EventSentence'
 import { Timeline, type TimelineItem } from '@/components/details/Timeline'
 import type { DeliveryEventAdminDto } from '@/backend-admin-sdk'
 import { useGetDeliveryEventsQuery } from '@/api/deliveriesApi'
@@ -22,6 +24,19 @@ interface DeliveryEventTimelineProps {
   courierNameById?: Map<string, string>
   // Row 255: the delivery's restaurant, so a line naming it by id ("from partner cmx…") names it instead.
   restaurant?: { id: string | null; name: string | null }
+}
+
+// Spec 0107: who did it, with the admin's label when the record holds one ("Admin · Maria (login) · OpenCourier"). On a
+// SYSTEM event the admin did not do it, their act set it off, and the line says so. Older events name no one.
+function whoDid(event: DeliveryEventAdminDto, t: TFunction): string {
+  const named = event.adminLabel
+    ? event.actor === 'SYSTEM'
+      ? t('deliveries.timeline.setOffBy', { name: event.adminLabel })
+      : event.adminLabel
+    : null
+  return [enumLabel(t, 'eventActor', event.actor), named, enumLabel(t, 'eventSource', event.eventSource)]
+    .filter(Boolean)
+    .join(' · ')
 }
 
 // Renders the recorded DeliveryEvent history of a delivery, oldest first.
@@ -91,7 +106,7 @@ export function DeliveryEventTimeline({ deliveryId, courierNameById, restaurant 
       ),
       by: (
         <>
-          {`${enumLabel(t, 'eventActor', event.actor)} · ${enumLabel(t, 'eventSource', event.eventSource)}`}
+          {whoDid(event, t)}
           {/* Only OFFERED and OFFER_EXPIRED name a rider: the one this offer went to, on
               this delivery's own timeline. Never a count per rider (value 5). */}
           {event.courierId ? (
@@ -122,21 +137,7 @@ export function DeliveryEventTimeline({ deliveryId, courierNameById, restaurant 
           ) : null}
           {message.text || leftOut !== null ? (
             <div className="rounded-md bg-muted px-3 py-2">
-              {message.recordedInEnglish ? (
-                <p className="whitespace-pre-wrap">
-                  {/* lang="en": the stored English is read out in English by a screen reader. */}
-                  <span lang="en">{message.text}</span>
-                  {/* The note tells a reader in another language why this line is English; to an English reader it says nothing new. */}
-                  {f.language !== 'en' ? (
-                    <>
-                      {' '}
-                      <span className="text-xs text-muted-foreground">({t('common.recordedInEnglish')})</span>
-                    </>
-                  ) : null}
-                </p>
-              ) : message.text ? (
-                <p className="whitespace-pre-wrap">{message.text}</p>
-              ) : null}
+              <EventSentence message={message} />
               {leftOut !== null ? (
                 <p className="text-xs text-muted-foreground">
                   {t('deliveries.offerReasons.leftOutNoRecentPosition', { count: leftOut })}

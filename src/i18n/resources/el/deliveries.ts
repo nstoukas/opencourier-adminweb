@@ -235,6 +235,7 @@ export const deliveries: Translations['deliveries'] = {
     empty: 'Δεν έχει καταγραφεί κανένα συμβάν για αυτή την παραγγελία.',
     notApplied: 'Δεν εφαρμόστηκε: η παραγγελία είχε ήδη αλλάξει',
     didNotTakeEffect: 'Δεν εφαρμόστηκε',
+    setOffBy: 'με ενέργεια: {{name}}',
     arrived_one: 'έφτασε {{time}}, {{count}} λεπτό αργότερα',
     arrived_other: 'έφτασε {{time}}, {{count}} λεπτά αργότερα',
     recorded: 'καταγράφηκε {{time}}',

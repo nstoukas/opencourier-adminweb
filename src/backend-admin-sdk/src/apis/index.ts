@@ -23,6 +23,7 @@ export * from './PartnerChargeApi';
 export * from './ReviewRequestApi';
 export * from './ComplaintApi';
 export * from './TimeWorkedApi';
+export * from './AdminHistoryApi';
 export * from './AdminLabelsApi';
 export * from './RetentionRunApi';
 export * from './DataRequestApi';

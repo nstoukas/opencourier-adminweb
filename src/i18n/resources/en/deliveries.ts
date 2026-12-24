@@ -244,6 +244,8 @@ export const deliveries = {
     empty: 'No DeliveryEvents recorded for this Delivery.',
     notApplied: 'Not applied: the delivery had already changed',
     didNotTakeEffect: 'Did not take effect',
+    // Spec 0107: after "System", the admin whose act made the platform do this.
+    setOffBy: 'set off by {{name}}',
     // A step a rider sent late: {{time}} is when it reached the server.
     arrived_one: 'arrived {{time}}, {{count}} min later',
     arrived_other: 'arrived {{time}}, {{count}} min later',
