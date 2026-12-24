@@ -113,6 +113,12 @@ Yarn 1.22, **not Corepack**: run `node node_modules/.bin/next dev -p 3080` and
 - The frame (spec 0098): `navGroups.ts` is the one list of pages for the menu, "Go to page" and the phone's bar, so a new page
   goes there. `AlertArea` in `DefaultLayout` measures the SOS strips into `--alerts-height` on the document; anything sticky or
   one screen tall subtracts it (`calc(100svh_-_var(--alerts-height,0px))`, with the underscores). A menu count is a `NavBadge`, never red.
+- Two roles (spec 0108): `RoleGuard`, around every page in `_app.tsx`, asks who is signed in before it draws. A new page is for admins
+  until its route is in `DISPATCHER_PATHS` (`navGroups.ts`). On a page both roles open, a part for admins asks `useIsAdmin()` and is not
+  drawn at all, so its requests are not sent; what both need of the settings comes from `config/dispatch-settings`, never the full
+  config. `RoleContext` defaults to `'ADMIN'`, so a test of a dispatcher's page uses `showAs` (`src/test-utils/asRole.tsx`).
+- Only a 401 signs out; a 403 stays a 403. A token replaced by the person's own password change is forgiven its late 401
+  (`src/api/utils/replacedToken.ts`, `otherTab.ts`), in other tabs too.
 - Shift slots and charges (spec 0103): both charges pages move with `MonthNav`, whose arrows are `aria-disabled` and stop at the
   present Athens month, so their tests fix the clock. The bill (`BillStatementPage`) prints: its total stands outside the table
   (a table foot repeats on every sheet), `print:` classes win over the `max-sm:` blocks, and its colours are plain black and white.
