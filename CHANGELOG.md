@@ -8,6 +8,8 @@ Everything below sits on top of upstream `main` on the branch
 `fix/accepted-event-courier-id` (139 commits, 26 July to 2 November 2026). Each entry names
 its commit, and the commit message has the full reasoning and verification notes.
 
+Scope rows 384 and 400 (after their backend halves) were built on the branch `feat/second-round-server` on 24 December. A rider's phone may be typed with dashes, brackets or "(0)" and is sent in one form. Closing a data request picks no reason in advance, and leaves out one already ruled out. The restaurant address search says when nothing is found in the co-op's area (row 385).
+
 Scope row 369 (dispatch's screens say what really happened) was built on the branch `feat/dispatch-second-round` on 24 December, after its backend half. Assign and Reassign say that the order is offered and the rider still has to accept it, before and after the click. During a dispatch stop both dialogs say so and their button is off. Under the map, "No riders working" shows only when nobody works.
 
 Scope row 359 (a dispatcher login, spec 0108) was built on the branch `feat/dispatcher-login` on 24 December, after its backend half. A dispatcher sees only the pages and cards they may use, and an admins' page says so instead of signing them out. New Logins page for admins, and Change password for everyone at the foot of the menu; you stay signed in, in every tab of that browser. The menu no longer hides Sign out below the screen when an SOS strip stands above it.
