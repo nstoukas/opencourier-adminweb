@@ -15,7 +15,7 @@ import {
   isValidEmail,
   isValidRiderPhone,
   passwordProblem,
-  phoneWithoutSpaces,
+  riderPhoneToSend,
 } from './courierAccountRules'
 
 // The form's boxes in the order they stand, each with its id on the page.
@@ -123,7 +123,7 @@ function CourierForm({ onCreated }: { onCreated: (created: Created) => void }) {
       const courier = await createCourier({
         firstName: values.firstName.trim(),
         lastName: values.lastName.trim(),
-        phoneNumber: phoneWithoutSpaces(values.phone),
+        phoneNumber: riderPhoneToSend(values.phone),
         email,
         password: values.password,
       }).unwrap()

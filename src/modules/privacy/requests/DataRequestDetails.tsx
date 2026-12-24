@@ -427,15 +427,19 @@ function CloseCard({ details }: { details: DataRequestDetailsAdminDto }) {
   const [close, { isLoading: busy }] = useCloseDataRequestMutation()
   const [asking, setAsking] = useState(false)
   const [outcome, setOutcome] = useState<DataRequestOutcome>('DONE')
-  const [reason, setReason] = useState<DataRequestRefusalReason>('IDENTITY_NOT_CONFIRMED')
+  // Nothing picked in advance (row 400): a closed request can't be reopened, so the reason is always the admin's own choice.
+  const [reason, setReason] = useState<DataRequestRefusalReason | ''>('')
   const [problem, setProblem] = useState<string | null>(null)
   const { request } = details
   const opener = useRef<HTMLButtonElement>(null)
+  // Once who is asking was confirmed, that it could not be confirmed is no reason any more; the server refuses it too.
+  const reasons = REFUSALS.filter((value) => value !== 'IDENTITY_NOT_CONFIRMED' || !request.identityConfirmedAt)
+  const chosen = reasons.find((value) => value === reason) ?? null
 
   const run = async () => {
     setProblem(null)
     try {
-      await close({ id: request.id, outcome, refusalReason: outcome === 'REFUSED' ? reason : null }).unwrap()
+      await close({ id: request.id, outcome, refusalReason: outcome === 'REFUSED' ? chosen : null }).unwrap()
       setAsking(false)
       toast({ title: t('privacy.requests.details.close.done') })
     } catch (error) {
@@ -455,6 +459,7 @@ function CloseCard({ details }: { details: DataRequestDetailsAdminDto }) {
         onClick={() => {
           setProblem(null)
           setOutcome(details.records.waiting > 0 ? 'PARTLY_DONE' : 'DONE')
+          setReason('')
           setAsking(true)
         }}
       >
@@ -492,10 +497,13 @@ function CloseCard({ details }: { details: DataRequestDetailsAdminDto }) {
               <Label htmlFor="data-request-refusal">{t('privacy.requests.details.close.reason')}</Label>
               <NativeSelect
                 id="data-request-refusal"
-                value={reason}
+                value={chosen ?? ''}
                 onChange={(e) => setReason(e.target.value as DataRequestRefusalReason)}
               >
-                {REFUSALS.map((value) => (
+                <option value="" disabled>
+                  {t('privacy.requests.details.close.chooseReason')}
+                </option>
+                {reasons.map((value) => (
                   <option key={value} value={value}>
                     {t(`privacy.requests.details.refusal.${value}`)}
                   </option>
@@ -510,7 +518,7 @@ function CloseCard({ details }: { details: DataRequestDetailsAdminDto }) {
           ) : null}
           <AlertDialogFooter>
             <AlertDialogCancel disabled={busy}>{t('common.cancel')}</AlertDialogCancel>
-            <Button type="button" disabled={busy} onClick={run}>
+            <Button type="button" disabled={busy || (outcome === 'REFUSED' && !chosen)} onClick={run}>
               {t('privacy.requests.details.close.confirm')}
             </Button>
           </AlertDialogFooter>

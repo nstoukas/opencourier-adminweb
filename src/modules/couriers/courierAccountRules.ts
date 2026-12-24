@@ -3,13 +3,14 @@ import type { TFunction } from 'i18next'
 // The rules the backend applies to a rider's login (spec 0013, AC-3), checked here first so the
 // admin sees what is wrong before sending. The backend checks again; it has the last word.
 
-// "+30 690 000 0000" is fine: spaces are removed, then a plus and 8 to 15 digits.
-export function phoneWithoutSpaces(phone: string): string {
-  return phone.replace(/\s+/g, '')
+// A rider's own phone, as the emergency contact's below (row 384): "+30 (0)690 000 0000" is sent as "+306900000000". What
+// is not such a number is sent as typed, and refused.
+export function riderPhoneToSend(phone: string): string {
+  return compactEmergencyPhone(phone) || phone.trim()
 }
 
 export function isValidRiderPhone(phone: string): boolean {
-  return /^\+\d{8,15}$/.test(phoneWithoutSpaces(phone))
+  return /^\+\d{8,15}$/.test(compactEmergencyPhone(phone) ?? '')
 }
 
 // Row 264: an emergency contact's phone, by the rule the backend gives the rider's own (row 227,

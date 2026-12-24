@@ -240,6 +240,7 @@ export const privacy = {
         dialogTitle: 'Close this request?',
         outcome: 'How it ended',
         reason: 'Why it was refused',
+        chooseReason: 'Choose a reason',
         phoneNote: 'Closing erases the customer’s phone from this request.',
         confirm: 'Close',
         done: 'Request closed.',

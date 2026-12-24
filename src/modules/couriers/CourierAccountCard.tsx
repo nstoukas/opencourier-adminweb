@@ -29,7 +29,7 @@ import {
 import { errorCode, isBadInput } from '@/api/utils/errorCode'
 import { useFormat } from '@/i18n/useFormat'
 import { useServerText } from '@/i18n/useServerText'
-import { compactEmergencyPhone, isValidEmail, isValidRiderPhone, phoneWithoutSpaces } from './courierAccountRules'
+import { compactEmergencyPhone, isValidEmail, isValidRiderPhone, riderPhoneToSend } from './courierAccountRules'
 import { isErasedRider, isRiderLoginErased } from './courierDisplay'
 import { adminLabel } from '@/utils/adminLabel'
 
@@ -480,7 +480,7 @@ function EditDetailsDialog({
     // Every other field goes only when changed: one left out is kept by the backend as it is.
     const input: CourierUpdateAdminInput = { firstName: form.firstName, lastName: form.lastName }
     // Saved without spaces (and the emergency phone without dashes or brackets), so it dials as kept.
-    if (changed('phoneNumber')) input.phoneNumber = phoneWithoutSpaces(form.phoneNumber)
+    if (changed('phoneNumber')) input.phoneNumber = riderPhoneToSend(form.phoneNumber)
     if (changed('email')) input.email = form.email
     if (changed('emergencyContactName')) input.emergencyContactName = form.emergencyContactName
     // '' clears the contact's phone; canSubmit already refused a number that is not one (null).
