@@ -20,12 +20,14 @@ import {
   useGetSplitRequestsQuery,
   useRefuseSplitRequestMutation,
 } from '@/api/splitRequestApi'
+import { errorCode } from '@/api/utils/errorCode'
 import { ListBody } from '@/components/lists/ListBody'
 import { PageHeader } from '@/components/layouts/PageHeader'
 import { usePageVisible } from '@/hooks/usePageVisible'
 import { shortId } from '@/utils/shortId'
 import { useFormat } from '@/i18n/useFormat'
 import { useServerText } from '@/i18n/useServerText'
+import { AlreadyAnswered } from './AlreadyAnswered'
 import { SPLIT_COUNT_POLL_MS } from './SplitRequestsBadge'
 
 // 48px to press on a phone (spec 0099, AC-2).
@@ -60,6 +62,8 @@ export function SplitRequestsPage() {
     pollingInterval: pageVisible ? SPLIT_COUNT_POLL_MS : 0,
   })
   const rows = query.currentData ?? []
+  // Row 394: the request someone else answered first, and its refusal.
+  const [answered, setAnswered] = useState<{ request: SplitRequestAdminDto; error: unknown } | null>(null)
 
   return (
     <div className="space-y-4">
@@ -67,6 +71,15 @@ export function SplitRequestsPage() {
         title={t('splitRequests.title')}
         description={t('splitRequests.description')}
       />
+      {/* Outside ListBody: the list is often empty once the answered row has left it. */}
+      {answered ? (
+        <AlreadyAnswered
+          key={answered.request.id}
+          request={answered.request}
+          error={answered.error}
+          onClose={() => setAnswered(null)}
+        />
+      ) : null}
       <ListBody
         query={query}
         label={t('splitRequests.title')}
@@ -87,7 +100,11 @@ export function SplitRequestsPage() {
           </TableHeader>
           <TableBody>
             {rows.map((request) => (
-              <SplitRequestRow key={request.id} request={request} />
+              <SplitRequestRow
+                key={request.id}
+                request={request}
+                onAlreadyAnswered={(error) => setAnswered({ request, error })}
+              />
             ))}
           </TableBody>
         </Table>
@@ -96,10 +113,12 @@ export function SplitRequestsPage() {
   )
 }
 
-function SplitRequestRow({ request }: { request: SplitRequestAdminDto }) {
+type SplitRequestRowProps = { request: SplitRequestAdminDto; onAlreadyAnswered: (error: unknown) => void }
+
+function SplitRequestRow({ request, onAlreadyAnswered }: SplitRequestRowProps) {
   const { t } = useTranslation()
   const f = useFormat()
-  // errorText: the server's refusal (a 409 "already answered") in the reader's language, else the fallback.
+  // errorText: the server's refusal (a 409 "the order changed") in the reader's language, else the fallback.
   const { errorText } = useServerText()
   const [confirm, { isLoading: confirming }] = useConfirmSplitRequestMutation()
   const [refuse, { isLoading: refusing }] = useRefuseSplitRequestMutation()
@@ -116,7 +135,9 @@ function SplitRequestRow({ request }: { request: SplitRequestAdminDto }) {
     try {
       await run()
     } catch (error) {
-      setProblem({ error })
+      // Someone answered first: this row is about to leave the list, so the page says it instead.
+      if (errorCode(error) === 'SPLIT_NOT_OPEN') onAlreadyAnswered(error)
+      else setProblem({ error })
     }
   }
   const sendConfirm = () =>

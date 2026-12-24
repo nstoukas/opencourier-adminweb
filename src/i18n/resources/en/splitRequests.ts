@@ -40,4 +40,12 @@ export const splitRequests = {
     countFailed: 'Open split requests could not be counted',
     waiting: '{{number}} waiting for an answer',
   },
+  // Row 394: how a request someone else answered first ended, said above the list.
+  already: {
+    confirmed: 'Answer by {{name}}: split into {{number}} boxes.',
+    refused: 'Answer by {{name}}: it fits.',
+    left: 'The rider left without an answer. The order was cancelled; the restaurant sends it again.',
+    voided: 'The order moved on before anyone answered.',
+    someone: 'someone else',
+  },
 }
