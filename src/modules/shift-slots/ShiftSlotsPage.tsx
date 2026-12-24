@@ -174,6 +174,11 @@ export function ShiftSlotsPage() {
       {slotDialog?.kind === 'remove' ? (
         <RemoveShiftSlotDialog
           slot={slotDialog.slot}
+          // The slot is still on the page now and leaves with the next read, so its button must not get the focus: Add
+          // slot does.
+          onRemoved={() => {
+            openerRef.current = null
+          }}
           onClose={() => setSlotDialog(null)}
           onCloseAutoFocus={returnFocus}
         />

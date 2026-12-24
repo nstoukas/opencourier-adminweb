@@ -40,6 +40,7 @@ export function ReassignmentPayoutPolicyEditor({
   }, [policies, defaultPolicy])
   useEffect(reset, [reset])
   const saveRef = useRef<HTMLButtonElement>(null)
+  const addRef = useRef<HTMLButtonElement>(null)
 
   // Each row as it would be saved, with a star on the default one. Two equal texts are the same policies.
   const asText = (state: PayoutPolicyFormState) =>
@@ -69,6 +70,9 @@ export function ReassignmentPayoutPolicyEditor({
       const firstRemaining = nextRows[0]
       setDefaultRowId(firstRemaining ? firstRemaining.id : '')
     }
+    // The pressed button goes with its row, so the keyboard moves to Add policy. Never to the next row's Remove: a held
+    // Enter would remove row after row.
+    addRef.current?.focus()
   }
 
   const handleKeyChange = (id: string, value: string) => {
@@ -156,7 +160,7 @@ export function ReassignmentPayoutPolicyEditor({
         })}
       </div>
       <div>
-        <Button type="button" variant="outline" size="sm" onClick={handleAddRow}>
+        <Button ref={addRef} type="button" variant="outline" size="sm" onClick={handleAddRow}>
           {t('settings.payoutPolicies.add')}
         </Button>
       </div>

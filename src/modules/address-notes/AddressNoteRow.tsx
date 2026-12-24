@@ -40,7 +40,17 @@ type Asking = "none" | "delete" | "dismiss";
 // Spec 0053 (AC-7): one rider note: its text, place, author (admin only), dates and flags, with
 // Delete and Dismiss flags. Both ask a second time (row 82 review: dismissing deletes the riders'
 // reports, as deleting deletes the note).
-export function AddressNoteRow({ note }: { note: AddressNoteAdminDto }) {
+// onDeleted, onDismissed: this row is about to leave its list, so the page can take the focus. onDismissed is given only by
+// the flagged list: in the search results the note stays.
+export function AddressNoteRow({
+  note,
+  onDeleted,
+  onDismissed,
+}: {
+  note: AddressNoteAdminDto;
+  onDeleted?: () => void;
+  onDismissed?: () => void;
+}) {
   const { toast } = useToast();
   // useTranslation gives t, which looks a key up in the reader's language.
   const { t } = useTranslation();
@@ -77,6 +87,7 @@ export function AddressNoteRow({ note }: { note: AddressNoteAdminDto }) {
     try {
       await deleteNote({ id: note.id }).unwrap();
       toast({ title: t("addressNotes.row.deleted") });
+      onDeleted?.();
     } catch (err: any) {
       toast({
         title: errorText(err, t("addressNotes.row.deleteFailed")),
@@ -90,6 +101,10 @@ export function AddressNoteRow({ note }: { note: AddressNoteAdminDto }) {
     try {
       await dismissFlags({ id: note.id }).unwrap();
       toast({ title: t("addressNotes.row.dismissed") });
+      // The effect above would put the focus on Dismiss flags, which leaves with the flags at the next read (or with the
+      // whole row, in the flagged list). So: the page's heading when the row leaves, Delete when the note stays.
+      lastAsked.current = onDismissed ? "none" : "delete";
+      onDismissed?.();
     } catch (err: any) {
       toast({
         title: errorText(err, t("addressNotes.row.dismissFailed")),

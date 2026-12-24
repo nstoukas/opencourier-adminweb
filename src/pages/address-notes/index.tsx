@@ -22,6 +22,9 @@ const AddressNotesPage: NextPage = () => {
   const { t } = useTranslation();
   const [typed, setTyped] = useState("");
   const searchInput = useRef<HTMLInputElement>(null);
+  // A deleted or dismissed note takes its pressed button with it, so the focus moves to its list's heading.
+  const flaggedHeading = useRef<HTMLHeadingElement>(null);
+  const findHeading = useRef<HTMLHeadingElement>(null);
   const [search, setSearch] = useState("");
   const list = useListPage(search, PER_PAGE);
   const flaggedQuery = useGetFlaggedAddressNotesQuery();
@@ -59,7 +62,13 @@ const AddressNotesPage: NextPage = () => {
           className="flex flex-col gap-3"
           aria-labelledby="flagged-notes"
         >
-          <h2 id="flagged-notes" className="text-base font-semibold">
+          <h2
+            id="flagged-notes"
+            ref={flaggedHeading}
+            // -1: the code can focus it, the Tab key passes it by.
+            tabIndex={-1}
+            className="text-base font-semibold focus:outline-none"
+          >
             {t("addressNotes.page.flaggedHeading")}
           </h2>
           <ListBody
@@ -71,14 +80,24 @@ const AddressNotesPage: NextPage = () => {
           >
             <div className="flex flex-col gap-3">
               {flaggedData?.map((note) => (
-                <AddressNoteRow key={note.id} note={note} />
+                <AddressNoteRow
+                  key={note.id}
+                  note={note}
+                  onDeleted={() => flaggedHeading.current?.focus()}
+                  onDismissed={() => flaggedHeading.current?.focus()}
+                />
               ))}
             </div>
           </ListBody>
         </section>
 
         <section className="flex flex-col gap-3" aria-labelledby="all-notes">
-          <h2 id="all-notes" className="text-base font-semibold">
+          <h2
+            id="all-notes"
+            ref={findHeading}
+            tabIndex={-1}
+            className="text-base font-semibold focus:outline-none"
+          >
             {t("addressNotes.page.findHeading")}
           </h2>
           <form
@@ -114,7 +133,11 @@ const AddressNotesPage: NextPage = () => {
             >
               <div className="flex flex-col gap-3">
                 {searchData?.data.map((note) => (
-                  <AddressNoteRow key={note.id} note={note} />
+                  <AddressNoteRow
+                    key={note.id}
+                    note={note}
+                    onDeleted={() => findHeading.current?.focus()}
+                  />
                 ))}
               </div>
             </ListBody>

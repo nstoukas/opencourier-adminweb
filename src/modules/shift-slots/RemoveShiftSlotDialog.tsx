@@ -23,10 +23,13 @@ import { describeSlot } from './shiftSlotDisplay'
 // Asks first, naming the slot (spec 0026, AC-6). The slot leaves the list; it and its record stay.
 export function RemoveShiftSlotDialog({
   slot,
+  onRemoved,
   onClose,
   onCloseAutoFocus,
 }: {
   slot: ShiftSlotAdminDto
+  // Called when the removal went through, before the dialog closes.
+  onRemoved?: () => void
   onClose: () => void
   onCloseAutoFocus: (event: Event) => void
 }) {
@@ -43,6 +46,7 @@ export function RemoveShiftSlotDialog({
     setFailure(null)
     try {
       await removeSlot({ id: slot.id }).unwrap()
+      onRemoved?.()
       onClose()
     } catch (err) {
       if (isShiftSlotConflict(err)) dispatch(refreshShiftSlots())
