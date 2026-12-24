@@ -221,10 +221,12 @@ export function NumberField({
         value={value}
         disabled={disabled}
         aria-invalid={shownError ? true : undefined}
+        // Names the error's element, so a screen reader reads it with the box (row 402).
+        aria-describedby={shownError ? `${id}-error` : undefined}
         onChange={(event) => onChange(event.target.value)}
       />
       {description && <FieldDescription>{description}</FieldDescription>}
-      {shownError && <FieldError>{shownError}</FieldError>}
+      {shownError && <FieldError id={`${id}-error`}>{shownError}</FieldError>}
     </Field>
   )
 }
@@ -249,6 +251,9 @@ export function PricingCard({ form, set, options, loaded }: CardProps) {
   // Spec 0041 (AC-8): said beside the fee, as well as in the save bar's list.
   const above = feeAboveCeiling(form)
   const feeError = loaded && above ? t('settings.pricing.aboveCeiling', { ceiling: above.ceiling }) : undefined
+  // An emptied box says so itself, as well as in the save bar's list.
+  const emptyError = (key: 'feePercentageAmount' | 'quoteRatePerDistanceUnit') =>
+    loaded && form[key].trim() === '' ? t('settings.blockers.empty', { label: labelOf(t, key, form) }) : undefined
   return (
     <SettingsSection
       id="pricing"
@@ -263,7 +268,8 @@ export function PricingCard({ form, set, options, loaded }: CardProps) {
               label={t('settings.field.withCents', { label: labelOf(t, 'quoteBaseFee') })}
               value={form.quoteBaseFee}
               disabled={!loaded}
-              description={describeBaseFee(t, language, baseFee, form.currency)}
+              // A fee that cannot be read is said once, by the error (row 402).
+              description={loaded && baseFee === null ? undefined : describeBaseFee(t, language, baseFee, form.currency)}
               error={loaded && baseFee === null ? CENTS_ERROR(t, labelOf(t, 'quoteBaseFee')) : undefined}
               onChange={(value) => set('quoteBaseFee', value)}
             />
@@ -279,11 +285,7 @@ export function PricingCard({ form, set, options, loaded }: CardProps) {
               }
               // Row 252 review: fractions are fine here, as in the backend. An empty box is said here; a negative or
               // unreadable value is said by the box itself, from the setting's limits (settingLimits.ts).
-              error={
-                loaded && form.quoteRatePerDistanceUnit.trim() === ''
-                  ? t('settings.blockers.empty', { label: labelOf(t, 'quoteRatePerDistanceUnit', form) })
-                  : undefined
-              }
+              error={emptyError('quoteRatePerDistanceUnit')}
               onChange={(value) => set('quoteRatePerDistanceUnit', value)}
             />
             <NumberField
@@ -297,7 +299,7 @@ export function PricingCard({ form, set, options, loaded }: CardProps) {
                   ? t('settings.pricing.feeHelpWithCeiling', { ceiling: Number(form.feePercentageCeiling.trim()) })
                   : t('settings.pricing.feeHelp')
               }
-              error={feeError}
+              error={feeError ?? emptyError('feePercentageAmount')}
               onChange={(value) => set('feePercentageAmount', value)}
             />
             {/* Spec 0041: the ceiling stops a typo (100 for 10) from raising every customer's price.
@@ -1121,12 +1123,15 @@ export function InstanceCard({
               value={form.link}
               disabled={!loaded || linkLocked}
               aria-invalid={urlError('link', form.link) ? true : undefined}
+              aria-describedby={urlError('link', form.link) ? 'link-error' : undefined}
               onChange={(event) => set('link', event.target.value)}
             />
             <FieldDescription>
               {linkLocked ? t('settings.instance.linkLocked') : t('settings.instance.linkUnlocked')}
             </FieldDescription>
-            {urlError('link', form.link) && <FieldError>{urlError('link', form.link)}</FieldError>}
+            {urlError('link', form.link) && (
+              <FieldError id="link-error">{urlError('link', form.link)}</FieldError>
+            )}
           </Field>
           <Field>
             <FieldLabel htmlFor="websocketLink">{labelOf(t, 'websocketLink')}</FieldLabel>
@@ -1135,9 +1140,12 @@ export function InstanceCard({
               value={form.websocketLink}
               disabled={!loaded}
               aria-invalid={urlError('websocketLink', form.websocketLink) ? true : undefined}
+              aria-describedby={urlError('websocketLink', form.websocketLink) ? 'websocketLink-error' : undefined}
               onChange={(event) => set('websocketLink', event.target.value)}
             />
-            {urlError('websocketLink', form.websocketLink) && <FieldError>{urlError('websocketLink', form.websocketLink)}</FieldError>}
+            {urlError('websocketLink', form.websocketLink) && (
+              <FieldError id="websocketLink-error">{urlError('websocketLink', form.websocketLink)}</FieldError>
+            )}
           </Field>
           <Field>
             <FieldLabel htmlFor="imageUrl">{labelOf(t, 'imageUrl')}</FieldLabel>
@@ -1146,9 +1154,12 @@ export function InstanceCard({
               value={form.imageUrl}
               disabled={!loaded}
               aria-invalid={urlError('imageUrl', form.imageUrl) ? true : undefined}
+              aria-describedby={urlError('imageUrl', form.imageUrl) ? 'imageUrl-error' : undefined}
               onChange={(event) => set('imageUrl', event.target.value)}
             />
-            {urlError('imageUrl', form.imageUrl) && <FieldError>{urlError('imageUrl', form.imageUrl)}</FieldError>}
+            {urlError('imageUrl', form.imageUrl) && (
+              <FieldError id="imageUrl-error">{urlError('imageUrl', form.imageUrl)}</FieldError>
+            )}
           </Field>
         </div>
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">

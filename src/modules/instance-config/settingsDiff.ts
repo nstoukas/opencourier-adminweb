@@ -415,6 +415,12 @@ export type PendingChange = { key: SettingKey; label: string; from: string; to: 
 // (review nit).
 export const EMPTY_SHOWN_KEY = 'settings.bar.empty'
 
+// The text as typed, but a number as Greek writes it: 2,5 (row 402). Only for the bar; Save sends what was typed.
+function plainText(definition: SettingDefinition, text: string, language: Language): string {
+  const isDecimal = definition.kind === 'number' && /^-?\d+\.\d+$/.test(text)
+  return isDecimal && language === 'el' ? text.replace('.', ',') : text
+}
+
 // How a value reads in the bar, in the reader's language. `optionLabel` turns an option's code into its words.
 function shown(
   t: TFunction,
@@ -443,7 +449,7 @@ function shown(
     const cents = definition.kind === 'cents' ? parseBaseFeeInput(text) : parseQuoteRateInput(text)
     return cents === null ? text : formatMoney(cents, currency, language)
   }
-  return text
+  return plainText(definition, text, language)
 }
 
 // Every setting whose box differs from its saved value, in page order. Nothing is counted

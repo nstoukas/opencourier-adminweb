@@ -110,9 +110,11 @@ export function formatDuration(seconds: number, t: TFunction): string {
   })
 }
 
-// "38%" for unpaid over work, or an em dash with no work time.
+// "38%" for unpaid over work, or an em dash with no work time. 100% only when it is all of it (row 402).
 export function formatShare(part: number, whole: number): string {
-  return whole > 0 ? `${Math.round((part / whole) * 100)}%` : '—'
+  if (whole <= 0) return '—'
+  const percent = Math.round((part / whole) * 100)
+  return `${part < whole ? Math.min(percent, 99) : percent}%`
 }
 
 // A status's words come from enumLabel(t, 'courierStatus', …) (src/i18n/enumLabel.ts).

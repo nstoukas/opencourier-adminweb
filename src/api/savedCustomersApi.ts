@@ -45,13 +45,14 @@ export const savedCustomersApi = baseApi.injectEndpoints({
         }
       },
     }),
-    deletePartnerCustomer: build.mutation<void, { partnerId: string; id: string }>({
+    deletePartnerCustomer: build.mutation<null, { partnerId: string; id: string }>({
       queryFn: async ({ partnerId, id }, api) => {
         try {
           const { accessToken } = (api.getState() as AppState).auth
           const sdk = prepareAdminSdk(accessToken || '')
           await sdk.savedCustomers().deleteCustomer({ partnerId, id })
-          return { data: undefined }
+          // null, not undefined: RTK Query reads `data: undefined` as "no result" and logs an error.
+          return { data: null }
         } catch (error) {
           return { error: handleBackendError(error, api) }
         }

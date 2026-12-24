@@ -89,7 +89,7 @@ export const couriersApi = baseApi.injectEndpoints({
       invalidatesTags: [Tags.couriers],
     }),
     // A new password for a rider (row 16). The backend also sets them Offline and ends their open
-    // offers, so the courier and the deliveries are asked again.
+    // offers, so the courier and the deliveries are asked again, and the change joins the account's history (row 402).
     rotateCourierPassword: build.mutation<null, { id: string; password: string }>({
       queryFn: async ({ id, password }, api) => {
         try {
@@ -103,7 +103,7 @@ export const couriersApi = baseApi.injectEndpoints({
           return { error: handleBackendError(error, api) }
         }
       },
-      invalidatesTags: [Tags.couriers, Tags.deliveries],
+      invalidatesTags: [Tags.couriers, Tags.courierAccount, Tags.deliveries],
     }),
     // Spec 0108 (AC-4): Online or Offline, by an admin or a dispatcher. Offline ends the rider's open offers, so the
     // deliveries are asked again.

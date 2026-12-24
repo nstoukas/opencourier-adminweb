@@ -32,7 +32,7 @@ export const privacy: Translations['privacy'] = {
     // A problem of the text that is not on show, with its language.
     problemIn: '{{problem}} ({{language}})',
     emptyMarker: 'Το {{marker}} δεν έχει ακόμη τιμή.',
-    fillDetails: 'Συμπληρώστε το στις Ρυθμίσεις εγκατάστασης',
+    fillDetails: 'Συμπληρώστε το στις Ρυθμίσεις',
     saveDraft: 'Αποθήκευση προσχεδίου',
     savedDraft: 'Το προσχέδιο αποθηκεύτηκε. Οι αναγνώστες το βλέπουν ως Προσχέδιο ώσπου να το εγκρίνετε.',
     savedPrivate: 'Το προσχέδιο αποθηκεύτηκε. Οι αναγνώστες βλέπουν ακόμη το εγκεκριμένο κείμενο.',
@@ -45,7 +45,7 @@ export const privacy: Translations['privacy'] = {
     markersTitle: 'Πεδία',
     markersHelp: 'Γράψτε ένα σε διπλά άγκιστρα, όπως παρακάτω, και οι αναγνώστες βλέπουν την τωρινή τιμή του.',
     markerEmpty: 'Κενό',
-    changeValues: 'Αλλάξτε τις τιμές στις Ρυθμίσεις εγκατάστασης',
+    changeValues: 'Αλλάξτε τις τιμές στις Ρυθμίσεις',
     versions: 'Εγκεκριμένες εκδόσεις',
     noVersions: 'Καμία ακόμη.',
     // The versions' own lines: the newest, and each one before it.

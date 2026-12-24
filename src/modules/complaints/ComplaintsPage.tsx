@@ -174,7 +174,7 @@ export function ComplaintsPage() {
             setAbout(value as ComplaintAbout | 'ALL')
           }}
         >
-          <SelectTrigger className="w-48 max-md:h-12" aria-label={t('complaints.fields.about')}>
+          <SelectTrigger className="w-56 max-md:h-12" aria-label={t('complaints.fields.about')}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

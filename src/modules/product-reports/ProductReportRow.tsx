@@ -29,6 +29,13 @@ export function ProductReportRow({ report }: { report: ProductReportAdminDto }) 
   const [cancelled, setCancelled] = useState(false)
   const [resolveReport, state] = useResolveProductReportMutation()
 
+  // Row 402: a rider's or restaurant's own name stands alone; without one, their login. An admin's reads "Name (login)"
+  // (row 268), since an admin picks that name freely. Empty when the server sent neither.
+  const reporter =
+    report.source === 'ADMIN'
+      ? adminLabel(report.reporterName, report.reporterEmail)
+      : report.reporterName || report.reporterEmail
+
   const save = async () => {
     try {
       await resolveReport({ id: report.id, resolution: resolution.trim() || undefined }).unwrap()
@@ -56,8 +63,7 @@ export function ProductReportRow({ report }: { report: ProductReportAdminDto }) 
         <span className="text-muted-foreground">{t('productReports.row.from')}</span>
         <span className="font-medium">
           {t(`productReports.source.${report.source}`, { defaultValue: report.source })}
-          {/* Row 268: "Name (login email)" when a reporting admin set a name, else the login email alone. */}
-          {report.reporterName || report.reporterEmail ? ` · ${adminLabel(report.reporterName, report.reporterEmail)}` : ''}
+          {reporter ? ` · ${reporter}` : ''}
         </span>
       </div>
       <CaseNote note={report.note} textErasedAt={report.textErasedAt} />

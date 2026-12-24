@@ -214,7 +214,7 @@ export const partners: Translations['partners'] = {
   customers: {
     title: 'Πελάτες',
     titleWithCount: 'Πελάτες · {{total}}',
-    searchPlaceholder: 'Αναζήτηση ονόματος ή τηλεφώνου',
+    searchPlaceholder: 'Όνομα ή τηλέφωνο',
     searchLabel: 'Αναζήτηση στους αποθηκευμένους πελάτες του καταστήματος {{name}} με όνομα ή τηλέφωνο',
     loading: 'Φόρτωση πελατών',
     loadFailed: 'Οι αποθηκευμένοι πελάτες του καταστήματος δεν φορτώθηκαν.',

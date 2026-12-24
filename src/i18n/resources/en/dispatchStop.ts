@@ -38,6 +38,10 @@ export const dispatchStop = {
     // Cancels a scheduled stop (not a dialog's back out).
     cancel: 'Cancel',
     cancelStop: 'Cancel the stop on {{time}}',
+    // Row 402: Cancel asks first.
+    cancelTitle: 'Cancel this scheduled stop?',
+    keepStop: 'Keep it',
+    cancelConfirm: 'Cancel the stop',
     restartNow: 'Restart now',
     stopNow: 'Stop now',
     schedule: 'Schedule a stop',

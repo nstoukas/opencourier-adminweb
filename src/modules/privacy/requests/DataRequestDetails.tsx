@@ -39,7 +39,7 @@ import { EAdminRoutes } from '@/hooks/useAdminPageNavigator'
 import useAppSelector from '@/hooks/useAppSelector'
 import { useServerText } from '@/i18n/useServerText'
 import { saveBlob } from '@/modules/couriers/CourierStatementsCard'
-import { athensDayTime } from '@/utils/athensMonth'
+import { athensDay, athensDayTime } from '@/utils/athensMonth'
 import { dueText, kindText, outcomeText, subjectText } from './dataRequestDisplay'
 
 const OUTCOMES: DataRequestOutcome[] = ['DONE', 'PARTLY_DONE', 'NOTHING_FOUND', 'REFUSED', 'WITHDRAWN']
@@ -126,7 +126,7 @@ function RequestBody({ details }: { details: DataRequestDetailsAdminDto }) {
         <>
           <DetailCard title={t('privacy.requests.details.title')}>
             <p>
-              {t('privacy.requests.details.received')}: {athensDayTime(request.receivedAt)}
+              {t('privacy.requests.details.received')}: {athensDay(request.receivedAt)}
             </p>
             {isOpen ? (
               <p>

@@ -10,7 +10,7 @@ import { useListPage, useListPager } from '@/components/lists/useListPage'
 import { PageHeader } from '@/components/layouts/PageHeader'
 import { EAdminRoutes } from '@/hooks/useAdminPageNavigator'
 import { usePageVisible } from '@/hooks/usePageVisible'
-import { athensDayTime } from '@/utils/athensMonth'
+import { athensDay, athensDayTime } from '@/utils/athensMonth'
 import { DATA_REQUEST_TABS, dueText, kindText, outcomeText, subjectText } from './dataRequestDisplay'
 import { OpenDataRequestButton } from './OpenDataRequestDialog'
 
@@ -79,7 +79,7 @@ export function DataRequestsPage() {
       id: 'received',
       head: t('privacy.requests.columns.received'),
       className: 'align-top md:whitespace-nowrap',
-      cell: (request) => athensDayTime(request.receivedAt),
+      cell: (request) => athensDay(request.receivedAt),
     },
   ]
 

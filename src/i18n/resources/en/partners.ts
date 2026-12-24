@@ -225,7 +225,7 @@ export const partners = {
   customers: {
     title: 'Customers',
     titleWithCount: 'Customers · {{total}}',
-    searchPlaceholder: 'Search name or phone',
+    searchPlaceholder: 'Name or phone',
     searchLabel: "Search {{name}}'s saved customers by name or phone",
     loading: 'Loading customers',
     loadFailed: "This restaurant's saved customers could not be loaded.",

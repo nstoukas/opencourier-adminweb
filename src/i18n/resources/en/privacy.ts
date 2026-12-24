@@ -29,7 +29,7 @@ export const privacy = {
     // A problem of the text that is not on show, with its language.
     problemIn: '{{problem}} ({{language}})',
     emptyMarker: '{{marker}} has no value yet.',
-    fillDetails: 'Fill it in on Instance configuration',
+    fillDetails: 'Fill it in under Settings',
     saveDraft: 'Save draft',
     savedDraft: 'Draft saved. Readers see it marked Draft until you approve it.',
     savedPrivate: 'Draft saved. Readers still see the approved text.',
@@ -42,7 +42,7 @@ export const privacy = {
     markersTitle: 'Markers',
     markersHelp: 'Write one in double braces, as below, and readers see its value now.',
     markerEmpty: 'Empty',
-    changeValues: 'Change the values on Instance configuration',
+    changeValues: 'Change the values under Settings',
     versions: 'Approved versions',
     noVersions: 'None yet.',
     // The versions' own lines: the newest, and each one before it.

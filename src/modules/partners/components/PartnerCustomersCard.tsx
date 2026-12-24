@@ -152,7 +152,7 @@ export const PartnerCustomersCard: React.FC<PartnerCustomersCardProps> = ({ part
           onChange={(event) => setQuery(event.target.value)}
           placeholder={t('partners.customers.searchPlaceholder')}
           aria-label={t('partners.customers.searchLabel', { name: restaurantName })}
-          className="pl-9"
+          className="pl-9 max-md:h-12"
         />
       </div>
       {/* tabIndex -1: focus can be moved here after a delete, without adding a tab stop. */}

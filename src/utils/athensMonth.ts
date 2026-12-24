@@ -57,6 +57,12 @@ export function athensDayTime(iso: string): string {
   return `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}`
 }
 
+// "18/11/2026" in Athens time, for a day whose hour nobody entered (row 402).
+export function athensDay(iso: string): string {
+  const p = athensParts(iso)
+  return `${p.day}/${p.month}/${p.year}`
+}
+
 // "2026-11-18 14:05" in Athens time (the CSV, which spreadsheets sort as text).
 export function athensIsoMinute(iso: string): string {
   const p = athensParts(iso)

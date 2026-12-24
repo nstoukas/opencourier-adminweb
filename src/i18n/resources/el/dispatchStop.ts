@@ -36,6 +36,10 @@ export const dispatchStop: Translations['dispatchStop'] = {
     scheduledTo: 'Προγραμματισμένη: {{start}} έως {{end}} ({{reason}}).',
     cancel: 'Ακύρωση',
     cancelStop: 'Ακύρωση παύσης: {{time}}',
+    // Row 402: Cancel asks first.
+    cancelTitle: 'Ακύρωση της προγραμματισμένης παύσης;',
+    keepStop: 'Να μείνει',
+    cancelConfirm: 'Ακύρωση παύσης',
     restartNow: 'Επανέναρξη τώρα',
     stopNow: 'Παύση τώρα',
     schedule: 'Προγραμματισμός παύσης',

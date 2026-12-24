@@ -87,6 +87,12 @@ export function DispatchPanel({ board }: { board?: { active: boolean; until: str
   const stopNowRef = useRef<HTMLButtonElement>(null)
   const scheduleRef = useRef<HTMLButtonElement>(null)
   const historyRef = useRef<HTMLButtonElement>(null)
+  // Row 402: the scheduled stop the Cancel question is about. Kept apart from open, so its words stay while it closes.
+  const [cancelling, setCancelling] = useState<DispatchStopAdminDto | null>(null)
+  const [cancelOpen, setCancelOpen] = useState(false)
+  // Where the keyboard goes back to: the Cancel button that was pressed, unless its line is gone or about to go.
+  const pressedCancelRef = useRef<HTMLButtonElement | null>(null)
+  const lineGoneRef = useRef(false)
 
   const current = overview.data?.current ?? null
   // Only an answer whose last refresh worked decides (spec 0101, AC-2). Without one the board's answer does, and then
@@ -97,14 +103,46 @@ export function DispatchPanel({ board }: { board?: { active: boolean; until: str
   // Every scheduled stop, soonest first: a heat circular can cover several days (row 29 review).
   const scheduled = overview.data?.scheduled ?? []
 
-  // Cancels a scheduled stop (Restart has its own dialog below).
-  const cancelStop = async (stop: DispatchStopAdminDto) => {
-    try {
-      await endStop({ id: stop.id }).unwrap()
+  // A scheduled stop in words: its line in the panel, and the question before it is cancelled.
+  const scheduledLine = (stop: DispatchStopAdminDto) =>
+    stop.endsAt
+      ? t('dispatchStop.panel.scheduledTo', {
+          start: athensDateTime(stop.startsAt, language),
+          end: athensEnd(stop.startsAt, stop.endsAt, language),
+          reason: reasonWithText(t, stop),
+        })
+      : t('dispatchStop.panel.scheduled', {
+          start: athensDateTime(stop.startsAt, language),
+          reason: reasonWithText(t, stop),
+        })
+
+  // Row 402: Cancel asks first, about the stop whose button was pressed.
+  const askCancel = (stop: DispatchStopAdminDto, pressed: HTMLButtonElement) => {
+    pressedCancelRef.current = pressed
+    lineGoneRef.current = false
+    setCancelling(stop)
+    setCancelOpen(true)
+  }
+
+  // Closing the question while a cancel runs is refused.
+  const changeCancelOpen = (open: boolean) => {
+    if (!ending) setCancelOpen(open)
+  }
+
+  // The confirm in the Cancel dialog. A stop that began or was cancelled while the question was open is left alone:
+  // ending a stop that is on would restart dispatch. On a failure the dialog stays open.
+  const confirmCancel = async () => {
+    if (cancelling && scheduled.some((stop) => stop.id === cancelling.id)) {
+      try {
+        await endStop({ id: cancelling.id }).unwrap()
+      } catch (err: unknown) {
+        toast({ title: errorText(err, t('dispatchStop.panel.actionFailed')), variant: 'destructive' })
+        return
+      }
       toast({ title: t('dispatchStop.panel.cancelled') })
-    } catch (err: unknown) {
-      toast({ title: errorText(err, t('dispatchStop.panel.actionFailed')), variant: 'destructive' })
     }
+    lineGoneRef.current = true
+    setCancelOpen(false)
   }
 
   // Row 263: the confirm in the Restart dialog. The stop on now is read here, so a stop that ended on its own while the
@@ -169,22 +207,13 @@ export function DispatchPanel({ board }: { board?: { active: boolean; until: str
             <ul className="text-muted-foreground">
               {scheduled.map((stop) => (
                 <li key={stop.id}>
-                  {stop.endsAt
-                    ? t('dispatchStop.panel.scheduledTo', {
-                        start: athensDateTime(stop.startsAt, language),
-                        end: athensEnd(stop.startsAt, stop.endsAt, language),
-                        reason: reasonWithText(t, stop),
-                      })
-                    : t('dispatchStop.panel.scheduled', {
-                        start: athensDateTime(stop.startsAt, language),
-                        reason: reasonWithText(t, stop),
-                      })}{' '}
+                  {scheduledLine(stop)}{' '}
                   <button
                     type="button"
                     className="underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     disabled={ending}
                     aria-label={t('dispatchStop.panel.cancelStop', { time: athensDateTime(stop.startsAt, language) })}
-                    onClick={() => cancelStop(stop)}
+                    onClick={(event) => askCancel(stop, event.currentTarget)}
                   >
                     {t('dispatchStop.panel.cancel')}
                   </button>
@@ -271,10 +300,37 @@ export function DispatchPanel({ board }: { board?: { active: boolean; until: str
         </AlertDialogContent>
       </AlertDialog>
 
+      {/* Row 402: Cancel asks first. */}
+      <AlertDialog open={cancelOpen} onOpenChange={changeCancelOpen}>
+        <AlertDialogContent
+          onCloseAutoFocus={(event) => {
+            // Radix does not return focus here (adminweb AGENTS.md).
+            event.preventDefault()
+            const pressed = pressedCancelRef.current
+            // `isConnected` is false once the button has left the page (its stop began meanwhile).
+            const target = !lineGoneRef.current && pressed?.isConnected ? pressed : scheduleRef.current
+            target?.focus()
+          }}
+        >
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('dispatchStop.panel.cancelTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>{cancelling ? scheduledLine(cancelling) : null}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={ending}>{t('dispatchStop.panel.keepStop')}</AlertDialogCancel>
+            {/* A plain Button, not AlertDialogAction, so the dialog stays open until the answer is in. */}
+            <Button type="button" variant="destructive" onClick={confirmCancel} disabled={ending}>
+              {ending ? <Spinner className="mr-2" /> : null}
+              {t('dispatchStop.panel.cancelConfirm')}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       {/* The record (spec 0014, AC-8): every stop, who started it and how it ended. */}
       <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>
         <DialogContent
-          className="max-h-[80vh] overflow-y-auto sm:max-w-2xl"
+          className="max-h-[80vh] overflow-y-auto sm:max-w-3xl"
           onCloseAutoFocus={(event) => {
             event.preventDefault()
             historyRef.current?.focus()
@@ -301,8 +357,9 @@ export function DispatchPanel({ board }: { board?: { active: boolean; until: str
                   <tr key={stop.id} className="border-b border-border last:border-b-0">
                     {/* Row 263: with the admin's written reason, when there is one. */}
                     <td className="py-2 pr-3">{reasonWithText(t, stop)}</td>
-                    <td className="py-2 pr-3">{athensDateTime(stop.startsAt, language)}</td>
-                    <td className="py-2 pr-3">
+                    {/* Row 402: a time stays on one line; "Until restarted" may wrap. */}
+                    <td className="py-2 pr-3 sm:whitespace-nowrap">{athensDateTime(stop.startsAt, language)}</td>
+                    <td className={cn('py-2 pr-3', stop.endsAt && 'sm:whitespace-nowrap')}>
                       {stop.endsAt ? athensDateTime(stop.endsAt, language) : t('dispatchStop.panel.untilRestarted')}
                     </td>
                     {/* Row 255: the admin's email or username; the end of the id only while it loads or is unknown. */}
