@@ -275,7 +275,7 @@ export const settings = {
   shifts: {
     description: 'Whether the co-op runs shifts riders book.',
     // Followed by a link to the Shift slots page and a full stop.
-    onHelp: 'On. Riders will book these slots once shift booking is built. Edit them on ',
+    onHelp: 'On. Riders see these slots in the app and can book them. Edit them on ',
     offHelp: 'Off. No shift rule applies to anyone. You can still prepare the slots on ',
     slotsLink: 'Shift slots',
     dropNoticeHelp:
@@ -579,7 +579,7 @@ export const settings = {
     arrival: "Riders' apps use the new arrival radius within ten minutes.",
     positionMaxAge: 'Offers and quotes use the new position age at once.',
     offerStuck: 'The Dispatch board uses the new stuck offer time at once.',
-    shifts: 'Riders see nothing of shifts until shift booking is built.',
+    shifts: 'Riders see and book shifts in the app only while Shifts is on.',
     shiftBreak: "Every rider's time worked, past shifts included, is worked out again with the new break length.",
     handBack: 'The hand back applies to the next accept; a running hand back keeps its end.',
     offerSkip: 'The new skip time applies from the next skip.',

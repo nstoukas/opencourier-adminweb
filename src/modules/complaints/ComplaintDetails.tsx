@@ -328,8 +328,13 @@ export function ComplaintDetails({ complaintId }: { complaintId: string }) {
                   </>
                 ) : (
                   // Row 326: a complaint withdrawn before the rider answered is closed, so it waits for nothing.
+                  // Row 398: a deactivated rider was not told in the app, so the sentence does not say so.
                   <p className="text-muted-foreground">
-                    {awaitingReply ? t('complaints.details.waitingForReply') : t('complaints.details.noReply')}
+                    {!awaitingReply
+                      ? t('complaints.details.noReply')
+                      : complaint.aboutCourierDeactivated
+                      ? t('complaints.details.waitingForReplyDeactivated')
+                      : t('complaints.details.waitingForReply')}
                   </p>
                 )}
                 {awaitingReply && complaint.aboutCourierDeactivated ? (

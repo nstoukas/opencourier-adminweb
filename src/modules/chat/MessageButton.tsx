@@ -12,6 +12,8 @@ import { focusComposerOnOpen } from './composerFocus'
 export const NO_LOGIN_REASON = 'chat.messageButton.noLogin'
 // The same for a rider whose login was erased at their request (row 300).
 export const RIDER_LOGIN_ERASED_REASON = 'chat.messageButton.riderLoginErased'
+// And for a rider whose account is deactivated: they cannot sign in to read it (row 398).
+export const RIDER_DEACTIVATED_REASON = 'chat.messageButton.riderDeactivated'
 
 // Spec 0034 (chat), AC-15: on a courier's or a restaurant's page, opens their thread ready to write,
 // making it first if it does not exist yet.

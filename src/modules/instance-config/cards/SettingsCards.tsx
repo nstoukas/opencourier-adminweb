@@ -880,7 +880,7 @@ export function RestaurantDelaysCard({ form, set, loaded }: CardProps) {
 }
 
 // Shifts (spec 0026, row 77): the co-op switch and the drop notice. The slots themselves are edited on
-// the Shift slots page. Nothing reaches riders until shift booking (row 78) is built.
+// the Shift slots page. Riders see and book them in the app while the switch is on (spec 0027).
 export function ShiftsCard({ form, set, loaded }: CardProps) {
   // useTranslation gives t, which looks a key up in the reader's language.
   const { t } = useTranslation()

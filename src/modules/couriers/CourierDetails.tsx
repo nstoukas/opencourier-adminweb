@@ -9,11 +9,12 @@ import { useAdminPageNavigator } from '@/hooks/useAdminPageNavigator'
 import { usePageVisible } from '@/hooks/usePageVisible'
 import { useFormat } from '@/i18n/useFormat'
 import { PhoneCall } from '@phosphor-icons/react'
-import { Button, DetailList, StatusBadge } from '@/admin-web-components'
+import { Button, DetailList } from '@/admin-web-components'
 import { DeliveryRow } from '@/modules/deliveries/components/DeliveryRow'
 import { courierName, deliverySettingLabel, isErasedRider, isRiderLoginErased } from './courierDisplay'
+import { RiderStatusBadge } from './RiderStatusBadge'
 import { RotateCourierPasswordDialog } from './RotateCourierPasswordDialog'
-import { MessageButton, RIDER_LOGIN_ERASED_REASON } from '@/modules/chat/MessageButton'
+import { MessageButton, RIDER_DEACTIVATED_REASON, RIDER_LOGIN_ERASED_REASON } from '@/modules/chat/MessageButton'
 import { CourierTimeWorkedCard } from '@/modules/time-worked/CourierTimeWorkedCard'
 import { CourierAccountCard, CourierAccountHistoryCard } from './CourierAccountCard'
 import { CourierStatementsCard } from './CourierStatementsCard'
@@ -115,22 +116,27 @@ export function CourierDetails({ courierId }: { courierId: string }) {
 
   const name = courierName(courier, t)
   const firstName = courier.firstName.trim()
+  // Why Message is off, or undefined when it works. An erased login comes first: it says more.
+  let noMessageReason: string | undefined
+  if (courier.deactivatedAt) noMessageReason = RIDER_DEACTIVATED_REASON
+  if (loginErased) noMessageReason = RIDER_LOGIN_ERASED_REASON
 
   return (
     <DetailPage
       {...frame}
       title={name}
-      badge={<StatusBadge kind="courier" status={courier.status} />}
+      badge={<RiderStatusBadge courier={courier} />}
       line={t('couriers.details.memberSince', { date: f.monthYear(courier.createdAt) })}
       actions={
         erased ? undefined : (
           <>
-            {/* Their chat thread with dispatch (spec 0034, AC-15). With no login they could never read it, so the
-                  button is off and says why. */}
+            {/* Their chat thread with dispatch (spec 0034, AC-15). With no login, or with the account
+                  deactivated, they could not read it, so the button is off and says why. Call stays: a phone still
+                  rings. */}
             <MessageButton
               party={{ courierId: courier.id }}
               name={name}
-              disabledReason={loginErased ? RIDER_LOGIN_ERASED_REASON : undefined}
+              disabledReason={noMessageReason}
             />
             {courier.phoneNumber ? (
               // `asChild` makes the Button style the link instead of drawing its own <button>: the phone dials it.

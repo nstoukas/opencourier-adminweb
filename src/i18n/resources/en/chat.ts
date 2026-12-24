@@ -75,6 +75,7 @@ export const chat = {
     openFailed: 'Could not open the conversation with {{name}}',
     noLogin: 'This restaurant has no sign in, so it could never read a reply.',
     riderLoginErased: "This rider's login was erased, so they could never read a message.",
+    riderDeactivated: "This rider's account is deactivated, so they cannot read a message.",
   },
   badge: {
     unread: '{{number}} unread',

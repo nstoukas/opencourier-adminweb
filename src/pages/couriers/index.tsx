@@ -7,9 +7,10 @@ import { usePageVisible } from '@/hooks/usePageVisible'
 import { ListBody } from '@/components/lists/ListBody'
 import { ListPager } from '@/components/lists/ListPager'
 import { DEFAULT_PAGE_SIZE, useListPage, useListPager, useListSearch } from '@/components/lists/useListPage'
-import { Button, DataTable, StatusBadge, type DataTableColumn } from '../../admin-web-components'
+import { Button, DataTable, type DataTableColumn } from '../../admin-web-components'
 import type { CourierAdminDto } from '../../backend-admin-sdk'
 import { courierName, deliverySettingLabel } from '@/modules/couriers/courierDisplay'
+import { RiderStatusBadge } from '@/modules/couriers/RiderStatusBadge'
 import { useFormat } from '@/i18n/useFormat'
 import { CouriersListFilters, type CourierListStatus } from '@/modules/couriers/CouriersListFilters'
 import { UserPlus } from '@phosphor-icons/react'
@@ -46,14 +47,7 @@ const CouriersPage: NextPage = () => {
       id: 'status',
       head: t('couriers.list.status'),
       // Spec 0051 (AC-6, cross check 14): a deactivated rider is labelled, never hidden.
-      cell: (courier) =>
-        courier.deactivatedAt ? (
-          <span className="inline-flex items-center rounded-md border border-border px-2 py-0.5 text-xs font-medium">
-            {t('couriers.list.deactivated')}
-          </span>
-        ) : (
-          <StatusBadge kind="courier" status={courier.status} />
-        ),
+      cell: (courier) => <RiderStatusBadge courier={courier} />,
     },
     {
       id: 'offers',

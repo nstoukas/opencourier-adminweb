@@ -92,6 +92,7 @@ export const complaints = {
     textHint: 'Name who called in. The rider reads this text.',
     save: 'File the complaint',
     filed: 'Complaint filed. The rider is told and replies before anyone decides.',
+    filedDeactivated: "Complaint filed. The rider's account is deactivated, so an admin enters their reply.",
     failed: 'The complaint could not be filed.',
   },
   photo: {
@@ -111,6 +112,8 @@ export const complaints = {
     replyFromApp: 'From the rider, in the app',
     waitingForReply:
       "Waiting for the rider's reply. The rider was told in the app; nothing can be decided before the reply, and there is no deadline. You can still withdraw the complaint.",
+    waitingForReplyDeactivated:
+      "Waiting for the rider's reply. Nothing can be decided before it is entered, and there is no deadline. You can still withdraw the complaint.",
     noReply: 'No reply.',
     replyForRider: 'Enter the reply for the rider',
     replyForRiderHint:

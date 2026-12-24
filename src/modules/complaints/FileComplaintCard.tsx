@@ -52,7 +52,8 @@ export function FileComplaintCard({ deliveryId }: { deliveryId: string }) {
     if (!category) return
     try {
       const filed = await fileComplaint({ deliveryId, category, text: trimmed, aboutCourierId: riderId }).unwrap()
-      toast({ title: t('complaints.file.filed') })
+      // A deactivated rider is not told in the app and cannot reply there (row 398).
+      toast({ title: t(filed.aboutCourierDeactivated ? 'complaints.file.filedDeactivated' : 'complaints.file.filed') })
       setOpen(false)
       setText('')
       setCategory(null)
