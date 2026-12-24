@@ -434,7 +434,7 @@ describe('ChangeHistoryCard, row 259 (spec 0074)', () => {
       renderRows([{ ...appRow, reason: longReason }])
       const cell = lastRowCells()[4]
       expect(cell).toHaveTextContent(`The app: ${longReason}`)
-      expect(cell).toHaveClass('max-w-xs', 'break-words')
+      expect(cell).toHaveClass('max-w-xs', '[overflow-wrap:anywhere]')
     })
   })
 

@@ -1,3 +1,4 @@
+import { LEG_ID, SPLIT_REFERENCE } from '../../test-utils/machineIds'
 import { csvText, buildChargesCsv, downloadCsv, CsvChargeLine } from './chargesCsv'
 import { createI18n } from '@/i18n/createI18n'
 
@@ -226,5 +227,66 @@ describe('chargesCsv (spec 0036, AC-10, decision 109.5)', () => {
       removeChildSpy.mockRestore()
       createElementSpy.mockRestore()
     })
+  })
+})
+
+// Row 388: the CSV is Greek, so a removal's reason is its Greek label.
+describe('chargesCsv removal reasons (row 388)', () => {
+  const line = (removalLabelEl: string | null) =>
+    ({
+      id: 'c-9',
+      partnerName: 'Nosh',
+      createdAt: '2026-11-15T10:00:00Z',
+      happenedAt: '2026-11-15T10:00:00Z',
+      reason: 'REMOVAL',
+      waitMinutes: null,
+      removalLabel: 'Moped breakdown',
+      removalLabelEl,
+      amount: 300,
+      currencyCode: 'EUR',
+      deliveryId: 'del-123456789012',
+      orderReference: null,
+      billId: null,
+      bill: null,
+    }) as CsvChargeLine
+  const reasonColumn = (value: CsvChargeLine) => buildChargesCsv(tGreek, [value]).split('\r\n')[1]?.split(';')[3]
+
+  it('writes the Greek label, and the English one only when there is no Greek one', () => {
+    expect(reasonColumn(line('Βλάβη μηχανής'))).toMatch(/: Βλάβη μηχανής"$/)
+    expect(reasonColumn(line(null))).toMatch(/: Moped breakdown"$/)
+  })
+
+  // The reason's own sentence starts the field, so a label cannot start a formula.
+  it('a Greek label starting with = cannot start the field', () => {
+    const field = reasonColumn(line('=1+1')) ?? ''
+    expect(field).toContain('=1+1')
+    expect(field).not.toMatch(/^"?[=+\-@]/)
+  })
+})
+
+describe("the CSV's order column (row 397)", () => {
+  it('names a split leg by its number and short code, and keeps the delivery id in its own column', () => {
+    const csv = buildChargesCsv(tGreek, [
+      {
+        id: 'c-1',
+        partnerId: 'p-1',
+        partnerName: 'Grill',
+        createdAt: '2026-11-15T10:00:00Z',
+        happenedAt: '2026-11-15T10:00:00Z',
+        reason: 'WAITING',
+        waitMinutes: 12,
+        removalLabel: null,
+        amount: 100,
+        currencyCode: 'EUR',
+        deliveryId: LEG_ID,
+        orderReference: SPLIT_REFERENCE,
+        billId: null,
+        bill: null,
+      } as any,
+    ])
+    const fields = csv.split('\r\n')[1]?.split(';') ?? []
+    expect(fields).toContain('"T358-B · nxykvk"')
+    expect(fields).toContain(`"${LEG_ID}"`)
+    expect(csv).not.toContain('T358-B#')
   })
 })

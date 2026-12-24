@@ -1,3 +1,4 @@
+import { LEG_ID, BARE_ID, QUOTE_ID, SPLIT_REFERENCE, expectNoMachineId } from '../../../test-utils/machineIds'
 import React from 'react'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
@@ -174,7 +175,8 @@ describe('the head (AC-1, AC-10, AC-15)', () => {
     expect(h1).toHaveTextContent('Delivery ORD-1 · y-d100')
     expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toHaveTextContent('Deliveries')
     expect(h1.parentElement?.querySelector('[data-status="DISPATCHED"]')).not.toBeNull()
-    expect(screen.getByText('Created 30/07/2026, 12:00')).toBeInTheDocument()
+    // The delivery of this file is leg 1 of 2 (row 397: the leg stands before the date).
+    expect(screen.getByText('Leg 1 of 2 · Created 30/07/2026, 12:00')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Change status' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Cancel delivery' })).toBeInTheDocument()
   })
@@ -424,5 +426,44 @@ describe('the Cancel dialog while the page refreshes (AC-11)', () => {
     eventsQuery.mockReturnValue(events({ error: { statusCode: 500 }, isError: true }))
     rerender(page())
     expect(typed()).toHaveValue('the customer phoned')
+  })
+})
+
+// Row 397: the restaurant's number, the leg and the short code, never the machine made id.
+describe('how the page names its order (row 397)', () => {
+  const open = (overrides: Record<string, unknown>, language: 'en' | 'el' = 'en') => {
+    deliveryQuery.mockReturnValue(answer({ currentData: delivery(overrides) }))
+    render(
+      <I18nextProvider i18n={createI18n(language)}>
+        {page()}
+      </I18nextProvider>
+    )
+    return screen.getByRole('heading', { level: 1 })
+  }
+  const leg = { id: LEG_ID, orderReference: SPLIT_REFERENCE, legNumber: 2, legCount: 3 }
+
+  it.each([
+    ['en', 'Delivery T358-B · nxykvk', /^Leg 2 of 3 · Created /, 'Leg 2 of 3'],
+    ['el', 'T358-B · nxykvk', /^Σκέλος 2 από 3 · /, 'Σκέλος 2 από 3'],
+  ] as const)('%s, a leg of a split order', (language, title, line) => {
+    expect(open(leg, language)).toHaveTextContent(title)
+    expect(screen.getByText(line)).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: language === 'en' ? 'Breadcrumb' : 'Διαδρομή' })).toHaveTextContent(
+      'T358-B · nxykvk',
+    )
+    expect(screen.getByText('T358-B')).toBeInTheDocument()
+    expectNoMachineId()
+  })
+
+  it('a portal order with a bare id: the short code title and the created date alone', () => {
+    expect(open({ id: BARE_ID, orderReference: QUOTE_ID, legNumber: null, legCount: null })).toHaveTextContent(
+      /^Delivery q2w3er$/,
+    )
+    expect(screen.getByText(/^Created /)).toBeInTheDocument()
+    expectNoMachineId()
+  })
+
+  it('an ordinary reference reads as before', () => {
+    expect(open({ legNumber: null, legCount: null })).toHaveTextContent('Delivery ORD-1 · y-d100')
   })
 })

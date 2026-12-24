@@ -2,7 +2,7 @@
 // held inside the area, opens on Volos rather than upstream's Princeton, asks for the area's centre only when
 // no region is drawn, and explains the edge in a help line under the map.
 import React from 'react'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
 import { createI18n } from '../i18n/createI18n'
 import { el } from '../i18n/resources/el'
@@ -11,7 +11,7 @@ import Map from './Map'
 
 // A stand in for Leaflet's map, with what the drawing controls (Geoman) call on it.
 const mockMap = {
-  pm: { addControls: jest.fn(), removeControls: jest.fn() },
+  pm: { addControls: jest.fn(), removeControls: jest.fn(), setLang: jest.fn() },
   on: jest.fn(),
   off: jest.fn(),
   fitBounds: jest.fn(),
@@ -131,5 +131,63 @@ describe('Map: the instance region map (spec 0077, AC-4)', () => {
   it('the help key is components.map.regionHelp, with the spec wording', () => {
     expect(en.components.map.regionHelp).toBe(REGION_HELP_EN)
     expect(el.components.map.regionHelp).toBe(REGION_HELP_EL)
+  })
+})
+
+// Row 389: the drawing tools speak the reader's language, with the page's own names for five buttons.
+describe('Map: the drawing tools in the reader\'s language (row 389)', () => {
+  const names = (words: typeof en.components.map.draw) => ({
+    buttonTitles: {
+      editButton: words.edit,
+      dragButton: words.move,
+      cutButton: words.cut,
+      deleteButton: words.remove,
+      rotateButton: words.turn,
+    },
+  })
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    jest.spyOn(console, 'log').mockImplementation(() => undefined)
+  })
+
+  afterEach(() => {
+    jest.restoreAllMocks()
+  })
+
+  it.each([
+    ['el', el],
+    ['en', en],
+  ] as const)('%s: sets the language before the controls are added, falling back to it too', (language, words) => {
+    render(
+      <I18nextProvider i18n={createI18n(language)}>
+        <Map onUpdate={jest.fn()} />
+      </I18nextProvider>,
+    )
+
+    expect(mockMap.pm.setLang).toHaveBeenLastCalledWith(language, names(words.components.map.draw), language)
+    const set = mockMap.pm.setLang.mock.invocationCallOrder[0] ?? Infinity
+    const added = mockMap.pm.addControls.mock.invocationCallOrder[0] ?? 0
+    expect(set).toBeLessThan(added)
+  })
+
+  it('follows a language switch', async () => {
+    const i18n = createI18n('en')
+    render(
+      <I18nextProvider i18n={i18n}>
+        <Map onUpdate={jest.fn()} />
+      </I18nextProvider>,
+    )
+    await act(async () => {
+      await i18n.changeLanguage('el')
+    })
+
+    expect(mockMap.pm.setLang).toHaveBeenLastCalledWith('el', names(el.components.map.draw), 'el')
+  })
+
+  it('a read only map has no tools to name', () => {
+    render(<Map onUpdate={jest.fn()} initialGeoJSON={REGION} readOnly />)
+
+    expect(mockMap.pm.setLang).not.toHaveBeenCalled()
   })
 })

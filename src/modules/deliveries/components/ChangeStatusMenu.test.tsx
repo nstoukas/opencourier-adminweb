@@ -352,3 +352,26 @@ describe('when the server answers 200', () => {
     expect(screen.queryByText('Η κατάσταση δεν άλλαξε')).toBeNull()
   })
 })
+
+// Row 387: "the order moved on" reads in the admin's language, and names no delivery id.
+it.each([
+  ['el', 'Η παραγγελία έχει αλλάξει, οπότε η ενέργεια δεν έγινε. Ελέγξτε την ξανά.'],
+  ['en', 'This order has changed, so this was not done. Check it again.'],
+] as const)('words CANT_UPDATE_DELIVERY_STATUS in %s, with no id', async (language, sentence) => {
+  jest.spyOn(console, 'error').mockImplementation(() => undefined)
+  send.mockRejectedValue({
+    statusCode: 409,
+    code: 'CANT_UPDATE_DELIVERY_STATUS',
+    message: 'Delivery d1f0c9e2-raw-id cannot move to ACCEPTED',
+  })
+  const i18n = createI18n(language)
+  render(<I18nextProvider i18n={i18n}>{view(delivery())}</I18nextProvider>)
+
+  fireEvent.keyDown(screen.getByRole('button', { name: i18n.t('deliveries.details.changeStatus') }), { key: 'Enter' })
+  fireEvent.click(screen.getByRole('menuitem'))
+  const buttons = within(screen.getByRole('alertdialog')).getAllByRole('button')
+  fireEvent.click(buttons[buttons.length - 1] as HTMLElement)
+
+  expect(await screen.findByText(sentence)).toBeInTheDocument()
+  expect(document.body).not.toHaveTextContent('raw-id')
+})

@@ -462,3 +462,32 @@ describe('CloseSosDialog (spec 0022, AC-10)', () => {
     })
   })
 })
+
+// Row 387: a colleague closed it first. The refusal carries SOS_CLOSED and reads in the admin's language.
+describe('CloseSosDialog, already closed (row 387)', () => {
+  it.each([
+    ['el', 'Αυτό το SOS έχει ήδη κλείσει.', 'Κλείσιμο SOS'],
+    ['en', 'This SOS has already been closed.', 'Close SOS'],
+  ] as const)('%s', async (language, sentence, button) => {
+    const unwrap = jest.fn().mockRejectedValue({ statusCode: 409, code: 'SOS_CLOSED', message: 'raw server English' })
+    mockUseCloseSosMutation.mockReturnValue([jest.fn(() => ({ unwrap })), { isLoading: false }])
+    render(
+      <I18nextProvider i18n={createI18n(language)}>
+        <CloseSosDialog
+          open={true}
+          onOpenChange={jest.fn()}
+          incidentId="sos-123"
+          riderName="Nikos P"
+          active={true}
+          riderOutcome="RIDER_SAFE"
+          returnFocusTo={{ current: document.createElement('button') }}
+        />
+      </I18nextProvider>
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: button }))
+
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(sentence))
+    expect(screen.getByRole('alert')).not.toHaveTextContent('raw server English')
+  })
+})

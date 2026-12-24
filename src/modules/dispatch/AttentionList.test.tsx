@@ -1,3 +1,4 @@
+import { LEG_ID, BARE_ID, QUOTE_ID, SPLIT_REFERENCE, expectNoMachineId } from '../../test-utils/machineIds'
 import React from 'react'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
@@ -1395,5 +1396,89 @@ describe('AttentionList (spec 0034, AC-3 to AC-9)', () => {
       )
       expect(screen.getByTestId('attention-row')).toHaveTextContent('· 5 ώρ. 07 λεπ.')
     })
+  })
+})
+
+// Row 397: the prefix, the link to the other order, and the sentence that names it.
+describe('AttentionList names orders as every screen does (row 397)', () => {
+  beforeEach(() => {
+    jest.mocked(useMarkDeliveryIssueHandledMutation).mockReturnValue([jest.fn(), { isLoading: false }] as any)
+    jest.mocked(useLazyGetDeliveryQuery).mockReturnValue([jest.fn(), { isFetching: false }] as any)
+    jest.mocked(useWithdrawOfferMutation).mockReturnValue([jest.fn(), { isLoading: false }] as any)
+    jest.mocked(useToast).mockReturnValue({ toast: jest.fn() } as any)
+  })
+
+  const nowMs = new Date('2026-11-09T14:30:00.000Z').getTime()
+  const show = (language: 'en' | 'el', overrides: Record<string, unknown>) => {
+    const row = {
+      id: 'r-pair',
+      kind: 'OFFERED_UNANSWERED',
+      since: '2026-11-09T14:20:00.000Z',
+      deliveryId: 'del-first-000001',
+      sosId: null,
+      issueId: null,
+      threadId: null,
+      status: DeliveryAdminDtoStatusEnum.AssigningCourier,
+      courierId: null,
+      orderReference: 'ORD-1',
+      restaurantName: 'Pizza Mia',
+      riderName: 'Ana',
+      customerLabel: 'Maria',
+      detail: 'Stored English',
+      held: false,
+      ...overrides,
+    } as unknown as DispatchAttentionRowDto
+    return render(
+      <I18nextProvider i18n={createI18n(language)}>
+        <AttentionList rows={[row]} more={0} nowMs={nowMs} />
+      </I18nextProvider>,
+    )
+  }
+
+  it.each([
+    ['OFFERED_PAIR', 'otherOrder'],
+    ['OFFERED_ADD_ON', 'job'],
+    ['OFFERED_ADD_ON_NO_FIGURES', 'job'],
+  ])('%s names the other order by its number and short code, in both languages', (detailCode, param) => {
+    for (const language of ['en', 'el'] as const) {
+      const { container, unmount } = show(language, {
+        detailCode,
+        detailParams: { rider: 'Ana', [param]: SPLIT_REFERENCE, extraKm: 1, extraMinutes: 3 },
+        pairedDeliveryId: LEG_ID,
+        pairedOrderReference: SPLIT_REFERENCE,
+      })
+      expect(container).toHaveTextContent(createI18n(language).t(`server.board.${detailCode}`, {
+        rider: 'Ana', [param]: 'T358-B · nxykvk', extraKm: 1, extraMinutes: 3,
+      }))
+      expect(screen.getByRole('link', { name: '#T358-B · nxykvk' })).toHaveAttribute('href', `/deliveries/${LEG_ID}`)
+      expectNoMachineId(container.textContent)
+      unmount()
+    }
+  })
+
+  it('the prefix of a split leg has its short code; a paired bare id is named by the short code alone', () => {
+    const { container } = show('en', {
+      deliveryId: LEG_ID,
+      orderReference: SPLIT_REFERENCE,
+      detailCode: 'OFFERED_PAIR',
+      detailParams: { rider: 'Ana', otherOrder: QUOTE_ID },
+      pairedDeliveryId: BARE_ID,
+      pairedOrderReference: QUOTE_ID,
+    })
+    expect(container).toHaveTextContent('#T358-B · nxykvk · ')
+    expect(container).toHaveTextContent('together with q2w3er')
+    expectNoMachineId(container.textContent)
+  })
+
+  it('an ordinary reference reads as before', () => {
+    const { container } = show('en', {
+      detailCode: 'OFFERED_PAIR',
+      detailParams: { rider: 'Ana', otherOrder: 'ORD-2' },
+      pairedDeliveryId: 'del-second-000002',
+      pairedOrderReference: 'ORD-2',
+    })
+    expect(container).toHaveTextContent('#ORD-1 · ')
+    expect(container).toHaveTextContent('together with ORD-2')
+    expect(screen.getByRole('link', { name: '#ORD-2 · 000002' })).toBeInTheDocument()
   })
 })

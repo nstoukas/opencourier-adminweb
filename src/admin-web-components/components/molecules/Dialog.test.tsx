@@ -110,3 +110,18 @@ describe('Dialog and AlertDialog phone margin and new look (row 308)', () => {
     expect(narrower).not.toHaveClass('w-full')
   })
 })
+
+// Row 395: one grid column never wider than the dialog, so a long line in a box cannot push it out.
+describe('DialogContent stays inside its panel (row 395)', () => {
+  it("has one column and keeps a caller's max width", () => {
+    render(
+      <Dialog open>
+        <DialogContent className="sm:max-w-md">
+          <DialogTitle>Reassign</DialogTitle>
+          <DialogDescription>Choose a rider.</DialogDescription>
+        </DialogContent>
+      </Dialog>
+    )
+    expect(screen.getByRole('dialog')).toHaveClass('grid', 'grid-cols-1', 'sm:max-w-md')
+  })
+})

@@ -1670,14 +1670,15 @@ describe('InstanceConfigurationPage (Co-op settings redesign, spec 0010, row 87)
       expect((document.getElementById('shiftDropNoticeHours') as HTMLInputElement).value).toBe('24')
     })
 
-    it('says plainly that riders book nothing until shift booking is built, when On', () => {
+    it('says riders see the slots and can book them, with the link to them, when On', () => {
       withShifts(true)
       render(<InstanceConfigurationPage />)
       const section = sectionNamed('shifts') as HTMLElement
       expect(section).toHaveTextContent(
-        'On. Riders will book these slots once shift booking is built. Edit them on Shift slots.'
+        'On. Riders see these slots in the app and can book them. Edit them on Shift slots.'
       )
-      expect(section).not.toHaveTextContent('Riders will book the slots set on')
+      expect(within(section).getByRole('link', { name: 'Shift slots' })).toHaveAttribute('href', '/shift-slots')
+      expect(section).not.toHaveTextContent('built')
     })
 
     it('says Off changes nothing and slots can still be prepared, when Off', () => {
@@ -1705,7 +1706,7 @@ describe('InstanceConfigurationPage (Co-op settings redesign, spec 0010, row 87)
         expect(mockToast).toHaveBeenCalledWith(
           expect.objectContaining({
             title: 'Saved',
-            description: 'Saved: Shifts. Riders see nothing of shifts until shift booking is built.',
+            description: 'Saved: Shifts. Riders see and book shifts in the app only while Shifts is on.',
           })
         )
       })

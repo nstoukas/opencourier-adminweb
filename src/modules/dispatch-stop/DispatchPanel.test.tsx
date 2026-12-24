@@ -613,12 +613,103 @@ describe('DispatchPanel (spec 0014, AC-3, AC-8, AC-9)', () => {
         screen.getByRole('button', { name: 'Cancel the stop on Fri 17 Jul, 12:00' })
       )
 
+      // Row 402: the press only asks. Nothing is sent until the question is answered.
+      expect(mockEndStopMutation).not.toHaveBeenCalled()
+      const question = screen.getByRole('alertdialog', { name: 'Cancel this scheduled stop?' })
+      fireEvent.click(within(question).getByRole('button', { name: 'Cancel the stop' }))
+
       await waitFor(() => {
         expect(mockEndStopMutation).toHaveBeenCalledWith({ id: sampleScheduledStop2.id })
       })
       expect(mockToast).toHaveBeenCalledWith({
         title: 'The scheduled stop is cancelled.',
       })
+    })
+  })
+
+  // Row 402: Cancel on a planned stop asks first.
+  describe('cancelling a planned stop asks first (row 402)', () => {
+    const LINE = 'Scheduled: Fri 17 Jul, 12:00 to 17:00 (Heat).'
+    const stops = (scheduled: DispatchStopAdminDto[]) =>
+      mockUseGetDispatchStopsQuery.mockReturnValue({
+        data: { current: null, scheduled, history: [] },
+        isLoading: false,
+        isError: false,
+      })
+    const pressed = () => screen.getByRole('button', { name: 'Cancel the stop on Fri 17 Jul, 12:00' })
+    const question = () => screen.queryByRole('alertdialog')
+    const answer = (name: string) => fireEvent.click(within(question() as HTMLElement).getByRole('button', { name }))
+
+    beforeEach(() => {
+      stops([sampleScheduledStop1, sampleScheduledStop2])
+      mockEndStopMutation.mockReturnValue({ unwrap: () => Promise.resolve({}) })
+    })
+
+    it('the first press sends nothing and asks, with that stop’s own line', () => {
+      render(<DispatchPanel />)
+      fireEvent.click(pressed())
+
+      expect(question()).toHaveTextContent('Cancel this scheduled stop?')
+      expect(question()).toHaveTextContent(LINE)
+      expect(question()).not.toHaveTextContent('Thu 16 Jul')
+      expect(mockEndStopMutation).not.toHaveBeenCalled()
+    })
+
+    it('in Greek', () => {
+      render(
+        <I18nextProvider i18n={createI18n('el')}>
+          <DispatchPanel />
+        </I18nextProvider>
+      )
+      fireEvent.click(screen.getAllByRole('button', { name: /^Ακύρωση παύσης:/ })[0] as HTMLElement)
+
+      expect(question()).toHaveTextContent('Ακύρωση της προγραμματισμένης παύσης;')
+      expect(within(question() as HTMLElement).getByRole('button', { name: 'Να μείνει' })).toBeInTheDocument()
+      expect(within(question() as HTMLElement).getByRole('button', { name: 'Ακύρωση παύσης' })).toBeInTheDocument()
+    })
+
+    it('Keep it sends nothing and gives the keyboard back to the pressed button', async () => {
+      render(<DispatchPanel />)
+      const button = pressed()
+      button.focus()
+      fireEvent.click(button)
+      answer('Keep it')
+
+      await waitFor(() => expect(question()).not.toBeInTheDocument())
+      await waitFor(() => expect(button).toHaveFocus())
+      expect(mockEndStopMutation).not.toHaveBeenCalled()
+    })
+
+    it('confirming sends that stop’s id once, says so and closes', async () => {
+      render(<DispatchPanel />)
+      fireEvent.click(pressed())
+      await act(() => Promise.resolve(answer('Cancel the stop')))
+
+      expect(mockEndStopMutation).toHaveBeenCalledTimes(1)
+      expect(mockEndStopMutation).toHaveBeenCalledWith({ id: sampleScheduledStop2.id })
+      expect(mockToast).toHaveBeenCalledWith({ title: 'The scheduled stop is cancelled.' })
+      expect(question()).not.toBeInTheDocument()
+    })
+
+    it('a failure keeps the question open and says why', async () => {
+      mockEndStopMutation.mockReturnValue({ unwrap: () => Promise.reject({ statusCode: 500, message: 'No luck' }) })
+      render(<DispatchPanel />)
+      fireEvent.click(pressed())
+      await act(() => Promise.resolve(answer('Cancel the stop')))
+
+      expect(question()).toBeInTheDocument()
+      expect(mockToast).toHaveBeenCalledWith({ title: 'No luck', variant: 'destructive' })
+    })
+
+    it('a stop that stopped being scheduled meanwhile is not ended', async () => {
+      const view = render(<DispatchPanel />)
+      fireEvent.click(pressed())
+      stops([sampleScheduledStop1])
+      view.rerender(<DispatchPanel />)
+      await act(() => Promise.resolve(answer('Cancel the stop')))
+
+      expect(mockEndStopMutation).not.toHaveBeenCalled()
+      expect(question()).not.toBeInTheDocument()
     })
   })
 

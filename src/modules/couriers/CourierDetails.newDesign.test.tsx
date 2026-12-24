@@ -1,7 +1,11 @@
 // Spec 0100: the courier's page in the new head and two columns. AC-9 (load states), AC-16 (head, cards in order,
 // every button and row of before), AC-17 (erased rider and erased login).
+import { LEG_ID, BARE_ID, QUOTE_ID, SPLIT_REFERENCE, expectNoMachineId } from '../../test-utils/machineIds'
 import React from 'react'
 import { fireEvent, render, screen, within } from '@testing-library/react'
+import { I18nextProvider } from 'react-i18next'
+import { createI18n } from '@/i18n/createI18n'
+import { RoleContext } from '@/modules/auth/role'
 import { CourierDetails } from './CourierDetails'
 import { CourierAdminDtoFromJSON } from '@/backend-admin-sdk'
 
@@ -281,5 +285,93 @@ describe('load states (spec 0100, AC-2, AC-9)', () => {
 
     expect(screen.queryByText(/Maria/)).toBeNull()
     expect(screen.getByRole('heading', { level: 1, name: 'Courier' })).toBeInTheDocument()
+  })
+})
+
+describe("a rider's open offer (row 397)", () => {
+  it.each([
+    [LEG_ID, SPLIT_REFERENCE, '#T358-B · nxykvk'],
+    [BARE_ID, QUOTE_ID, '#q2w3er'],
+    [BARE_ID, null, 'q2w3er'],
+    [LEG_ID, 'ORD-1', '#ORD-1'],
+  ])('%s with %s', (deliveryId, orderReference, name) => {
+    loaded({ openOffers: [{ deliveryId, orderReference, restaurantName: 'Grill', offeredAt: null, inStack: false }] })
+    show()
+    const offer = screen.getByTestId('open-offer')
+    expect(within(offer).getByRole('link', { name })).toHaveAttribute('href', `/deliveries/${deliveryId}`)
+    expectNoMachineId(offer.textContent)
+  })
+})
+
+// Row 398: a rider who left is shown as such, and cannot be written to. A phone still rings.
+describe("a deactivated rider's page (row 398)", () => {
+  const LEFT = '2026-11-21T10:00:00.000Z'
+  const WORDS = {
+    en: {
+      badge: 'Deactivated',
+      offline: 'Offline',
+      message: 'Message',
+      reason: "This rider's account is deactivated, so they cannot read a message.",
+      erased: "This rider's login was erased, so they could never read a message.",
+    },
+    el: {
+      badge: 'Απενεργοποιημένος',
+      offline: 'Εκτός σύνδεσης',
+      message: 'Μήνυμα',
+      reason: 'Ο λογαριασμός του διανομέα είναι απενεργοποιημένος, οπότε δεν μπορεί να διαβάσει μήνυμα.',
+      erased: 'Τα στοιχεία σύνδεσης του διανομέα διαγράφηκαν, οπότε δεν θα μπορούσε να διαβάσει μήνυμα.',
+    },
+  }
+  const tree = (language: 'en' | 'el', role: 'ADMIN' | 'DISPATCHER') => (
+    <I18nextProvider i18n={createI18n(language)}>
+      <RoleContext.Provider value={role}>
+        <CourierDetails courierId="c-1" />
+      </RoleContext.Provider>
+    </I18nextProvider>
+  )
+  const title = () => screen.getByRole('heading', { level: 1 }).parentElement as HTMLElement
+
+  it.each([
+    ['en', 'ADMIN'],
+    ['en', 'DISPATCHER'],
+    ['el', 'ADMIN'],
+    ['el', 'DISPATCHER'],
+  ] as const)('%s, seen by %s: the badge says Deactivated, Message is off with its reason, Call stays', (language, role) => {
+    const words = WORDS[language]
+    mockAccount.mockReturnValue({ ...account, deactivatedAt: LEFT })
+    loaded({ status: 'OFFLINE', deactivatedAt: LEFT, openOffers: [] })
+    render(tree(language, role))
+
+    expect(title()).toHaveTextContent(words.badge)
+    expect(title()).not.toHaveTextContent(words.offline)
+    const message = screen.getByRole('button', { name: words.message })
+    expect(message).toBeDisabled()
+    expect(message).toHaveAccessibleDescription(words.reason)
+    expect(screen.getByText(words.reason)).toBeVisible()
+    expect(screen.queryByText(words.erased)).toBeNull()
+    expect(document.querySelector('a[href^="tel:"]')).not.toBeNull()
+  })
+
+  it('an erased login says its own reason and never both', () => {
+    mockAccount.mockReturnValue({ ...account, email: null, deactivatedAt: LEFT })
+    loaded({ userId: null, deactivatedAt: LEFT, loginErasedAt: LEFT, openOffers: [] })
+    render(tree('en', 'ADMIN'))
+    expect(screen.getByRole('button', { name: 'Message' })).toHaveAccessibleDescription(WORDS.en.erased)
+    expect(screen.queryByText(WORDS.en.reason)).toBeNull()
+  })
+
+  it('after Reactivate the next read brings back the status badge and Message', () => {
+    mockAccount.mockReturnValue({ ...account, deactivatedAt: LEFT })
+    loaded({ status: 'OFFLINE', deactivatedAt: LEFT, openOffers: [] })
+    const view = render(tree('en', 'ADMIN'))
+    expect(title()).toHaveTextContent('Deactivated')
+
+    mockAccount.mockReturnValue(account)
+    loaded({ status: 'OFFLINE', openOffers: [] })
+    view.rerender(tree('en', 'ADMIN'))
+    expect(title()).toHaveTextContent('Offline')
+    expect(title()).not.toHaveTextContent('Deactivated')
+    expect(screen.getByRole('button', { name: 'Message' })).toBeEnabled()
+    expect(screen.queryByText(WORDS.en.reason)).toBeNull()
   })
 })

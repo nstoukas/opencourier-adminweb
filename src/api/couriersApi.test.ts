@@ -7,6 +7,7 @@ import {
   useRotateCourierPasswordMutation,
 } from './couriersApi'
 import { deliveriesApi } from './deliveriesApi'
+import { courierAccountApi } from './courierAccountApi'
 import { prepareAdminSdk } from '.'
 import { Tags } from './utils/tags'
 import { authSlice } from '@/modules/auth/slices/authSlice'
@@ -411,6 +412,31 @@ describe('couriersApi getCourier endpoint (spec 0012, item 8)', () => {
 
       expect(refetchedEndpoints).toContain('getCourier')
       expect(refetchedEndpoints).toContain('getDeliveries')
+    })
+
+    it('asks for the account and its history again, since the change joins it (row 402)', async () => {
+      const dispatchedActions: AnyAction[] = []
+      const store = setupTestStore('admin-token-rotate', (action) => dispatchedActions.push(action))
+      mockPrepareAdminSdk.mockReturnValue({
+        couriers: () => ({ rotateCourierPassword: mockRotateCourierPassword }),
+        courierAccount: () => ({
+          account: jest.fn().mockResolvedValue({}),
+          changes: jest.fn().mockResolvedValue([]),
+        }),
+      })
+      mockRotateCourierPassword.mockResolvedValueOnce(undefined)
+      const id = 'courier-target-1'
+      await store.dispatch(courierAccountApi.endpoints.getCourierAccount.initiate({ id }))
+      await store.dispatch(courierAccountApi.endpoints.getCourierAccountChanges.initiate({ id }))
+      dispatchedActions.length = 0
+
+      await store.dispatch(couriersApi.endpoints.rotateCourierPassword.initiate({ id, password: 'newPassword123!' }))
+
+      const asked = dispatchedActions
+        .filter((a) => a.type === 'api/executeQuery/pending')
+        .map((a) => a.meta?.arg?.endpointName)
+      expect(asked).toContain('getCourierAccount')
+      expect(asked).toContain('getCourierAccountChanges')
     })
 
     it('handles SDK rejection: sets error and leaves data undefined', async () => {

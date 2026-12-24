@@ -157,6 +157,8 @@ const InstanceConfigurationPage: NextPage = () => {
   const [mapKey, setMapKey] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
   const [isSavingPayoutPolicies, setIsSavingPayoutPolicies] = useState(false);
+  // From a successful save until the saved values are read again: the bar still lists the changes, but nothing is unsaved.
+  const [justSaved, setJustSaved] = useState(false);
   // The policy editor keeps its own rows; it only says whether they differ from the saved ones.
   const [policiesDirty, setPoliciesDirty] = useState(false);
   // Why the last save was refused, in the bar until the next try, Discard or edit.
@@ -166,6 +168,7 @@ const InstanceConfigurationPage: NextPage = () => {
   // bar's own save, its changes become the saved values and leave the bar.
   useEffect(() => {
     if (!saved) return;
+    setJustSaved(false);
     setOverrides((current) => {
       const kept: Partial<SettingsForm> = {};
       // `Object.keys(...) as SettingKey[]`: TypeScript types Object.keys as string[].
@@ -183,6 +186,7 @@ const InstanceConfigurationPage: NextPage = () => {
   const set = useCallback(
     <K extends SettingKey>(key: K, value: SettingsForm[K]) => {
       setSaveError(null);
+      setJustSaved(false);
       setOverrides((current) => ({ ...current, [key]: value }));
     },
     [],
@@ -219,6 +223,7 @@ const InstanceConfigurationPage: NextPage = () => {
         // basedOnUpdatedAt: the server refuses the save when the settings changed since they were read (row 399).
         { ...savePayload(changes, edited, savedDetails), basedOnUpdatedAt: data?.updatedAt } as any,
       ).unwrap();
+      setJustSaved(true);
       toast({ title: t("settings.page.saved"), description: successMessage(t, changes) });
     } catch (error: any) {
       // The backend's own reason (row 50); every change stays in the bar.
@@ -446,7 +451,7 @@ const InstanceConfigurationPage: NextPage = () => {
       )}
 
       {/* Row 399: leaving with something not saved asks first. */}
-      <LeaveGuard when={changes.length > 0 || policiesDirty || pageDirty} open={open} />
+      <LeaveGuard when={(changes.length > 0 && !justSaved) || policiesDirty || pageDirty} open={open} />
     </DefaultLayout>
   );
 };

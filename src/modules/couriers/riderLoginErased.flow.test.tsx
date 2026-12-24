@@ -36,6 +36,7 @@ const WORDS = {
   en: {
     changePassword: 'Change password',
     message: 'Message',
+    riderDeactivated: "This rider's account is deactivated, so they cannot read a message.",
     editDetails: 'Edit details',
     reactivate: 'Reactivate',
     riderLoginErased: "This rider's login was erased, so they could never read a message.",
@@ -50,6 +51,7 @@ const WORDS = {
   el: {
     changePassword: 'Αλλαγή κωδικού πρόσβασης',
     message: 'Μήνυμα',
+    riderDeactivated: 'Ο λογαριασμός του διανομέα είναι απενεργοποιημένος, οπότε δεν μπορεί να διαβάσει μήνυμα.',
     editDetails: 'Επεξεργασία στοιχείων',
     reactivate: 'Επανενεργοποίηση',
     riderLoginErased: 'Τα στοιχεία σύνδεσης του διανομέα διαγράφηκαν, οπότε δεν θα μπορούσε να διαβάσει μήνυμα.',
@@ -136,6 +138,14 @@ let accountHolders: Record<string, Promise<void> | undefined>
 let partner: Record<string, unknown>
 let getPaths: string[]
 let onErase: () => void
+
+// Row 398: a deactivated rider cannot read a message. Message is off with that reason, never with the erased one.
+function expectMessageOffAsDeactivated(language: Language = 'en', scope: Pick<typeof screen, 'getByRole'> = screen) {
+  const button = scope.getByRole('button', { name: WORDS[language].message })
+  expect(button).toBeDisabled()
+  expect(button).toHaveAccessibleDescription(WORDS[language].riderDeactivated)
+  expect(screen.queryByText(WORDS[language].riderLoginErased)).toBeNull()
+}
 
 const countGets = (path: string) => getPaths.filter((p) => p === path).length
 const nonGetRequests = () => mockFetch.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method !== 'GET')
@@ -298,7 +308,7 @@ describe('Rider with an erased login (row 300, clauses 1 to 3)', () => {
     ['en' as const, 'left but kept their login' as const, LEFT_AT],
     ['el' as const, 'left but kept their login' as const, LEFT_AT],
   ])(
-    '%s, %s: a rider with a login keeps Change password and Message enabled, with no erased sentence',
+    '%s, %s: a rider with a login keeps Change password, and Message only while active, with no erased sentence',
     async (language, _state, deactivatedAt) => {
       const words = WORDS[language]
       riders['r-1'] = riderJson('r-1', { deactivatedAt })
@@ -311,9 +321,13 @@ describe('Rider with an erased login (row 300, clauses 1 to 3)', () => {
       await screen.findByText('nikos@coop.gr')
 
       expect(screen.getByRole('button', { name: words.changePassword })).toBeEnabled()
-      const messageButton = screen.getByRole('button', { name: words.message })
-      expect(messageButton).toBeEnabled()
-      expect(messageButton).not.toHaveAccessibleDescription(words.riderLoginErased)
+      if (deactivatedAt) {
+        expectMessageOffAsDeactivated(language)
+      } else {
+        const messageButton = screen.getByRole('button', { name: words.message })
+        expect(messageButton).toBeEnabled()
+        expect(messageButton).not.toHaveAccessibleDescription(words.riderLoginErased)
+      }
       expect(screen.queryByText(words.riderLoginErased)).toBeNull()
       expect(screen.queryByText(words.loginErased)).toBeNull()
       expect(screen.queryByText(words.personalErased)).toBeNull()
@@ -330,8 +344,7 @@ describe('Nothing hidden by mistake while loading, on failure, or across riders 
     await waitFor(() => expect(countGets('/api/admin/v1/courier/r-1/account')).toBe(1))
 
     expect(screen.getByRole('button', { name: WORDS.en.changePassword })).toBeEnabled()
-    expect(screen.getByRole('button', { name: WORDS.en.message })).toBeEnabled()
-    expect(screen.queryByText(WORDS.en.riderLoginErased)).toBeNull()
+    expectMessageOffAsDeactivated()
     expect(screen.queryByText(WORDS.en.loginErased)).toBeNull()
   })
 
@@ -343,8 +356,7 @@ describe('Nothing hidden by mistake while loading, on failure, or across riders 
     await screen.findByText(WORDS.en.accountLoadFailed)
 
     expect(screen.getByRole('button', { name: WORDS.en.changePassword })).toBeEnabled()
-    expect(screen.getByRole('button', { name: WORDS.en.message })).toBeEnabled()
-    expect(screen.queryByText(WORDS.en.riderLoginErased)).toBeNull()
+    expectMessageOffAsDeactivated()
     expect(screen.queryByText(WORDS.en.loginErased)).toBeNull()
   })
 
@@ -374,7 +386,7 @@ describe('Nothing hidden by mistake while loading, on failure, or across riders 
     const { show } = wrap(<CourierDetails courierId="r-2" />, 'en')
     await screen.findByRole('heading', { level: 1, name: 'Maria Rider' })
     expect(screen.getByRole('button', { name: WORDS.en.changePassword })).toBeEnabled()
-    expect(screen.getByRole('button', { name: WORDS.en.message })).toBeEnabled()
+    expectMessageOffAsDeactivated()
 
     show(<CourierDetails courierId="r-1" />)
     await screen.findByRole('heading', { level: 1, name: 'Nikos Pappas' })
@@ -384,8 +396,7 @@ describe('Nothing hidden by mistake while loading, on failure, or across riders 
     show(<CourierDetails courierId="r-2" />)
     expect(screen.getByRole('heading', { level: 1, name: 'Maria Rider' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: WORDS.en.changePassword })).toBeEnabled()
-    expect(screen.getByRole('button', { name: WORDS.en.message })).toBeEnabled()
-    expect(screen.queryByText(WORDS.en.riderLoginErased)).toBeNull()
+    expectMessageOffAsDeactivated()
     expect(screen.queryByText(WORDS.en.loginErased)).toBeNull()
   })
 })
@@ -424,7 +435,7 @@ describe('After an erase, open rider and restaurant pages ask the server again (
     await within(restaurantPane).findByText('old@taverna.gr')
 
     expect(within(riderPane).getByRole('button', { name: WORDS.en.changePassword })).toBeEnabled()
-    expect(within(riderPane).getByRole('button', { name: WORDS.en.message })).toBeEnabled()
+    expectMessageOffAsDeactivated('en', within(riderPane))
     expect(within(restaurantPane).getByRole('button', { name: WORDS.en.setNewPassword })).toBeEnabled()
     expect(within(restaurantPane).getByRole('button', { name: WORDS.en.message })).toBeEnabled()
 
@@ -535,7 +546,7 @@ describe('Polling and open Change password window (row 300 review fixes)', () =>
     expect(screen.getByRole('heading', { level: 1, name: 'Nikos Pappas' })).toBeInTheDocument()
     expect(screen.getByText('nikos@coop.gr')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: WORDS.en.changePassword })).toBeEnabled()
-    expect(screen.getByRole('button', { name: WORDS.en.message })).toBeEnabled()
+    expectMessageOffAsDeactivated()
     expect(countGets('/api/admin/v1/courier/r-1/account')).toBe(1)
 
     // Another admin erases the rider's login elsewhere; this tab runs no mutation.

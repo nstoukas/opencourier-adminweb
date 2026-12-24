@@ -8,6 +8,7 @@ import {
   athensTime as rawAthensTime,
   athensToday,
   effectiveEnd,
+  plannedStopDay,
   stopOutcome as rawStopOutcome,
 } from './dispatchStopDisplay'
 import { createI18n } from '@/i18n/createI18n'
@@ -282,5 +283,39 @@ describe('dispatchStopDisplay (spec 0014, AC-1, AC-2, AC-8)', () => {
       expect(reasonWithText(el, { reason: 'OTHER', reasonText: null })).toBe('Άλλο')
       expect(reasonWithText(el, { reason: 'HEAT', reasonText: '   ' })).toBe('Καύσωνας')
     })
+  })
+})
+
+// Row 387: the plan a stop dialog suggests 12:00 to 17:00, so it must open on a day where 12:00 is still ahead.
+describe('plannedStopDay (row 387)', () => {
+  it.each([
+    ['today at 11:59 Athens (winter)', '2026-12-10T09:59:00Z', '2026-12-10'],
+    ['tomorrow at 12:00 Athens', '2026-12-10T10:00:00Z', '2026-12-11'],
+    ['tomorrow at 23:30 Athens', '2026-12-10T21:30:00Z', '2026-12-11'],
+    ['today just after Athens midnight, still yesterday in UTC', '2026-12-10T22:30:00Z', '2026-12-11'],
+    ['today at 11:59 Athens (summer)', '2026-07-10T08:59:00Z', '2026-07-10'],
+    ['the last day of a month', '2026-04-30T12:00:00Z', '2026-05-01'],
+    ['the last day of a year', '2026-12-31T12:00:00Z', '2027-01-01'],
+    ['23:30 on the Saturday before the March change', '2026-03-28T21:30:00Z', '2026-03-29'],
+    ['the day of the March change, after noon', '2026-03-29T12:00:00Z', '2026-03-30'],
+    ['the day of the October change, after noon', '2026-10-25T12:00:00Z', '2026-10-26'],
+    ['23:30 on the Saturday before the October change', '2026-10-24T20:30:00Z', '2026-10-25'],
+  ])('%s', (_name, now, day) => {
+    expect(plannedStopDay(new Date(now))).toBe(day)
+  })
+
+  // The computer may be in any time zone: none of its own clock fields may be read.
+  it('reads none of the computer\'s local clock fields', () => {
+    const spies = (['getHours', 'getMinutes', 'getDate', 'getMonth', 'getFullYear', 'setDate', 'setHours'] as const).map(
+      (name) =>
+        jest.spyOn(Date.prototype, name).mockImplementation(() => {
+          throw new Error(`local ${name} read`)
+        }),
+    )
+    try {
+      expect(plannedStopDay(new Date('2026-12-10T10:00:00Z'))).toBe('2026-12-11')
+    } finally {
+      spies.forEach((spy) => spy.mockRestore())
+    }
   })
 })

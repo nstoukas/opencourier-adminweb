@@ -884,3 +884,42 @@ describe('the Assign dialog says what really happens (row 369)', () => {
     )
   })
 })
+
+// Row 387: the two hand offer refusals reach the Assign dialog in the admin's language.
+describe('AssignCourierCell words the hand offer refusals (row 387)', () => {
+  beforeEach(() => {
+    jest.clearAllMocks()
+    mockUseAssignDeliveryToCourierMutation.mockReturnValue([mockAssignCourier, { isLoading: false }])
+    mockUseGetAllCouriersQuery.mockReturnValue({
+      data: [{ id: 'c-1', firstName: 'Alice', lastName: 'Courier', user: { name: 'Alice Courier' } }],
+      isLoading: false,
+    })
+  })
+
+  it.each([
+    ['el', 'ORDER_HAS_RIDER'],
+    ['el', 'ORDER_CHANGED_WHILE_OFFERING'],
+    ['en', 'ORDER_HAS_RIDER'],
+  ] as const)('%s: %s', async (language, code) => {
+    const i18n = createI18n(language)
+    const sentence = i18n.t(`server.error.${code}`)
+    expect(sentence).not.toContain('server.error')
+    if (language === 'el') expect(sentence).toMatch(/[Α-Ωα-ω]/)
+    mockAssignCourierUnwrap.mockRejectedValue({ statusCode: 409, code, message: 'raw server English' })
+    render(
+      <I18nextProvider i18n={i18n}>
+        <Toaster />
+        <AssignCourierCell
+          delivery={{ id: 'del-387', status: DeliveryAdminDtoStatusEnum.AssigningCourier, courierId: null }}
+        />
+      </I18nextProvider>
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('deliveries.assign.button') }))
+    fireEvent.click(screen.getByText(/Alice Courier/))
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('deliveries.assign.button') }))
+
+    expect((await screen.findAllByText(sentence)).length).toBeGreaterThan(0)
+    expect(document.body).not.toHaveTextContent('raw server English')
+  })
+})

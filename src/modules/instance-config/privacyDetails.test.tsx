@@ -189,7 +189,7 @@ describe('the co-op details for the privacy notices (spec 0078, AC-23)', () => {
       await waitFor(() =>
         expect(mockToast).toHaveBeenCalledWith({
           title: 'Not saved',
-          description: "privacyPhone can't be emptied while a privacy notice is approved: the notices print it.",
+          description: "“Phone for data requests” can't be emptied while a privacy notice is approved: the notices print it.",
           variant: 'destructive',
         })
       )
@@ -203,7 +203,7 @@ describe('the co-op details for the privacy notices (spec 0078, AC-23)', () => {
       await waitFor(() => expect(mockToast).toHaveBeenCalled())
       const toast = mockToast.mock.calls[0][0]
       expect(toast.description).toBe(
-        'Η ρύθμιση privacyPhone δεν μπορεί να αδειάσει όσο υπάρχει εγκεκριμένη ενημέρωση απορρήτου: οι ενημερώσεις την τυπώνουν.'
+        'Η ρύθμιση «Τηλέφωνο για αιτήματα δεδομένων» δεν μπορεί να αδειάσει όσο υπάρχει εγκεκριμένη ενημέρωση απορρήτου: οι ενημερώσεις την τυπώνουν.'
       )
       expect(toast.description).not.toContain('server English')
     })
@@ -214,7 +214,7 @@ describe('the co-op details for the privacy notices (spec 0078, AC-23)', () => {
       type('privacyPhone', '')
       fireEvent.click(saveButton())
       await waitFor(() => expect(mockToast).toHaveBeenCalled())
-      expect(within(screen.getByTestId('save-bar')).getByText(/Phone for data requests/)).toBeInTheDocument()
+      expect(within(screen.getByTestId('save-bar')).getByText('Phone for data requests', { exact: true })).toBeInTheDocument()
     })
   })
 

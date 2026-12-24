@@ -90,3 +90,25 @@ describe('OfferSummary component (spec 0002, AC-11)', () => {
     expect(containerSpan?.querySelector('svg')).not.toBeNull()
   })
 })
+
+// Row 395: the offer's words may wrap, so the Deliveries list fits its space.
+describe('OfferSummary wraps (row 395)', () => {
+  it('does not hold its words on one line', () => {
+    const now = new Date('2026-10-26T12:00:00Z')
+    const { container } = render(
+      <OfferSummary
+        delivery={{
+          status: EnumDeliveryStatus.ASSIGNING_COURIER,
+          courierId: null,
+          matchedCourierId: 'c1',
+          matchedCourierName: 'Ana Papadopoulou',
+          offeredAt: now,
+          waitingForCourierSince: null,
+        }}
+        now={now}
+      />
+    )
+    expect(container).toHaveTextContent('Ana P.')
+    expect(container.querySelector('.whitespace-nowrap')).toBeNull()
+  })
+})

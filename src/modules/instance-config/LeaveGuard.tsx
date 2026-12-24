@@ -36,7 +36,11 @@ export function LeaveGuard({ when, open }: { when: boolean; open: SectionId | nu
       setTarget(url)
       // Back has already changed the address: put this page's own back.
       if (window.location.pathname !== PATH) {
-        void router.push(`${PATH}${open ? `#${open}` : ''}`, undefined, { shallow: true, scroll: false })
+        // Not with router.push: for the address the router still holds it writes over the entry Back landed on. The object
+        // is the one Next keeps with each entry, so Back and Forward still work on it.
+        const as = `${PATH}${open ? `#${open}` : ''}`
+        const key = Math.random().toString(36).slice(2, 10)
+        window.history.pushState({ url: PATH, as, options: { shallow: true, scroll: false }, __N: true, key }, '', as)
       }
       // Next has no way to refuse a page change but to throw here. A text, not an Error, so its error screen stays away.
       throw 'The page change waits for an answer.'

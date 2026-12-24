@@ -1,3 +1,4 @@
+import { serverErrorText } from '@/i18n/serverText'
 import {
   blockers as rawBlockers,
   boxUnitsOutOfOrder as rawBoxUnitsOutOfOrder,
@@ -20,6 +21,7 @@ import {
   type SettingKey,
   type PendingChange,
   type Blocker,
+  withSettingName,
 } from './settingsDiff'
 import {
   InstanceConfigSettingsAdminInputFromJSON,
@@ -1196,14 +1198,14 @@ describe('settingsDiff unit tests (spec 0010)', () => {
 
     it('successMessage adds the shifts sentence for either setting, once', () => {
       expect(successMessage([{ key: 'shiftsEnabled', label: 'Shifts', from: 'Off', to: 'On' }] as any)).toBe(
-        'Saved: Shifts. Riders see nothing of shifts until shift booking is built.'
+        'Saved: Shifts. Riders see and book shifts in the app only while Shifts is on.'
       )
       expect(
         successMessage([
           { key: 'shiftsEnabled', label: 'Shifts', from: 'Off', to: 'On' },
           { key: 'shiftDropNoticeHours', label: 'Notice to drop a shift, in hours', from: '12', to: '24' },
         ] as any)
-      ).toBe('Saved: Shifts, Notice to drop a shift, in hours. Riders see nothing of shifts until shift booking is built.')
+      ).toBe('Saved: Shifts, Notice to drop a shift, in hours. Riders see and book shifts in the app only while Shifts is on.')
     })
   })
 
@@ -3081,5 +3083,123 @@ describe('blockers carry the settings they are about, the changed one first (spe
     expect(reason.keys).toEqual(['restaurantHistoryDays', 'customerDetailsRetentionMonths'])
     expect(reason.keys.map((key) => sectionOf[key])).toEqual(['instance', 'privacy'])
     expect(reason.text).not.toBe('')
+  })
+})
+
+// Row 389: a refusal carries the setting's key; the reader gets the name on the box, quoted.
+describe('a refusal names the setting as its box does (row 389)', () => {
+  const words = (language: 'el' | 'en', error: unknown, form?: { distanceUnit: string }) => {
+    const i18n = createI18n(language)
+    return serverErrorText(i18n, withSettingName(i18n.t, error, form))
+  }
+  const refusal = (code: string, params: Record<string, unknown>) => ({
+    statusCode: 400,
+    code,
+    params,
+    message: 'raw server English',
+  })
+
+  it.each([
+    ['SETTING_MAX', 'reviewAnswerDays'],
+    ['PRIVACY_EMAIL_INVALID', 'privacyEmail'],
+    ['PRIVACY_PHONE_INVALID', 'privacyPhone'],
+    ['PRIVACY_DETAIL_TOO_LONG', 'privacyControllerName'],
+    ['PRIVACY_DETAIL_IN_USE', 'privacyPhone'],
+  ] as const)('%s', (code, key) => {
+    for (const [language, before, after] of [['el', '«', '»'], ['en', '“', '”']] as const) {
+      const label = createI18n(language).t(`settings.labels.${key}`)
+      const text = words(language, refusal(code, { setting: key, max: 14 }))
+      expect(text).toContain(`${before}${label}${after}`)
+      expect(text).not.toContain(key)
+    }
+  })
+
+  it('the payout policies, which have no box of their own, are named too', () => {
+    const text = words('el', refusal('SETTING_MAX', { setting: 'reassignmentPayoutPolicies', max: 100 }))
+    expect(text).toContain('«Πολιτικές αμοιβής σε ανάθεση σε άλλον»')
+  })
+
+  it('with miles, the rate is the per mile box', () => {
+    const text = words('en', refusal('SETTING_MAX', { setting: 'quoteRatePerDistanceUnit', max: 9 }), {
+      distanceUnit: 'MILES',
+    })
+    expect(text).toContain('“Rate per mile”')
+  })
+
+  it('leaves everything else as it was', () => {
+    const english = createI18n('en').t
+    for (const error of [
+      refusal('SETTING_MAX', { setting: 'notASetting', max: 1 }),
+      refusal('SETTING_HISTORY_PAST_CUSTOMER_DETAILS', { days: 1 }),
+      { code: 'X', message: 'dropped connection' },
+      null,
+      'a text',
+    ]) {
+      expect(withSettingName(english, error)).toBe(error)
+    }
+    expect(words('en', refusal('A_CODE_FROM_THE_FUTURE', { setting: 'privacyEmail' }))).toBe('raw server English')
+  })
+
+  it('keeps the message and the status of a thrown Error', () => {
+    const error = Object.assign(new Error('raw server English'), refusal('UNKNOWN', { setting: 'privacyEmail' }))
+    expect(withSettingName(createI18n('en').t, error)).toMatchObject({ statusCode: 400, message: 'raw server English' })
+  })
+})
+
+// Row 402: the save bar writes a decimal as Greek does; what Save sends is the number.
+describe('decimals in the save bar (row 402)', () => {
+  const saved = { ...formFromSettings({}), maxAssignmentDistance: '20', quoteBaseFee: '200', name: 'Volos', currency: 'EUR' }
+  const edited = { ...saved, maxAssignmentDistance: '2.5', quoteBaseFee: '250', name: 'Volos 2.5' }
+  const changesIn = (language: 'el' | 'en') => rawPendingChanges(createI18n(language).t, language, saved, edited)
+  const to = (language: 'el' | 'en', key: string) => changesIn(language).find((change) => change.key === key)?.to
+
+  it('reads 2,5 in Greek and 2.5 in English', () => {
+    expect(to('el', 'maxAssignmentDistance')).toBe('2,5')
+    expect(to('en', 'maxAssignmentDistance')).toBe('2.5')
+  })
+
+  it('leaves a money line and a text with a dot as they were', () => {
+    expect(to('el', 'name')).toBe('Volos 2.5')
+    expect(to('el', 'quoteBaseFee')).toContain('2,50')
+    expect(to('en', 'quoteBaseFee')).toBe('€2.50')
+  })
+
+  it('sends 2.5 whatever the language', () => {
+    expect(savePayload(changesIn('el'), edited, {}).maxAssignmentDistance).toBe(2.5)
+  })
+})
+
+// Row 398: booking exists, so no text says it is still to come. One sentence covers on, off and the notice alone.
+describe('the shift texts are true (row 398)', () => {
+  const change = (key: string, from: string, to: string) => ({ key, label: key, from, to }) as any
+  const CASES = [
+    ['switching on', change('shiftsEnabled', 'Off', 'On')],
+    ['switching off', change('shiftsEnabled', 'On', 'Off')],
+    ['the drop notice alone', change('shiftDropNoticeHours', '12', '24')],
+  ] as const
+
+  it.each([
+    ['en', 'Riders see and book shifts in the app only while Shifts is on.'],
+    ['el', 'Οι διανομείς βλέπουν και κλείνουν βάρδιες στην εφαρμογή μόνο όσο οι Βάρδιες είναι ενεργές.'],
+  ] as const)('%s: the toast carries the sentence once, whichever way it changed', (language, sentence) => {
+    for (const [, each] of CASES) {
+      expect(rawSuccessMessage(createI18n(language).t, [each]).split(sentence)).toHaveLength(2)
+    }
+  })
+
+  it.each([
+    ['en', 'On. Riders see these slots in the app and can book them.', 'Off. No shift rule applies to anyone.'],
+    ['el', 'Ενεργό. Οι διανομείς βλέπουν αυτές τις βάρδιες στην εφαρμογή και μπορούν να τις κλείσουν.', 'Ανενεργό.'],
+  ] as const)('%s: the help beside the switch', (language, on, off) => {
+    const i18n = createI18n(language)
+    expect(i18n.t('settings.shifts.onHelp')).toContain(on)
+    expect(i18n.t('settings.shifts.offHelp')).toContain(off)
+  })
+
+  it('no text in either language says booking is still to be built', () => {
+    for (const language of ['en', 'el'] as const) {
+      const settings = JSON.stringify(createI18n(language).t('settings', { returnObjects: true }))
+      expect(settings).not.toMatch(/booking is built|will book|until shift booking|θα μπορούν να κλείν|μόλις υλοποιηθ|όταν υλοποιηθ/i)
+    }
   })
 })

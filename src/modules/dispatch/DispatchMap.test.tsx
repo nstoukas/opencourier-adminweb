@@ -1,3 +1,4 @@
+import { LEG_ID, BARE_ID, QUOTE_ID, SPLIT_REFERENCE, expectNoMachineId } from '../../test-utils/machineIds'
 import React from 'react'
 import { render, screen } from '@testing-library/react'
 import DispatchMap from './DispatchMap'
@@ -371,5 +372,25 @@ describe('DispatchMap (spec 0034, AC-11, AC-13, AC-18)', () => {
     // Eleni has single job without "(two orders together)"
     expect(popups[1]).toHaveTextContent('#ORD-S1')
     expect(popups[1]).not.toHaveTextContent('(two orders together)')
+  })
+})
+
+describe('the popups name an order as every screen does (row 397)', () => {
+  const at = { latitude: 39.36, longitude: 22.94 }
+  const order = (deliveryId: string, orderReference: string | null) => ({ deliveryId, orderReference })
+  const orders = [order(LEG_ID, SPLIT_REFERENCE), order(BARE_ID, QUOTE_ID), order('del-ordinary', 'ORD-1'), order('del-none', null)]
+  const names = ['#T358-B · nxykvk', '#q2w3er', '#ORD-1', 'Delivery']
+
+  it.each(['carried', 'waiting'])('%s deliveries', (kind) => {
+    const map = {
+      couriers:
+        kind === 'carried'
+          ? [{ id: 'c', name: 'Maria', state: 'BUSY', ...at, carrying: orders.map((o) => ({ ...o, offered: false })) }]
+          : [],
+      waitingDeliveries: kind === 'waiting' ? orders.map((o) => ({ ...o, ...at })) : [],
+    } as unknown as DispatchMapDto
+    render(<DispatchMap map={map} region={null} />)
+    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(names)
+    expectNoMachineId()
   })
 })

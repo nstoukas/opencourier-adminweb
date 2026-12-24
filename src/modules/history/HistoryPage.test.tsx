@@ -1,6 +1,7 @@
 // Spec 0107 (AC-10, AC-11, the Screens part): the History page, rendered whole through its route. The store, RTK Query,
 // the hand edited SDK and the language files are the real ones; only the network (`fetch`) and the router are faked, so
 // what `fetch` gets is what the backend would be asked.
+import { LEG_ID, BARE_ID, QUOTE_ID, SPLIT_REFERENCE, expectNoMachineId } from '../../test-utils/machineIds'
 import React from 'react'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Provider } from 'react-redux'
@@ -690,5 +691,43 @@ describe('no total and no count anywhere (AC-11)', () => {
     // A name has a place (spec 0108's "{{name}} (closed)" in the picker); nothing else may.
     const counted = texts.map((text) => text.replace('{{name}}', ''))
     expect(counted.filter((text) => /\{\{|\btotals?\b|\bcounts?\b|σύνολο|συνολικ|πλήθος/i.test(text))).toEqual([])
+  })
+})
+
+// Row 397: the order column and the sentences.
+describe('History names orders by number and short code (row 397)', () => {
+  it.each(['en', 'el'] as const)('%s', async (language) => {
+    answers[HISTORY] = () =>
+      page([
+        event({
+          type: 'ACCEPTED',
+          messageCode: 'ACCEPTED_TOGETHER',
+          messageParams: { courierId: 'cour-ana', deliveryId: LEG_ID, otherDeliveryId: BARE_ID },
+          deliveryId: LEG_ID,
+          orderReference: SPLIT_REFERENCE,
+        }),
+        event({ id: 'ev-2', deliveryId: BARE_ID, orderReference: QUOTE_ID }),
+      ])
+    show(language)
+    const [split, portal] = (await lines()) as [HTMLElement, HTMLElement]
+    await waitFor(() => expect(split).toHaveTextContent('Ana Papadopoulou'))
+    expect(split).toHaveTextContent(
+      createI18n(language).t('server.event.ACCEPTED_TOGETHER', {
+        courierId: 'Ana Papadopoulou',
+        deliveryId: 'nxykvk',
+        otherDeliveryId: 'q2w3er',
+      }),
+    )
+    expect(within(split).getByRole('link', { name: 'T358-B · nxykvk' })).toBeInTheDocument()
+    expect(within(portal).getByRole('link', { name: 'q2w3er' })).toHaveAttribute('href', `/deliveries/${BARE_ID}`)
+    expectNoMachineId()
+  })
+
+  it('an old line without a code is shown as stored', async () => {
+    const stored = `Delivery was created delivery ${LEG_ID}`
+    answers[HISTORY] = () => page([event({ messageCode: null, messageParams: null, message: stored })])
+    show()
+    const [line] = await lines()
+    expect(line).toHaveTextContent(stored)
   })
 })

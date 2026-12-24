@@ -968,3 +968,34 @@ describe('PartnerWebhookCard: erased restaurant (AC-8, spec 0078 AC-19)', () => 
     }
   )
 })
+
+// Row 387: the given up list words the server's last answer by its code; anything without one stays as stored.
+describe('PartnerWebhookCard: the last answer in the reader\'s language (row 387)', () => {
+  const answerOf = (overrides: Partial<PartnerWebhookMessageAdminDto>, language: 'en' | 'el') => {
+    mockUseCreateSecret.mockReturnValue([mockCreateSecret, { isLoading: false, reset: mockCreateReset }])
+    mockUseResend.mockReturnValue([mockResend, { isLoading: false }])
+    givenMessages(messagesBlock({ givenUpCount: 1, givenUp: [givenUpMessage(overrides)] }))
+    renderCard(basePartner, language)
+    return document.body.textContent ?? ''
+  }
+
+  it.each([
+    ['WEBHOOK_NO_ADDRESS', null, 'no address'],
+    ['WEBHOOK_NO_ANSWER', { seconds: 8 }, 'no answer in 8 s'],
+  ] as const)('%s reads in Greek', (code, params, stored) => {
+    const sentence = createI18n('el').t(`server.notice.${code}`, params ?? {})
+    expect(sentence).toMatch(/[Α-Ωα-ω]/)
+    if (params) expect(sentence).toContain('8')
+    const text = answerOf({ lastAnswer: stored, lastAnswerCode: code, lastAnswerParams: params }, 'el')
+    expect(text).toContain(sentence)
+    expect(text).not.toContain(stored)
+  })
+
+  it('HTTP 500, which has no code, stays as it is', () => {
+    expect(answerOf({ lastAnswer: 'HTTP 500', lastAnswerCode: null }, 'el')).toContain('HTTP 500')
+  })
+
+  it('an older server, which sends no code, keeps its stored text', () => {
+    expect(answerOf({ lastAnswer: 'no answer in 5 s' }, 'el')).toContain('no answer in 5 s')
+  })
+})

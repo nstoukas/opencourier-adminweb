@@ -1,5 +1,6 @@
+import { BARE_ID, LEG_ID, QUOTE_ID, SPLIT_REFERENCE, expectNoMachineId } from '../../test-utils/machineIds'
 import React from 'react'
-import { render, screen, fireEvent, act } from '@testing-library/react'
+import { render, screen, fireEvent, act, within } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
 import { createI18n } from '../../i18n/createI18n'
 import OrdersPage from '../../pages/deliveries'
@@ -1312,5 +1313,49 @@ describe('Deliveries list page (OrdersPage) (spec 0011, AC-1)', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: el.t('deliveries.list.moreColumns') }))
     expect(deliverTo('del-erased-1')).toBe('Τα στοιχεία του πελάτη διαγράφηκαν')
+  })
+})
+
+// Rows 395 and 397: what the list's Order and Action cells hold.
+describe('the Order and Action cells (rows 395, 397)', () => {
+  const show = (...deliveries: Record<string, unknown>[]) => {
+    mockUseGetPartnersQuery.mockReturnValue({ data: { data: [] }, isLoading: false })
+    mockUseGetCouriersQuery.mockReturnValue({ data: { data: [] }, isLoading: false })
+    mockAnswerGetDeliveriesQuery.mockReturnValue({
+      data: {
+        data: deliveries.map((d) => ({ status: EnumDeliveryStatus.ASSIGNING_COURIER, createdAt: new Date(), ...d })),
+        pagination: { totalItems: deliveries.length, page: 1, perPage: 10, totalPages: 1 },
+      },
+      isLoading: false,
+    })
+    render(<OrdersPage />)
+    return screen.getAllByRole('row').slice(1)
+  }
+
+  it('a leg shows the restaurant number, the leg and the short code; a portal order its short code, with no dash', () => {
+    const [leg, portal] = show(
+      { id: LEG_ID, orderReference: SPLIT_REFERENCE, legNumber: 2, legCount: 3 },
+      { id: BARE_ID, orderReference: QUOTE_ID },
+    ) as [HTMLElement, HTMLElement]
+    expect(within(leg).getByText('T358-B')).toBeInTheDocument()
+    expect(leg).toHaveTextContent('Leg 2 of 3')
+    expect(within(leg).getByTitle(LEG_ID)).toHaveTextContent('nxykvk')
+
+    const order = within(portal).getAllByRole('cell')[0] as HTMLElement
+    expect(order).toHaveTextContent(/q2w3er$/)
+    expect(order).not.toHaveTextContent('—')
+    expect(within(order).getByTitle(BARE_ID)).toHaveClass('font-medium')
+    expectNoMachineId()
+  })
+
+  it('a 300 letter reference is shown whole and may break, and Assign and Open share the last cell', () => {
+    const long = 'A'.repeat(300)
+    const [row] = show({ id: LEG_ID, orderReference: long }) as [HTMLElement]
+    expect(within(row).getByText(long)).toHaveClass('[overflow-wrap:anywhere]')
+    const cells = within(row).getAllByRole('cell')
+    const last = within(cells[cells.length - 1] as HTMLElement)
+    const assign = last.getByRole('button', { name: 'Assign courier' })
+    expect(last.getByRole('button', { name: 'Open' })).toBeInTheDocument()
+    expect(assign).not.toHaveClass('shrink-0')
   })
 })

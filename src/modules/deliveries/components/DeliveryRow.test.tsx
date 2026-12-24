@@ -1,3 +1,4 @@
+import { LEG_ID, BARE_ID, QUOTE_ID, SPLIT_REFERENCE, expectNoMachineId } from '../../../test-utils/machineIds'
 import React from 'react'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
@@ -72,5 +73,22 @@ describe('DeliveryRow', () => {
       </I18nextProvider>,
     )
     expect(screen.getByText('Souvlaki Bar → Τα στοιχεία του πελάτη διαγράφηκαν')).toBeInTheDocument()
+  })
+})
+
+// Row 397: a rider's and a restaurant's lists of deliveries.
+describe('DeliveryRow has no machine made id (row 397)', () => {
+  it.each([
+    [LEG_ID, SPLIT_REFERENCE, 'T358-B · nxykvk'],
+    [BARE_ID, QUOTE_ID, 'q2w3er'],
+  ])('%s', (id, orderReference, name) => {
+    const delivery = { id, orderReference, status: EnumDeliveryStatus.ACCEPTED, createdAt: new Date() } as unknown as DeliveryAdminDto
+    const { container } = render(
+      <ul>
+        <DeliveryRow delivery={delivery} onOpen={jest.fn()} />
+      </ul>,
+    )
+    expect(screen.getByRole('link', { name })).toBeInTheDocument()
+    expectNoMachineId(container.textContent)
   })
 })

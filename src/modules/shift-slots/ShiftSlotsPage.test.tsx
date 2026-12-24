@@ -393,6 +393,24 @@ describe('ShiftSlotsPage (spec 0026, AC-6)', () => {
   })
 
   describe('focus falls back to Add slot when the opener has left the page', () => {
+    // Row 392: in the app the answer arrives first and the list is read again after the dialog has closed.
+    it('after a Remove whose list refreshes only after the dialog has closed', async () => {
+      mockRemoveSlot.mockReturnValue({ unwrap: () => Promise.resolve({}) })
+      const view = renderPage()
+      const add = screen.getByRole('button', { name: 'Add slot' })
+      const remove = screen.getByRole('button', { name: 'Remove Sunday 12:00 to 15:00' })
+      fireEvent.click(remove)
+      fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove' }))
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+      await waitFor(() => expect(document.activeElement).toBe(add))
+      expect(remove.isConnected).toBe(true)
+
+      mockUseGetShiftSlotsQuery.mockReturnValue(slotsResult(currentSlots.filter((s) => s.id !== 'sun-noon')))
+      view.rerender(<ShiftSlotsPage />)
+      expect(remove.isConnected).toBe(false)
+      expect(document.activeElement).toBe(add)
+    })
+
     it('after a Remove (the row is gone from the list)', async () => {
       mockRemoveSlot.mockImplementation(() => ({
         unwrap: () => {

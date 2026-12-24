@@ -180,7 +180,8 @@ describe('ComplaintsPage (spec 0052, AC-6, cross check 13)', () => {
     expect(screen.getByRole('columnheader', { name: 'From' })).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: 'About' })).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: 'What' })).toBeInTheDocument()
-    expect(screen.getByRole('columnheader', { name: 'Delivery' })).toBeInTheDocument()
+    // Row 395: the delivery's link moved into the What cell.
+    expect(screen.queryByRole('columnheader', { name: 'Delivery' })).toBeNull()
     expect(screen.getByRole('columnheader', { name: 'Status' })).toBeInTheDocument()
 
     const rows = screen.getAllByTestId('complaint-row')
@@ -581,5 +582,45 @@ describe('ComplaintsPage (spec 0052, AC-6, cross check 13)', () => {
       }
       expect(lastArgs()).toEqual({ about: 'RIDER', finding: 'UPHELD', status: 'DECIDED', page: 1, perPage: COMPLAINTS_PAGE_SIZE })
     })
+  })
+})
+
+// Row 395: the delivery's link stands inside the What cell, with its word.
+describe('the delivery link on the complaints list (row 395)', () => {
+  it.each([
+    ['en', 'Delivery'],
+    ['el', 'Παραγγελία'],
+  ] as const)('%s: under the words of the complaint, leading to the delivery', (language, word) => {
+    mockUseGetComplaintsQuery.mockReturnValue({
+      data: {
+        data: [
+          {
+            id: 'cmp-1',
+            delivery: { id: 'del-101', pickupName: 'Souvlaki Bar', createdAt: '2026-11-20T10:00:00Z' },
+            filedBy: 'RIDER',
+            filerName: 'Manolis',
+            about: 'RESTAURANT',
+            category: 'LONG_WAIT',
+            text: 'Waited 40 minutes.',
+            status: 'OPEN',
+            createdAt: '2026-11-20T10:45:00Z',
+          },
+        ],
+        pagination: { currentPage: 1, perPage: COMPLAINTS_PAGE_SIZE, totalItems: 1, totalPages: 1 },
+      },
+      isError: false,
+      isFetching: false,
+    })
+    render(
+      <I18nextProvider i18n={createI18n(language)}>
+        <ComplaintsPage />
+      </I18nextProvider>
+    )
+    const row = screen.getByTestId('complaint-row')
+    const link = within(row).getByRole('link', { name: /^Souvlaki Bar, / })
+    expect(link).toHaveAttribute('href', '/deliveries/del-101')
+    const cell = link.closest('td') as HTMLElement
+    expect(cell).toHaveTextContent('Waited 40 minutes.')
+    expect(link.parentElement).toHaveTextContent(new RegExp(`^${word}: Souvlaki Bar, `))
   })
 })

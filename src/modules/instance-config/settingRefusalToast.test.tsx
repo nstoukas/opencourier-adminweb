@@ -168,7 +168,7 @@ describe('InstanceConfigurationPage coded setting refusals (row 251)', () => {
       expect(mockSetInstanceConfig).toHaveBeenCalledWith({ reviewAnswerDays: 13 })
       expect(mockToast).toHaveBeenCalledWith({
         title: 'Δεν αποθηκεύτηκε',
-        description: 'Η ρύθμιση reviewAnswerDays πρέπει να είναι το πολύ 14.',
+        description: 'Η ρύθμιση «Ημέρες για απάντηση σε αίτημα επανεξέτασης» πρέπει να είναι το πολύ 14.',
         variant: 'destructive',
       })
     })
@@ -185,7 +185,7 @@ describe('InstanceConfigurationPage coded setting refusals (row 251)', () => {
 
   // Spec 0102 (AC-9): the reason also stands in the bar, until the next try, Discard or edit.
   describe('the refusal in the save bar (spec 0102, AC-9)', () => {
-    const SENTENCE = 'Η ρύθμιση reviewAnswerDays πρέπει να είναι το πολύ 14.'
+    const SENTENCE = 'Η ρύθμιση «Ημέρες για απάντηση σε αίτημα επανεξέτασης» πρέπει να είναι το πολύ 14.'
     const refusal = {
       statusCode: 400,
       code: 'SETTING_MAX',
@@ -252,7 +252,7 @@ describe('InstanceConfigurationPage coded setting refusals (row 251)', () => {
       expect(mockSetInstanceConfig).toHaveBeenCalledWith({ reviewAnswerDays: 13 })
       expect(mockToast).toHaveBeenCalledWith({
         title: 'Not saved',
-        description: 'reviewAnswerDays must be 14 or less',
+        description: '“Days to answer a review request” must be 14 or less',
         variant: 'destructive',
       })
     })
@@ -281,7 +281,7 @@ describe('InstanceConfigurationPage coded setting refusals (row 251)', () => {
     await waitFor(() => {
       expect(mockToast).toHaveBeenCalledWith({
         title: 'Not saved',
-        description: 'positionMaxAgeMinutes must be 5 or more, or 0 to switch it off',
+        description: '“Position max age (minutes)” must be 5 or more, or 0 to switch it off',
         variant: 'destructive',
       })
     })

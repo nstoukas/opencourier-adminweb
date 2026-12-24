@@ -83,8 +83,8 @@ const AddressNotesPage: NextPage = () => {
                 <AddressNoteRow
                   key={note.id}
                   note={note}
-                  onDeleted={() => flaggedHeading.current?.focus()}
-                  onDismissed={() => flaggedHeading.current?.focus()}
+                  onDeleted={() => flaggedHeading.current?.focus({ preventScroll: true })}
+                  onDismissed={() => flaggedHeading.current?.focus({ preventScroll: true })}
                 />
               ))}
             </div>
@@ -136,7 +136,7 @@ const AddressNotesPage: NextPage = () => {
                   <AddressNoteRow
                     key={note.id}
                     note={note}
-                    onDeleted={() => findHeading.current?.focus()}
+                    onDeleted={() => findHeading.current?.focus({ preventScroll: true })}
                   />
                 ))}
               </div>

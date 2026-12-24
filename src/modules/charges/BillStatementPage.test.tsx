@@ -408,3 +408,32 @@ describe('BillStatementPage, the printed bill (spec 0103, AC-19 to AC-22)', () =
     expect(screen.queryByText('Nosh')).toBeNull()
   })
 })
+
+// Row 388: the printed bill is Greek, whatever the admin reads the dashboard in.
+describe('BillStatementPage removal reasons (row 388)', () => {
+  it.each(['el', 'en'] as const)('prints the Greek label for a reader in %s, else the English one', (language) => {
+    mockRouter = { pathname: '/charges/statement/[billId]', query: { billId: 'bill-1' }, isReady: true }
+    const line = present(sampleStatement.lines[1])
+    mockUseGetPartnerBillStatementQuery.mockReturnValue({
+      currentData: {
+        ...sampleStatement,
+        lines: [
+          { ...line, id: 'r-1', reason: 'REMOVAL', removalLabel: 'Moped breakdown', removalLabelEl: 'Βλάβη μηχανής' },
+          { ...line, id: 'r-2', reason: 'REMOVAL', removalLabel: 'Flat tyre', removalLabelEl: null },
+        ],
+      },
+      isLoading: false,
+      isFetching: false,
+      isError: false,
+    })
+    render(
+      <I18nextProvider i18n={createI18n(language)}>
+        <BillStatementPage />
+      </I18nextProvider>
+    )
+
+    expect(document.body).toHaveTextContent('Βλάβη μηχανής')
+    expect(document.body).not.toHaveTextContent('Moped breakdown')
+    expect(document.body).toHaveTextContent('Flat tyre')
+  })
+})

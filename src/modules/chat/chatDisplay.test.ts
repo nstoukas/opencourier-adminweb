@@ -1,3 +1,4 @@
+import { LEG_ID, BARE_ID, QUOTE_ID, SPLIT_REFERENCE, expectNoMachineId } from '../../test-utils/machineIds'
 import {
   messageStamp,
   messageTime,
@@ -110,5 +111,17 @@ describe('chatDisplay (spec 0034, AC-2, AC-3, AC-4, AC-19)', () => {
       expect(id2).toMatch(/^admin-/)
       expect(id1).not.toBe(id2)
     })
+  })
+})
+
+// Threads, messages and the order picker all use this one label.
+describe('the chat order label has no machine made id (row 397)', () => {
+  it.each([
+    [SPLIT_REFERENCE, LEG_ID, '#T358-B · nxykvk'],
+    [QUOTE_ID, BARE_ID, '#q2w3er'],
+    ['ORD-1', LEG_ID, '#ORD-1'],
+  ])('%s', (reference, deliveryId, label) => {
+    expect(orderLabel(reference, deliveryId)).toBe(label)
+    expectNoMachineId(orderLabel(reference, deliveryId))
   })
 })

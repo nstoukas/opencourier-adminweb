@@ -397,3 +397,34 @@ describe('unsaved rows (spec 0102, AC-6)', () => {
     expect(discard()).toBeDisabled()
   })
 })
+
+// Row 392: the pressed Remove leaves with its row, so the keyboard moves to Add policy.
+describe('where the focus goes when a policy row is removed (row 392)', () => {
+  const three = { FULL_COMPENSATION: 100, HALF_COMPENSATION: 50, NONE: 0 }
+
+  it.each([
+    ['the first', three, 0],
+    ['a middle one', three, 1],
+    ['the last', three, 2],
+    ['the only one', { FULL_COMPENSATION: 100 }, 0],
+  ])('removing %s: Add policy has the focus', (_which, policies, index) => {
+    render(
+      <ReassignmentPayoutPolicyEditor
+        policies={policies}
+        defaultPolicy="FULL_COMPENSATION"
+        isSaving={false}
+        onSave={jest.fn()}
+      />
+    )
+    const remove = screen.getAllByRole('button', { name: 'Remove' })[index] as HTMLElement
+    remove.focus()
+    fireEvent.click(remove)
+
+    expect(remove.isConnected).toBe(false)
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /add policy/i }))
+    const radios = screen.queryAllByRole('radio') as HTMLInputElement[]
+    expect(radios).toHaveLength(Object.keys(policies).length - 1)
+    // The default stays on the first row: still the old one, or the first that remains.
+    if (radios.length > 0) expect(radios[0]?.checked).toBe(true)
+  })
+})

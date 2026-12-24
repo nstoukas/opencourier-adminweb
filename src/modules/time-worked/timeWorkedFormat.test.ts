@@ -166,6 +166,12 @@ describe('timeWorkedFormat (spec 0040 AC-14, AC-15, AC-18; spec 0042 AC-1, AC-8)
       expect(formatShare(100, 100)).toBe('100%')
     })
 
+    it('says 100% only when it is all of it (row 402)', () => {
+      expect(formatShare(999, 1000)).toBe('99%')
+      expect(formatShare(1000, 1000)).toBe('100%')
+      expect(formatShare(0, 1000)).toBe('0%')
+    })
+
     it('returns em dash "—" with no work (whole === 0)', () => {
       expect(formatShare(0, 0)).toBe('—')
       expect(formatShare(10, 0)).toBe('—')

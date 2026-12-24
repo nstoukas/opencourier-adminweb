@@ -38,7 +38,7 @@ describe('namedEventParams (row 255: people named in timeline lines)', () => {
   })
 
   it('leaves every other param alone, even one holding a known id', () => {
-    const params: EventMessageParams = { deliveryId: 'c-ana', amount: 350, currency: 'EUR', note: 'adm-1', flag: true, none: null }
+    const params: EventMessageParams = { splitId: 'c-ana', amount: 350, currency: 'EUR', note: 'adm-1', flag: true, none: null }
     expect(namedEventParams(params, names)).toEqual(params)
   })
 
@@ -91,5 +91,35 @@ describe('adminIdsIn (row 255: the admins a line names, to ask for their labels)
     expect(adminIdsIn(null)).toEqual([])
     expect(adminIdsIn(undefined)).toEqual([])
     expect(adminIdsIn({ courierId: 'adm-1', admin: 'dispatch@coop.gr' })).toEqual([])
+  })
+})
+
+// Row 397: an order's id in a sentence is its short code.
+describe('namedEventParams shortens order ids (row 397)', () => {
+  const ID = 'clegaaaaaaaaaaaaaaanxykvk'
+  const OTHER = 'clegbbbbbbbbbbbbbbbq2w3er'
+
+  it('every param that holds an order id, inside parts too', () => {
+    const params: EventMessageParams = {
+      deliveryId: ID,
+      otherDeliveryId: OTHER,
+      addOnId: ID,
+      jobId: OTHER,
+      newLegIds: `${ID}, ${OTHER}`,
+      stack: { part: 'STACK_PAIRED', params: { otherDeliveryId: OTHER } },
+      more: [{ part: 'ADD_ON', params: { jobId: ID } }],
+    }
+    const stored = JSON.parse(JSON.stringify(params))
+    expect(namedEventParams(params, names)).toEqual({
+      deliveryId: 'nxykvk',
+      otherDeliveryId: 'q2w3er',
+      addOnId: 'nxykvk',
+      jobId: 'q2w3er',
+      newLegIds: 'nxykvk, q2w3er',
+      stack: { part: 'STACK_PAIRED', params: { otherDeliveryId: 'q2w3er' } },
+      more: [{ part: 'ADD_ON', params: { jobId: 'nxykvk' } }],
+    })
+    // The record itself is left as it was.
+    expect(params).toEqual(stored)
   })
 })

@@ -19,6 +19,7 @@ const DISPATCHER_MAY_OPEN = [
   '/partners',
   '/partners/[partnerId]',
   '/shift-slots',
+  '/404', // a wrong address is wrong for everyone (row 391)
 ]
 
 const PAGES = path.join(__dirname, '../../pages')

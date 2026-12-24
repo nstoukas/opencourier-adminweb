@@ -1,3 +1,4 @@
+import { LEG_ID, BARE_ID, expectNoMachineId } from '../../../test-utils/machineIds'
 import React from 'react'
 import { render, screen } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
@@ -880,7 +881,7 @@ describe('DeliveryEventTimeline component', () => {
         transitionSuccessful: true,
         message: 'Stored English message from backend that must be ignored',
         messageCode: 'ADD_ON_JOINED',
-        messageParams: { addOnId: 'del-456', courierId: 'c-88' },
+        messageParams: { addOnId: 'cm0000000000000000del456', courierId: 'c-88' },
         createdAt: new Date('2026-11-24T10:00:00Z'),
       }
 
@@ -903,9 +904,9 @@ describe('DeliveryEventTimeline component', () => {
         expect(screen.getByText('Προστέθηκε μία ακόμα παραγγελία')).toBeInTheDocument()
 
         // Message rendered from messageCode + messageParams in Greek, naming addOnId and courierId
-        const messageEl = screen.getByText(/del-456/)
+        const messageEl = screen.getByText(/del456/)
         expect(messageEl).toBeInTheDocument()
-        expect(messageEl.textContent).toContain('del-456')
+        expect(messageEl.textContent).toContain('del456')
         expect(messageEl.textContent).toContain('c-88')
         expect(messageEl.textContent).toMatch(/[\u0370-\u03ff]/)
         expect(messageEl.textContent).not.toContain(addOnJoinedEvent.message)
@@ -939,9 +940,9 @@ describe('DeliveryEventTimeline component', () => {
         expect(screen.getByText('One more order added')).toBeInTheDocument()
 
         // Message rendered from template in English, naming addOnId and courierId
-        const messageEl = screen.getByText(/del-456/)
+        const messageEl = screen.getByText(/del456/)
         expect(messageEl).toBeInTheDocument()
-        expect(messageEl.textContent).toContain('del-456')
+        expect(messageEl.textContent).toContain('del456')
         expect(messageEl.textContent).toContain('c-88')
         expect(messageEl.textContent).not.toMatch(/[\u0370-\u03ff]/)
         expect(messageEl.textContent).not.toContain(eventWithStoredLegacyMessage.message)
@@ -974,9 +975,9 @@ describe('DeliveryEventTimeline component', () => {
           </I18nextProvider>
         )
 
-        const messageEl = screen.getByText(/del-456/)
+        const messageEl = screen.getByText(/del456/)
         expect(messageEl).toBeInTheDocument()
-        expect(messageEl.textContent).toContain('del-456')
+        expect(messageEl.textContent).toContain('del456')
         expect(messageEl.textContent).toContain('c-88')
         expect(messageEl.textContent).toMatch(/[\u0370-\u03ff]/)
         expect(messageEl.textContent).not.toContain('Stored English text from backend')
@@ -1578,4 +1579,56 @@ describe('DeliveryEventTimeline component', () => {
       })
     })
   })
+})
+
+// Row 397: the sentences show the short code of every order they name, in both languages.
+describe('timeline sentences have no full order id (row 397)', () => {
+  const RIDER = 'cour-ana'
+  const CASES: [string, Record<string, unknown>, string[]][] = [
+    ['CREATED', { deliveryId: LEG_ID, partnerId: 'part-1', readyAt: '2026-11-24T10:00:00Z' }, ['nxykvk']],
+    ['ACCEPTED', { courierId: RIDER, deliveryId: LEG_ID }, ['nxykvk']],
+    ['ACCEPTED_TOGETHER', { courierId: RIDER, deliveryId: LEG_ID, otherDeliveryId: BARE_ID }, ['nxykvk', 'q2w3er']],
+    ['ADD_ON_JOINED', { addOnId: BARE_ID, courierId: RIDER }, ['q2w3er']],
+    [
+      'ACCEPTED',
+      { courierId: RIDER, deliveryId: LEG_ID, note: { part: 'STACK_PAIRED', params: { otherDeliveryId: BARE_ID, stops: [] } } },
+      ['nxykvk'],
+    ],
+    [
+      'SPLIT_CONFIRMED',
+      { adminId: 'adm-1', splitId: 's-1', count: 2, sizes: [], legNumber: 1, legCount: 2, newLegIds: `${LEG_ID}, ${BARE_ID}` },
+      ['nxykvk, q2w3er'],
+    ],
+  ]
+
+  it.each(CASES.flatMap(([code, params, codes]) => (['en', 'el'] as const).map((language) => [code, language, params, codes] as const)))(
+    '%s (%s)',
+    (code, language, params, codes) => {
+      mockUseGetDeliveryEventsQuery.mockReturnValue({
+        currentData: [
+          {
+            id: 'ev-1',
+            type: 'ACCEPTED',
+            actor: 'SYSTEM',
+            eventSource: 'OPENCOURIER',
+            transitionSuccessful: true,
+            message: `Stored ${LEG_ID}`,
+            messageCode: code,
+            messageParams: params,
+            createdAt: new Date('2026-11-24T10:00:00Z'),
+          },
+        ],
+        isLoading: false,
+        isError: false,
+      })
+      const { container } = render(
+        <I18nextProvider i18n={createI18n(language)}>
+          <DeliveryEventTimeline deliveryId="d100" />
+        </I18nextProvider>,
+      )
+      for (const short of codes) expect(container).toHaveTextContent(short)
+      expect(container).not.toHaveTextContent('Stored')
+      expectNoMachineId(container.textContent)
+    },
+  )
 })

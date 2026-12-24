@@ -622,7 +622,7 @@ describe('the privacy notice editor (spec 0078, AC-22, AC-23)', () => {
       const status = screen.getByRole('status')
       expect(status).toHaveTextContent('{{privacyEmial}} does not exist. Correct it or remove it.')
       expect(status).toHaveTextContent('{{privacyPhone}} has no value yet.')
-      expect(within(status).getByRole('link', { name: 'Fill it in on Instance configuration (opens in a new tab)' })).toHaveAttribute(
+      expect(within(status).getByRole('link', { name: 'Fill it in under Settings (opens in a new tab)' })).toHaveAttribute(
         'href',
         '/instance-configuration#privacy',
       )
@@ -642,7 +642,7 @@ describe('the privacy notice editor (spec 0078, AC-22, AC-23)', () => {
       expect(screen.getByText('{{privacyEmail}}')).toBeInTheDocument()
       expect(screen.getByText('{{privacyPhone}}').nextElementSibling).toHaveTextContent('Empty')
       expect(screen.getByText('{{privacyControllerName}}').nextElementSibling).toHaveTextContent('Συνεταιρισμός Βόλου')
-      expect(screen.getByRole('link', { name: 'Change the values on Instance configuration (opens in a new tab)' })).toHaveAttribute(
+      expect(screen.getByRole('link', { name: 'Change the values under Settings (opens in a new tab)' })).toHaveAttribute(
         'href',
         '/instance-configuration#privacy',
       )
@@ -672,9 +672,9 @@ describe('the privacy notice editor (spec 0078, AC-22, AC-23)', () => {
         expect(alert).not.toHaveTextContent('server English')
       })
 
-      it('a marker whose setting is empty, naming it and sending the admin to Instance configuration', async () => {
+      it('a marker whose setting is empty, naming it and sending the admin to Settings', async () => {
         const alert = await approveAndRead('NOTICE_MARKER_EMPTY', { marker: '{{privacyPhone}}' }, 'en')
-        expect(alert).toHaveTextContent('The marker {{privacyPhone}} has no value yet. Fill it in on Instance configuration first.')
+        expect(alert).toHaveTextContent('The marker {{privacyPhone}} has no value yet. Fill it in under Settings first.')
       })
 
       it('a blank language', async () => {

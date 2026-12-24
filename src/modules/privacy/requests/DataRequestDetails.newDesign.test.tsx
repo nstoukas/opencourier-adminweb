@@ -4,7 +4,7 @@ import { render, screen, within } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
 import { createI18n } from '@/i18n/createI18n'
 import type { DataRequestDetailsAdminDto } from '@/backend-admin-sdk'
-import { athensDayTime } from '@/utils/athensMonth'
+import { athensDay, athensDayTime } from '@/utils/athensMonth'
 import { DataRequestDetails } from './DataRequestDetails'
 
 const mockDetails = jest.fn()
@@ -115,7 +115,9 @@ describe('the cards (AC-22)', () => {
     expect(within(copy).getByRole('button', { name: 'Download' })).toBeInTheDocument()
     expect(within(erase).getByRole('button', { name: /erase/i })).toBeInTheDocument()
     expect(within(close).getByRole('button', { name: /close/i })).toBeInTheDocument()
-    expect(facts).toHaveTextContent(athensDayTime(RECEIVED))
+    // Row 402: the day it arrived, and no hour (nobody entered one).
+    expect(facts).toHaveTextContent(`${athensDay(RECEIVED)}`)
+    expect(facts).not.toHaveTextContent(athensDayTime(RECEIVED))
   })
 
   it('what blocks an erase stands before the Erase button, so a phone shows it first', () => {

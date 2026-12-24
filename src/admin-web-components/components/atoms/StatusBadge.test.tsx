@@ -187,6 +187,7 @@ describe('StatusBadge component', () => {
     const rootDir = path.resolve(__dirname, '../../../../')
     const deliveriesPagePath = path.resolve(rootDir, 'src/pages/deliveries/index.tsx')
     const couriersPagePath = path.resolve(rootDir, 'src/pages/couriers/index.tsx')
+    const riderStatusBadgePath = couriersPagePath.replace('pages/couriers/index.tsx', 'modules/couriers/RiderStatusBadge.tsx')
     const deliveryDetailsPath = path.resolve(
       rootDir,
       'src/modules/deliveries/components/DeliveryDetails.tsx'
@@ -206,8 +207,10 @@ describe('StatusBadge component', () => {
       expect(content).toContain('<StatusBadge')
     })
 
-    it('confirms src/pages/couriers/index.tsx imports StatusBadge from barrel and uses <StatusBadge', () => {
-      const content = fs.readFileSync(couriersPagePath, 'utf8')
+    // Row 398: the couriers list draws its badge through RiderStatusBadge, shared with the rider's page.
+    it('confirms the couriers list draws RiderStatusBadge, which uses StatusBadge from the barrel', () => {
+      expect(fs.readFileSync(couriersPagePath, 'utf8')).toContain('<RiderStatusBadge')
+      const content = fs.readFileSync(riderStatusBadgePath, 'utf8')
       expect(content).toMatch(/import\s*\{[^}]*StatusBadge[^}]*\}\s*from\s*['"].*admin-web-components['"]/)
       expect(content).toContain('<StatusBadge')
     })

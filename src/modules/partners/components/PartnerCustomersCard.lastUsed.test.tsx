@@ -100,12 +100,12 @@ function renderCard(language: 'en' | 'el') {
   )
 }
 
-// The table row that holds a customer's name, and the value in its "Last used" cell (the 4th column). The cell also
-// holds the column's words for a phone (spec 0100, AC-4), so the value is its last child.
+// The table row that holds a customer's name, and its "last used" line: since row 395 the second line of the address
+// cell, not a column of its own.
 async function lastUsedCell(name: string) {
   const nameCell = await screen.findByText(name)
   const row = nameCell.closest('tr') as HTMLElement
-  return (within(row).getAllByRole('cell')[3] as HTMLElement).lastElementChild as HTMLElement
+  return (within(row).getAllByRole('cell')[1] as HTMLElement).lastElementChild?.lastElementChild as HTMLElement
 }
 
 describe('PartnerCustomersCard, a customer never used (row 245)', () => {
@@ -208,7 +208,8 @@ describe('PartnerCustomersCard, a customer never used (row 245)', () => {
       const names = screen
         .getAllByRole('row')
         .slice(1)
-        .map((row) => within(row).getAllByRole('cell')[0]?.textContent)
+        // The first cell holds the name and, under it, the phone (row 395).
+        .map((row) => within(row).getAllByRole('cell')[0]?.lastElementChild?.firstElementChild?.textContent)
       expect(names).toEqual(['Anna Recent', 'Eleni New', 'Nikos Older'])
     })
   })

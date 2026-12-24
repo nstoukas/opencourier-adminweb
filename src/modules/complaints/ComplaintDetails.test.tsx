@@ -927,6 +927,31 @@ describe('ComplaintDetails (spec 0052, AC-1, AC-5, AC-6, AC-7, AC-10; cross chec
       }
     )
 
+    // Row 398: a deactivated rider was told nothing and cannot answer in the app.
+    it.each([
+      ['en', "Waiting for the rider's reply. Nothing can be decided before it is entered, and there is no deadline. You can still withdraw the complaint."],
+      ['el', 'Αναμένεται η απάντηση του διανομέα. Τίποτα δεν αποφασίζεται πριν καταχωριστεί, και δεν υπάρχει προθεσμία. Μπορείτε πάντα να αποσύρετε το παράπονο.'],
+    ] as const)(
+      '(%s) awaiting a deactivated rider: says nothing of the app, with the box to enter the reply under it',
+      (language, sentence) => {
+        const text = textsByLanguage[language]
+        showComplaint({
+          ...baseComplaintAboutRider,
+          status: 'AWAITING_REPLY',
+          riderReply: null,
+          repliedAt: null,
+          aboutCourierDeactivated: true,
+        })
+        renderIn(language)
+
+        const replyCard = screen.getByTestId('complaint-reply')
+        const waiting = within(replyCard).getByText(sentence)
+        expect(within(replyCard).queryByText(text.waitingForReply)).toBeNull()
+        const box = within(replyCard).getByLabelText(text.replyForRiderLabel)
+        expect(waiting.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      }
+    )
+
     it.each(['en', 'el'] as const)(
       '(%s) a WITHDRAWN complaint with no reply says the rider did not reply and nowhere says it waits or can be withdrawn',
       (language) => {

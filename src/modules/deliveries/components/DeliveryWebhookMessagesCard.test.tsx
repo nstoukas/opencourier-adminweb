@@ -5,6 +5,7 @@ import { createI18n } from '@/i18n/createI18n'
 import { formatDateTime } from '@/i18n/format'
 import { DeliveryWebhookMessagesCard } from './DeliveryWebhookMessagesCard'
 import type { PartnerWebhookMessageAdminDto } from '@/backend-admin-sdk'
+import { PartnerWebhookMessageAdminDtoFromJSON } from '@/backend-admin-sdk/src/models/PartnerWebhookMessageAdminDto'
 
 // Spec 0079, AC-12: an order's page lists that order's messages to its restaurant's own system, in sequence:
 // event, status (Waiting to send, Received, Given up; row 291 review: "Delivered" read as the order's status), tries, last answer, delivered or given up time; nothing for an
@@ -179,5 +180,35 @@ describe('DeliveryWebhookMessagesCard (spec 0079, AC-12)', () => {
     expect(second).toHaveTextContent('Εγκαταλείφθηκε')
     expect(third).toHaveTextContent('Περιμένει αποστολή')
     expect(third).toHaveTextContent('0 προσπάθειες')
+  })
+})
+
+// Row 387: the order page words the same reasons by their code.
+describe('DeliveryWebhookMessagesCard: the last answer in the reader\'s language (row 387)', () => {
+  // Through the SDK's own reader, which would drop a field it does not know.
+  const fromServer = (over: Record<string, unknown>) =>
+    PartnerWebhookMessageAdminDtoFromJSON({ ...message({ id: 'x' }), occurredAt: '2026-12-17T10:00:00Z', ...over })
+
+  it.each([
+    ['WEBHOOK_NO_ADDRESS', null, 'no address'],
+    ['WEBHOOK_NO_ANSWER', { seconds: 8 }, 'no answer in 8 s'],
+  ] as const)('%s reads in Greek', (code, params, stored) => {
+    const sentence = createI18n('el').t(`server.notice.${code}`, params ?? {})
+    expect(sentence).toMatch(/[Α-Ωα-ω]/)
+    if (params) expect(sentence).toContain('8')
+    given([fromServer({ lastAnswer: stored, lastAnswerCode: code, lastAnswerParams: params })])
+    renderCard('el')
+    expect(rows()[0]).toHaveTextContent(sentence)
+    expect(rows()[0]).not.toHaveTextContent(stored)
+  })
+
+  it('HTTP 500 and an older server\'s answer stay as stored', () => {
+    given([
+      fromServer({ id: 'a', lastAnswer: 'HTTP 500', lastAnswerCode: null }),
+      fromServer({ id: 'b', sequence: 2, lastAnswer: 'no answer in 5 s' }),
+    ])
+    renderCard('el')
+    expect(rows()[0]).toHaveTextContent('HTTP 500')
+    expect(rows()[1]).toHaveTextContent('no answer in 5 s')
   })
 })

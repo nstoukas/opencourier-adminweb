@@ -258,6 +258,24 @@ describe('FileComplaintCard (spec 0052, AC-3; cross check 3)', () => {
     })
   })
 
+  // Row 398: the toast does not claim a deactivated rider was told.
+  it('about a deactivated rider, the toast says an admin enters the reply', async () => {
+    mockFileComplaint.mockReturnValue({ unwrap: () => Promise.resolve({ id: 'cmp-7', aboutCourierDeactivated: true }) })
+
+    render(<FileComplaintCard deliveryId="del-10" />)
+    fireEvent.click(screen.getByRole('button', { name: 'File a complaint for a caller' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Late' }))
+    fireEvent.change(screen.getByLabelText('What the caller said'), { target: { value: 'Late.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'File the complaint' }))
+
+    await waitFor(() =>
+      expect(mockToast).toHaveBeenCalledWith({
+        title: "Complaint filed. The rider's account is deactivated, so an admin enters their reply.",
+      })
+    )
+    expect(mockToast).toHaveBeenCalledTimes(1)
+  })
+
   it('collapses form when Cancel button is clicked', () => {
     render(<FileComplaintCard deliveryId="del-10" />)
     fireEvent.click(screen.getByRole('button', { name: 'File a complaint for a caller' }))

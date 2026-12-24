@@ -63,8 +63,9 @@ const COLUMNS: [string, string[], (string | RegExp)[]][] = [
   ],
   [
     'Complaints',
-    ['Made', 'From', 'About', 'What', 'Delivery', 'Status', 'Open'],
-    [/12:45$/, 'Rider: Manolis Rider', /^Souvlaki Bar \(restaurant\)$/, 'Long waitWaited 40 minutes.', /^Souvlaki Bar, /, 'Open, to decide', 'Open'],
+    // Row 395: the delivery's link stands under the complaint's words, so there is no Delivery column.
+    ['Made', 'From', 'About', 'What', 'Status', 'Open'],
+    [/12:45$/, 'Rider: Manolis Rider', /^Souvlaki Bar \(restaurant\)$/, /^Long waitWaited 40 minutes\.Delivery: Souvlaki Bar, \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/, 'Open, to decide', 'Open'],
   ],
   [
     'Split requests',
@@ -74,7 +75,7 @@ const COLUMNS: [string, string[], (string | RegExp)[]][] = [
   [
     'Data requests',
     ['Due', 'Asks to', 'About', 'Arrived'],
-    [/days? left.*30/, /./, /Maria Papa/, /10:00$/],
+    [/days? left.*30/, /./, /Maria Papa/, /^\d{2}\/\d{2}\/\d{4}$/],
   ],
   [
     'Time worked',

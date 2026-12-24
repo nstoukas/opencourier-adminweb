@@ -7,7 +7,6 @@ import { createI18n } from '../../i18n/createI18n'
 import { BackendAdminSdk } from '../../backend-admin-sdk/src/backend-admin-sdk'
 import { getBackendPaths, warnBackendAbsentOnce } from '../../test-utils/backendCopies'
 import { StopDispatchDialog } from './StopDispatchDialog'
-import { athensToday } from './dispatchStopDisplay'
 
 const mockToast = jest.fn()
 jest.mock('../../admin-web-components', () => {
@@ -268,21 +267,42 @@ describe('StopDispatchDialog (spec 0014, AC-1, AC-2, AC-9, AC-12)', () => {
       expect(mockOnOpenChange).toHaveBeenCalledWith(false)
     })
 
-    it('initializes startsOn and endsOn defaults with athensToday() and standard hours (12:00 to 17:00)', () => {
-      render(
-        <StopDispatchDialog
-          open={true}
-          onOpenChange={mockOnOpenChange}
-          mode="schedule"
-          returnFocusTo={returnFocusTo}
-        />
-      )
+    // Row 387: the dialog opens on a day where its suggested 12:00 is still ahead. The clock is fixed, Athens time.
+    describe.each([
+      ['before noon', '2026-12-10T09:59:00Z', '2026-12-10'],
+      ['after noon', '2026-12-10T12:00:00Z', '2026-12-11'],
+    ])('default days, opened %s', (_name, now, day) => {
+      beforeEach(() => {
+        jest.useFakeTimers().setSystemTime(new Date(now))
+      })
+      afterEach(() => {
+        jest.useRealTimers()
+      })
 
-      const today = athensToday()
-      expect(screen.getByLabelText('Starts on')).toHaveValue(today)
-      expect(screen.getByLabelText('At', { selector: '#stop-start-time' })).toHaveValue('12:00')
-      expect(screen.getByLabelText('Ends on')).toHaveValue(today)
-      expect(screen.getByLabelText('At', { selector: '#stop-end-time' })).toHaveValue('17:00')
+      it(`Schedule opens both dates on ${day}, 12:00 to 17:00`, () => {
+        render(
+          <StopDispatchDialog
+            open={true}
+            onOpenChange={mockOnOpenChange}
+            mode="schedule"
+            returnFocusTo={returnFocusTo}
+          />
+        )
+
+        expect(screen.getByLabelText('Starts on')).toHaveValue(day)
+        expect(screen.getByLabelText('At', { selector: '#stop-start-time' })).toHaveValue('12:00')
+        expect(screen.getByLabelText('Ends on')).toHaveValue(day)
+        expect(screen.getByLabelText('At', { selector: '#stop-end-time' })).toHaveValue('17:00')
+      })
+
+      it('Stop now still offers today as its end date', () => {
+        render(
+          <StopDispatchDialog open={true} onOpenChange={mockOnOpenChange} mode="now" returnFocusTo={returnFocusTo} />
+        )
+        fireEvent.click(screen.getByRole('checkbox'))
+
+        expect(screen.getByLabelText('Ends on')).toHaveValue('2026-12-10')
+      })
     })
   })
 
@@ -564,5 +584,46 @@ describe('StopDispatchDialog (spec 0014, AC-1, AC-2, AC-9, AC-12)', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent('Γράψτε την αιτία με έως 140 χαρακτήρες.')
       expect(mockOnOpenChange).not.toHaveBeenCalledWith(false)
     })
+  })
+})
+
+// Row 387: the planning refusals reach the dialog in the reader's language, by their code.
+describe('StopDispatchDialog words the server\'s planning refusals (row 387)', () => {
+  const RAW = 'raw server English'
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    mockUseCreateDispatchStopMutation.mockReturnValue([mockCreateStopMutation, { isLoading: false }])
+    mockUseGetDispatchStopPreviewQuery.mockReturnValue({ data: undefined, isLoading: false })
+  })
+
+  it.each([
+    ['el', 'DISPATCH_STOP_START_PAST'],
+    ['el', 'DISPATCH_STOP_END_NOT_AFTER_START'],
+    ['en', 'DISPATCH_STOP_START_PAST'],
+    ['en', 'DISPATCH_STOP_END_NOT_AFTER_START'],
+  ] as const)('%s: %s', async (language, code) => {
+    const i18n = createI18n(language)
+    const sentence = i18n.t(`server.error.${code}`)
+    expect(sentence).not.toContain('server.error')
+    if (language === 'el') expect(sentence).toMatch(/[Α-Ωα-ω]/)
+    mockCreateStopMutation.mockReturnValue({
+      unwrap: () => Promise.reject({ statusCode: 400, code, message: RAW }),
+    })
+    render(
+      <I18nextProvider i18n={i18n}>
+        <StopDispatchDialog
+          open={true}
+          onOpenChange={jest.fn()}
+          mode="schedule"
+          returnFocusTo={{ current: document.createElement('button') }}
+        />
+      </I18nextProvider>
+    )
+
+    fireEvent.submit(screen.getByLabelText(i18n.t('dispatchStop.dialog.startsOn')))
+
+    expect(await screen.findByText(sentence)).toBeInTheDocument()
+    expect(screen.queryByText(RAW)).not.toBeInTheDocument()
   })
 })

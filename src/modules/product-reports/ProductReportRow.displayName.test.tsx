@@ -76,3 +76,28 @@ describe('ProductReportRow: who reported (row 268)', () => {
     expect(screen.queryByText(/null/)).toBeNull()
   })
 })
+
+// Row 402: a rider's or restaurant's own name stands alone, their login only when there is no name.
+describe('ProductReportRow: riders and restaurants by name (row 402)', () => {
+  it.each([
+    ['COURIER', 'Rider · Nikos Rider'],
+    ['PARTNER', 'Nikos Rider'],
+  ] as const)('%s with a name: the name, never the login', (source, expected) => {
+    renderIn('en', report({ source, reporterName: 'Nikos Rider', reporterEmail: 'nikos@example.com' }))
+
+    expect(document.body).toHaveTextContent(expected)
+    expect(document.body).not.toHaveTextContent('nikos@example.com')
+  })
+
+  it('with no name it reads the login', () => {
+    renderIn('en', report({ source: 'PARTNER', reporterName: null, reporterEmail: 'nosh@example.com' }))
+
+    expect(document.body).toHaveTextContent('· nosh@example.com')
+  })
+
+  it('a dispatcher, who is sent no email, reads the name', () => {
+    renderIn('en', report({ source: 'COURIER', reporterName: 'Nikos Rider', reporterEmail: null }))
+
+    expect(screen.getByText('Rider · Nikos Rider')).toBeInTheDocument()
+  })
+})

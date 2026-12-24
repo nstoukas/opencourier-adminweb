@@ -178,7 +178,7 @@ describe('PartnerCustomersCard (spec 0005, AC-6)', () => {
       unwrap: () => Promise.resolve({ items: [], total: 0 }),
     })
 
-    const searchInput = screen.getByPlaceholderText('Search name or phone')
+    const searchInput = screen.getByPlaceholderText('Name or phone')
     fireEvent.change(searchInput, { target: { value: 'Nonexistent' } })
 
     // Advance 300 ms debounce
@@ -192,7 +192,7 @@ describe('PartnerCustomersCard (spec 0005, AC-6)', () => {
     jest.useRealTimers()
   })
 
-  // The dots of a cut line show only on the block that holds the text; a width cap on the table cell does nothing.
+  // Row 395: two lines at most, on the block that holds the text; a clamp on the table cell does nothing.
   it.each([
     ['the formatted address', customer1, 'Iasonos 10, Volos 38221'],
     ['the first address line when there is no formatted one', { ...customer1, formattedAddress: '' }, 'Iasonos 10'],
@@ -206,7 +206,7 @@ describe('PartnerCustomersCard (spec 0005, AC-6)', () => {
     const text = await screen.findByText(address)
     const cell = text.closest('td') as HTMLElement
     expect(text).not.toBe(cell)
-    expect(text).toHaveClass('md:block', 'md:max-w-[16rem]', 'md:truncate')
+    expect(text).toHaveClass('line-clamp-2')
     expect(cell).toHaveAttribute('title', address)
   })
 
@@ -240,7 +240,7 @@ describe('PartnerCustomersCard (spec 0005, AC-6)', () => {
     })
     expect(mockFetchPage).toHaveBeenCalledTimes(1)
 
-    const searchInput = screen.getByPlaceholderText('Search name or phone')
+    const searchInput = screen.getByPlaceholderText('Name or phone')
 
     // 1 character typed: should NOT trigger search even after 300 ms
     fireEvent.change(searchInput, { target: { value: 'M' } })
@@ -313,7 +313,7 @@ describe('PartnerCustomersCard (spec 0005, AC-6)', () => {
       unwrap: () => searchBPromise,
     })
 
-    const searchInput = screen.getByPlaceholderText('Search name or phone')
+    const searchInput = screen.getByPlaceholderText('Name or phone')
 
     // Type first query 'Maria' (Search A)
     fireEvent.change(searchInput, { target: { value: 'Maria' } })
@@ -430,7 +430,7 @@ describe('PartnerCustomersCard (spec 0005, AC-6)', () => {
       unwrap: () => Promise.resolve({ items: [customer2], total: 1 }),
     })
 
-    const searchInput = screen.getByPlaceholderText('Search name or phone')
+    const searchInput = screen.getByPlaceholderText('Name or phone')
     fireEvent.change(searchInput, { target: { value: 'Nikos' } })
 
     // Advance 300 ms debounce for search
@@ -850,5 +850,30 @@ describe('PartnerCustomersCard (spec 0005, AC-6)', () => {
         expect(document.activeElement).toBe(deleteBtn)
       })
     })
+  })
+})
+
+// Row 395: five columns did not fit; the phone stands under the name and the last use under the address.
+describe('PartnerCustomersCard has three columns (row 395)', () => {
+  it('Name with phone, Address with last use, and Edit and Delete', async () => {
+    mockUseLazyGetPartnerCustomersQuery.mockReturnValue([
+      jest.fn().mockReturnValue({ unwrap: () => Promise.resolve({ items: [customer1], total: 1 }) }),
+    ])
+    mockUseUpdatePartnerCustomerMutation.mockReturnValue([jest.fn(), { isLoading: false }])
+    mockUseDeletePartnerCustomerMutation.mockReturnValue([jest.fn(), { isLoading: false }])
+    render(<PartnerCustomersCard partnerId="partner-1" restaurantName="Volos Test Kitchen" />)
+
+    await screen.findByText('Maria Papadopoulou')
+    expect(screen.getAllByRole('columnheader').map((head) => head.textContent)).toEqual(['Name', 'Address', 'Actions'])
+    const row = screen.getAllByRole('row')[1] as HTMLElement
+    const [name, address, actions] = Array.from(row.querySelectorAll('td')) as HTMLElement[]
+    expect(row.querySelectorAll('td')).toHaveLength(3)
+    expect(name).toHaveTextContent('Maria Papadopoulou')
+    expect(name).toHaveTextContent('+306912345678')
+    expect(address).toHaveTextContent('Iasonos 10, Volos 38221')
+    expect(address).toHaveTextContent('Last used: 2 days ago')
+    expect(address?.querySelector('time')).toHaveAttribute('dateTime', customer1.lastUsedAt)
+    const buttons = Array.from(actions?.querySelectorAll('button') ?? []).map((b) => b.getAttribute('aria-label'))
+    expect(buttons).toEqual([expect.stringMatching(/^Edit.*Maria/), expect.stringMatching(/^Delete.*Maria/)])
   })
 })

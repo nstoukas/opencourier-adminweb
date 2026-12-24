@@ -1,8 +1,10 @@
+import { LEG_ID, BARE_ID, QUOTE_ID, SPLIT_REFERENCE } from '../../test-utils/machineIds'
 import fs from 'fs'
 import path from 'path'
 import {
   DELIVERY_FEE_NOTE,
   reasonText,
+  greekReason,
   orderLabel,
   adminOrderLabel,
   billLabel,
@@ -178,5 +180,55 @@ describe('chargeWording (spec 0036, AC-3)', () => {
         expect(trimmed).not.toMatch(/delivery price/i)
       }
     })
+  })
+})
+
+// Row 388: a removal reason has a Greek label beside the English one.
+describe('removal reason labels (row 388)', () => {
+  const tGreek = createI18n('el').t
+  const line = (removalLabelEl?: string | null, removalLabel: string | null = 'Moped breakdown') => ({
+    reason: 'REMOVAL' as const,
+    waitMinutes: null,
+    removalLabel,
+    ...(removalLabelEl === undefined ? {} : { removalLabelEl }),
+  })
+
+  it('English ends in the English label and Greek in the Greek one', () => {
+    const both = line('Βλάβη μηχανής')
+    expect(reasonText(tEnglish, both)).toBe('Rider taken off the order: Moped breakdown')
+    expect(reasonText(tGreek, both)).toMatch(/: Βλάβη μηχανής$/)
+    expect(reasonText(tGreek, both)).not.toContain('Moped breakdown')
+  })
+
+  it('the Greek documents use the Greek label whatever the translator passed for the reader', () => {
+    expect(greekReason(tGreek, line('Βλάβη μηχανής'))).toMatch(/: Βλάβη μηχανής$/)
+  })
+
+  it.each([
+    ['null', null],
+    ['empty', ''],
+    ['missing (an older server)', undefined],
+  ])('a Greek label that is %s falls back to the English one', (_name, labelEl) => {
+    expect(reasonText(tGreek, line(labelEl))).toMatch(/: Moped breakdown$/)
+    expect(greekReason(tGreek, line(labelEl))).toMatch(/: Moped breakdown$/)
+  })
+
+  it('with neither label there is no trailing space', () => {
+    for (const text of [reasonText(tGreek, line(null, null)), greekReason(tGreek, line(null, null))]) {
+      expect(text).toMatch(/:$/)
+    }
+  })
+})
+
+// Row 397: the bill statement and the CSV use orderLabel, the admin pages adminOrderLabel.
+describe('charge lines have no machine made id (row 397)', () => {
+  it.each([
+    [SPLIT_REFERENCE, LEG_ID, 'T358-B · nxykvk', 'T358-B · nxykvk'],
+    [QUOTE_ID, BARE_ID, 'q2w3er', 'q2w3er'],
+    ['ORD-1', LEG_ID, 'ORD-1', 'ORD-1 · nxykvk'],
+    [null, BARE_ID, 'q2w3er', 'q2w3er'],
+  ])('%s', (orderReference, deliveryId, printed, onAdmin) => {
+    expect(orderLabel({ orderReference, deliveryId })).toBe(printed)
+    expect(adminOrderLabel({ orderReference, deliveryId })).toBe(onAdmin)
   })
 })
