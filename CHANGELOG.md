@@ -14,6 +14,8 @@ Scope row 349 (a Greek number with an extra 0 is saved so it can be dialled) was
 
 Scope row 346 (the old status page is gone) was built on the branch `chore/remove-old-status-page` on 23 December. `/deliveries/<id>/status` was linked from nowhere: Change status and Cancel delivery on the delivery's own page do its work. The page, its form, its texts and its tests are deleted, with three packages only it used (`lodash`, `zod`, `@hookform/resolvers`); its address is now a 404.
 
+Scope row 334 (an offer an admin accepts for a rider is recorded as the admin's) was built in the backend on 23 December; here only its new sentence (`ACCEPTED_BY_ADMIN`, English and Greek) is copied, on the branch `feat/admin-accept-on-record`.
+
 Scope row 332 (a restaurant's address is checked before it is stored) was built in the backend on 23 December; here only the copied type changes: the street of a delivery's address may be missing.
 
 Scope row 316 (the menu and page frame in the new design, spec 0098) was built on the branch `feat/admin-frame` on 23 December. All 17 links stand in three groups, with Shift slots, Complaints, Reviews and Address notes now under People. "Go to page" opens any of them by typing its name (Ctrl K, or ⌘K on a Mac), with or without accents and also with the other keyboard on. SOS strips stand over the whole page and stay in sight while it scrolls. The numbers in the menu are no longer red; an overdue one, and every split request, carries "!". No backend change.
