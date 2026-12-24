@@ -194,7 +194,10 @@ export function DispatchPage() {
               </div>
               <DispatchMap map={data.map} region={region} />
               {data.map.couriers.length === 0 ? (
-                <p className="text-sm text-muted-foreground">{t('dispatch.map.noRiders')}</p>
+                // Row 369: the map draws only riders with a recent position, so an empty map can still have riders working.
+                <p className="text-sm text-muted-foreground">
+                  {data.cards.couriers.total === 0 ? t('dispatch.map.noRiders') : t('dispatch.map.noPositions')}
+                </p>
               ) : null}
             </section>
           </div>

@@ -31,6 +31,8 @@ export const dispatch = {
     busy: 'Busy',
     waiting: 'Waiting',
     noRiders: 'No riders working right now',
+    // Riders are working, but none has sent a position in the last minutes (row 369).
+    noPositions: 'No rider has a recent position to show',
     // A job in a rider's popup, or a waiting delivery's marker, when the order has no reference.
     delivery: 'Delivery',
     offered: ' offered',

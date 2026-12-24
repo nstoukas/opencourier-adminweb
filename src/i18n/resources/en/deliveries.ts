@@ -409,9 +409,11 @@ export const deliveries = {
     chooseCourier: 'Choose a courier',
     assigned: 'Courier assigned',
     failed: 'Assignment failed',
-    failedHint: 'Ensure the API accepts courierId on admin submit-event (opencourier-backend).',
-    // Followed by the delivery's id and a full stop.
-    description: 'Submits an admin ACCEPTED event with this courier for delivery',
+    failedHint: 'Nothing changed. Look at the order again.',
+    // {{code}} is the order's short code (shortId).
+    description:
+      'Offers order {{code}} to the rider you choose, who still has to accept it. If it is already offered to them, this accepts it for them.',
+    stopped: 'Not available now, dispatch is stopped.',
     courier: 'Courier',
     selectCourier: 'Select courier',
     anyway: 'Assign anyway',
@@ -420,9 +422,10 @@ export const deliveries = {
     button: 'Reassign Rider',
     submit: 'Reassign rider',
     anyway: 'Reassign anyway',
-    // The delivery's id goes between these two.
-    descriptionBefore: 'Reassign delivery',
-    descriptionAfter: 'to another rider and calculate compensation for the dropped rider.',
+    // {{code}} is the order's short code (shortId).
+    description:
+      'Takes order {{code}} from its rider and offers it to the one you choose, who still has to accept it. The first rider is paid by the policy below.',
+    stopped: 'Not available now, dispatch is stopped.',
     currentRider: 'Current rider',
     newRider: 'New rider',
     loadingRiders: 'Loading riders…',

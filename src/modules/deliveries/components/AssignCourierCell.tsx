@@ -1,5 +1,7 @@
 import { useAssignDeliveryToCourierMutation } from '@/api/deliveriesApi'
 import { useGetAllCouriersQuery } from '@/api/couriersApi'
+import { useGetDispatchStopsQuery } from '@/api/dispatchStopApi'
+import { shortId } from '@/utils/shortId'
 import { enumLabel } from '@/i18n/enumLabel'
 import { canBeGivenWork, ridersForAssignment } from '../utils/ridersForAssignment'
 import {
@@ -68,6 +70,11 @@ export function AssignCourierCell({
     refetchOnMountOrArgChange: true,
   })
 
+  // Row 369: the server refuses this during a dispatch stop, so the dialog says so before anyone tries. Asked again each
+  // time it opens; if it cannot be read, the server's own refusal still answers.
+  const { data: stops } = useGetDispatchStopsQuery(undefined, { skip: !open, refetchOnMountOrArgChange: true })
+  const stopped = Boolean(stops?.current)
+
   const canAssign = isDeliveryAwaitingCourierAssignment(delivery)
   // The warning shown is about the rider now chosen; then the button waits for the tick.
   const warningForChosen = overCapacity !== null && overCapacity.courierId === courierId
@@ -134,10 +141,12 @@ export function AssignCourierCell({
         <DialogContent className="sm:max-w-md" onClick={(e) => e.stopPropagation()}>
           <DialogHeader>
             <DialogTitle>{t('deliveries.assign.button')}</DialogTitle>
-            <DialogDescription>
-              {t('deliveries.assign.description')} <span className="font-mono text-xs">{delivery.id}</span>.
-            </DialogDescription>
+            <DialogDescription>{t('deliveries.assign.description', { code: shortId(delivery.id) })}</DialogDescription>
           </DialogHeader>
+          {/* `role="status"` reads the line out when it appears after the dialog opened. */}
+          <div role="status">
+            {stopped ? <p className="text-sm font-medium text-destructive">{t('deliveries.assign.stopped')}</p> : null}
+          </div>
           <div className="grid gap-2 py-2">
             <Label>{t('deliveries.assign.courier')}</Label>
             <Select
@@ -181,7 +190,7 @@ export function AssignCourierCell({
             <Button
               type="button"
               variant={warningForChosen ? 'destructive' : 'default'}
-              disabled={isLoading || !courierId || (warningForChosen && !confirmChecked)}
+              disabled={isLoading || stopped || !courierId || (warningForChosen && !confirmChecked)}
               aria-describedby={warningForChosen ? BOX_OVER_CAPACITY_WARNING_ID : undefined}
               onClick={() => void handleAssign()}
             >

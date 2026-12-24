@@ -33,6 +33,7 @@ export const dispatch: Translations['dispatch'] = {
     busy: 'Απασχολημένος',
     waiting: 'Σε αναμονή',
     noRiders: 'Κανένας διανομέας δεν εργάζεται τώρα',
+    noPositions: 'Κανένας διανομέας δεν έχει πρόσφατη θέση για τον χάρτη',
     delivery: 'Παραγγελία',
     offered: ' σε πρόταση',
     paired: ' (δύο παραγγελίες μαζί)',
