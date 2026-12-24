@@ -22,6 +22,8 @@ export interface PartnerChargeLineDto {
     reason: PartnerChargeReason;
     waitMinutes: number | null;
     removalLabel: string | null;
+    // Row 388: the reason in Greek. Optional: a server from before that row does not send it.
+    removalLabelEl?: string | null;
     // Spec 0047 (cross check 3): a WAITING line for the wait while dispatch split the order.
     // Optional: a server from before row 11 does not send it.
     splitWait?: boolean;

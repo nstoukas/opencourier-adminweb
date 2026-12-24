@@ -15,7 +15,14 @@ export const DELIVERY_FEE_NOTE_KEY = 'charges.deliveryFeeNote'
 export const DELIVERY_FEE_NOTE = en.charges.deliveryFeeNote
 
 // The line's reason in the fields a reason's wording reads.
-type ReasonLine = Pick<PartnerChargeLineDto, 'reason' | 'waitMinutes' | 'removalLabel' | 'splitWait'>
+type ReasonLine = Pick<PartnerChargeLineDto, 'reason' | 'waitMinutes' | 'removalLabel' | 'removalLabelEl' | 'splitWait'>
+
+// Row 388: a removal's reason in both languages; the Greek sentence takes {{labelEl}} and the English one {{label}}.
+// A reason with no Greek reads in English.
+function removalLabels(line: ReasonLine): { label: string; labelEl: string } {
+  const label = line.removalLabel ?? ''
+  return { label, labelEl: line.removalLabelEl || label }
+}
 
 // The admin pages' wording, in the reader's language (pass useTranslation's t). A new charge reason
 // needs a case here AND in greekReason below.
@@ -30,7 +37,7 @@ export function reasonText(t: TFunction, line: ReasonLine): string {
         ? t('charges.reason.waitingMinutes', { count: line.waitMinutes })
         : t('charges.reason.waiting')
     case 'REMOVAL':
-      return t('charges.reason.removal', { label: line.removalLabel ?? '' }).trimEnd()
+      return t('charges.reason.removal', removalLabels(line)).trimEnd()
     case 'SPLIT_LEG':
       return t('charges.reason.splitLeg')
     default:
@@ -51,7 +58,7 @@ export function greekReason(tGreek: TFunction, line: ReasonLine): string {
         ? tGreek('charges.statement.reason.waitingMinutes', { count: line.waitMinutes })
         : tGreek('charges.statement.reason.waiting')
     case 'REMOVAL':
-      return tGreek('charges.statement.reason.removal', { label: line.removalLabel ?? '' }).trimEnd()
+      return tGreek('charges.statement.reason.removal', removalLabels(line)).trimEnd()
     case 'SPLIT_LEG':
       return tGreek('charges.statement.reason.splitLeg')
     default:
