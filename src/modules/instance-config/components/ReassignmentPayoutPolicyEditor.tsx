@@ -1,23 +1,32 @@
 import { Button, Input } from '@/admin-web-components'
-import { buildPayoutPolicyInput, normalizePolicyKey, policiesToRows } from '@/utils/payoutPolicyForm'
+import type { PayoutPolicyName } from '@/backend-admin-sdk'
+import { useFormat } from '@/i18n/useFormat'
+import { buildPayoutPolicyInput, policiesToRows } from '@/utils/payoutPolicyForm'
 import type { PayoutPolicyFormState, PayoutPolicyRow } from '@/utils/payoutPolicyForm'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Trans, useTranslation } from 'react-i18next'
+import { useTranslation } from 'react-i18next'
 import { showMessage, type ShownMessage } from '@/i18n/shownMessage'
 
 export interface ReassignmentPayoutPolicyEditorProps {
   policies: Record<string, number> | null | undefined
+  // The saved names by policy code, removed policies' included (row 390).
+  names?: Record<string, PayoutPolicyName>
   defaultPolicy: string | null | undefined
   isSaving: boolean
   // Another save of the page is running, or the settings are being read again: these buttons wait (row 399).
   waiting?: boolean
-  onSave: (policies: Record<string, number>, defaultPolicy: string) => void
+  onSave: (
+    policies: Record<string, number>,
+    defaultPolicy: string,
+    names: Record<string, PayoutPolicyName>,
+  ) => void
   // Told whenever the rows start or stop differing from the saved ones, so the menu can mark the section.
   onDirtyChange?: (dirty: boolean) => void
 }
 
 export function ReassignmentPayoutPolicyEditor({
   policies,
+  names,
   defaultPolicy,
   isSaving,
   waiting = false,
@@ -26,10 +35,11 @@ export function ReassignmentPayoutPolicyEditor({
 }: ReassignmentPayoutPolicyEditorProps) {
   const buttonsOff = isSaving || waiting
   // `useState(() => …)` works the first value out once, so the first draw already holds the saved rows.
-  const [rows, setRows] = useState<PayoutPolicyRow[]>(() => policiesToRows(policies, defaultPolicy).rows)
-  const [defaultRowId, setDefaultRowId] = useState(() => policiesToRows(policies, defaultPolicy).defaultRowId)
+  const [rows, setRows] = useState<PayoutPolicyRow[]>(() => policiesToRows(policies, defaultPolicy, names).rows)
+  const [defaultRowId, setDefaultRowId] = useState(() => policiesToRows(policies, defaultPolicy, names).defaultRowId)
   // useTranslation gives t, which looks a key up in the reader's language.
   const { t } = useTranslation()
+  const { language } = useFormat()
   // Keys with their values, worded when drawn, so a language switch reaches them (shownMessage.ts).
   const [errors, setErrors] = useState<ShownMessage[]>([])
   // A useRef value survives re-renders without causing one.
@@ -37,11 +47,11 @@ export function ReassignmentPayoutPolicyEditor({
 
   // The saved policies as rows: at the start, after a save, and on Discard.
   const reset = useCallback(() => {
-    const formState = policiesToRows(policies, defaultPolicy)
+    const formState = policiesToRows(policies, defaultPolicy, names)
     setRows(formState.rows)
     setDefaultRowId(formState.defaultRowId)
     setErrors([])
-  }, [policies, defaultPolicy])
+  }, [policies, defaultPolicy, names])
   useEffect(reset, [reset])
   const saveRef = useRef<HTMLButtonElement>(null)
   const addRef = useRef<HTMLButtonElement>(null)
@@ -49,9 +59,15 @@ export function ReassignmentPayoutPolicyEditor({
   // Each row as it would be saved, with a star on the default one. Two equal texts are the same policies.
   const asText = (state: PayoutPolicyFormState) =>
     JSON.stringify(
-      state.rows.map((row) => [normalizePolicyKey(row.key), row.percent.trim(), row.id === state.defaultRowId]),
+      state.rows.map((row) => [
+        row.code,
+        row.el.trim(),
+        row.en.trim(),
+        row.percent.trim(),
+        row.id === state.defaultRowId,
+      ]),
     )
-  const dirty = asText({ rows, defaultRowId }) !== asText(policiesToRows(policies, defaultPolicy))
+  const dirty = asText({ rows, defaultRowId }) !== asText(policiesToRows(policies, defaultPolicy, names))
   useEffect(() => {
     onDirtyChange?.(dirty)
   }, [dirty, onDirtyChange])
@@ -59,7 +75,7 @@ export function ReassignmentPayoutPolicyEditor({
   const handleAddRow = () => {
     const newId = `policy-new-${nextRowNumber.current}`
     nextRowNumber.current += 1
-    const newRow: PayoutPolicyRow = { id: newId, key: '', percent: '' }
+    const newRow: PayoutPolicyRow = { id: newId, code: null, el: '', en: '', percent: '' }
     const nextRows = [...rows, newRow]
     setRows(nextRows)
     if (rows.length === 0) {
@@ -79,8 +95,8 @@ export function ReassignmentPayoutPolicyEditor({
     addRef.current?.focus()
   }
 
-  const handleKeyChange = (id: string, value: string) => {
-    setRows(rows.map((row) => (row.id === id ? { ...row, key: value } : row)))
+  const handleNameChange = (id: string, name: Partial<PayoutPolicyName>) => {
+    setRows(rows.map((row) => (row.id === id ? { ...row, ...name } : row)))
   }
 
   const handlePercentChange = (id: string, value: string) => {
@@ -88,80 +104,76 @@ export function ReassignmentPayoutPolicyEditor({
   }
 
   const handleSave = () => {
-    const built = buildPayoutPolicyInput({ rows, defaultRowId })
+    // Codes a new policy may not take: those on the menu, and those of removed policies that past deliveries still name.
+    const takenCodes = [...Object.keys(policies ?? {}), ...Object.keys(names ?? {})]
+    const built = buildPayoutPolicyInput({ rows, defaultRowId }, takenCodes)
     if (!built.ok) {
       setErrors(built.errors)
       return
     }
     setErrors([])
-    onSave(built.policies, built.defaultPolicy)
+    onSave(built.policies, built.defaultPolicy, built.names)
   }
 
   return (
     <div className="space-y-4 border-b pb-6">
       <h3 className="text-lg font-semibold">{t('settings.payoutPolicies.title')}</h3>
       <p className="text-sm text-muted-foreground">{t('settings.payoutPolicies.intro')}</p>
-      <p className="text-sm text-muted-foreground">
-        {/* Trans fills the <c>…</c> marks in the sentence with the element given for `c`, here <code>. */}
-        <Trans i18nKey="settings.payoutPolicies.pastUnchanged" components={{ c: <code /> }} />
-      </p>
+      <p className="text-sm text-muted-foreground">{t('settings.payoutPolicies.pastUnchanged')}</p>
       <div className="space-y-3">
-        {rows.map((row) => {
-          // Save sends each name through normalizePolicyKey (upper cased, spaces become
-          // underscores), so show that stored name whenever it differs from what was typed.
-          const storedKey = normalizePolicyKey(row.key)
-          const showStoredKey = storedKey !== '' && storedKey !== row.key
-          return (
-            <div key={row.id} className="space-y-1">
-              <div className="flex flex-wrap items-center gap-3">
-                <Input
-                  value={row.key}
-                  onChange={(e) => handleKeyChange(row.id, e.target.value)}
-                  placeholder={t('settings.payoutPolicies.namePlaceholder')}
-                  className="max-sm:basis-full sm:w-auto sm:flex-1"
-                />
-                <div className="flex items-center gap-1">
-                  <Input
-                    type="number"
-                    min={0}
-                    max={100}
-                    value={row.percent}
-                    onChange={(e) => handlePercentChange(row.id, e.target.value)}
-                    placeholder="0"
-                    className="w-20"
-                  />
-                  <span className="text-sm text-muted-foreground">{'%'}</span>
-                </div>
-                <label className="flex items-center gap-1 text-sm text-foreground cursor-pointer max-md:min-h-12">
-                  <input
-                    type="radio"
-                    className="size-4 accent-foreground"
-                    name="payout-default-policy"
-                    checked={row.id === defaultRowId}
-                    onChange={() => setDefaultRowId(row.id)}
-                    aria-label={t('settings.payoutPolicies.makeDefault', {
-                      name: row.key || t('settings.payoutPolicies.thisPolicy'),
-                    })}
-                  />
-                  {t('settings.payoutPolicies.default')}
-                </label>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleRemoveRow(row.id)}
-                >
-                  {t('common.remove')}
-                </Button>
-              </div>
-              {showStoredKey && (
-                <p className="text-sm text-muted-foreground">
-                  {t('settings.payoutPolicies.savedAs')} <code>{storedKey}</code>
-                </p>
-              )}
+        {rows.map((row) => (
+          <div key={row.id} className="flex flex-wrap items-center gap-3">
+            <Input
+              value={row.el}
+              onChange={(e) => handleNameChange(row.id, { el: e.target.value })}
+              aria-label={t('settings.payoutPolicies.nameEl')}
+              placeholder={t('settings.payoutPolicies.nameEl')}
+              maxLength={60}
+              className="max-sm:basis-full sm:w-auto sm:min-w-40 sm:flex-1"
+            />
+            <Input
+              value={row.en}
+              onChange={(e) => handleNameChange(row.id, { en: e.target.value })}
+              aria-label={t('settings.payoutPolicies.nameEn')}
+              placeholder={t('settings.payoutPolicies.nameEn')}
+              maxLength={60}
+              className="max-sm:basis-full sm:w-auto sm:min-w-40 sm:flex-1"
+            />
+            <div className="flex items-center gap-1">
+              <Input
+                type="number"
+                min={0}
+                max={100}
+                value={row.percent}
+                onChange={(e) => handlePercentChange(row.id, e.target.value)}
+                placeholder="0"
+                className="w-20"
+              />
+              <span className="text-sm text-muted-foreground">{'%'}</span>
             </div>
-          )
-        })}
+            <label className="flex items-center gap-1 text-sm text-foreground cursor-pointer max-md:min-h-12">
+              <input
+                type="radio"
+                className="size-4 accent-foreground"
+                name="payout-default-policy"
+                checked={row.id === defaultRowId}
+                onChange={() => setDefaultRowId(row.id)}
+                aria-label={t('settings.payoutPolicies.makeDefault', {
+                  name: row[language].trim() || t('settings.payoutPolicies.thisPolicy'),
+                })}
+              />
+              {t('settings.payoutPolicies.default')}
+            </label>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => handleRemoveRow(row.id)}
+            >
+              {t('common.remove')}
+            </Button>
+          </div>
+        ))}
       </div>
       <div>
         <Button ref={addRef} type="button" variant="outline" size="sm" onClick={handleAddRow}>

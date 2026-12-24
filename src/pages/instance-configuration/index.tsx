@@ -4,6 +4,7 @@ import {
   useSetInstanceConfigMutation,
 } from "@/api/configApi";
 import { useToast } from "@/admin-web-components";
+import type { PayoutPolicyName } from "@/backend-admin-sdk";
 import { LoadNotice } from "@/components/LoadNotice";
 import { DefaultLayout } from "@/components/layouts/DefaultLayout";
 import { PageHeader } from "@/components/layouts/PageHeader";
@@ -105,10 +106,12 @@ const InstanceConfigurationPage: NextPage = () => {
   const { language } = useFormat();
   // errorText: the server's refusal in the reader's language when it sent a known code, else its own words.
   const { errorText } = useServerText();
+  // What the co-op calls its pay policies (row 390).
+  const policyNames = instanceConfigResponse.data?.reassignmentPayoutPolicyNames;
   // Words for an option's code in the save bar, by setting (optionLabel in SettingsCards).
   const optionLabel = useCallback(
-    (key: SettingKey, option: string) => optionWords(t, key, option),
-    [t],
+    (key: SettingKey, option: string) => optionWords(t, key, option, policyNames, language),
+    [t, policyNames, language],
   );
 
   const open = useOpenSection();
@@ -247,14 +250,16 @@ const InstanceConfigurationPage: NextPage = () => {
   const handleSavePayoutPolicies = async (
     policies: Record<string, number>,
     defaultPolicy: string,
+    names: Record<string, PayoutPolicyName>,
   ) => {
     if (busy) return;
     setIsSavingPayoutPolicies(true);
     try {
-      // Both keys go in one request: the backend rejects a menu whose default policy is not one
-      // of its own keys.
+      // All three keys go in one request: the backend rejects a menu whose default policy is not one
+      // of its own keys, and a new policy never stands without its name.
       await setInstanceConfigMutation({
         reassignmentPayoutPolicies: policies,
+        reassignmentPayoutPolicyNames: names,
         reassignmentPayoutDefaultPolicy: defaultPolicy,
         basedOnUpdatedAt: data?.updatedAt,
       }).unwrap();
@@ -396,6 +401,7 @@ const InstanceConfigurationPage: NextPage = () => {
                 policyEditor={
                   <ReassignmentPayoutPolicyEditor
                     policies={data.reassignmentPayoutPolicies}
+                    names={data.reassignmentPayoutPolicyNames}
                     defaultPolicy={data.reassignmentPayoutDefaultPolicy}
                     isSaving={isSavingPayoutPolicies}
                     waiting={busy}
@@ -404,6 +410,7 @@ const InstanceConfigurationPage: NextPage = () => {
                   />
                 }
                 payoutPolicies={data.reassignmentPayoutPolicies}
+                policyNames={policyNames}
               />
               <RemovalReasonsCard {...cardProps} />
               <RestaurantDelaysCard {...cardProps} />
@@ -435,7 +442,7 @@ const InstanceConfigurationPage: NextPage = () => {
                   />
                 ) : null}
               </PublicPagesCard>
-              <ChangeHistoryCard />
+              <ChangeHistoryCard policyNames={policyNames} />
             </OpenSectionContext.Provider>
           )}
         </div>

@@ -267,6 +267,7 @@ export function labelOf(t: TFunction, key: SettingKey, form?: Pick<SettingsForm,
 // Settings the save bar does not cover, by the key the server and the change history use.
 const OTHER_NAMES: Record<string, string> = {
   reassignmentPayoutPolicies: 'settings.payoutPolicies.title',
+  reassignmentPayoutPolicyNames: 'settings.payoutPolicies.namesLabel',
   reassignmentPayoutDefaultPolicy: 'settings.changeHistory.names.defaultPolicy',
   removalReason: 'settings.changeHistory.names.removalReason',
   shiftSlot: 'settings.changeHistory.names.shiftSlot',

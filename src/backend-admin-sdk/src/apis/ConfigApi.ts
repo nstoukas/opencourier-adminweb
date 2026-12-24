@@ -18,6 +18,7 @@ import type {
   InstanceConfigSettingsAdminInput,
   InstanceConfigSettingsDto,
   InstanceConfigSettingsOptionsDto,
+  PayoutPolicyName,
 } from '../models/index';
 import {
     InstanceConfigSettingsAdminInputFromJSON,
@@ -35,6 +36,8 @@ export interface DispatchSettingsAdminDto {
     // The area the co-op serves, as saved (GeoJSON).
     region: unknown;
     reassignmentPayoutPolicies: Record<string, number>;
+    // Row 390: the policies' names, for the timeline and History, which a dispatcher reads too.
+    reassignmentPayoutPolicyNames?: Record<string, PayoutPolicyName>;
     reassignmentPayoutDefaultPolicy: string;
     shiftsEnabled: boolean;
 }

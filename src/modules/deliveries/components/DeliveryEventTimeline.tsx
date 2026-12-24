@@ -7,6 +7,7 @@ import { DetailCard } from '@/components/details/DetailCard'
 import { EventSentence } from '@/components/details/EventSentence'
 import { Timeline, type TimelineItem } from '@/components/details/Timeline'
 import type { DeliveryEventAdminDto } from '@/backend-admin-sdk'
+import { useGetDispatchSettingsQuery } from '@/api/configApi'
 import { useGetDeliveryEventsQuery } from '@/api/deliveriesApi'
 import { usePageVisible } from '@/hooks/usePageVisible'
 import { eventTypeLabel, describeTransition, lateStepOf, leftOutNoRecentPositionOf } from '@/utils/deliveryEventDisplay'
@@ -60,13 +61,15 @@ export function DeliveryEventTimeline({ deliveryId, courierNameById, restaurant 
   const box = useRef<HTMLDivElement>(null)
   // Row 255: the admins the lines name by id (a split), by email or username.
   const adminLabel = useAdminLabels((events ?? []).flatMap((event) => adminIdsIn(event.messageParams)))
+  // Row 390: the policies' names as saved now, so a renamed policy shows its new name on past lines too.
+  const policyNames = useGetDispatchSettingsQuery().data?.reassignmentPayoutPolicyNames
   // Row 255: each line names people, not ids: riders from the courier list, the restaurant by its name, admins by
   // label, and a pay policy in words. An id nobody can name stays as it was.
   const names: EventNames = {
     rider: (id) => courierNameById?.get(id) || null,
     restaurant: (id) => (restaurant && restaurant.id === id && restaurant.name ? restaurant.name : null),
     admin: adminLabel,
-    policy: (name) => payoutPolicyName(t, name),
+    policy: (name) => payoutPolicyName(t, name, policyNames, f.language),
   }
 
   // One event as a line of the timeline, with everything the record holds about it.

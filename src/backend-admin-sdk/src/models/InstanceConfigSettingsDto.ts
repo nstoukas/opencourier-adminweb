@@ -20,6 +20,12 @@ export interface ChatPreset {
   el: string;
   en: string;
 }
+
+// A payout policy's name in both languages (row 390). Both are always filled in.
+export interface PayoutPolicyName {
+  el: string;
+  en: string;
+}
 /**
  *
  * @export
@@ -146,6 +152,8 @@ export interface InstanceConfigSettingsDto {
    * @memberof InstanceConfigSettingsDto
    */
   reassignmentPayoutPolicies?: { [key: string]: number };
+  // Row 390: each policy's name in Greek and English, by its code; removed policies included. Hand edited.
+  reassignmentPayoutPolicyNames?: { [key: string]: PayoutPolicyName };
   /**
    *
    * @type {string}
@@ -520,6 +528,9 @@ export function InstanceConfigSettingsDtoFromJSONTyped(
     reassignmentPayoutPolicies: !exists(json, "reassignmentPayoutPolicies")
       ? {}
       : json["reassignmentPayoutPolicies"],
+    reassignmentPayoutPolicyNames: !exists(json, "reassignmentPayoutPolicyNames")
+      ? {}
+      : json["reassignmentPayoutPolicyNames"],
     reassignmentPayoutDefaultPolicy: !exists(json, "reassignmentPayoutDefaultPolicy")
       ? ""
       : json["reassignmentPayoutDefaultPolicy"],
@@ -649,6 +660,7 @@ export function InstanceConfigSettingsDtoToJSON(
     updatedAt: value.updatedAt,
     registeredRegistries: value.registeredRegistries,
     reassignmentPayoutPolicies: value.reassignmentPayoutPolicies,
+    reassignmentPayoutPolicyNames: value.reassignmentPayoutPolicyNames,
     reassignmentPayoutDefaultPolicy: value.reassignmentPayoutDefaultPolicy,
     offerExpiryEnabled: value.offerExpiryEnabled,
     offerExpirySeconds: value.offerExpirySeconds,

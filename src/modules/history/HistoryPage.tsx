@@ -16,6 +16,7 @@ import {
   type DataTableColumn,
 } from '@/admin-web-components'
 import { useGetAdminHistoryQuery, useGetAdminsQuery } from '@/api/adminHistoryApi'
+import { useGetDispatchSettingsQuery } from '@/api/configApi'
 import { useGetAllCouriersQuery } from '@/api/couriersApi'
 import type { AdminHistoryEventDto } from '@/backend-admin-sdk'
 import { EventSentence } from '@/components/details/EventSentence'
@@ -180,6 +181,7 @@ function HistoryList({
   const { data: couriers = [] } = useGetAllCouriersQuery()
   const courierNameById = useMemo(() => new Map(couriers.map((c) => [c.id, courierName(c, t)])), [couriers, t])
   const adminLabel = useAdminLabels(events.flatMap((event) => adminIdsIn(event.messageParams)))
+  const policyNames = useGetDispatchSettingsQuery().data?.reassignmentPayoutPolicyNames
   // The sentence names people, not ids, as on the delivery's own page.
   const sentenceOf = (event: AdminHistoryEventDto) => {
     if (!event.messageParams) return eventText(event)
@@ -187,7 +189,7 @@ function HistoryList({
       rider: (id: string) => courierNameById.get(id) || null,
       restaurant: (id: string) => (id === event.partnerId && event.pickupBusinessName ? event.pickupBusinessName : null),
       admin: adminLabel,
-      policy: (name: string) => payoutPolicyName(t, name),
+      policy: (name: string) => payoutPolicyName(t, name, policyNames, f.language),
     }
     return eventText({ ...event, messageParams: namedEventParams(event.messageParams, names) })
   }

@@ -3,7 +3,7 @@ import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/admin-web-components'
 import { useGetSettingChangesQuery } from '@/api/reviewRequestApi'
-import type { SettingChangeAdminDto, ShiftSlotFieldsAdmin } from '@/backend-admin-sdk'
+import type { PayoutPolicyName, SettingChangeAdminDto, ShiftSlotFieldsAdmin } from '@/backend-admin-sdk'
 import type { Language } from '@/i18n/language'
 import { useFormat } from '@/i18n/useFormat'
 import { describeSlot } from '@/modules/shift-slots/shiftSlotDisplay'
@@ -29,6 +29,10 @@ export const CHANGE_HISTORY_PAGE_SIZE = 20
 // policy is a bare name with no select on this page, so it is worded the same way.
 const POLICY_MENU_KEY = 'reassignmentPayoutPolicies'
 const POLICY_NAME_KEY = 'reassignmentPayoutDefaultPolicy'
+// Row 390: the policies' names, stored as { code: { el, en } }.
+const POLICY_NAMES_KEY = 'reassignmentPayoutPolicyNames'
+
+type PolicyNames = Record<string, PayoutPolicyName>
 
 type PlainObject = Record<string, unknown>
 
@@ -52,41 +56,68 @@ function isSlot(value: PlainObject): value is PlainObject & ShiftSlotFieldsAdmin
   return ['weekday', 'startMinute', 'endMinute', 'riderCap'].every((field) => typeof value[field] === 'number')
 }
 
-function describeList(t: TFunction, list: unknown[], key: string | undefined, language: Language): string {
+// "Βροχή / Rain, Πλήρης αποζημίωση / Full compensation": both languages, so a change to only one of them shows.
+function policyNamesWords(value: PlainObject): string {
+  return Object.values(value)
+    .map((name) => (isPlainObject(name) ? [name.el, name.en].filter(Boolean).join(' / ') : String(name)))
+    .join(', ')
+}
+
+function describeList(
+  t: TFunction,
+  list: unknown[],
+  key: string | undefined,
+  language: Language,
+  policyNames?: PolicyNames,
+): string {
   if (list.length === 0) return t('settings.changeHistory.none')
   if (SETTINGS.find((setting) => setting.key === key)?.kind === 'presets') {
     return presetsOf(list)
       .map((preset) => [preset.el, preset.en].filter(Boolean).join(' / '))
       .join(' · ')
   }
-  return list.map((part) => describeSettingValue(t, part, key, language)).join(', ')
+  return list.map((part) => describeSettingValue(t, part, key, language, policyNames)).join(', ')
 }
 
-function describeObject(t: TFunction, value: PlainObject, key: string | undefined, language: Language): string {
+function describeObject(
+  t: TFunction,
+  value: PlainObject,
+  key: string | undefined,
+  language: Language,
+  policyNames?: PolicyNames,
+): string {
   if (key === 'removalReason' && typeof value.label === 'string') return removalReasonWords(t, value)
   if (key === 'shiftSlot' && isSlot(value)) return describeSlot(value, t, language)
   const entries = Object.entries(value)
   if (entries.length === 0) return t('settings.changeHistory.none')
+  if (key === POLICY_NAMES_KEY) return policyNamesWords(value)
   return entries
     .map(([name, part]) => {
-      const shownName = key === POLICY_MENU_KEY ? payoutPolicyName(t, name) : name
+      const shownName = key === POLICY_MENU_KEY ? payoutPolicyName(t, name, policyNames, language) : name
       return `${shownName}: ${describeSettingValue(t, part)}`
     })
     .join(', ')
 }
 
-// `language` words a shift's day; it is left out where no key is given.
-export function describeSettingValue(t: TFunction, value: unknown, key?: string, language: Language = 'el'): string {
+// `language` words a shift's day and a pay policy; it is left out where no key is given. `policyNames` is what the co-op
+// calls its pay policies now (row 390).
+export function describeSettingValue(
+  t: TFunction,
+  value: unknown,
+  key?: string,
+  language: Language = 'el',
+  policyNames?: PolicyNames,
+): string {
   if (value === null || value === undefined || value === '') return t('settings.changeHistory.none')
   if (typeof value === 'boolean') return t(value ? 'settings.changeHistory.on' : 'settings.changeHistory.off')
   if (typeof value === 'string') {
-    if (key === POLICY_NAME_KEY) return payoutPolicyName(t, value)
+    if (key === POLICY_NAME_KEY) return payoutPolicyName(t, value, policyNames, language)
     const known = key ? SETTINGS.find((setting) => setting.key === key) : undefined
-    return known ? optionLabel(t, known.key, value) : value
+    return known ? optionLabel(t, known.key, value, policyNames, language) : value
   }
   if (typeof value === 'number') return String(value)
-  if (Array.isArray(value)) return describeList(t, value, key, language)
-  if (isPlainObject(value)) return describeObject(t, value, key, language)
+  if (Array.isArray(value)) return describeList(t, value, key, language, policyNames)
+  if (isPlainObject(value)) return describeObject(t, value, key, language, policyNames)
   return String(value)
 }
 
@@ -149,7 +180,12 @@ function detailLine(t: TFunction, language: Language, key: string, before: unkno
   }
 }
 
-export function changeLines(t: TFunction, language: Language, change: SettingChangeAdminDto): ChangeLine[] {
+export function changeLines(
+  t: TFunction,
+  language: Language,
+  change: SettingChangeAdminDto,
+  policyNames?: PolicyNames,
+): ChangeLine[] {
   const oldDetails = change.oldValue ?? {}
   const newDetails = change.newValue ?? {}
   if (change.key !== 'details' || !isPlainObject(oldDetails) || !isPlainObject(newDetails)) {
@@ -157,8 +193,8 @@ export function changeLines(t: TFunction, language: Language, change: SettingCha
       {
         key: change.key,
         name: settingLabel(t, language, change),
-        before: describeSettingValue(t, change.oldValue, change.key, language),
-        after: describeSettingValue(t, change.newValue, change.key, language),
+        before: describeSettingValue(t, change.oldValue, change.key, language, policyNames),
+        after: describeSettingValue(t, change.newValue, change.key, language, policyNames),
       },
     ]
   }
@@ -185,7 +221,8 @@ export function savedByText(t: TFunction, change: { changedBy: string | null; re
 // Spec 0038 (AC-13): every change to the co-op's settings, newest first, with the login of the
 // person who saved it. Riders see the changes that affect their work, credited to "a representative";
 // this list is the admins' full record. It starts on the day spec 0038 shipped.
-export function ChangeHistoryCard() {
+// `policyNames`: what the co-op calls its pay policies now, from the settings page (row 390).
+export function ChangeHistoryCard({ policyNames }: { policyNames?: PolicyNames }) {
   // useTranslation gives t (a key to words).
   const { t } = useTranslation()
   const { language } = useFormat()
@@ -232,7 +269,7 @@ export function ChangeHistoryCard() {
           <TableBody>
             {/* flatMap: each saved change gives one line or more, all in one list. The pager still counts changes. */}
             {rows.flatMap((change) =>
-              changeLines(t, language, change).map((line) => (
+              changeLines(t, language, change, policyNames).map((line) => (
                 <TableRow key={`${change.id}-${line.key}`}>
                   <TableCell className="whitespace-nowrap" label={t('settings.changeHistory.when')}>
                     {athensDayTime(change.at)}

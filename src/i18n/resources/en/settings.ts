@@ -316,22 +316,23 @@ export const settings = {
     title: 'Reassignment payout policies',
     intro:
       "How much of a dropped rider's piece-rate they keep when a Delivery is reassigned to someone else. 100% is the worker-centered default.",
-    // Row 255: plain words, no table names (it named CourierCompensation and DeliveryEvent).
+    // Row 390: a policy keeps its code for good, and its names are what everyone reads.
     pastUnchanged:
-      "Renaming or removing a policy does not change past reassignments: the pay already recorded and its line on the delivery's timeline keep the name that was in force when it happened.",
-    namePlaceholder: 'Policy name (e.g. FULL_COMPENSATION)',
+      'A new name shows everywhere, past deliveries included. Pay already recorded does not change, and a policy you remove keeps its name on them.',
+    nameEl: 'Name in Greek',
+    nameEn: 'Name in English',
+    // The names' own line in the change history.
+    namesLabel: 'Payout policy names',
     makeDefault: 'Make {{name}} the default',
     thisPolicy: 'this policy',
     default: 'Default',
-    savedAs: 'Will be saved as',
     add: 'Add policy',
     unsaved: 'Unsaved changes to the policies',
     save: 'Save payout policies',
     // The checks before Save (src/utils/payoutPolicyForm.ts).
     errors: {
       none: 'Add at least one payout policy. Reassignment cannot run without one.',
-      nameRequired: 'Row {{position}}: policy name is required.',
-      nameCharacters: 'Row {{position}}: use only letters, numbers and underscores in a policy name.',
+      nameRequired: 'Row {{position}}: a name in Greek and in English is required.',
       percentRequired: 'Row {{position}}: percentage is required.',
       percentRange: 'Row {{position}}: percentage must be a number between 0 and 100.',
       duplicate: 'Two policies are both named {{name}}. Policy names must be unique.',

@@ -13,7 +13,7 @@
  */
 
 import { exists, mapValues } from "../runtime";
-import type { ChatPreset } from './InstanceConfigSettingsDto';
+import type { ChatPreset, PayoutPolicyName } from './InstanceConfigSettingsDto';
 /**
  *
  * @export
@@ -134,6 +134,8 @@ export interface InstanceConfigSettingsAdminInput {
    * @memberof InstanceConfigSettingsAdminInput
    */
   reassignmentPayoutPolicies?: { [key: string]: number };
+  // Row 390: { CODE: { el, en } }. Without the ToJSON line below a save would drop the names silently. Hand edited.
+  reassignmentPayoutPolicyNames?: { [key: string]: PayoutPolicyName };
   /**
    *
    * @type {string}
@@ -540,6 +542,9 @@ export function InstanceConfigSettingsAdminInputFromJSONTyped(
     reassignmentPayoutPolicies: !exists(json, "reassignmentPayoutPolicies")
       ? undefined
       : json["reassignmentPayoutPolicies"],
+    reassignmentPayoutPolicyNames: !exists(json, "reassignmentPayoutPolicyNames")
+      ? undefined
+      : json["reassignmentPayoutPolicyNames"],
     reassignmentPayoutDefaultPolicy: !exists(
       json,
       "reassignmentPayoutDefaultPolicy",
@@ -672,6 +677,7 @@ export function InstanceConfigSettingsAdminInputToJSON(
     quoteRatePerDistanceUnit: value.quoteRatePerDistanceUnit,
     quoteBaseFee: value.quoteBaseFee,
     reassignmentPayoutPolicies: value.reassignmentPayoutPolicies,
+    reassignmentPayoutPolicyNames: value.reassignmentPayoutPolicyNames,
     reassignmentPayoutDefaultPolicy: value.reassignmentPayoutDefaultPolicy,
     // Without these three lines the SDK would drop the offer settings before the request
     // left the browser, and the save would report success for a change never sent.

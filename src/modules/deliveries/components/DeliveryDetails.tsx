@@ -75,11 +75,13 @@ function OrderItemsSection({ items }: { items: DeliveryAdminDto['orderItems'] })
           const name = typeof row.name === 'string' ? row.name : t('deliveries.details.item', { number: i + 1 })
           const qty = typeof row.quantity === 'number' ? row.quantity : null
           const size = typeof row.size === 'string' ? row.size : null
+          // A size a restaurant's own system typed as free text has no words here, so it shows as typed.
+          const sizeWords = size ? t(`deliveries.boxSize.${size}`, { defaultValue: size }) : null
           return (
             <li key={i}>
               {name}
               {qty != null ? ` × ${qty}` : ''}
-              {size ? ` (${size})` : ''}
+              {sizeWords ? ` (${sizeWords})` : ''}
             </li>
           )
         })}

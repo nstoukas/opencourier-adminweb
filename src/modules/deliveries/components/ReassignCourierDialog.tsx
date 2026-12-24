@@ -238,7 +238,7 @@ export const ReassignCourierDialog: React.FC<ReassignCourierDialogProps> = ({ de
                   {policyOptions.map((opt) => (
                     <SelectItem key={opt.key} value={opt.key}>
                       {t('deliveries.reassign.policyOption', {
-                        policy: payoutPolicyName(t, opt.key),
+                        policy: payoutPolicyName(t, opt.key, config?.reassignmentPayoutPolicyNames, f.language),
                         percent: opt.percent,
                       })}{' '}
                       {opt.isDefault ? t('deliveries.reassign.default') : ''}

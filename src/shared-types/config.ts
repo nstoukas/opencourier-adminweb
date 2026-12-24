@@ -32,6 +32,8 @@ export type InstanceConfigSettings = {
   currency: EnumCurrency | null
   // Percentages of dropped rider piece-rate
   reassignmentPayoutPolicies: Record<string, number>
+  // Row 390: each policy's name in both languages, by its code
+  reassignmentPayoutPolicyNames?: Record<string, { el: string; en: string }>
   reassignmentPayoutDefaultPolicy: string
 }
 
@@ -77,6 +79,7 @@ export enum ConfigKey {
   UPDATED_AT = 'updatedAt',
   REGISTERED_REGISTRIES = 'registeredRegistries',
   REASSIGNMENT_PAYOUT_POLICIES = 'reassignmentPayoutPolicies',
+  REASSIGNMENT_PAYOUT_POLICY_NAMES = 'reassignmentPayoutPolicyNames',
   REASSIGNMENT_PAYOUT_DEFAULT_POLICY = 'reassignmentPayoutDefaultPolicy',
   OFFER_EXPIRY_ENABLED = 'offerExpiryEnabled',
   OFFER_EXPIRY_SECONDS = 'offerExpirySeconds',

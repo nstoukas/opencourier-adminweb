@@ -14,9 +14,10 @@ import {
   RadioGroupItem,
   Switch,
 } from '@/admin-web-components'
-import type { ChatPreset } from '@/backend-admin-sdk/src/models/InstanceConfigSettingsDto'
+import type { ChatPreset, PayoutPolicyName } from '@/backend-admin-sdk/src/models/InstanceConfigSettingsDto'
 import { enumLabel } from '@/i18n/enumLabel'
 import { payoutPolicyName } from '@/utils/payoutPolicyName'
+import type { Language } from '@/i18n/language'
 import { useFormat } from '@/i18n/useFormat'
 import Link from 'next/link'
 import { describeBaseFee, parseBaseFeeInput } from '@/utils/baseFee'
@@ -69,7 +70,14 @@ export type CardProps = {
 
 // Words for an option's code, by setting, in the reader's language: the boxes and the save bar share it
 // (spec 0054). A code with no words yet (the backend added it later) is shown as it came.
-export function optionLabel(t: TFunction, key: SettingKey, option: string): string {
+// `policyNames` and `language` are only for a pay policy, whose name the co-op saves itself (row 390).
+export function optionLabel(
+  t: TFunction,
+  key: SettingKey,
+  option: string,
+  policyNames?: Record<string, PayoutPolicyName>,
+  language?: Language,
+): string {
   switch (key) {
     case 'courierMatcherType':
       return t(`settings.matcher.${option}.title`, { defaultValue: option })
@@ -98,7 +106,7 @@ export function optionLabel(t: TFunction, key: SettingKey, option: string): stri
       return t(`settings.addOnMoment.${option}`, { defaultValue: option })
     // Row 255: "Full compensation", not FULL_COMPENSATION.
     case 'cancellationPayoutPolicy':
-      return payoutPolicyName(t, option)
+      return payoutPolicyName(t, option, policyNames, language)
     default:
       return option
   }
@@ -994,7 +1002,8 @@ export function ReviewRequestsCard({ form, set, loaded }: CardProps) {
 
 // `policyEditor` is today's dropped rider pay editor, with its own Save (spec 0010, AC-8).
 // `payoutPolicies` is that editor's saved menu ({ policy: percent }), which the cancelled job pay
-// chooses from (spec 0015), so the percentages the co-op sets stay in one place.
+// chooses from (spec 0015), so the percentages the co-op sets stay in one place. `policyNames` is what the co-op calls
+// each of them (row 390).
 export function RiderPayCard({
   form,
   set,
@@ -1002,9 +1011,15 @@ export function RiderPayCard({
   loaded,
   policyEditor,
   payoutPolicies,
-}: CardProps & { policyEditor: ReactNode; payoutPolicies: Record<string, number> | undefined }) {
+  policyNames,
+}: CardProps & {
+  policyEditor: ReactNode
+  payoutPolicies: Record<string, number> | undefined
+  policyNames?: Record<string, PayoutPolicyName>
+}) {
   // useTranslation gives t, which looks a key up in the reader's language.
   const { t } = useTranslation()
+  const { language } = useFormat()
   const menu = payoutPolicies ?? {}
   const current = form.cancellationPayoutPolicy
   return (
@@ -1027,7 +1042,7 @@ export function RiderPayCard({
             )}
             {Object.entries(menu).map(([policy, percent]) => (
               <option key={policy} value={policy}>
-                {t('settings.riderPay.policyOption', { policy: payoutPolicyName(t, policy), percent })}
+                {t('settings.riderPay.policyOption', { policy: payoutPolicyName(t, policy, policyNames, language), percent })}
               </option>
             ))}
             {/* The rule in force may have left the menu (riders are then paid in full, with a warning
@@ -1035,7 +1050,7 @@ export function RiderPayCard({
                 another (row 32 review). */}
             {current !== '' && !Object.prototype.hasOwnProperty.call(menu, current) && (
               <option value={current} disabled>
-                {t('settings.riderPay.offMenu', { policy: payoutPolicyName(t, current) })}
+                {t('settings.riderPay.offMenu', { policy: payoutPolicyName(t, current, policyNames, language) })}
               </option>
             )}
           </NativeSelect>
