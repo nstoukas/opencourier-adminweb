@@ -336,6 +336,8 @@ export interface InstanceConfigSettingsAdminInput {
   privacyControllerAddress?: string;
   privacyEmail?: string;
   privacyPhone?: string;
+  // Row 399: the `updatedAt` of the settings the page started from; the save is refused when they changed since.
+  basedOnUpdatedAt?: string | null;
   // Two orders at once (spec 0048, row 80). Without the ToJSON lines below a save would drop them silently.
   stackingEnabled?: boolean;
   twoOrderPolicy?: string;
@@ -625,6 +627,7 @@ export function InstanceConfigSettingsAdminInputFromJSONTyped(
     privacyControllerAddress: !exists(json, "privacyControllerAddress") ? undefined : json["privacyControllerAddress"],
     privacyEmail: !exists(json, "privacyEmail") ? undefined : json["privacyEmail"],
     privacyPhone: !exists(json, "privacyPhone") ? undefined : json["privacyPhone"],
+    basedOnUpdatedAt: !exists(json, "basedOnUpdatedAt") ? undefined : json["basedOnUpdatedAt"],
     stackingEnabled: !exists(json, "stackingEnabled") ? undefined : json["stackingEnabled"],
     twoOrderPolicy: !exists(json, "twoOrderPolicy") ? undefined : json["twoOrderPolicy"],
     twoOrderDelayLimitMinutes: !exists(json, "twoOrderDelayLimitMinutes") ? undefined : json["twoOrderDelayLimitMinutes"],
@@ -737,6 +740,8 @@ export function InstanceConfigSettingsAdminInputToJSON(
     privacyControllerAddress: value.privacyControllerAddress,
     privacyEmail: value.privacyEmail,
     privacyPhone: value.privacyPhone,
+    // Without this line the save would never be checked against a newer one (row 399).
+    basedOnUpdatedAt: value.basedOnUpdatedAt,
     stackingEnabled: value.stackingEnabled,
     twoOrderPolicy: value.twoOrderPolicy,
     twoOrderDelayLimitMinutes: value.twoOrderDelayLimitMinutes,

@@ -33,6 +33,7 @@ import { PublicPageEditor } from "@/modules/instance-config/PublicPageEditor";
 import { RemovalReasonsCard } from "@/modules/instance-config/cards/RemovalReasonsCard";
 import { ChangeHistoryCard } from "@/modules/instance-config/cards/ChangeHistoryCard";
 import { ReassignmentPayoutPolicyEditor } from "@/modules/instance-config/components/ReassignmentPayoutPolicyEditor";
+import { LeaveGuard } from "@/modules/instance-config/LeaveGuard";
 import { SaveBar } from "@/modules/instance-config/SaveBar";
 import { SectionMenu, SectionSkeleton, sectionMarks } from "@/modules/instance-config/SectionMenu";
 import {
@@ -207,7 +208,7 @@ const InstanceConfigurationPage: NextPage = () => {
   };
 
   const handleSave = async () => {
-    if (changes.length === 0 || blockers.length > 0 || refetching || isSavingPage) return;
+    if (changes.length === 0 || blockers.length > 0 || busy) return;
     setIsSaving(true);
     setSaveError(null);
     try {
@@ -215,7 +216,8 @@ const InstanceConfigurationPage: NextPage = () => {
       // throwing, so without it a 400 would be reported as success. `as any`: the SDK input type
       // has no room for a partial body, which the backend accepts (spec 0010, Data model).
       await setInstanceConfigMutation(
-        savePayload(changes, edited, savedDetails) as any,
+        // basedOnUpdatedAt: the server refuses the save when the settings changed since they were read (row 399).
+        { ...savePayload(changes, edited, savedDetails), basedOnUpdatedAt: data?.updatedAt } as any,
       ).unwrap();
       toast({ title: t("settings.page.saved"), description: successMessage(t, changes) });
     } catch (error: any) {
@@ -237,6 +239,7 @@ const InstanceConfigurationPage: NextPage = () => {
     policies: Record<string, number>,
     defaultPolicy: string,
   ) => {
+    if (busy) return;
     setIsSavingPayoutPolicies(true);
     try {
       // Both keys go in one request: the backend rejects a menu whose default policy is not one
@@ -244,6 +247,7 @@ const InstanceConfigurationPage: NextPage = () => {
       await setInstanceConfigMutation({
         reassignmentPayoutPolicies: policies,
         reassignmentPayoutDefaultPolicy: defaultPolicy,
+        basedOnUpdatedAt: data?.updatedAt,
       }).unwrap();
       toast({
         title: t("settings.page.saved"),
@@ -286,13 +290,14 @@ const InstanceConfigurationPage: NextPage = () => {
 
   const handleSavePage = async () => {
     // `details` goes whole, so two saves at once would write each other's old values back.
-    if (currentView === "main" || isSaving || refetching) return;
+    if (currentView === "main" || busy) return;
     const page = pageOf(currentView);
     setIsSavingPage(true);
     try {
       // `details` is replaced whole by the backend, so the saved details go with the new text.
       await setInstanceConfigMutation({
         details: { ...savedDetails, [page.key]: pageText.trim() },
+        basedOnUpdatedAt: data?.updatedAt,
       } as any).unwrap();
       toast({
         title: t("settings.page.saved"),
@@ -317,6 +322,8 @@ const InstanceConfigurationPage: NextPage = () => {
   // True while the settings are being fetched again (after any save): Save waits, so it never
   // sends a change that has just been saved (row 87 review).
   const refetching = instanceConfigResponse.isFetching;
+  // One save at a time on this page: each sends the stamp of the settings it started from (row 399).
+  const busy = isSaving || isSavingPage || isSavingPayoutPolicies || refetching;
 
   const marks = sectionMarks({ changes, blockers, policiesDirty, pageDirty });
 
@@ -382,6 +389,7 @@ const InstanceConfigurationPage: NextPage = () => {
                     policies={data.reassignmentPayoutPolicies}
                     defaultPolicy={data.reassignmentPayoutDefaultPolicy}
                     isSaving={isSavingPayoutPolicies}
+                    waiting={busy}
                     onSave={handleSavePayoutPolicies}
                     onDirtyChange={setPoliciesDirty}
                   />
@@ -411,7 +419,7 @@ const InstanceConfigurationPage: NextPage = () => {
                     value={pageText}
                     dirty={pageDirty}
                     placeholder={t(pageOf(currentView).placeholderKey)}
-                    isSaving={isSavingPage || isSaving || refetching}
+                    isSaving={busy}
                     onChange={setPageText}
                     onSave={handleSavePage}
                     onCancel={closePage}
@@ -429,13 +437,16 @@ const InstanceConfigurationPage: NextPage = () => {
         <SaveBar
           changes={changes}
           blockers={blockers}
-          isSaving={isSaving || refetching || isSavingPage}
+          isSaving={busy}
           saveError={saveError}
           onGoTo={goTo}
           onDiscard={handleDiscard}
           onSave={handleSave}
         />
       )}
+
+      {/* Row 399: leaving with something not saved asks first. */}
+      <LeaveGuard when={changes.length > 0 || policiesDirty || pageDirty} open={open} />
     </DefaultLayout>
   );
 };

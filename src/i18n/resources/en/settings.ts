@@ -14,6 +14,8 @@ export const settings = {
     saved: 'Saved',
     notSaved: 'Not saved',
     saveFailed: 'The settings could not be saved. Please try again.',
+    // Row 399: leaving the page with changes not saved (LeaveGuard.tsx).
+    leaveText: 'Your unsaved changes will be lost.',
     // Row 389: a setting's name inside a refusal.
     settingQuoted: '“{{name}}”',
     payoutSaved: 'Reassignment payout policies saved successfully.',

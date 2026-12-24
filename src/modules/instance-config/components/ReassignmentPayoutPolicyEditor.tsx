@@ -9,6 +9,8 @@ export interface ReassignmentPayoutPolicyEditorProps {
   policies: Record<string, number> | null | undefined
   defaultPolicy: string | null | undefined
   isSaving: boolean
+  // Another save of the page is running, or the settings are being read again: these buttons wait (row 399).
+  waiting?: boolean
   onSave: (policies: Record<string, number>, defaultPolicy: string) => void
   // Told whenever the rows start or stop differing from the saved ones, so the menu can mark the section.
   onDirtyChange?: (dirty: boolean) => void
@@ -18,9 +20,11 @@ export function ReassignmentPayoutPolicyEditor({
   policies,
   defaultPolicy,
   isSaving,
+  waiting = false,
   onSave,
   onDirtyChange,
 }: ReassignmentPayoutPolicyEditorProps) {
+  const buttonsOff = isSaving || waiting
   // `useState(() => …)` works the first value out once, so the first draw already holds the saved rows.
   const [rows, setRows] = useState<PayoutPolicyRow[]>(() => policiesToRows(policies, defaultPolicy).rows)
   const [defaultRowId, setDefaultRowId] = useState(() => policiesToRows(policies, defaultPolicy).defaultRowId)
@@ -180,7 +184,7 @@ export function ReassignmentPayoutPolicyEditor({
         <Button
           ref={saveRef}
           type="button"
-          disabled={isSaving}
+          disabled={buttonsOff}
           onClick={handleSave}
         >
           {isSaving ? t('common.saving') : t('settings.payoutPolicies.save')}
@@ -190,7 +194,7 @@ export function ReassignmentPayoutPolicyEditor({
             <Button
               type="button"
               variant="secondary"
-              disabled={isSaving}
+              disabled={buttonsOff}
               onClick={() => {
                 reset()
                 // This button goes away with the changes, so the keyboard moves to its neighbour.

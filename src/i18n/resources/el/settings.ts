@@ -16,6 +16,8 @@ export const settings: Translations['settings'] = {
     saved: 'Αποθηκεύτηκε',
     notSaved: 'Δεν αποθηκεύτηκε',
     saveFailed: 'Οι ρυθμίσεις δεν αποθηκεύτηκαν. Δοκιμάστε ξανά.',
+    // Row 399: leaving the page with changes not saved (LeaveGuard.tsx).
+    leaveText: 'Όσες αλλαγές δεν αποθηκεύσατε θα χαθούν.',
     // Row 389: a setting's name inside a refusal.
     settingQuoted: '«{{name}}»',
     payoutSaved: 'Οι πολιτικές αμοιβής σε ανάθεση σε άλλον αποθηκεύτηκαν.',
