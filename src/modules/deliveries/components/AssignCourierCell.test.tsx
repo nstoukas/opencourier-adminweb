@@ -71,6 +71,13 @@ jest.mock('@radix-ui/react-select', () => {
 const mockAssignCourierUnwrap = jest.fn()
 const mockAssignCourier = jest.fn(() => ({ unwrap: mockAssignCourierUnwrap }))
 
+// Row 369: the dialog asks whether dispatch is stopped. `data` undefined is "not read"; tests change it.
+let mockStops: { data?: { current: unknown } } = {}
+beforeEach(() => {
+  mockStops = {}
+})
+jest.mock('../../../api/dispatchStopApi', () => ({ useGetDispatchStopsQuery: () => mockStops }))
+
 jest.mock('../../../api/deliveriesApi', () => ({
   useAssignDeliveryToCourierMutation: jest.fn(),
 }))
@@ -750,5 +757,91 @@ describe('AssignCourierCell (spec 0034, AC-4, AC-5)', () => {
       expect(screen.queryByText(englishServerMessage)).toBeNull()
       expect(screen.getByRole('dialog')).toBeInTheDocument()
     })
+  })
+})
+
+// Row 369: the dialog says in plain words what happens, and that it cannot be done during a dispatch stop.
+describe('the Assign dialog says what really happens (row 369)', () => {
+  const delivery = {
+    id: 'cmy1bdo7a01adnp8ns3gpabc12',
+    status: DeliveryAdminDtoStatusEnum.AssigningCourier,
+    courierId: null,
+  }
+  const WORDS = {
+    en: {
+      open: 'Assign Courier',
+      confirm: 'Assign courier',
+      body: 'Offers order pabc12 to the rider you choose, who still has to accept it. If it is already offered to them, this accepts it for them.',
+      stopped: 'Not available now, dispatch is stopped.',
+    },
+    el: {
+      open: 'Ανάθεση διανομέα',
+      confirm: 'Ανάθεση διανομέα',
+      body: 'Προτείνει την παραγγελία pabc12 στον διανομέα που θα επιλέξετε, ο οποίος πρέπει να την αποδεχτεί. Αν του έχει ήδη προταθεί, την αποδέχεστε εσείς για εκείνον.',
+      stopped: 'Δεν γίνεται τώρα, οι διανομές έχουν σταματήσει.',
+    },
+  }
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    ;(useAssignDeliveryToCourierMutation as jest.Mock).mockReturnValue([mockAssignCourier, { isLoading: false }])
+    ;(useGetAllCouriersQuery as jest.Mock).mockReturnValue({
+      data: [{ id: 'c-1', firstName: 'Alice', lastName: 'Courier', status: 'ONLINE' }],
+      isLoading: false,
+      isFetching: false,
+    })
+  })
+
+  const openAndChoose = (language: 'en' | 'el') => {
+    render(
+      <I18nextProvider i18n={createI18n(language)}>
+        <AssignCourierCell delivery={delivery} />
+      </I18nextProvider>
+    )
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${WORDS[language].open}$`, 'i') }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('option'))
+    const confirm = within(dialog).getByRole('button', { name: WORDS[language].confirm })
+    return { dialog, confirm }
+  }
+
+  it.each(['en', 'el'] as const)('%s: names the order by its 6 character code, with no event name and no full id', (language) => {
+    const { dialog } = openAndChoose(language)
+
+    expect(within(dialog).getByText(WORDS[language].body)).toBeInTheDocument()
+    expect(dialog).not.toHaveTextContent(delivery.id)
+    expect(dialog).not.toHaveTextContent(/ACCEPTED|submit-event|opencourier|συμβάν/)
+  })
+
+  it.each(['en', 'el'] as const)('%s: during a dispatch stop it says so and the button stays off with a rider chosen', (language) => {
+    mockStops = { data: { current: { id: 'stop-1' } } }
+
+    const { dialog, confirm } = openAndChoose(language)
+
+    expect(within(dialog).getByRole('status')).toHaveTextContent(WORDS[language].stopped)
+    expect(confirm).toBeDisabled()
+    fireEvent.click(confirm)
+    expect(mockAssignCourier).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['there is no stop', { data: { current: null } }],
+    ['the stop could not be read', {}],
+  ])('when %s the button works and nothing says stopped', (_name, stops) => {
+    mockStops = stops
+
+    const { dialog, confirm } = openAndChoose('en')
+
+    expect(dialog).not.toHaveTextContent(WORDS.en.stopped)
+    expect(confirm).toBeEnabled()
+    fireEvent.click(confirm)
+    expect(mockAssignCourier).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['en', 'Nothing changed. Look at the order again.'],
+    ['el', 'Δεν άλλαξε τίποτα. Δείτε ξανά την παραγγελία.'],
+  ] as const)('%s: the hint under a failure is in plain words', (language, hint) => {
+    expect(createI18n(language).t('deliveries.assign.failedHint')).toBe(hint)
   })
 })

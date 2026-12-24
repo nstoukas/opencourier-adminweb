@@ -44,6 +44,9 @@ jest.mock('next/router', () => ({
 }))
 
 // Mock RTK Query deliveriesApi endpoints used by OrdersPage and AssignCourierCell
+// Row 369: the Assign and Reassign dialogs ask whether dispatch is stopped. No stop here.
+jest.mock('../../api/dispatchStopApi', () => ({ useGetDispatchStopsQuery: () => ({ data: undefined }) }))
+
 jest.mock('../../api/deliveriesApi', () => ({
   useGetDeliveriesQuery: (...args: unknown[]) => require('../../test-utils/listQuery').listQuery(mockAnswerGetDeliveriesQuery(...args)),
   useAssignDeliveryToCourierMutation: jest.fn().mockReturnValue([jest.fn(), { isLoading: false }]),

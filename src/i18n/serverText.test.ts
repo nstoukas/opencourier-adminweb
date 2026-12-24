@@ -150,10 +150,11 @@ describe('serverText helpers (spec 0054, AC-4, AC-6)', () => {
     it('renders coded sentence from server.<group>.<code> in reader language', () => {
       // Board detail code NO_COURIER_ACCEPTED
       const textEn = codedSentenceText(i18nEn, 'board', 'NO_COURIER_ACCEPTED', {}, 'No courier accepted')
-      expect(textEn).toBe('No courier accepted')
+      // Row 369: the code's words are no longer the stored English fallback.
+      expect(textEn).toBe('No rider yet')
 
       const textEl = codedSentenceText(i18nEl, 'board', 'NO_COURIER_ACCEPTED', {}, 'No courier accepted')
-      expect(textEl).toBe('Κανένας διανομέας δεν την αποδέχτηκε')
+      expect(textEl).toBe('Χωρίς διανομέα ακόμα')
     })
 
     it('falls back to English sentence when code is null, undefined, or unknown', () => {

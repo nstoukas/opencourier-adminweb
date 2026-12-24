@@ -12,6 +12,9 @@ import { DeliveryDetails } from './DeliveryDetails'
 jest.mock('../../../hooks/useAdminLabels', () => ({ useAdminLabels: () => () => null }))
 jest.mock('next/router', () => ({ useRouter: () => ({ pathname: '/deliveries/[deliveryId]', push: jest.fn() }) }))
 
+// Row 369: the Assign and Reassign dialogs ask whether dispatch is stopped. No stop here.
+jest.mock('../../../api/dispatchStopApi', () => ({ useGetDispatchStopsQuery: () => ({ data: undefined }) }))
+
 jest.mock('../../../api/deliveriesApi', () => {
   const mutation = () => [jest.fn(), { isLoading: false }]
   const empty = () => ({ currentData: [], data: [], isLoading: false, isError: false })

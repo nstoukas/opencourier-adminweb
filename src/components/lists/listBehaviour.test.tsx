@@ -470,7 +470,7 @@ describe('what is open or typed survives (AC-4)', () => {
     expect(server.asked('deliveries.getDeliveries').length).toBeGreaterThan(polls)
     expect(screen.getByText('ORD-NEW')).toBeInTheDocument()
     same()
-    expect(dialog).toHaveTextContent('del-aaaaaa-111111')
+    expect(dialog).toHaveTextContent('Offers order 111111 to the rider you choose')
 
     server.answers['deliveries.getDeliveries'] = fail(500)
     await shown.askAgain()

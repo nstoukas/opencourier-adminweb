@@ -407,9 +407,10 @@ export const deliveries = {
   assign: {
     button: 'Assign courier',
     chooseCourier: 'Choose a courier',
-    assigned: 'Courier assigned',
+    // True for both outcomes: a new offer, or an offer accepted for them.
+    assigned: 'Sent to the rider',
     failed: 'Assignment failed',
-    failedHint: 'Nothing changed. Look at the order again.',
+    failedHint: 'It may not have gone through. Look at the order again.',
     // {{code}} is the order's short code (shortId).
     description:
       'Offers order {{code}} to the rider you choose, who still has to accept it. If it is already offered to them, this accepts it for them.',
@@ -442,7 +443,7 @@ export const deliveries = {
     percentOfTotal: '({{percent}}% of the {{total}} piece-rate).',
     reasonLabel: 'Reason — recorded on the DeliveryEvent',
     reasonPlaceholder: 'e.g. Moped flat tire mid-flight',
-    done: 'Delivery reassigned — {{name}} awarded {{amount}}',
+    done: 'Offered to the new rider. {{name}} is paid {{amount}}.',
     failed: 'Reassignment failed',
     failedFallback: 'An error occurred during rider reassignment.',
     // previewReassignmentPayout (src/utils/reassignmentPayout.ts).

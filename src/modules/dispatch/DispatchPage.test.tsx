@@ -340,10 +340,12 @@ describe('DispatchPage (spec 0034, AC-1, AC-2, AC-11, AC-15, AC-16)', () => {
       expect(mockRefetch).toHaveBeenCalledTimes(1)
     })
 
-    it('renders "No riders working right now" when map.couriers is empty', () => {
+    // Row 369: the map draws only riders with a recent position, so an empty map does not mean nobody works.
+    const emptyMapWith = (working: number) =>
       mockUseGetDispatchBoardQuery.mockReturnValue({
         data: {
           ...defaultBoardData,
+          cards: { ...defaultBoardData.cards, couriers: { total: working, busy: 0, free: working, lastCall: 0 } },
           map: { couriers: [], waitingDeliveries: [] },
         },
         isError: false,
@@ -351,9 +353,49 @@ describe('DispatchPage (spec 0034, AC-1, AC-2, AC-11, AC-15, AC-16)', () => {
         fulfilledTimeStamp: Date.now(),
       })
 
+    it('renders "No riders working right now" when the map is empty and no rider is working', () => {
+      emptyMapWith(0)
+
       render(<DispatchPage />)
 
       expect(screen.getByText('No riders working right now')).toBeInTheDocument()
+      expect(screen.queryByText('No rider has a recent position to show')).toBeNull()
+    })
+
+    it('says no rider has a recent position when riders are working but the map is empty', () => {
+      emptyMapWith(3)
+
+      render(<DispatchPage />)
+
+      expect(screen.getByText('No rider has a recent position to show')).toBeInTheDocument()
+      expect(screen.queryByText('No riders working right now')).toBeNull()
+    })
+
+    it('says the same in Greek', () => {
+      emptyMapWith(3)
+
+      render(
+        <I18nextProvider i18n={createI18n('el')}>
+          <DispatchPage />
+        </I18nextProvider>
+      )
+
+      expect(screen.getByText('Κανένας διανομέας δεν έχει πρόσφατη θέση για τον χάρτη')).toBeInTheDocument()
+      expect(screen.queryByText('Κανένας διανομέας δεν εργάζεται τώρα')).toBeNull()
+    })
+
+    it('draws neither line when a rider is on the map', () => {
+      mockUseGetDispatchBoardQuery.mockReturnValue({
+        data: defaultBoardData,
+        isError: false,
+        refetch: mockRefetch,
+        fulfilledTimeStamp: Date.now(),
+      })
+
+      render(<DispatchPage />)
+
+      expect(screen.queryByText('No riders working right now')).toBeNull()
+      expect(screen.queryByText('No rider has a recent position to show')).toBeNull()
     })
 
     it('keeps last good data on poll error and turns to "Can\'t reach the server" past 30 s', () => {

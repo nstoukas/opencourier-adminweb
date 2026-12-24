@@ -7,6 +7,9 @@ import { RiderCard } from './RiderCard'
 
 // Spec 0100 (AC-11): the Rider card in every state of a delivery, one row of the spec's table at a time.
 
+// Row 369: the Assign and Reassign dialogs ask whether dispatch is stopped. No stop here.
+jest.mock('../../../api/dispatchStopApi', () => ({ useGetDispatchStopsQuery: () => ({ data: undefined }) }))
+
 jest.mock('../../../api/couriersApi', () => ({ useGetAllCouriersQuery: jest.fn() }))
 // One object for every render, as RTK Query gives it: the Reassign dialog starts afresh when the config changes.
 jest.mock('../../../api/configApi', () => {
@@ -202,6 +205,6 @@ describe('an open dialog survives the refresh that takes its action away', () =>
 
     rerender(<RiderCard delivery={delivery({})} now={NOW} />)
 
-    expect(screen.getByRole('dialog')).toHaveTextContent('delivery-1')
+    expect(screen.getByRole('dialog')).toHaveTextContent('Offers order very-1 to the rider you choose')
   })
 })

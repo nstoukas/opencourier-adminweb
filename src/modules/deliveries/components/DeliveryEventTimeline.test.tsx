@@ -1246,6 +1246,59 @@ describe('DeliveryEventTimeline component', () => {
       })
     })
 
+    // Row 369: when an admin withdrew the offer from every rider left out, no time passes, and the record says so.
+    describe('Row 369: the no rider record after a withdrawn offer', () => {
+      const withdrawnEvent = DeliveryEventAdminDtoFromJSON({
+        id: 'ev-369',
+        type: 'NO_COURIER_AVAILABLE',
+        actor: 'SYSTEM',
+        eventSource: 'OPENCOURIER',
+        oldStatus: 'ASSIGNING_COURIER',
+        newStatus: 'ASSIGNING_COURIER',
+        transitionSuccessful: true,
+        message: 'Stored English of the record',
+        messageCode: 'NO_COURIER_AVAILABLE_WITHDRAWN',
+        messageParams: {
+          skipped: [
+            { part: 'SKIPPED_FOR_GOOD', params: { courierId: 'c-ana' } },
+            { part: 'SKIPPED_FOR_GOOD', params: { courierId: 'c-bob' } },
+          ],
+        },
+        createdAt: '2026-12-13T12:10:00.000Z',
+        courierId: null,
+      })
+
+      it.each([
+        [
+          'en',
+          'No other rider free; not offered again to courier Ana P. (offer withdrawn) and courier Bob K. (offer withdrawn). It is matched again when another rider is free',
+        ],
+        [
+          'el',
+          'Κανένας άλλος διανομέας διαθέσιμος· δεν προτείνεται ξανά στον διανομέα Ana P. (η πρόταση αποσύρθηκε) και στον διανομέα Bob K. (η πρόταση αποσύρθηκε). Θα προταθεί ξανά μόλις βρεθεί άλλος διανομέας',
+        ],
+      ] as const)('%s: names each rider and gives no time', (language, sentence) => {
+        mockUseGetDeliveryEventsQuery.mockReturnValue({
+          currentData: [withdrawnEvent],
+          isLoading: false,
+          isError: false,
+          error: undefined,
+        })
+
+        render(
+          <I18nextProvider i18n={createI18n(language)}>
+            <DeliveryEventTimeline
+              deliveryId="d369"
+              courierNameById={new Map([['c-ana', 'Ana P.'], ['c-bob', 'Bob K.']])}
+            />
+          </I18nextProvider>
+        )
+
+        expect(screen.getByText(sentence)).toBeInTheDocument()
+        expect(screen.queryByText(/Stored English of the record/)).toBeNull()
+      })
+    })
+
     // Row 262: after a hand back (or a decline, or a missed offer) the no rider record says who is skipped
     // for the order and until when. The event type stays NO_COURIER_AVAILABLE; only its message code is new.
     // Each event is built from the JSON the admin route sends, through the SDK's own parser, as the page gets it.

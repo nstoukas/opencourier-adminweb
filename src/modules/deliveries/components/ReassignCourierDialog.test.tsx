@@ -73,6 +73,13 @@ jest.mock('@radix-ui/react-select', () => {
 
 // The Radix UI JSDOM polyfills this suite needs now live in jest.setup.js.
 
+// Row 369: the dialog asks whether dispatch is stopped. `data` undefined is "not read"; tests change it.
+let mockStops: { data?: { current: unknown } } = {}
+beforeEach(() => {
+  mockStops = {}
+})
+jest.mock('../../../api/dispatchStopApi', () => ({ useGetDispatchStopsQuery: () => mockStops }))
+
 jest.mock('../../../api/deliveriesApi', () => ({
   useReassignDeliveryMutation: jest.fn(),
 }))
@@ -191,7 +198,7 @@ describe('ReassignCourierDialog component', () => {
     const trigger = screen.getByRole('button', { name: /reassign rider/i })
     fireEvent.click(trigger)
 
-    expect(await screen.findByText(/reassign delivery/i)).toBeInTheDocument()
+    expect(await screen.findByText(/takes order \S+ from its rider/i)).toBeInTheDocument()
     // Row 255: a co-op policy written as a code reads as words.
     expect(screen.getByText(/^Custom policy b — 40% of piece-rate \(default\)/)).toBeInTheDocument()
     expect(screen.queryByText(/CUSTOM_POLICY_B/)).toBeNull()
@@ -256,7 +263,7 @@ describe('ReassignCourierDialog component', () => {
     render(<ReassignCourierDialog delivery={sampleDelivery} />)
     fireEvent.click(screen.getByRole('button', { name: /reassign rider/i }))
 
-    expect(await screen.findByText(/reassign delivery/i)).toBeInTheDocument()
+    expect(await screen.findByText(/takes order \S+ from its rider/i)).toBeInTheDocument()
     expect(screen.queryByLabelText(/amount/i)).toBeNull()
     expect(screen.queryByLabelText(/payout amount/i)).toBeNull()
     expect(screen.queryByLabelText(/compensation amount/i)).toBeNull()
@@ -266,7 +273,7 @@ describe('ReassignCourierDialog component', () => {
     render(<ReassignCourierDialog delivery={sampleDelivery} />)
     fireEvent.click(screen.getByRole('button', { name: /reassign rider/i }))
 
-    expect(await screen.findByText(/reassign delivery/i)).toBeInTheDocument()
+    expect(await screen.findByText(/takes order \S+ from its rider/i)).toBeInTheDocument()
     // 800 cents * 50% = 400 cents => €4.00
     expect(screen.getByText('€4.00')).toBeInTheDocument()
     expect(screen.queryByText(/\$4\.00/i)).toBeNull()
@@ -276,7 +283,7 @@ describe('ReassignCourierDialog component', () => {
     render(<ReassignCourierDialog delivery={sampleDelivery} />)
     fireEvent.click(screen.getByRole('button', { name: /reassign rider/i }))
 
-    expect(await screen.findByText(/reassign delivery/i)).toBeInTheDocument()
+    expect(await screen.findByText(/takes order \S+ from its rider/i)).toBeInTheDocument()
     expect(screen.getByText(/Eleni Georgiou/)).toBeInTheDocument()
     expect(screen.getByText(/Yannis Dimitriou/)).toBeInTheDocument()
     // c1 (Nikos) is only in current rider text, not in select options
@@ -302,7 +309,7 @@ describe('ReassignCourierDialog component', () => {
 
       render(<ReassignCourierDialog delivery={sampleDelivery} />)
       fireEvent.click(screen.getByRole('button', { name: /reassign rider/i }))
-      expect(await screen.findByText(/reassign delivery/i)).toBeInTheDocument()
+      expect(await screen.findByText(/takes order \S+ from its rider/i)).toBeInTheDocument()
 
       const options = optionTexts()
       expect(options.some((t) => t.includes('Eleni Georgiou'))).toBe(true)
@@ -325,7 +332,7 @@ describe('ReassignCourierDialog component', () => {
 
       render(<ReassignCourierDialog delivery={sampleDelivery} />)
       fireEvent.click(screen.getByRole('button', { name: /reassign rider/i }))
-      expect(await screen.findByText(/reassign delivery/i)).toBeInTheDocument()
+      expect(await screen.findByText(/takes order \S+ from its rider/i)).toBeInTheDocument()
 
       const riders = optionTexts().filter((t) => /Papadopoulos|Georgiou|Dimitriou/.test(t))
       expect(riders).toHaveLength(1)
@@ -344,7 +351,7 @@ describe('ReassignCourierDialog component', () => {
 
       render(<ReassignCourierDialog delivery={sampleDelivery} />)
       fireEvent.click(screen.getByRole('button', { name: /reassign rider/i }))
-      expect(await screen.findByText(/reassign delivery/i)).toBeInTheDocument()
+      expect(await screen.findByText(/takes order \S+ from its rider/i)).toBeInTheDocument()
 
       expect(screen.queryByText(/Dimitris Left/)).toBeNull()
       fireEvent.click(screen.getByText(/Eleni Georgiou/))
@@ -383,7 +390,7 @@ describe('ReassignCourierDialog component', () => {
     render(<ReassignCourierDialog delivery={sampleDelivery} />)
     fireEvent.click(screen.getByRole('button', { name: /reassign rider/i }))
 
-    expect(await screen.findByText(/reassign delivery/i)).toBeInTheDocument()
+    expect(await screen.findByText(/takes order \S+ from its rider/i)).toBeInTheDocument()
 
     // Pick replacement rider c2 (Eleni)
     const option = screen.getByText(/Eleni Georgiou/)
@@ -426,7 +433,7 @@ describe('ReassignCourierDialog component', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: /reassign rider/i }))
 
-    expect(await screen.findByText(/reassign delivery/i)).toBeInTheDocument()
+    expect(await screen.findByText(/takes order \S+ from its rider/i)).toBeInTheDocument()
 
     const option = screen.getByText(/Eleni Georgiou/)
     fireEvent.click(option)
@@ -455,7 +462,7 @@ describe('ReassignCourierDialog component', () => {
       render(<ReassignCourierDialog delivery={sampleDelivery} />)
       fireEvent.click(screen.getByRole('button', { name: /reassign rider/i }))
 
-      expect(await screen.findByText(/reassign delivery/i)).toBeInTheDocument()
+      expect(await screen.findByText(/takes order \S+ from its rider/i)).toBeInTheDocument()
 
       // Select replacement rider c2 (Eleni)
       fireEvent.click(screen.getByText(/Eleni Georgiou/))
@@ -531,7 +538,7 @@ describe('ReassignCourierDialog component', () => {
 
       render(<ReassignCourierDialog delivery={sampleDelivery} />)
       fireEvent.click(screen.getByRole('button', { name: /reassign rider/i }))
-      expect(await screen.findByText(/reassign delivery/i)).toBeInTheDocument()
+      expect(await screen.findByText(/takes order \S+ from its rider/i)).toBeInTheDocument()
 
       fireEvent.click(screen.getByText(/Eleni Georgiou/))
       fireEvent.click(screen.getByRole('button', { name: /reassign rider/i }))
@@ -575,7 +582,7 @@ describe('ReassignCourierDialog component', () => {
       render(<ReassignCourierDialog delivery={sampleDelivery} />)
       fireEvent.click(screen.getByRole('button', { name: /reassign rider/i }))
 
-      expect(await screen.findByText(/reassign delivery/i)).toBeInTheDocument()
+      expect(await screen.findByText(/takes order \S+ from its rider/i)).toBeInTheDocument()
 
       const comboboxes = screen.getAllByRole('combobox')
       const riderSelect = comboboxes[0]
@@ -595,7 +602,7 @@ describe('ReassignCourierDialog component', () => {
       render(<ReassignCourierDialog delivery={sampleDelivery} />)
       fireEvent.click(screen.getByRole('button', { name: /reassign rider/i }))
 
-      expect(await screen.findByText(/reassign delivery/i)).toBeInTheDocument()
+      expect(await screen.findByText(/takes order \S+ from its rider/i)).toBeInTheDocument()
       fireEvent.click(screen.getByText(/Eleni Georgiou/))
       fireEvent.click(screen.getByRole('button', { name: /reassign rider/i }))
 
@@ -627,7 +634,7 @@ describe('ReassignCourierDialog component', () => {
       render(<ReassignCourierDialog delivery={sampleDelivery} />)
       fireEvent.click(screen.getByRole('button', { name: /reassign rider/i }))
 
-      expect(await screen.findByText(/reassign delivery/i)).toBeInTheDocument()
+      expect(await screen.findByText(/takes order \S+ from its rider/i)).toBeInTheDocument()
       fireEvent.click(screen.getByText(/Eleni Georgiou/))
 
       const submitButton = screen.getByRole('button', { name: /reassign rider/i })
@@ -673,7 +680,7 @@ describe('ReassignCourierDialog component', () => {
 
       render(<ReassignCourierDialog delivery={sampleDelivery} />)
       fireEvent.click(screen.getByRole('button', { name: /reassign rider/i }))
-      expect(await screen.findByText(/reassign delivery/i)).toBeInTheDocument()
+      expect(await screen.findByText(/takes order \S+ from its rider/i)).toBeInTheDocument()
 
       const texts = getRiderOptions().map((el) => el.textContent ?? '')
       expect(texts).toEqual([
@@ -724,7 +731,7 @@ describe('ReassignCourierDialog component', () => {
 
       render(<ReassignCourierDialog delivery={sampleDelivery} />)
       fireEvent.click(screen.getByRole('button', { name: /reassign rider/i }))
-      expect(await screen.findByText(/reassign delivery/i)).toBeInTheDocument()
+      expect(await screen.findByText(/takes order \S+ from its rider/i)).toBeInTheDocument()
 
       const texts = getRiderOptions().map((el) => el.textContent ?? '')
       expect(texts).toEqual([
@@ -751,7 +758,7 @@ describe('ReassignCourierDialog component', () => {
 
       render(<ReassignCourierDialog delivery={sampleDelivery} />)
       fireEvent.click(screen.getByRole('button', { name: /reassign rider/i }))
-      expect(await screen.findByText(/reassign delivery/i)).toBeInTheDocument()
+      expect(await screen.findByText(/takes order \S+ from its rider/i)).toBeInTheDocument()
 
       const texts = getRiderOptions().map((el) => el.textContent ?? '')
       expect(texts).toEqual([
@@ -780,7 +787,7 @@ describe('ReassignCourierDialog component', () => {
 
       render(<ReassignCourierDialog delivery={sampleDelivery} />)
       fireEvent.click(screen.getByRole('button', { name: /reassign rider/i }))
-      expect(await screen.findByText(/reassign delivery/i)).toBeInTheDocument()
+      expect(await screen.findByText(/takes order \S+ from its rider/i)).toBeInTheDocument()
 
       const options = getRiderOptions()
       expect(options).toHaveLength(3)
@@ -833,7 +840,7 @@ describe('ReassignCourierDialog component', () => {
 
       render(<ReassignCourierDialog delivery={sampleDelivery} />)
       fireEvent.click(screen.getByRole('button', { name: /reassign rider/i }))
-      expect(await screen.findByText(/reassign delivery/i)).toBeInTheDocument()
+      expect(await screen.findByText(/takes order \S+ from its rider/i)).toBeInTheDocument()
 
       const options = getRiderOptions()
       expect(options).toHaveLength(2)
@@ -874,7 +881,7 @@ describe('ReassignCourierDialog component', () => {
 
       render(<ReassignCourierDialog delivery={sampleDelivery} />)
       fireEvent.click(screen.getByRole('button', { name: /reassign rider/i }))
-      expect(await screen.findByText(/reassign delivery/i)).toBeInTheDocument()
+      expect(await screen.findByText(/takes order \S+ from its rider/i)).toBeInTheDocument()
 
       const texts = getRiderOptions().map((el) => el.textContent ?? '')
       expect(texts).toEqual([
@@ -1016,7 +1023,7 @@ describe('ReassignCourierDialog component', () => {
       })
 
       fireEvent.click(screen.getByRole('button', { name: /reassign rider/i }))
-      expect(await screen.findByText(/reassign delivery/i)).toBeInTheDocument()
+      expect(await screen.findByText(/takes order \S+ from its rider/i)).toBeInTheDocument()
 
       expect(mockUseGetAllCouriersQuery).toHaveBeenLastCalledWith(undefined, {
         skip: false,
@@ -1037,7 +1044,7 @@ describe('ReassignCourierDialog component', () => {
 
       render(<ReassignCourierDialog delivery={sampleDelivery} />)
       fireEvent.click(screen.getByRole('button', { name: /reassign rider/i }))
-      expect(await screen.findByText(/reassign delivery/i)).toBeInTheDocument()
+      expect(await screen.findByText(/takes order \S+ from its rider/i)).toBeInTheDocument()
 
       const selectRoots = screen.getAllByTestId('radix-select-root')
       expect(selectRoots.length).toBeGreaterThan(0)
@@ -1058,12 +1065,86 @@ describe('ReassignCourierDialog component', () => {
 
       render(<ReassignCourierDialog delivery={sampleDelivery} />)
       fireEvent.click(screen.getByRole('button', { name: /reassign rider/i }))
-      expect(await screen.findByText(/reassign delivery/i)).toBeInTheDocument()
+      expect(await screen.findByText(/takes order \S+ from its rider/i)).toBeInTheDocument()
 
       const selectRoots = screen.getAllByTestId('radix-select-root')
       expect(selectRoots.length).toBeGreaterThan(0)
       const riderCombobox = within(selectRoots[0]!).getByRole('combobox')
       expect(riderCombobox).not.toBeDisabled()
     })
+  })
+})
+
+// Row 369: the dialog says in plain words what happens, and that it cannot be done during a dispatch stop.
+describe('the Reassign dialog says what really happens (row 369)', () => {
+  const delivery = { ...sampleDelivery, id: 'cmy1bdo7a01adnp8ns3gpabc12' }
+  const WORDS = {
+    en: {
+      button: /^reassign rider$/i,
+      body: 'Takes order pabc12 from its rider and offers it to the one you choose, who still has to accept it. The first rider is paid by the policy below.',
+      stopped: 'Not available now, dispatch is stopped.',
+    },
+    el: {
+      button: /^αλλαγή διανομέα$/i,
+      body: 'Παίρνει την παραγγελία pabc12 από τον διανομέα της και την προτείνει σε αυτόν που θα επιλέξετε, ο οποίος πρέπει να την αποδεχτεί. Ο πρώτος πληρώνεται με την πολιτική πιο κάτω.',
+      stopped: 'Δεν γίνεται τώρα, οι διανομές έχουν σταματήσει.',
+    },
+  }
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    mockUseReassignDeliveryMutation.mockReturnValue([mockReassignDeliveryMutation, { isLoading: false }])
+    mockReassignDeliveryMutation.mockReturnValue({ unwrap: () => Promise.resolve({}) })
+    mockUseGetAllCouriersQuery.mockReturnValue({ data: sampleCouriers, isLoading: false })
+    mockUseGetDispatchSettingsQuery.mockReturnValue({
+      data: { reassignmentPayoutPolicies: { FULL: 100, HALF: 50 }, reassignmentPayoutDefaultPolicy: 'HALF' },
+      isLoading: false,
+    })
+  })
+
+  const openAndChoose = (language: 'en' | 'el') => {
+    render(
+      <I18nextProvider i18n={createI18n(language)}>
+        <ReassignCourierDialog delivery={delivery} />
+      </I18nextProvider>
+    )
+    fireEvent.click(screen.getByRole('button', { name: WORDS[language].button }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('option', { name: /Eleni/ }))
+    const confirm = within(dialog).getByRole('button', { name: WORDS[language].button })
+    return { dialog, confirm }
+  }
+
+  it.each(['en', 'el'] as const)('%s: names the order by its 6 character code, with no full id', (language) => {
+    const { dialog } = openAndChoose(language)
+
+    expect(within(dialog).getByText(WORDS[language].body)).toBeInTheDocument()
+    expect(dialog).not.toHaveTextContent(delivery.id)
+    expect(dialog).not.toHaveTextContent(/REASSIGNED|submit-event|opencourier/)
+  })
+
+  it.each(['en', 'el'] as const)('%s: during a dispatch stop it says so and the button stays off with a rider chosen', (language) => {
+    mockStops = { data: { current: { id: 'stop-1' } } }
+
+    const { dialog, confirm } = openAndChoose(language)
+
+    expect(within(dialog).getByRole('status')).toHaveTextContent(WORDS[language].stopped)
+    expect(confirm).toBeDisabled()
+    fireEvent.click(confirm)
+    expect(mockReassignDeliveryMutation).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['there is no stop', { data: { current: null } }],
+    ['the stop could not be read', {}],
+  ])('when %s the button works and nothing says stopped', (_name, stops) => {
+    mockStops = stops
+
+    const { dialog, confirm } = openAndChoose('en')
+
+    expect(dialog).not.toHaveTextContent(WORDS.en.stopped)
+    expect(confirm).toBeEnabled()
+    fireEvent.click(confirm)
+    expect(mockReassignDeliveryMutation).toHaveBeenCalledTimes(1)
   })
 })

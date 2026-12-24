@@ -48,6 +48,9 @@ const mockAnswer = (spy: jest.Mock) => (arg: unknown) => {
   return { unwrap: () => later ?? Promise.resolve({ riderSetOffline: true }) }
 }
 
+// Row 369: the Assign and Reassign dialogs ask whether dispatch is stopped. No stop here.
+jest.mock('../../api/dispatchStopApi', () => ({ useGetDispatchStopsQuery: () => ({ data: undefined }) }))
+
 jest.mock('../../api/deliveriesApi', () => ({
   useMarkDeliveryIssueHandledMutation: () => [jest.fn(), { isLoading: false }],
   useAssignDeliveryToCourierMutation: () => [mockAnswer(mockAssign), { isLoading: false }],

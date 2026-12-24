@@ -103,6 +103,9 @@ jest.mock('@radix-ui/react-select', () => {
 
 const mockUseGetDeliveryQuery = jest.fn()
 
+// Row 369: the Assign and Reassign dialogs ask whether dispatch is stopped. No stop here.
+jest.mock('../../../api/dispatchStopApi', () => ({ useGetDispatchStopsQuery: () => ({ data: undefined }) }))
+
 jest.mock('../../../api/deliveriesApi', () => ({
   // RTK Query returns both `data` and `currentData`. When a test mock provides `data` but omits `currentData`,
   // default `currentData` to `data` so the hook reflects RTK Query's behavior for the active query.

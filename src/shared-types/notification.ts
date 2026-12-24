@@ -26,6 +26,8 @@ export enum NotificationEventType {
   JOB_EDITED = 'JOB_EDITED',
   // Spec 0055: dispatch marked a job this rider held delivered for them (their phone had died).
   JOB_FINISHED_BY_DISPATCH = 'JOB_FINISHED_BY_DISPATCH',
+  // Row 368: an admin accepted this rider's open offer for them, so the job is theirs without a tap.
+  JOB_ACCEPTED_BY_DISPATCH = 'JOB_ACCEPTED_BY_DISPATCH',
   // Spec 0081: dispatch recorded for this rider what happened to food cancelled after pickup.
   FOOD_OUTCOME_BY_DISPATCH = 'FOOD_OUTCOME_BY_DISPATCH',
   // A rider's removal request was answered (spec 0035): the app refetches and shows the outcome.

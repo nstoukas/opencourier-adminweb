@@ -19,6 +19,9 @@ const mockToast = jest.fn()
 const mockLoadDelivery = jest.fn()
 const mockWithdrawOffer = jest.fn()
 
+// Row 369: the Assign and Reassign dialogs ask whether dispatch is stopped. No stop here.
+jest.mock('../../api/dispatchStopApi', () => ({ useGetDispatchStopsQuery: () => ({ data: undefined }) }))
+
 jest.mock('../../api/deliveriesApi', () => ({
   useMarkDeliveryIssueHandledMutation: jest.fn(),
   useAssignDeliveryToCourierMutation: jest.fn(() => [jest.fn(), { isLoading: false }]),
@@ -58,6 +61,40 @@ describe('AttentionList (spec 0034, AC-3 to AC-9)', () => {
     mockUseLazyGetDeliveryQuery.mockReturnValue([mockLoadDelivery, { isFetching: false }])
     mockUseWithdrawOfferMutation.mockReturnValue([mockWithdrawOffer, { isLoading: false }])
     mockUseToast.mockReturnValue({ toast: mockToast })
+  })
+
+  // Row 369: during a dispatch stop a waiting order says so, instead of that no rider accepted it.
+  it.each([
+    ['en', 'Waiting, dispatch is stopped'],
+    ['el', 'Περιμένει, οι διανομές έχουν σταματήσει'],
+  ] as const)('%s: a waiting row says dispatch is stopped (row 369)', (language, words) => {
+    const row: DispatchAttentionRowDto = {
+      id: 'r-stopped',
+      kind: 'WAITING_FOR_RIDER',
+      since: '2026-11-09T14:20:00.000Z',
+      deliveryId: 'del-s',
+      sosId: null,
+      issueId: null,
+      threadId: null,
+      status: DeliveryAdminDtoStatusEnum.AssigningCourier,
+      courierId: null,
+      orderReference: 'S1',
+      restaurantName: 'Pizza Mia',
+      riderName: null,
+      customerLabel: 'Maria',
+      detail: 'Stored English of the row',
+      detailCode: 'WAITING_DISPATCH_STOPPED',
+      held: false,
+    }
+
+    render(
+      <I18nextProvider i18n={createI18n(language)}>
+        <AttentionList rows={[row]} more={0} nowMs={nowMs} />
+      </I18nextProvider>
+    )
+
+    expect(screen.getByText(words, { exact: false })).toBeInTheDocument()
+    expect(screen.queryByText(/Stored English of the row/)).toBeNull()
   })
 
   it('renders "Nothing needs attention" when rows list is empty (AC-15 empty state)', () => {

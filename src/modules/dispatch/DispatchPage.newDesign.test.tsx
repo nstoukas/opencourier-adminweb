@@ -20,6 +20,9 @@ jest.mock('../../api/configApi', () => ({ useGetDispatchSettingsQuery: () => ({ 
 jest.mock('../../hooks/usePageVisible', () => ({ usePageVisible: () => true }))
 // The stop panel has its own tests; here it is one line under the head.
 jest.mock('../dispatch-stop/DispatchPanel', () => ({ DispatchPanel: () => <div data-testid="stop-panel" /> }))
+// Row 369: the Assign and Reassign dialogs ask whether dispatch is stopped. No stop here.
+jest.mock('../../api/dispatchStopApi', () => ({ useGetDispatchStopsQuery: () => ({ data: undefined }) }))
+
 jest.mock('../../api/deliveriesApi', () => ({
   useMarkDeliveryIssueHandledMutation: () => [jest.fn(), { isLoading: false }],
   useAssignDeliveryToCourierMutation: () => [jest.fn(), { isLoading: false }],

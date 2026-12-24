@@ -1196,6 +1196,8 @@ describe('Shared types parity (row 170: adminweb copies checked against backend)
         EnumCancelledBy: 'modules/deliveries/utils/cancellationDisplay.mirrors.test.ts',
         EnumTwoOrderPolicy: 'test-utils/handMirrors.test.ts',
         EnumAddOnMoment: 'test-utils/handMirrors.test.ts',
+        // Row 376: adminweb's `shortId` is its copy of the backend's order code.
+        orderCodeOf: 'utils/shortId.mirrors.test.ts',
       }
 
       // Whether an export is accounted for: compared here, compared elsewhere, or named with a reason.
