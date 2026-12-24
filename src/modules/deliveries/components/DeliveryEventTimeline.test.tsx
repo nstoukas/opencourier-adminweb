@@ -10,6 +10,8 @@ import { DeliveryEventAdminDtoFromJSON } from '../../../backend-admin-sdk'
 
 // Row 255: the admin labels hook asks the backend through RTK Query; here no admin is named, so ids show as before.
 jest.mock('../../../hooks/useAdminLabels', () => ({ useAdminLabels: () => () => null }))
+// Row 390: the timeline reads the policies' names from the dispatch settings; here none are saved.
+jest.mock('../../../api/configApi', () => ({ useGetDispatchSettingsQuery: () => ({}) }))
 
 jest.mock('../../../api/deliveriesApi', () => ({
   useGetDeliveryEventsQuery: jest.fn(),

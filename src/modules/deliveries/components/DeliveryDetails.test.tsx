@@ -2959,6 +2959,34 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
     })
   })
 
+  // Row 390 (Done when: "the size is worded"): an order item's size code reads as words; a size a restaurant's own system
+  // typed as free text stays as typed.
+  describe('order item sizes in words (row 390)', () => {
+    it.each([
+      ['en', ['Souvlaki × 1 (Small)', 'Pizza × 2 (Medium)', 'Crate × 1 (Large)', 'Cake × 1 (family tray)']],
+      ['el', ['Souvlaki × 1 (Μικρή)', 'Pizza × 2 (Μεσαία)', 'Crate × 1 (Μεγάλη)', 'Cake × 1 (family tray)']],
+    ] as const)('in %s', (language, lines) => {
+      const delivery = {
+        ...sampleEurDelivery,
+        orderItems: [
+          { name: 'Souvlaki', quantity: 1, size: 'SMALL' },
+          { name: 'Pizza', quantity: 2, size: 'MEDIUM' },
+          { name: 'Crate', quantity: 1, size: 'LARGE' },
+          { name: 'Cake', quantity: 1, size: 'family tray' },
+        ],
+      }
+      mockUseGetDeliveryQuery.mockReturnValue({ data: delivery, currentData: delivery, isLoading: false, isError: false })
+      render(
+        <I18nextProvider i18n={createI18n(language)}>
+          <DeliveryDetails deliveryId="d100" />
+        </I18nextProvider>
+      )
+      for (const line of lines) {
+        expect(screen.getByText((_, element) => element?.tagName === 'LI' && element.textContent === line)).toBeInTheDocument()
+      }
+    })
+  })
+
   // Row 285: the server sends the customer's name and phone as the drop off's. The page used to read customerName and
   // customerPhoneNumber, which no server ever fills, so the customer was always a dash.
   describe("the customer's name and phone (row 285)", () => {

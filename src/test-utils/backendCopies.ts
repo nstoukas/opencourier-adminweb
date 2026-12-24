@@ -151,7 +151,7 @@ export function parsePrismaEnums(schemaPath: string): PrismaEnums {
 
 // Loads a TypeScript file by transpiling it to CommonJS and running it in a bare vm context, and returns
 // its exports. This runs the co-op's own files and is not a security boundary. `@prisma/types` is
-// answered with `prismaEnums`, a relative import is loaded the same way, and any other import fails with
+// answered with `prismaEnums`, a relative or `src/...` import is loaded the same way, and any other import fails with
 // a message naming the file (the loader is for plain data files, not for code with dependencies).
 export function loadBackendSharedFile<T = Record<string, unknown>>(
   filePath: string,
@@ -175,8 +175,11 @@ export function loadBackendSharedFile<T = Record<string, unknown>>(
     if (id === '@prisma/types' || id.endsWith('prisma/schema.prisma')) {
       return prismaEnums
     }
-    if (id.startsWith('.')) {
-      const dir = path.dirname(filePath)
+    // `src/...` is the backend's own way of writing a path from its root (row 390: rider-facing-settings uses it).
+    const srcAt = filePath.lastIndexOf(`${path.sep}src${path.sep}`)
+    const fromSrc = id.startsWith('src/') && srcAt >= 0
+    if (id.startsWith('.') || fromSrc) {
+      const dir = fromSrc ? filePath.slice(0, srcAt) : path.dirname(filePath)
       let target = path.resolve(dir, id)
       if (fs.existsSync(target) && fs.statSync(target).isDirectory()) {
         target = path.join(target, 'index')

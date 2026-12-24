@@ -1182,6 +1182,7 @@ describe('Shared types parity (row 170: adminweb copies checked against backend)
         formatCents: 'Backend-only rider-facing cents formatter function with no adminweb copy',
         distanceUnitName: 'Backend-only rider-facing distance unit name function with no adminweb copy',
         policyName: 'Backend-only rider-facing policy name function with no adminweb copy',
+        inSentence: 'Backend-only rider-facing helper that lower cases a saved name inside a sentence; no adminweb copy',
         RIDER_FACING_SETTINGS: 'Backend-only rider-facing settings map with no adminweb copy',
         RIDER_FACING_SETTING_KEYS: 'Backend-only rider-facing setting keys list with no adminweb copy',
       }

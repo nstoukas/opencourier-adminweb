@@ -159,3 +159,55 @@ describe('DeliveryEventTimeline names people and words codes (row 255)', () => {
     ).toBeInTheDocument()
   })
 })
+
+// Row 390 (Done when: "old deliveries keep their policy"): a line recorded under a code shows the name that code has now,
+// also when the policy has left the menu. The names come through the real RTK slice.
+describe('DeliveryEventTimeline words a policy by its saved name (row 390)', () => {
+  const reassigned = (policy: string, id: string) =>
+    event(id, 'REASSIGNED', {
+      droppedCourierId: 'c-ana',
+      newCourierId: 'c-nikos',
+      policy,
+      amount: 350,
+      currency: 'EUR',
+      awardId: id,
+    })
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    mockPrepareAdminSdk.mockReturnValue({
+      adminLabels: () => ({ getAdminLabels: jest.fn().mockResolvedValue([]) }),
+      config: () => ({
+        getDispatchSettings: jest.fn().mockResolvedValue({
+          // OLD_RAIN is not on the menu any more.
+          reassignmentPayoutPolicies: { FULL_COMPENSATION: 100 },
+          reassignmentPayoutPolicyNames: {
+            FULL_COMPENSATION: { el: 'Όλη η αμοιβή', en: 'All of it' },
+            OLD_RAIN: { el: 'Παλιά βροχή', en: 'Old rain' },
+          },
+        }),
+      }),
+    })
+    mockUseGetDeliveryEventsQuery.mockReturnValue({
+      currentData: [reassigned('FULL_COMPENSATION', 'r1'), reassigned('OLD_RAIN', 'r2')],
+      isLoading: false,
+      isError: false,
+      error: undefined,
+    })
+  })
+
+  it.each([
+    ['en', ['All of it', 'Old rain']],
+    ['el', ['Όλη η αμοιβή', 'Παλιά βροχή']],
+  ] as const)('in %s, the renamed policy and the removed one', async (language, shown) => {
+    const { container } = render(
+      <Provider store={makeStore()}>
+        <I18nextProvider i18n={createI18n(language)}>
+          <DeliveryEventTimeline deliveryId="d100" />
+        </I18nextProvider>
+      </Provider>,
+    )
+    for (const name of shown) expect(await screen.findByText(new RegExp(` ${name} `))).toBeInTheDocument()
+    expect(container.textContent).not.toMatch(/FULL_COMPENSATION|OLD_RAIN|Full compensation|Πλήρης αποζημίωση/)
+  })
+})

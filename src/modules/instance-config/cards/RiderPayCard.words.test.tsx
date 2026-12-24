@@ -76,7 +76,8 @@ describe('the payout policy help names no table (row 255)', () => {
     )
     expect(
       screen.getByText(
-        "Renaming or removing a policy does not change past reassignments: the pay already recorded and its line on the delivery's timeline keep the name that was in force when it happened.",
+        // Row 390: a rename now shows on past deliveries too; the recorded pay still does not move.
+        'A new name shows everywhere, past deliveries included. Pay already recorded does not change, and a policy you remove keeps its name on them.',
       ),
     ).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/CourierCompensation|DeliveryEvent/)
@@ -90,7 +91,7 @@ describe('the payout policy help names no table (row 255)', () => {
       </I18nextProvider>,
     )
     expect(
-      screen.getByText(/^Η μετονομασία ή αφαίρεση μιας πολιτικής δεν αλλάζει παλιές αναθέσεις: η αμοιβή που έχει ήδη καταγραφεί/),
+      screen.getByText(/^Το νέο όνομα εμφανίζεται παντού, και στις παλιές παραγγελίες\. Η αμοιβή που έχει ήδη καταγραφεί δεν αλλάζει/),
     ).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/CourierCompensation|DeliveryEvent/)
   })

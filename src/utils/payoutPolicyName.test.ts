@@ -38,3 +38,23 @@ describe('payoutPolicyName (row 255)', () => {
     }
   })
 })
+
+// Row 390: the co-op saves a policy's name in Greek and in English, by its code.
+describe('payoutPolicyName with saved names (row 390)', () => {
+  const names = {
+    RAIN: { el: 'Βροχή', en: 'Rain' },
+    FULL_COMPENSATION: { el: 'Όλη η αμοιβή', en: 'All of it' },
+  }
+
+  it('shows the saved name in the reader language, over the built in words too', () => {
+    expect(payoutPolicyName(el, 'RAIN', names, 'el')).toBe('Βροχή')
+    expect(payoutPolicyName(en, 'RAIN', names, 'en')).toBe('Rain')
+    expect(payoutPolicyName(el, 'FULL_COMPENSATION', names, 'el')).toBe('Όλη η αμοιβή')
+    expect(payoutPolicyName(en, 'FULL_COMPENSATION', names, 'en')).toBe('All of it')
+  })
+
+  it('reads as before for a policy with no saved name', () => {
+    expect(payoutPolicyName(el, 'HALF_COMPENSATION', names, 'el')).toBe('Μισή αποζημίωση')
+    expect(payoutPolicyName(en, 'STORM_RULE', names, 'en')).toBe('Storm rule')
+  })
+})

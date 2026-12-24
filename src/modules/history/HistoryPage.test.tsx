@@ -731,3 +731,34 @@ describe('History names orders by number and short code (row 397)', () => {
     expect(line).toHaveTextContent(stored)
   })
 })
+
+// Row 390: the History page words a past line's policy by the name its code has now.
+describe('the pay policy by its saved name (row 390)', () => {
+  it.each([
+    ['en', 'Old rain'],
+    ['el', 'Παλιά βροχή'],
+  ] as const)('in %s, also for a policy that left the menu', async (language, name) => {
+    answers['/api/admin/v1/config/dispatch-settings'] = () => ({
+      reassignmentPayoutPolicies: { FULL_COMPENSATION: 100 },
+      reassignmentPayoutPolicyNames: { OLD_RAIN: { el: 'Παλιά βροχή', en: 'Old rain' } },
+    })
+    answers[HISTORY] = () =>
+      page([
+        event({
+          type: 'REASSIGNED',
+          messageCode: 'REASSIGNED',
+          messageParams: {
+            droppedCourierId: 'cour-ana',
+            newCourierId: 'cour-unknown',
+            policy: 'OLD_RAIN',
+            amount: 350,
+            currency: 'EUR',
+            awardId: 'aw-1',
+          },
+        }),
+      ])
+    show(language)
+    expect(await screen.findByText(new RegExp(` ${name} `))).toBeInTheDocument()
+    expect(document.body.textContent).not.toContain('OLD_RAIN')
+  })
+})

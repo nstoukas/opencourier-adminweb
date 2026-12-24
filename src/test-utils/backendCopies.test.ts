@@ -131,6 +131,21 @@ describe('backendCopies: the loader', () => {
     })
   })
 
+  // Row 390: the backend's rider-facing-settings imports from 'src/domains/...', its path from the repo root.
+  it('loads a `src/...` import from the folder that holds src', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'oc-backend-copies-'))
+    try {
+      fs.mkdirSync(path.join(dir, 'src', 'shared-types'), { recursive: true })
+      fs.mkdirSync(path.join(dir, 'src', 'domains'))
+      fs.writeFileSync(path.join(dir, 'src', 'domains', 'word.ts'), "export const WORD = 'rain'\n")
+      const file = path.join(dir, 'src', 'shared-types', 'uses.ts')
+      fs.writeFileSync(file, "import { WORD } from 'src/domains/word'\nexport const SAID = WORD\n")
+      expect(loadBackendSharedFile<{ SAID: string }>(file).SAID).toBe('rain')
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   it('answers @prisma/types with the Prisma enums it is given', () => {
     withScratchFile(
       'uses-prisma.ts',

@@ -6,6 +6,9 @@ import {
   useGetInstanceConfigQuery,
   useSetInstanceConfigMutation,
 } from '../../api/configApi'
+import { I18nextProvider } from 'react-i18next'
+import { createI18n } from '../../i18n/createI18n'
+import { useGetSettingChangesQuery } from '../../api/reviewRequestApi'
 
 // Mock react-markdown for Jest, ensuring markdown headings render through component overrides
 jest.mock('react-markdown', () => ({
@@ -148,6 +151,8 @@ const baseMockConfigData = {
   savedCustomerRetentionMonths: 12,
   reassignmentPayoutPolicies: { DEFAULT: 50 },
   reassignmentPayoutDefaultPolicy: 'DEFAULT',
+  // Row 390: every policy on the menu needs both names before the menu can be saved.
+  reassignmentPayoutPolicyNames: { DEFAULT: { el: 'Βασική', en: 'Basic' } },
   details: {
     name: 'Volos Co-op Courier',
     link: 'https://volos.courier.coop',
@@ -650,6 +655,7 @@ describe('InstanceConfigurationPage (Co-op settings redesign, spec 0010, row 87)
       await waitFor(() => {
         expect(mockSetInstanceConfig).toHaveBeenCalledWith({
           reassignmentPayoutPolicies: { DEFAULT: 50 },
+          reassignmentPayoutPolicyNames: { DEFAULT: { el: 'Βασική', en: 'Basic' } },
           reassignmentPayoutDefaultPolicy: 'DEFAULT',
         })
       })
@@ -1210,7 +1216,7 @@ describe('InstanceConfigurationPage (Co-op settings redesign, spec 0010, row 87)
 
         const options = Array.from(select.options).map((opt) => opt.text)
         expect(options).toEqual(
-          expect.arrayContaining(['Default (50%)', 'Full compensation (100%)', 'Half compensation (50%)'])
+          expect.arrayContaining(['Basic (50%)', 'Full compensation (100%)', 'Half compensation (50%)'])
         )
       })
 
@@ -2604,5 +2610,68 @@ describe('InstanceConfigurationPage (Co-op settings redesign, spec 0010, row 87)
         expect(mockSetInstanceConfig).toHaveBeenCalledWith({ addOnMoment: 'SAME_RESTAURANT' })
       })
     })
+  })
+})
+
+// Row 390: what the co-op calls its pay policies reaches every part of the settings page that names one.
+describe('the settings page uses the saved policy names (row 390)', () => {
+  const names = {
+    FULL_COMPENSATION: { el: 'Όλη η αμοιβή', en: 'All of it' },
+    HALF_COMPENSATION: { el: 'Η μισή', en: 'Just half' },
+  }
+  const data = {
+    ...baseMockConfigData,
+    cancellationPayoutPolicy: 'FULL_COMPENSATION',
+    reassignmentPayoutPolicies: { FULL_COMPENSATION: 100, HALF_COMPENSATION: 50 },
+    reassignmentPayoutPolicyNames: names,
+    reassignmentPayoutDefaultPolicy: 'FULL_COMPENSATION',
+  }
+  const change = {
+    id: 'ch-1',
+    key: 'reassignmentPayoutDefaultPolicy',
+    label: 'Default payout policy',
+    subject: null,
+    oldValue: 'HALF_COMPENSATION',
+    newValue: 'FULL_COMPENSATION',
+    at: '2026-12-25T10:00:00Z',
+    changedBy: 'maria@coop.gr',
+  }
+  const changesQuery = useGetSettingChangesQuery as jest.Mock
+  const noChanges = changesQuery.getMockImplementation()
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    ;(useGetInstanceConfigOptionsQuery as jest.Mock).mockReturnValue({ data: mockOptionsData, isLoading: false })
+    ;(useGetInstanceConfigQuery as jest.Mock).mockReturnValue({ data, isLoading: false })
+    ;(useSetInstanceConfigMutation as jest.Mock).mockReturnValue([jest.fn(), { isLoading: false }])
+    const page = { data: [change], pagination: { currentPage: 1, totalPages: 1, totalItems: 1 } }
+    changesQuery.mockReturnValue({ data: page, currentData: page, isLoading: false, isFetching: false, isError: false })
+  })
+  afterAll(() => {
+    changesQuery.mockImplementation(noChanges as () => unknown)
+  })
+
+  it.each([
+    ['en', 'All of it', 'Just half'],
+    ['el', 'Όλη η αμοιβή', 'Η μισή'],
+  ] as const)('in %s: the cancelled job select, the save bar and the change history', (language, full, half) => {
+    render(
+      <I18nextProvider i18n={createI18n(language)}>
+        <InstanceConfigurationPage />
+      </I18nextProvider>
+    )
+    const select = document.getElementById('cancellationPayoutPolicy') as HTMLSelectElement
+    expect(Array.from(select.options).map((option) => option.text)).toEqual(
+      expect.arrayContaining([`${full} (100%)`, `${half} (50%)`])
+    )
+
+    fireEvent.change(select, { target: { value: 'HALF_COMPENSATION' } })
+    const saveBar = screen.getByTestId('save-bar')
+    expect(saveBar.textContent).toContain(full)
+    expect(saveBar.textContent).toContain(half)
+
+    const history = document.querySelector('[data-section="change-history"]') as HTMLElement
+    const cells = within(history).getAllByRole('cell').map((cell) => cell.querySelector('div')?.textContent)
+    expect(cells.slice(2, 4)).toEqual([half, full])
   })
 })

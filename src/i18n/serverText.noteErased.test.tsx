@@ -14,6 +14,8 @@ import { createI18n } from './createI18n'
 import { eventMessageText } from './serverText'
 
 jest.mock('../hooks/useAdminLabels', () => ({ useAdminLabels: () => () => null }))
+// Row 390: the timeline reads the policies' names from the dispatch settings; here none are saved.
+jest.mock('../api/configApi', () => ({ useGetDispatchSettingsQuery: () => ({}) }))
 const mockUseGetDeliveryEventsQuery = jest.fn()
 jest.mock('../api/deliveriesApi', () => ({ useGetDeliveryEventsQuery: () => mockUseGetDeliveryEventsQuery() }))
 

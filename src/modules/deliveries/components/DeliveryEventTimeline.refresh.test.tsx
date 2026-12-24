@@ -10,6 +10,8 @@ import type { DeliveryEventAdminDto } from '@/backend-admin-sdk'
 // Times are UTC in the data and Athens time on the page (UTC+2 in December).
 
 jest.mock('../../../hooks/useAdminLabels', () => ({ useAdminLabels: () => () => null }))
+// Row 390: the timeline reads the policies' names from the dispatch settings; here none are saved.
+jest.mock('../../../api/configApi', () => ({ useGetDispatchSettingsQuery: () => ({}) }))
 jest.mock('../../../api/deliveriesApi', () => ({ useGetDeliveryEventsQuery: jest.fn() }))
 
 const mockQuery = useGetDeliveryEventsQuery as jest.Mock

@@ -1186,3 +1186,35 @@ describe('the Reassign dialog says what really happens (row 369)', () => {
     )
   })
 })
+
+// Row 390: the Reassign list shows what the co-op calls each policy, and still sends the code.
+describe('ReassignCourierDialog shows the saved policy names (row 390)', () => {
+  beforeEach(() => {
+    jest.clearAllMocks()
+    mockUseReassignDeliveryMutation.mockReturnValue([mockReassignDeliveryMutation, { isLoading: false }])
+    mockUseGetAllCouriersQuery.mockReturnValue({ data: sampleCouriers, isLoading: false })
+    mockUseGetDispatchSettingsQuery.mockReturnValue({
+      data: {
+        reassignmentPayoutPolicies: { RAIN: 80 },
+        reassignmentPayoutPolicyNames: { RAIN: { el: 'Βροχή', en: 'Downpour' } },
+        reassignmentPayoutDefaultPolicy: 'RAIN',
+      },
+      isLoading: false,
+    })
+  })
+
+  it.each([
+    ['en', /reassign rider/i, /^Downpour — 80%/],
+    ['el', 'Αλλαγή διανομέα', /^Βροχή — 80%/],
+  ] as const)('in %s', async (language, trigger, option) => {
+    render(
+      <I18nextProvider i18n={createI18n(language)}>
+        <ReassignCourierDialog delivery={sampleDelivery} />
+      </I18nextProvider>
+    )
+    fireEvent.click(screen.getByRole('button', { name: trigger }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText(option)).toBeInTheDocument()
+    expect(dialog.textContent).not.toMatch(/RAIN|Rain\b/)
+  })
+})

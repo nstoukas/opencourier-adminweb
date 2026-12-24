@@ -150,10 +150,10 @@ describeSuite('InstanceConfigSettings general coverage guard', () => {
     }
 
     // Must be bound as a value, checked, policies, or defaultPolicy prop within an input-like tag:
-    // value={...<key>...}, checked={...<key>...}, policies={...<key>...}, or defaultPolicy={...<key>...}.
+    // value={...<key>...}, checked={...<key>...}, policies={...<key>...}, names={...<key>...}, or defaultPolicy={...<key>...}.
     // React key="<key>" alone does NOT count as a rendered input binding.
     const bindingRegex = new RegExp(
-      `\\b(value|checked|policies|defaultPolicy)\\s*=\\s*\\{[^}]*\\b${key}\\b`
+      `\\b(value|checked|policies|names|defaultPolicy)\\s*=\\s*\\{[^}]*\\b${key}\\b`
     )
 
     const hasInputBinding = inputTags.some((tag) => bindingRegex.test(tag))
@@ -165,6 +165,8 @@ describeSuite('InstanceConfigSettings general coverage guard', () => {
     const NON_SETTINGS_KEYS = [
       ...DELIBERATE_NON_FIELD_SETTINGS,
       'reassignmentPayoutPolicies',
+      // Row 390: saved with the policies by the policy editor's own Save.
+      'reassignmentPayoutPolicyNames',
       'reassignmentPayoutDefaultPolicy',
     ]
     if (NON_SETTINGS_KEYS.includes(key)) {

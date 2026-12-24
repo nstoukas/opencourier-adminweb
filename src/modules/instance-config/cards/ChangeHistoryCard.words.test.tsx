@@ -142,3 +142,57 @@ describe('ChangeHistoryCard shows choices in words (row 255)', () => {
     expect(rows[2]?.slice(2, 4)).toEqual(['Πλήρης αποζημίωση', 'Μισή αποζημίωση'])
   })
 })
+
+// Row 390: the change history uses the saved names, and the names' own line lists names, not JSON.
+describe('pay policy names in the change history (row 390)', () => {
+  const policyNames = {
+    RAIN: { el: 'Βροχή', en: 'Downpour' },
+    SUN: { el: 'Ήλιος', en: 'Sunshine' },
+  }
+
+  it('words the menu, the default and the cancellation rule by the saved name', () => {
+    for (const [t, language, rain] of [
+      [en, 'en', 'Downpour'],
+      [el, 'el', 'Βροχή'],
+    ] as const) {
+      expect(describeSettingValue(t, { RAIN: 80 }, 'reassignmentPayoutPolicies', language, policyNames)).toBe(`${rain}: 80`)
+      expect(describeSettingValue(t, 'RAIN', 'reassignmentPayoutDefaultPolicy', language, policyNames)).toBe(rain)
+      expect(describeSettingValue(t, 'RAIN', 'cancellationPayoutPolicy', language, policyNames)).toBe(rain)
+    }
+  })
+
+  it.each([
+    ['en', 'Payout policy names'],
+    ['el', 'Ονόματα πολιτικών αμοιβής'],
+  ] as const)('in %s: a line with its own label and both languages, so a rename in either shows', (language, label) => {
+    mockUseGetSettingChangesQuery.mockReturnValue({
+      data: {
+        data: [
+          {
+            id: 'ch-n',
+            key: 'reassignmentPayoutPolicyNames',
+            label: 'reassignmentPayoutPolicyNames',
+            subject: null,
+            oldValue: { RAIN: { el: 'Βροχή', en: 'Rain' } },
+            newValue: { RAIN: { el: 'Βροχή', en: 'Downpour' }, SUN: { el: 'Ήλιος', en: 'Sunshine' } },
+            at: '2026-12-25T10:00:00Z',
+            changedBy: 'maria@coop.gr',
+          },
+        ],
+        pagination: { currentPage: 1, totalPages: 1, totalItems: 1 },
+      },
+      isLoading: false,
+      isFetching: false,
+      isError: false,
+    })
+    render(
+      <I18nextProvider i18n={createI18n(language)}>
+        <ChangeHistoryCard policyNames={policyNames} />
+      </I18nextProvider>,
+    )
+    const row = within(screen.getByRole('table')).getAllByRole('row')[1] as HTMLElement
+    const cells = within(row).getAllByRole('cell').map((cell) => cell.querySelector('div')?.textContent)
+    expect(cells.slice(1, 4)).toEqual([label, 'Βροχή / Rain', 'Βροχή / Downpour, Ήλιος / Sunshine'])
+    expect(row.textContent).not.toMatch(/[{}"]|RAIN|SUN\b|reassignmentPayoutPolicyNames/)
+  })
+})

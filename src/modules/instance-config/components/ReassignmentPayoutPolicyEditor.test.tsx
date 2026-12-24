@@ -1,6 +1,12 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { ReassignmentPayoutPolicyEditor } from './ReassignmentPayoutPolicyEditor'
 
+// The built in words the name boxes start with when no name is saved yet (row 390).
+const BOTH_NAMES = {
+  FULL_COMPENSATION: { el: 'Πλήρης αποζημίωση', en: 'Full compensation' },
+  HALF_COMPENSATION: { el: 'Μισή αποζημίωση', en: 'Half compensation' },
+}
+
 describe('ReassignmentPayoutPolicyEditor component', () => {
   const initialPolicies = {
     FULL_COMPENSATION: 100,
@@ -18,9 +24,10 @@ describe('ReassignmentPayoutPolicyEditor component', () => {
       />
     )
 
-    // Policy names should appear in text inputs
-    expect(screen.getByDisplayValue('FULL_COMPENSATION')).toBeInTheDocument()
-    expect(screen.getByDisplayValue('HALF_COMPENSATION')).toBeInTheDocument()
+    // Policy names should appear in text inputs, in both languages
+    for (const name of ['Πλήρης αποζημίωση', 'Full compensation', 'Μισή αποζημίωση', 'Half compensation']) {
+      expect(screen.getByDisplayValue(name)).toBeInTheDocument()
+    }
 
     // Radio inputs exist for default selection
     const radios = screen.getAllByRole('radio') as HTMLInputElement[]
@@ -46,7 +53,8 @@ describe('ReassignmentPayoutPolicyEditor component', () => {
     expect(onSaveMock).toHaveBeenCalledTimes(1)
     expect(onSaveMock).toHaveBeenCalledWith(
       { FULL_COMPENSATION: 100, HALF_COMPENSATION: 50 },
-      'FULL_COMPENSATION'
+      'FULL_COMPENSATION',
+      BOTH_NAMES
     )
   })
 
@@ -69,7 +77,8 @@ describe('ReassignmentPayoutPolicyEditor component', () => {
     expect(onSaveMock).toHaveBeenCalledTimes(1)
     expect(onSaveMock).toHaveBeenCalledWith(
       { FULL_COMPENSATION: 100, HALF_COMPENSATION: 60 },
-      'FULL_COMPENSATION'
+      'FULL_COMPENSATION',
+      BOTH_NAMES
     )
   })
 
@@ -90,7 +99,7 @@ describe('ReassignmentPayoutPolicyEditor component', () => {
     fireEvent.click(screen.getByRole('button', { name: /save payout policies/i }))
 
     expect(onSaveMock).not.toHaveBeenCalled()
-    expect(screen.getByText(/Row 3: policy name is required\./i)).toBeInTheDocument()
+    expect(screen.getByText(/Row 3: a name in Greek and in English is required\./i)).toBeInTheDocument()
   })
 
   it('shows error and blocks onSave when percentage is cleared', () => {
@@ -137,7 +146,8 @@ describe('ReassignmentPayoutPolicyEditor component', () => {
     expect(onSaveMock).toHaveBeenCalledTimes(1)
     expect(onSaveMock).toHaveBeenCalledWith(
       { FULL_COMPENSATION: 100, HALF_COMPENSATION: 50 },
-      'HALF_COMPENSATION'
+      'HALF_COMPENSATION',
+      BOTH_NAMES
     )
   })
 
@@ -166,7 +176,8 @@ describe('ReassignmentPayoutPolicyEditor component', () => {
     expect(onSaveMock).toHaveBeenCalledTimes(1)
     expect(onSaveMock).toHaveBeenCalledWith(
       { HALF_COMPENSATION: 50 },
-      'HALF_COMPENSATION'
+      'HALF_COMPENSATION',
+      { HALF_COMPENSATION: BOTH_NAMES.HALF_COMPENSATION }
     )
   })
 
@@ -236,6 +247,7 @@ describe('ReassignmentPayoutPolicyEditor component', () => {
     rerender(
       <ReassignmentPayoutPolicyEditor
         policies={newPolicies}
+        names={{ NEW_CUSTOM_POLICY: { el: 'Νέα', en: 'Brand new' } }}
         defaultPolicy="NEW_CUSTOM_POLICY"
         isSaving={false}
         onSave={jest.fn()}
@@ -243,8 +255,9 @@ describe('ReassignmentPayoutPolicyEditor component', () => {
     )
 
     // Unsaved edits discarded; new policy name and value displayed
-    expect(screen.queryByDisplayValue('FULL_COMPENSATION')).not.toBeInTheDocument()
-    expect(screen.getByDisplayValue('NEW_CUSTOM_POLICY')).toBeInTheDocument()
+    expect(screen.queryByDisplayValue('Full compensation')).not.toBeInTheDocument()
+    expect(screen.getByDisplayValue('Brand new')).toBeInTheDocument()
+    expect(screen.getByDisplayValue('Νέα')).toBeInTheDocument()
     expect(screen.getByDisplayValue('75')).toBeInTheDocument()
   })
 
@@ -262,53 +275,137 @@ describe('ReassignmentPayoutPolicyEditor component', () => {
       screen.getByText(/How much of a dropped rider's piece-rate they keep/i)
     ).toBeInTheDocument()
     expect(
-      screen.getByText(/Renaming or removing a policy does not change past reassignments/i)
+      screen.getByText(/A new name shows everywhere, past deliveries included/i)
     ).toBeInTheDocument()
   })
 
-  describe('Stored policy name preview hint (AC-3)', () => {
-    it('shows "Will be saved as <STORED_NAME>" hint when typed policy name differs from stored normalized key', () => {
+  // Row 390: the co-op names a policy, the page makes its code.
+  describe('names and codes (row 390)', () => {
+    const nameBoxes = (label: 'Name in Greek' | 'Name in English') =>
+      screen.getAllByRole('textbox', { name: label }) as HTMLInputElement[]
+    const type = (box: HTMLInputElement | undefined, value: string) =>
+      fireEvent.change(box as HTMLInputElement, { target: { value } })
+    const save = () => fireEvent.click(screen.getByRole('button', { name: /save payout policies/i }))
+
+    function renderSaved(
+      policies: Record<string, number>,
+      names: Record<string, { el: string; en: string }> = {},
+      onSave = jest.fn(),
+    ) {
       render(
         <ReassignmentPayoutPolicyEditor
-          policies={{ 'half comp': 50 }}
-          defaultPolicy="half comp"
+          policies={policies}
+          names={names}
+          defaultPolicy={Object.keys(policies)[0]}
           isSaving={false}
-          onSave={jest.fn()}
+          onSave={onSave}
         />
       )
+      return onSave
+    }
 
-      expect(screen.getByText(/Will be saved as/i)).toBeInTheDocument()
-      expect(screen.getByText('HALF_COMP')).toBeInTheDocument()
+    const addPolicy = (el: string, en: string, percent: string) => {
+      fireEvent.click(screen.getByRole('button', { name: /add policy/i }))
+      type(nameBoxes('Name in Greek').at(-1), el)
+      type(nameBoxes('Name in English').at(-1), en)
+      fireEvent.change(screen.getAllByPlaceholderText('0').at(-1) as HTMLElement, { target: { value: percent } })
+    }
+
+    it('gives two boxes per row, Greek first, with placeholders and a limit of 60', () => {
+      renderSaved({ FULL_COMPENSATION: 100 })
+      const boxes = screen.getAllByRole('textbox') as HTMLInputElement[]
+      expect(boxes.map((box) => [box.getAttribute('aria-label'), box.placeholder, box.maxLength])).toEqual([
+        ['Name in Greek', 'Name in Greek', 60],
+        ['Name in English', 'Name in English', 60],
+      ])
     })
 
-    it('does not show stored name hint when typed policy name already equals stored key or is empty', () => {
-      render(
-        <ReassignmentPayoutPolicyEditor
-          policies={{ FULL_COMPENSATION: 100 }}
-          defaultPolicy="FULL_COMPENSATION"
-          isSaving={false}
-          onSave={jest.fn()}
-        />
-      )
-
-      expect(screen.queryByText(/Will be saved as/i)).toBeNull()
+    it('adds "Βροχή" / "Rain" under the code RAIN, sending all the names', () => {
+      const onSave = renderSaved({ FULL_COMPENSATION: 100 })
+      addPolicy('Βροχή', 'Rain', '80')
+      save()
+      expect(onSave).toHaveBeenCalledWith({ FULL_COMPENSATION: 100, RAIN: 80 }, 'FULL_COMPENSATION', {
+        FULL_COMPENSATION: BOTH_NAMES.FULL_COMPENSATION,
+        RAIN: { el: 'Βροχή', en: 'Rain' },
+      })
     })
 
-    it('typing in policy name input alone never calls onSave', () => {
-      const onSaveMock = jest.fn()
-      render(
-        <ReassignmentPayoutPolicyEditor
-          policies={initialPolicies}
-          defaultPolicy={defaultPolicy}
-          isSaving={false}
-          onSave={onSaveMock}
-        />
+    it('never gives a new policy the code of a removed one that has a stored name', () => {
+      // RAIN is off the menu, and past deliveries still name it.
+      const onSave = renderSaved(
+        { FULL_COMPENSATION: 100 },
+        { RAIN: { el: 'Παλιά βροχή', en: 'Old rain' } },
       )
+      addPolicy('Βροχή', 'Rain', '80')
+      save()
+      expect(onSave.mock.calls[0][0]).toEqual({ FULL_COMPENSATION: 100, RAIN_2: 80 })
+      expect(onSave.mock.calls[0][2]).not.toHaveProperty('RAIN')
+    })
 
-      const fullKeyInput = screen.getByDisplayValue('FULL_COMPENSATION')
-      fireEvent.change(fullKeyInput, { target: { value: 'NEW_KEY_NAME' } })
+    it('never gives a new policy the code of a row removed just now', () => {
+      const onSave = renderSaved({ FULL_COMPENSATION: 100, RAIN: 80 })
+      fireEvent.click(screen.getAllByRole('button', { name: 'Remove' })[1] as HTMLElement)
+      addPolicy('Βροχή', 'Rain', '70')
+      save()
+      expect(onSave.mock.calls[0][0]).toEqual({ FULL_COMPENSATION: 100, RAIN_2: 70 })
+    })
 
-      expect(onSaveMock).not.toHaveBeenCalled()
+    it('sends the same code when a policy is renamed', () => {
+      const onSave = renderSaved({ RAIN: 80 }, { RAIN: { el: 'Βροχή', en: 'Rain' } })
+      type(nameBoxes('Name in Greek')[0], 'Καταιγίδα')
+      type(nameBoxes('Name in English')[0], 'Storm')
+      save()
+      expect(onSave).toHaveBeenCalledWith({ RAIN: 80 }, 'RAIN', { RAIN: { el: 'Καταιγίδα', en: 'Storm' } })
+    })
+
+    it('blocks Save until the Greek name of a policy that only has a code is written', () => {
+      const onSave = renderSaved({ QUARTER_COMPENSATION: 25 })
+      save()
+      expect(onSave).not.toHaveBeenCalled()
+      expect(screen.getByText('Row 1: a name in Greek and in English is required.')).toBeInTheDocument()
+
+      type(nameBoxes('Name in Greek')[0], 'Ενός τετάρτου')
+      save()
+      expect(onSave).toHaveBeenCalledWith({ QUARTER_COMPENSATION: 25 }, 'QUARTER_COMPENSATION', {
+        QUARTER_COMPENSATION: { el: 'Ενός τετάρτου', en: 'Quarter compensation' },
+      })
+    })
+
+    it('shows no code and never says what it "will be saved as"', () => {
+      renderSaved({ QUARTER_COMPENSATION: 25, STORM_RULE: 80 })
+      fireEvent.click(screen.getByRole('button', { name: /add policy/i }))
+      type(nameBoxes('Name in English').at(-1), 'half comp')
+      for (const box of screen.getAllByRole('textbox') as HTMLInputElement[]) {
+        expect(box.value).not.toMatch(/[A-Z]{2,}|_/)
+      }
+      expect(document.body.textContent).not.toMatch(/will be saved as|HALF_COMP|QUARTER_COMPENSATION|STORM_RULE/i)
+    })
+
+    it('typing a name alone never calls onSave', () => {
+      const onSave = renderSaved({ FULL_COMPENSATION: 100 })
+      type(nameBoxes('Name in English')[0], 'New name')
+      expect(onSave).not.toHaveBeenCalled()
+    })
+
+    it.each(['Name in Greek', 'Name in English'] as const)(
+      'a change to the %s marks the section unsaved, and Discard restores both names',
+      (label) => {
+        renderSaved({ RAIN: 80 }, { RAIN: { el: 'Βροχή', en: 'Rain' } })
+        expect(screen.queryByText('Unsaved changes to the policies')).toBeNull()
+
+        type(nameBoxes(label)[0], 'Other')
+        expect(screen.getByText('Unsaved changes to the policies')).toBeInTheDocument()
+
+        fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
+        expect(nameBoxes('Name in Greek')[0]?.value).toBe('Βροχή')
+        expect(nameBoxes('Name in English')[0]?.value).toBe('Rain')
+        expect(screen.queryByText('Unsaved changes to the policies')).toBeNull()
+      }
+    )
+
+    it('labels the default radio with the name in the reader language', () => {
+      renderSaved({ RAIN: 80 }, { RAIN: { el: 'Βροχή', en: 'Rain' } })
+      expect(screen.getByRole('radio', { name: 'Make Rain the default' })).toBeInTheDocument()
     })
   })
 })
