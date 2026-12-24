@@ -567,6 +567,51 @@ describe('CourierAccountCard (spec 0051, AC-6)', () => {
       expect(box('Emergency contact phone')).toHaveValue('')
     })
 
+    // ---- Row 384: the rider's own phone ----
+    it.each([
+      ['+30 (0)690 000 0000', '+306900000000'],
+      ['+30-690-000-0000', '+306900000000'],
+      ['+39 06 6982 1234', '+390669821234'],
+    ])('a phone changed to %s is sent as %s', async (typed, kept) => {
+      const dialog = open()
+      type(box('Phone'), typed)
+      expect(box('Phone')).not.toHaveAttribute('aria-invalid', 'true')
+
+      fireEvent.click(save(dialog))
+
+      await waitFor(() => expect(mockEdit).toHaveBeenCalledTimes(1))
+      expect(mockEdit.mock.calls[0][0].input.phoneNumber).toBe(kept)
+    })
+
+    it.each(['+30 (0)690 000 000', '+30 00 690 000 0000', '+0306900000000', '690-000-0000'])(
+      'a phone changed to %s is refused with the words, and nothing is sent',
+      (typed) => {
+        const dialog = open()
+        type(box('Phone'), typed)
+
+        expect(within(dialog).getByText(t('couriers.add.phoneProblem'))).toBeInTheDocument()
+        expect(save(dialog)).toBeDisabled()
+        fireEvent.submit(box('Phone').closest('form') as HTMLFormElement)
+        expect(mockEdit).not.toHaveBeenCalled()
+      },
+    )
+
+    it.each(['+306912345678', '+3006912345678', '+30 (0)691 234 5678', '6900000000'])(
+      'a stored phone %s left as it is is not sent, and does not stop an edit of the name',
+      async (stored) => {
+        renderCard(courier({ phoneNumber: stored }))
+        fireEvent.click(screen.getByRole('button', { name: 'Edit details' }))
+        const dialog = screen.getByRole('dialog')
+        type(box('First name'), 'Nikolaos')
+
+        expect(save(dialog)).toBeEnabled()
+        fireEvent.click(save(dialog))
+
+        await waitFor(() => expect(mockEdit).toHaveBeenCalledTimes(1))
+        expect(mockEdit.mock.calls[0][0].input).not.toHaveProperty('phoneNumber')
+      },
+    )
+
     // ---- Row 264: client validation and changed-only submission ----
 
     it('shows its message and disables Save when a changed phone, email, or emergency phone is invalid', () => {

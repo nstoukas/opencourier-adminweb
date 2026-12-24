@@ -7,17 +7,42 @@ import {
   isValidPasswordPair,
   isValidRiderPhone,
   passwordProblem,
-  phoneWithoutSpaces,
+  riderPhoneToSend,
 } from './courierAccountRules'
 import { createI18n } from '@/i18n/createI18n'
 
 const t = createI18n('en').t
 
 describe('courierAccountRules (spec 0013, AC-3)', () => {
-  describe('phoneWithoutSpaces', () => {
+  describe('riderPhoneToSend', () => {
     it('removes spaces and tabs from phone number', () => {
-      expect(phoneWithoutSpaces('+30 690 000 0000')).toBe('+306900000000')
-      expect(phoneWithoutSpaces('  +30 \t 690 123 4567  ')).toBe('+306901234567')
+      expect(riderPhoneToSend('+30 690 000 0000')).toBe('+306900000000')
+      expect(riderPhoneToSend('  +30 \t 690 123 4567  ')).toBe('+306901234567')
+    })
+
+    it.each([
+      ['+30 (0)690 000 0000', '+306900000000'],
+      ['+30-690-000-0000', '+306900000000'],
+      ['(+30) 690.000.0000', '+306900000000'],
+      ['+3006900000000', '+306900000000'],
+      ['+39 06 6982 1234', '+390669821234'],
+      ['+1 (555) 123-4567', '+15551234567'],
+    ])('row 384: %s is sent as %s, and passes', (typed, sent) => {
+      expect(riderPhoneToSend(typed)).toBe(sent)
+      expect(isValidRiderPhone(typed)).toBe(true)
+    })
+
+    it.each([
+      '+30 (0)690 000 000',
+      '+30 (0)690 000 00000',
+      '+30 00 690 000 0000',
+      '+0306900000000',
+      '+30 690 000 0000 ext 2',
+      '690-000-0000',
+      '+1234567',
+      '() - .',
+    ])('row 384: %s is refused', (typed) => {
+      expect(isValidRiderPhone(typed)).toBe(false)
     })
   })
 

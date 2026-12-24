@@ -529,6 +529,143 @@ describe('closing (spec 0078, AC-20)', () => {
   })
 })
 
+describe('the reason a request was refused is the admin own choice (row 400)', () => {
+  const openCloseDialog = async (name = 'Close Request') => {
+    fireEvent.click(await screen.findByRole('button', { name }))
+    return screen.getByRole('alertdialog')
+  }
+  const outcome = (dialog: HTMLElement, value: string) =>
+    fireEvent.change(within(dialog).getByLabelText('How it ended'), { target: { value } })
+  const reasonBox = (dialog: HTMLElement) => within(dialog).getByLabelText('Why it was refused') as HTMLSelectElement
+  const pickReason = (dialog: HTMLElement, value: string) =>
+    fireEvent.change(reasonBox(dialog), { target: { value } })
+  const closeButton = (dialog: HTMLElement) => within(dialog).getByRole('button', { name: 'Close' })
+  const offered = (dialog: HTMLElement) =>
+    Array.from(reasonBox(dialog).options)
+      .filter((option) => !option.disabled)
+      .map((option) => option.value)
+
+  it('picks none in advance and keeps Close off until one is chosen', async () => {
+    renderPage()
+    const dialog = await openCloseDialog()
+    outcome(dialog, 'REFUSED')
+
+    expect(reasonBox(dialog)).toHaveValue('')
+    expect(reasonBox(dialog).selectedOptions[0]).toHaveTextContent('Choose a reason')
+    expect(closeButton(dialog)).toBeDisabled()
+    fireEvent.click(closeButton(dialog))
+    expect(callsTo('POST /dr-1/close')).toHaveLength(0)
+
+    pickReason(dialog, 'KEPT_BY_LAW')
+    expect(closeButton(dialog)).toBeEnabled()
+  })
+
+  it('says in Greek «Διαλέξτε λόγο» until one is chosen (row 400)', async () => {
+    renderPage('el')
+    const dialog = await openCloseDialog('Κλείσιμο Αιτήματος')
+    fireEvent.change(within(dialog).getByLabelText('Πώς έκλεισε'), { target: { value: 'REFUSED' } })
+    const reason = within(dialog).getByLabelText('Γιατί απορρίφθηκε') as HTMLSelectElement
+
+    expect(reason.selectedOptions[0]).toHaveTextContent('Διαλέξτε λόγο')
+  })
+
+  it('offers "could not confirm who was asking" before the identity is confirmed, and sends it', async () => {
+    renderPage()
+    const dialog = await openCloseDialog()
+    outcome(dialog, 'REFUSED')
+    expect(offered(dialog)).toEqual(['IDENTITY_NOT_CONFIRMED', 'KEPT_BY_LAW', 'MEMBERSHIP_ACTIVE'])
+
+    pickReason(dialog, 'IDENTITY_NOT_CONFIRMED')
+    fireEvent.click(closeButton(dialog))
+
+    await waitFor(() => expect(callsTo('POST /dr-1/close')).toHaveLength(1))
+    expect(firstCallTo('POST /dr-1/close').body).toEqual({
+      outcome: 'REFUSED',
+      refusalReason: 'IDENTITY_NOT_CONFIRMED',
+    })
+  })
+
+  it('does not offer it once the identity is confirmed', async () => {
+    state = details({ identityConfirmedAt: CONFIRMED_AT })
+    renderPage()
+    const dialog = await openCloseDialog()
+    outcome(dialog, 'REFUSED')
+
+    expect(offered(dialog)).toEqual(['KEPT_BY_LAW', 'MEMBERSHIP_ACTIVE'])
+    expect(within(dialog).queryByText('Could not confirm who was asking')).toBeNull()
+    expect(closeButton(dialog)).toBeDisabled()
+  })
+
+  it('a reason chosen before the request was confirmed elsewhere does not slip through', async () => {
+    renderPage()
+    const dialog = await openCloseDialog()
+    outcome(dialog, 'REFUSED')
+    pickReason(dialog, 'IDENTITY_NOT_CONFIRMED')
+    expect(closeButton(dialog)).toBeEnabled()
+
+    // The page behind the dialog reads the request again, now confirmed.
+    fireEvent.click(screen.getByRole('button', { name: 'I Checked Who Is Asking', hidden: true }))
+    await waitFor(() => expect(offered(dialog)).toEqual(['KEPT_BY_LAW', 'MEMBERSHIP_ACTIVE']))
+
+    expect(reasonBox(dialog)).toHaveValue('')
+    expect(closeButton(dialog)).toBeDisabled()
+    fireEvent.click(closeButton(dialog))
+    expect(callsTo('POST /dr-1/close')).toHaveLength(0)
+  })
+
+  it('starts empty again when the dialog is opened again', async () => {
+    renderPage()
+    let dialog = await openCloseDialog()
+    outcome(dialog, 'REFUSED')
+    pickReason(dialog, 'KEPT_BY_LAW')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+
+    dialog = await openCloseDialog()
+    outcome(dialog, 'REFUSED')
+
+    expect(reasonBox(dialog)).toHaveValue('')
+    expect(closeButton(dialog)).toBeDisabled()
+  })
+
+  it.each(['DONE', 'PARTLY_DONE'])('%s needs no reason and sends none, even after one was chosen', async (ended) => {
+    renderPage()
+    const dialog = await openCloseDialog()
+    outcome(dialog, 'REFUSED')
+    pickReason(dialog, 'KEPT_BY_LAW')
+    outcome(dialog, ended)
+    expect(closeButton(dialog)).toBeEnabled()
+
+    fireEvent.click(closeButton(dialog))
+
+    await waitFor(() => expect(callsTo('POST /dr-1/close')).toHaveLength(1))
+    // The SDK leaves a null reason out of what it sends.
+    expect(firstCallTo('POST /dr-1/close').body).toStrictEqual({ outcome: ended })
+  })
+
+  it.each([
+    ['en', 'Close Request', 'How it ended', 'Why it was refused', 'Close', 'Who is asking was already confirmed, so choose another reason.'],
+    [
+      'el',
+      'Κλείσιμο Αιτήματος',
+      'Πώς έκλεισε',
+      'Γιατί απορρίφθηκε',
+      'Κλείσιμο',
+      'Έχει ήδη επιβεβαιωθεί ποιος κάνει το αίτημα, οπότε διαλέξτε άλλον λόγο.',
+    ],
+  ] as const)('shows the server refusal in %s and keeps the dialog open', async (language, open, how, why, close, words) => {
+    routes['POST /dr-1/close'] = () => refusal(409, 'DATA_REQUEST_IDENTITY_WAS_CONFIRMED')
+    renderPage(language)
+    const dialog = await openCloseDialog(open)
+    fireEvent.change(within(dialog).getByLabelText(how), { target: { value: 'REFUSED' } })
+    fireEvent.change(within(dialog).getByLabelText(why), { target: { value: 'IDENTITY_NOT_CONFIRMED' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: close }))
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(words)
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+  })
+})
+
 describe('the copy (spec 0078, AC-16)', () => {
   beforeEach(() => {
     state = details({ identityConfirmedAt: CONFIRMED_AT })

@@ -340,6 +340,37 @@ describe('the rules of each box (AC-14)', () => {
   })
 })
 
+describe('the rider phone as people write it (row 384)', () => {
+  it.each([
+    ['+30 (0)690 000 0000', '+306900000000'],
+    ['+30-690-000-0000', '+306900000000'],
+    ['(+30) 690.000.0000', '+306900000000'],
+    ['+39 06 6982 1234', '+390669821234'],
+    ['+1 (555) 123-4567', '+15551234567'],
+  ])('takes %s and sends %s', async (phone, kept) => {
+    await showPage(PageWithToasts)
+    fill({ phone })
+    await press()
+
+    expect(sent()).toHaveLength(1)
+    expect(sent()[0].phoneNumber).toBe(kept)
+  })
+
+  describe.each(['en', 'el'] as const)('in %s', (language) => {
+    it.each(['+30 (0)690 000 000', '+30 00 690 000 0000', '+0306900000000', '690-000-0000'])(
+      'refuses %s with the page words and sends nothing',
+      async (phone) => {
+        await showPage(PageWithToasts, language)
+        fill({ phone }, language)
+        await press(language)
+
+        expect(saidUnder('phone', language)).toBe(WORDS[language].phone)
+        expect(sent()).toHaveLength(0)
+      },
+    )
+  })
+})
+
 describe('a refusal of the server (AC-15)', () => {
   const TAKEN = 'That phone is already used by another rider.'
 

@@ -14,7 +14,7 @@ const WORDS = {
     results: 'Places found',
     one: '1 place found. Choose it above.',
     two: '2 places found. Choose one above.',
-    none: 'No such address. Try with fewer words, or fill in the boxes and move the map.',
+    none: 'Nothing found in our area. Try the street alone, or fill in the boxes and move the map.',
     unavailable: 'The address search does not answer. Fill in the boxes and move the map.',
     tooMany: 'Too many searches. Wait a minute and try again.',
     checkPin: 'The map has no number for this street, so yours was kept. Check that the pin stands at the entrance.',
@@ -25,7 +25,7 @@ const WORDS = {
     results: 'Αποτελέσματα',
     one: 'Βρέθηκε 1 διεύθυνση. Επιλέξτε την παραπάνω.',
     two: 'Βρέθηκαν 2 διευθύνσεις. Επιλέξτε μία παραπάνω.',
-    none: 'Δεν βρέθηκε. Δοκιμάστε με λιγότερες λέξεις, ή συμπληρώστε τα πεδία και μετακινήστε τον χάρτη.',
+    none: 'Δεν βρέθηκε στην περιοχή μας. Δοκιμάστε μόνο την οδό, ή συμπληρώστε τα πεδία και μετακινήστε τον χάρτη.',
     unavailable: 'Η αναζήτηση δεν απαντά. Συμπληρώστε τα πεδία και μετακινήστε τον χάρτη.',
     tooMany: 'Πάρα πολλές αναζητήσεις. Περιμένετε ένα λεπτό και δοκιμάστε ξανά.',
     checkPin:

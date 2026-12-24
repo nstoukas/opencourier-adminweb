@@ -144,7 +144,7 @@ export const partners = {
     searchResults: 'Places found',
     searchFound_one: '{{count}} place found. Choose it above.',
     searchFound_other: '{{count}} places found. Choose one above.',
-    searchNone: 'No such address. Try with fewer words, or fill in the boxes and move the map.',
+    searchNone: 'Nothing found in our area. Try the street alone, or fill in the boxes and move the map.',
     searchTooMany: 'Too many searches. Wait a minute and try again.',
     searchUnavailable: 'The address search does not answer. Fill in the boxes and move the map.',
     searchCheckPin: 'The map has no number for this street, so yours was kept. Check that the pin stands at the entrance.',
