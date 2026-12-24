@@ -16,6 +16,8 @@ export const settings: Translations['settings'] = {
     saved: 'Αποθηκεύτηκε',
     notSaved: 'Δεν αποθηκεύτηκε',
     saveFailed: 'Οι ρυθμίσεις δεν αποθηκεύτηκαν. Δοκιμάστε ξανά.',
+    // Row 389: a setting's name inside a refusal.
+    settingQuoted: '«{{name}}»',
     payoutSaved: 'Οι πολιτικές αμοιβής σε ανάθεση σε άλλον αποθηκεύτηκαν.',
     payoutSaveFailed: 'Οι πολιτικές αμοιβής σε ανάθεση σε άλλον δεν αποθηκεύτηκαν. Δοκιμάστε ξανά.',
     publicPageSaved: '{{title}}: αποθηκεύτηκε.',
@@ -469,6 +471,16 @@ export const settings: Translations['settings'] = {
     none: 'κανένα',
     on: 'ενεργό',
     off: 'ανενεργό',
+    // Row 389: names the save bar has no box for.
+    names: {
+      defaultPolicy: 'Προεπιλεγμένη πολιτική αμοιβής σε ανάθεση σε άλλον',
+      removalReason: 'Αιτία αποδέσμευσης',
+      shiftSlot: 'Βάρδια',
+      details: 'Στοιχεία εγκατάστασης',
+      pageAddress: 'Διεύθυνση δημόσιας σελίδας',
+    },
+    // Before a redrawn service area; after it stands bar.redrawn.
+    areaBefore: 'όπως ήταν σχεδιασμένη',
   },
   bar: {
     count_one: '{{count}} αλλαγή χωρίς αποθήκευση',

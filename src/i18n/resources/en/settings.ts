@@ -14,6 +14,8 @@ export const settings = {
     saved: 'Saved',
     notSaved: 'Not saved',
     saveFailed: 'The settings could not be saved. Please try again.',
+    // Row 389: a setting's name inside a refusal.
+    settingQuoted: '“{{name}}”',
     payoutSaved: 'Reassignment payout policies saved successfully.',
     payoutSaveFailed: 'Failed to save reassignment payout policies. Please try again.',
     publicPageSaved: '{{title}} saved successfully.',
@@ -485,6 +487,16 @@ export const settings = {
     none: 'none',
     on: 'on',
     off: 'off',
+    // Row 389: names the save bar has no box for.
+    names: {
+      defaultPolicy: 'Default pay when a job is reassigned',
+      removalReason: 'Reason to be taken off an order',
+      shiftSlot: 'Shift',
+      details: 'Instance details',
+      pageAddress: 'Public page address',
+    },
+    // Before a redrawn service area; after it stands bar.redrawn.
+    areaBefore: 'as it was drawn',
   },
   // The save bar at the bottom (SaveBar.tsx) and its list of changes (settingsDiff.ts).
   bar: {

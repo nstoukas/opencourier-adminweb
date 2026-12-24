@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { MapContainer, FeatureGroup, useMap } from "react-leaflet";
 import { useTranslation } from "react-i18next";
+import { useFormat } from "@/i18n/useFormat";
 import { CoopTileLayer } from "@/components/map/CoopTileLayer";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -67,6 +68,8 @@ const GeomanControls = ({
   fitPadding?: [number, number];
 }) => {
   const map = useMap();
+  const { t } = useTranslation();
+  const { language } = useFormat();
   const isMounted = useRef(false);
   const lastLoadedDataRef = useRef<string | null>(null);
 
@@ -120,6 +123,26 @@ const GeomanControls = ({
       console.error("Error loading initial GeoJSON:", error);
     }
   }, [initialGeoJSON, featureGroupRef, map]);
+
+  // Row 389: the drawing tools in the reader's language. Geoman has Greek and English of its own; these five names are
+  // clearer than its own. The third argument is needed: Geoman lays our names over that language's set, and its
+  // default is English, so without it the Greek tools would read in English.
+  useEffect(() => {
+    if (readOnly) return;
+    map.pm.setLang(
+      language,
+      {
+        buttonTitles: {
+          editButton: t("components.map.draw.edit"),
+          dragButton: t("components.map.draw.move"),
+          cutButton: t("components.map.draw.cut"),
+          deleteButton: t("components.map.draw.remove"),
+          rotateButton: t("components.map.draw.turn"),
+        },
+      },
+      language,
+    );
+  }, [map, language, t, readOnly]);
 
   useEffect(() => {
     if (isMounted.current) return;

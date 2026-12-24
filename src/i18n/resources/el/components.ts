@@ -54,5 +54,13 @@ export const components: Translations['components'] = {
   map: {
     backgroundUnavailable: 'Ο χάρτης δεν είναι διαθέσιμος',
     regionHelp: 'Ο χάρτης καλύπτει την περιοχή που εξυπηρετεί αυτή η εγκατάσταση, και περίπου 10 χλμ. γύρω της. Μεγαλύτερη περιοχή είναι ρύθμιση στον διακομιστή.',
+    // Row 389: the drawing tools' names, where they are clearer than the map library's own.
+    draw: {
+      edit: 'Αλλαγή σχήματος',
+      move: 'Μετακίνηση σχήματος',
+      cut: 'Αφαίρεση κομματιού',
+      remove: 'Διαγραφή σχήματος',
+      turn: 'Περιστροφή σχήματος',
+    },
   },
 }

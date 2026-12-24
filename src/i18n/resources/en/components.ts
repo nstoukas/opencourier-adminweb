@@ -52,5 +52,13 @@ export const components = {
   map: {
     backgroundUnavailable: 'Map background unavailable',
     regionHelp: 'The map covers the area this instance serves, plus about 10 km. A wider area is a server step.',
+    // Row 389: the drawing tools' names, where they are clearer than the map library's own.
+    draw: {
+      edit: 'Change the shape',
+      move: 'Move the shape',
+      cut: 'Cut a piece out',
+      remove: 'Remove a shape',
+      turn: 'Turn the shape',
+    },
   },
 }

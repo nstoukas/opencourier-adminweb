@@ -3,6 +3,7 @@ import type { TFunction } from 'i18next'
 import type { ChatPreset } from '@/backend-admin-sdk/src/models/InstanceConfigSettingsDto'
 import { formatMoney } from '@/i18n/format'
 import type { Language } from '@/i18n/language'
+import type { ServerError } from '@/i18n/serverText'
 import { parseBaseFeeInput } from '@/utils/baseFee'
 import { parseQuoteRateInput } from '@/utils/quoteRate'
 import { limitProblem } from './settingLimits'
@@ -261,6 +262,39 @@ export function labelOf(t: TFunction, key: SettingKey, form?: Pick<SettingsForm,
   }
   const definition = SETTINGS.find((candidate) => candidate.key === key)
   return definition ? t(definition.labelKey) : key
+}
+
+// Settings the save bar does not cover, by the key the server and the change history use.
+const OTHER_NAMES: Record<string, string> = {
+  reassignmentPayoutPolicies: 'settings.payoutPolicies.title',
+  reassignmentPayoutDefaultPolicy: 'settings.changeHistory.names.defaultPolicy',
+  removalReason: 'settings.changeHistory.names.removalReason',
+  shiftSlot: 'settings.changeHistory.names.shiftSlot',
+  details: 'settings.changeHistory.names.details',
+}
+
+// The page's name for a setting's key, or null for a key it does not know.
+export function settingName(t: TFunction, key: string, form?: Pick<SettingsForm, 'distanceUnit'>): string | null {
+  const known = SETTINGS.find((setting) => setting.key === key)
+  if (known) return labelOf(t, known.key, form)
+  const other = OTHER_NAMES[key]
+  return other ? t(other) : null
+}
+
+// Row 389: a refusal carries the setting's key; the reader gets the name on the box instead.
+// The fields are copied one by one, because spreading an Error loses its `message`.
+export function withSettingName(t: TFunction, error: unknown, form?: Pick<SettingsForm, 'distanceUnit'>): unknown {
+  if (typeof error !== 'object' || error === null) return error
+  const failure = error as ServerError
+  const params = (failure.params ?? {}) as Record<string, unknown>
+  const name = typeof params.setting === 'string' ? settingName(t, params.setting, form) : null
+  if (name === null) return error
+  return {
+    statusCode: failure.statusCode,
+    code: failure.code,
+    message: failure.message,
+    params: { ...params, setting: t('settings.page.settingQuoted', { name }) },
+  }
 }
 
 // A preset list as the backend sent it, as the page's boxes hold it (spec 0054, AC-7). A plain text, from

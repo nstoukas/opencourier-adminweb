@@ -53,6 +53,7 @@ import {
   pendingChanges,
   savePayload,
   successMessage,
+  withSettingName,
   type SettingKey,
   type SettingsForm,
 } from "@/modules/instance-config/settingsDiff";
@@ -148,6 +149,9 @@ const InstanceConfigurationPage: NextPage = () => {
     () => ({ ...(saved ?? EMPTY_FORM), ...overrides }),
     [saved, overrides],
   );
+  // Row 389: a refused save in the reader's language, with the setting's name as its box shows it.
+  const refusalText = (error: unknown, fallback: string) =>
+    errorText(withSettingName(t, error, edited), fallback);
   // Bumped on Discard so the map draws the saved area again (it reads its shape only when it mounts).
   const [mapKey, setMapKey] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
@@ -216,7 +220,7 @@ const InstanceConfigurationPage: NextPage = () => {
       toast({ title: t("settings.page.saved"), description: successMessage(t, changes) });
     } catch (error: any) {
       // The backend's own reason (row 50); every change stays in the bar.
-      const reason = errorText(error, t("settings.page.saveFailed"));
+      const reason = refusalText(error, t("settings.page.saveFailed"));
       setSaveError(reason);
       toast({
         title: t("settings.page.notSaved"),
@@ -248,7 +252,7 @@ const InstanceConfigurationPage: NextPage = () => {
     } catch (error: any) {
       toast({
         title: t("settings.page.notSaved"),
-        description: errorText(error, t("settings.page.payoutSaveFailed")),
+        description: refusalText(error, t("settings.page.payoutSaveFailed")),
         variant: "destructive",
       });
       console.error("Failed to save reassignment payout policies:", error);
@@ -298,7 +302,7 @@ const InstanceConfigurationPage: NextPage = () => {
     } catch (error: any) {
       toast({
         title: t("settings.page.notSaved"),
-        description: errorText(
+        description: refusalText(
           error,
           t("settings.page.publicPageSaveFailed", { title: t(page.titleKey).toLowerCase() }),
         ),
