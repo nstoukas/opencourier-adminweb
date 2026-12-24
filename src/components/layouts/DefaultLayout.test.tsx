@@ -19,10 +19,10 @@ jest.mock('next/navigation', () => ({
   usePathname: () => currentPathname,
 }))
 
-// Mock config API query for co-op name
-const mockUseGetInstanceConfigQuery = jest.fn()
+// Mock the dispatch settings for the co-op name (spec 0108)
+const mockUseGetDispatchSettingsQuery = jest.fn()
 jest.mock('../../api/configApi', () => ({
-  useGetInstanceConfigQuery: () => mockUseGetInstanceConfigQuery(),
+  useGetDispatchSettingsQuery: () => mockUseGetDispatchSettingsQuery(),
 }))
 
 // Mock chat API query for unread count badge
@@ -72,13 +72,7 @@ describe('DefaultLayout and Admin shell (row 86)', () => {
     currentPathname = '/'
     store = makeStore()
     // Default co-op config
-    mockUseGetInstanceConfigQuery.mockReturnValue({
-      data: {
-        details: {
-          name: 'Volos Couriers',
-        },
-      },
-    })
+    mockUseGetDispatchSettingsQuery.mockReturnValue({ data: { coopName: 'Volos Couriers' } })
     mockUseGetChatUnreadCountQuery.mockReturnValue({
       data: { count: 0 },
     })
@@ -207,17 +201,11 @@ describe('DefaultLayout and Admin shell (row 86)', () => {
     })
 
     it('falls back to "OpenCourier" when settings have no name', () => {
-      mockUseGetInstanceConfigQuery.mockReturnValue({
-        data: {
-          details: {
-            name: '',
-          },
-        },
-      })
+      mockUseGetDispatchSettingsQuery.mockReturnValue({ data: { coopName: '' } })
 
       renderLayout()
 
-      // When details.name is empty, sidebar shows OpenCourier fallback
+      // When the co-op's name is empty, sidebar shows OpenCourier fallback
       const fallbacks = screen.getAllByText('OpenCourier')
       expect(fallbacks.length).toBeGreaterThanOrEqual(1)
     })
@@ -273,7 +261,7 @@ describe('DefaultLayout and Admin shell (row 86)', () => {
     })
 
     // Spec 0098 (AC-1) regrouped the menu: Shift slots, Reviews, Complaints and Address notes stand under People, and
-    // Co-op keeps Settings, Privacy, Data requests, Charges, Time worked and, since spec 0107, History.
+    // Co-op keeps Settings, Logins (spec 0108), Privacy, Data requests, Charges, Time worked and, since spec 0107, History.
     it('lists the Co-op and People groups with their routes, and marks Shift slots active', () => {
       currentPathname = '/shift-slots'
       renderLayout()
@@ -282,9 +270,10 @@ describe('DefaultLayout and Admin shell (row 86)', () => {
       const names = (name: string) => linksOf(name).map((link) => link.textContent?.trim())
       const hrefs = (name: string) => linksOf(name).map((link) => link.getAttribute('href'))
 
-      expect(names('Co-op')).toEqual(['Settings', 'Privacy', 'Data requests', 'Charges', 'Time worked', 'History'])
+      expect(names('Co-op')).toEqual(['Settings', 'Logins', 'Privacy', 'Data requests', 'Charges', 'Time worked', 'History'])
       expect(hrefs('Co-op')).toEqual([
         '/instance-configuration',
+        '/logins',
         '/privacy',
         '/data-requests',
         '/charges',

@@ -28,6 +28,17 @@ import {
     InstanceConfigSettingsOptionsDtoToJSON,
 } from '../models/index';
 
+// Hand edited (spec 0108).
+export interface DispatchSettingsAdminDto {
+    // Missing while the co-op has given no name.
+    coopName?: string;
+    // The area the co-op serves, as saved (GeoJSON).
+    region: unknown;
+    reassignmentPayoutPolicies: Record<string, number>;
+    reassignmentPayoutDefaultPolicy: string;
+    shiftsEnabled: boolean;
+}
+
 export interface ConfigApiSetInstanceConfigRequest {
     instanceConfigSettingsAdminInput: InstanceConfigSettingsAdminInput;
 }
@@ -138,6 +149,24 @@ export class ConfigApi extends runtime.BaseAPI {
     async setInstanceConfig(requestParameters: ConfigApiSetInstanceConfigRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<InstanceConfigSettingsDto> {
         const response = await this.setInstanceConfigRaw(requestParameters, initOverrides);
         return await response.value();
+    }
+
+    // Hand edited (spec 0108): the five settings the dispatch pages need, for an admin and a dispatcher alike.
+    async getDispatchSettings(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<DispatchSettingsAdminDto> {
+        const headerParameters: runtime.HTTPHeaders = {};
+        if (this.configuration && this.configuration.accessToken) {
+            const tokenString = await this.configuration.accessToken("bearer", []);
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        const response = await this.request({
+            path: `/api/admin/v1/config/dispatch-settings`,
+            method: 'GET',
+            headers: headerParameters,
+            query: {},
+        }, initOverrides);
+        return await new runtime.JSONApiResponse<DispatchSettingsAdminDto>(response).value();
     }
 
 }

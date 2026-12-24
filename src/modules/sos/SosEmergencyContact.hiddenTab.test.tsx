@@ -1,14 +1,33 @@
-// Row 360: the emergency contact on an open SOS is asked for every 10 s only while the browser tab is in front, so a
-// forgotten tab does not use up the request limit. The real card over the real RTK Query; only the server is faked.
-// listPages goes first: its fakes must be in place before the card loads.
+// Spec 0108 (AC-7), over rows 123 and 360: the emergency contact comes with the SOS, so it is asked for when the SOS is
+// (every 10 s, also in a hidden tab, spec 0022) and the rider's account is not read at all. The real page over the real
+// RTK Query; only the server is faked. listPages goes first: its fakes must be in place before the page loads.
 import { fail, pass, resetListPages, server, showPage } from '../../test-utils/listPages'
 import React from 'react'
 import { act, screen } from '@testing-library/react'
-import { SosEmergencyContact } from './SosEmergencyContact'
+import { SosIncidentDetails } from './SosIncidentDetails'
 
-const ACCOUNT_CALL = 'courierAccount.account'
-const contact = (emergencyContactName: string) => () => ({ emergencyContactName, emergencyContactPhone: '+30 694 000 0000' })
-const timesAsked = () => server.asked(ACCOUNT_CALL).length
+jest.mock('next/dynamic', () => () => () => <div data-testid="map" />)
+
+const SOS_CALL = 'sos.findOne'
+const asked = () => server.asked(SOS_CALL).length
+const incident = (emergencyContactName: string) => () => ({
+  id: 'sos-1',
+  state: 'ACTIVE',
+  courier: { id: 'c-1', firstName: 'Nikos', lastName: 'Kazantzakis' },
+  deliveryId: null,
+  startedAt: '2026-12-23T18:00:00.000Z',
+  createdAt: '2026-12-23T18:00:00.000Z',
+  safeAt: null,
+  falseAlarmAt: null,
+  closedAt: null,
+  closedBy: null,
+  outcome: null,
+  note: null,
+  pointsDeletedAt: null,
+  points: [],
+  emergencyContactName,
+  emergencyContactPhone: '+30 694 000 0000',
+})
 
 // What the browser does when the tab goes behind another one or comes back.
 function setTab(state: 'visible' | 'hidden') {
@@ -21,7 +40,7 @@ function setTab(state: 'visible' | 'hidden') {
 beforeEach(() => {
   resetListPages()
   setTab('visible')
-  server.answers[ACCOUNT_CALL] = contact('Maria Papadopoulou')
+  server.answers[SOS_CALL] = incident('Maria Papadopoulou')
 })
 afterEach(() => {
   // Takes the test's own value away, so jsdom's is back.
@@ -29,61 +48,39 @@ afterEach(() => {
   jest.useRealTimers()
 })
 
-const show = () => showPage(() => <SosEmergencyContact courierId="c-volos-42" />)
+async function show() {
+  await showPage(() => <SosIncidentDetails incidentId="sos-1" />)
+  await pass()
+}
 
-describe('the emergency contact and a hidden tab (row 360)', () => {
-  it('asks every 10 s while the tab is visible', async () => {
+describe('the emergency contact comes with the SOS (AC-7)', () => {
+  it('shows it without ever reading the rider account', async () => {
     await show()
-    expect(timesAsked()).toBe(1)
 
-    await pass(9_000)
-    expect(timesAsked()).toBe(1)
-    await pass(1_000)
-    expect(timesAsked()).toBe(2)
-    await pass(20_000)
-    expect(timesAsked()).toBe(4)
-  })
-
-  it('stops while the tab is hidden, and keeps the loaded contact on screen', async () => {
-    await show()
-    setTab('hidden')
-
-    await pass(5 * 60_000)
-
-    expect(timesAsked()).toBe(1)
     expect(screen.getByText('Maria Papadopoulou')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '+30 694 000 0000' })).toBeInTheDocument()
+    await pass(30_000)
+    expect(server.asked('courierAccount.account')).toHaveLength(0)
   })
 
-  it('starts again when the tab comes back, and shows a contact changed meanwhile', async () => {
+  it('shows a changed contact at the next ask, also while the tab is hidden', async () => {
     await show()
     setTab('hidden')
-    await pass(60_000)
-    server.answers[ACCOUNT_CALL] = contact('Eleni Dimitriou')
+    server.answers[SOS_CALL] = incident('Eleni Dimitriou')
 
-    setTab('visible')
-    // The old one stays until the new one is here, never "Loading…".
-    expect(screen.getByText('Maria Papadopoulou')).toBeInTheDocument()
     await pass(10_000)
 
-    expect(timesAsked()).toBeGreaterThan(1)
     expect(screen.getByText('Eleni Dimitriou')).toBeInTheDocument()
-    const asked = timesAsked()
-    await pass(20_000)
-    expect(timesAsked()).toBe(asked + 2)
   })
 
-  it('keeps the contact when the first ask after coming back fails', async () => {
+  it('keeps the contact on screen when a later ask fails', async () => {
     await show()
-    setTab('hidden')
-    await pass(60_000)
-    server.answers[ACCOUNT_CALL] = fail(500)
+    server.answers[SOS_CALL] = fail(500)
+    const before = asked()
 
-    setTab('visible')
     await pass(10_000)
 
-    expect(timesAsked()).toBeGreaterThan(1)
+    expect(asked()).toBeGreaterThan(before)
     expect(screen.getByText('Maria Papadopoulou')).toBeInTheDocument()
-    expect(screen.queryByRole('alert')).toBeNull()
   })
 })

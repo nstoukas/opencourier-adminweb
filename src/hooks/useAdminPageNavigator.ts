@@ -47,6 +47,10 @@ export enum EAdminRoutes {
   DATA_REQUEST_DETAILS = '/data-requests/[requestId]',
   // Spec 0078 (AC-21 to AC-23): one privacy notice's editor; [audience] is riders, restaurants or customers.
   PRIVACY_NOTICE = '/privacy/notices/[audience]',
+  // Who can sign in to this dashboard (spec 0108).
+  LOGINS = '/logins',
+  LOGIN_NEW = '/logins/new',
+  LOGIN_DETAILS = '/logins/[loginId]',
 }
 
 export const Routes = Object.values(EAdminRoutes)

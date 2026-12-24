@@ -16,6 +16,7 @@ import {
 import type { ComplaintCategory } from '@/backend-admin-sdk'
 import { useFileComplaintMutation, useGetComplaintDeliveryRidersQuery } from '@/api/complaintApi'
 import { EAdminRoutes } from '@/hooks/useAdminPageNavigator'
+import { useIsAdmin } from '@/modules/auth/role'
 import { useServerText } from '@/i18n/useServerText'
 import { COMPLAINT_TEXT_MAX, RIDER_CATEGORIES, categoryText } from './complaintDisplay'
 
@@ -25,6 +26,7 @@ import { COMPLAINT_TEXT_MAX, RIDER_CATEGORIES, categoryText } from './complaintD
 // the riders who accepted it; with none, there is nobody to complain about.
 export function FileComplaintCard({ deliveryId }: { deliveryId: string }) {
   const { toast } = useToast()
+  const isAdmin = useIsAdmin()
   const router = useRouter()
   // useTranslation gives t, which looks a key up in the reader's language.
   const { t } = useTranslation()
@@ -54,7 +56,8 @@ export function FileComplaintCard({ deliveryId }: { deliveryId: string }) {
       setOpen(false)
       setText('')
       setCategory(null)
-      void router.push({ pathname: EAdminRoutes.COMPLAINT_DETAILS, query: { complaintId: filed.id } })
+      // The complaint's own page is an admin's, so a dispatcher stays on the order (spec 0108, AC-9).
+      if (isAdmin) void router.push({ pathname: EAdminRoutes.COMPLAINT_DETAILS, query: { complaintId: filed.id } })
     } catch (err) {
       toast({ title: errorText(err, t('complaints.file.failed')), variant: 'destructive' })
     }

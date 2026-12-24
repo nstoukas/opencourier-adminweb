@@ -11,7 +11,7 @@ jest.mock('../../../api/couriersApi', () => ({ useGetAllCouriersQuery: jest.fn()
 // One object for every render, as RTK Query gives it: the Reassign dialog starts afresh when the config changes.
 jest.mock('../../../api/configApi', () => {
   const answer = { data: {} }
-  return { useGetInstanceConfigQuery: () => answer }
+  return { useGetDispatchSettingsQuery: () => answer }
 })
 jest.mock('../../../api/deliveriesApi', () => {
   const mutation = () => [jest.fn(), { isLoading: false }]

@@ -3,7 +3,7 @@ import dynamic from 'next/dynamic'
 import Link from 'next/link'
 // useTranslation gives t, which looks a key up in the reader's language.
 import { useTranslation } from 'react-i18next'
-import { useGetInstanceConfigQuery } from '@/api/configApi'
+import { useGetDispatchSettingsQuery } from '@/api/configApi'
 import { useGetDispatchBoardQuery } from '@/api/dispatchBoardApi'
 import { Button, Skeleton } from '@/admin-web-components'
 import type { DispatchBoardDto } from '@/backend-admin-sdk'
@@ -126,8 +126,7 @@ export function DispatchPage() {
   const { data, refetch, fulfilledTimeStamp } = boardQuery
   // `error` stays set while the next try runs; `isError` would drop for that moment, and the words would blink.
   const isError = boardQuery.error !== undefined
-  const { data: config } = useGetInstanceConfigQuery({})
-  const region = (config?.details as { region?: unknown } | null | undefined)?.region
+  const region = useGetDispatchSettingsQuery().data?.region
   const lastGoodAt = fulfilledTimeStamp ?? null
 
   // Ticks once a second, for "updated N s ago" and each row's minutes.

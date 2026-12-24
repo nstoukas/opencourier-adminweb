@@ -1,4 +1,5 @@
 import {
+  DispatchSettingsAdminDto,
   InstanceConfigSettingsAdminInput,
   InstanceConfigSettingsDto,
   InstanceConfigSettingsOptionsDto,
@@ -17,6 +18,22 @@ export const configApi = baseApi.injectEndpoints({
           const { accessToken } = (api.getState() as AppState).auth;
           const sdk = prepareAdminSdk(accessToken || "");
           const data = await sdk.config().getInstanceConfig();
+          return { data };
+        } catch (error) {
+          return {
+            error: handleBackendError(error, api),
+          };
+        }
+      },
+      providesTags: [Tags.config],
+    }),
+    // Spec 0108 (AC-8): the few settings the dispatch pages need. A dispatcher may not read the full ones above.
+    getDispatchSettings: build.query<DispatchSettingsAdminDto, void>({
+      queryFn: async (_, api) => {
+        try {
+          const { accessToken } = (api.getState() as AppState).auth;
+          const sdk = prepareAdminSdk(accessToken || "");
+          const data = await sdk.config().getDispatchSettings();
           return { data };
         } catch (error) {
           return {
@@ -72,6 +89,7 @@ export const configApi = baseApi.injectEndpoints({
 });
 
 export const {
+  useGetDispatchSettingsQuery,
   useGetInstanceConfigQuery,
   useGetInstanceConfigOptionsQuery,
   useSetInstanceConfigMutation,

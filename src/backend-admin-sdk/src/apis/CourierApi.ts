@@ -251,4 +251,25 @@ export class CourierApi extends runtime.BaseAPI {
         return await response.value();
     }
 
+    /**
+     * Hand edited (spec 0108): set a rider Online or Offline, for an admin and a dispatcher.
+     */
+    async setCourierStatus(id: string, status: 'ONLINE' | 'OFFLINE', initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<CourierAdminDto> {
+        const headerParameters: runtime.HTTPHeaders = { 'Content-Type': 'application/json' };
+        if (this.configuration && this.configuration.accessToken) {
+            const tokenString = await this.configuration.accessToken("bearer", []);
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        const response = await this.request({
+            path: `/api/admin/v1/courier/${encodeURIComponent(id)}/status`,
+            method: 'PUT',
+            headers: headerParameters,
+            query: {},
+            body: { status },
+        }, initOverrides);
+        return await new runtime.JSONApiResponse(response, (jsonValue) => CourierAdminDtoFromJSON(jsonValue)).value();
+    }
+
 }

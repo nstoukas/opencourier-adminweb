@@ -13,6 +13,8 @@ export const shiftSlots = {
     description: 'Weekly slots in Athens time, with the most riders each takes. Every change is on the record.',
     add: 'Add slot',
     shiftsOff: 'Shifts are off. Riders see none of this until you switch them on in <settings>Settings</settings>.',
+    // Spec 0108: the same for a dispatcher, who can't open Settings.
+    shiftsOffDispatcher: 'Shifts are off. Riders see none of this until an admin switches them on.',
     // A day with no slot, for a screen reader: the column is empty.
     noneOnDay: 'No slots',
     showRemoved: 'Show removed slots',

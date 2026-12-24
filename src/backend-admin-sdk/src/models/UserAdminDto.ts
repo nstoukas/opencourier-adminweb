@@ -30,7 +30,8 @@ export interface UserAdminDto {
      * @type {string}
      * @memberof UserAdminDto
      */
-    role: UserAdminDtoRoleEnum;
+    // Hand edited (spec 0108): the server sends a list, one login can hold more than one role.
+    role: UserAdminDtoRoleEnum[];
     /**
      * 
      * @type {string}
@@ -51,7 +52,8 @@ export interface UserAdminDto {
 export const UserAdminDtoRoleEnum = {
     Admin: 'ADMIN',
     Courier: 'COURIER',
-    Partner: 'PARTNER'
+    Partner: 'PARTNER',
+    Dispatcher: 'DISPATCHER'
 } as const;
 export type UserAdminDtoRoleEnum = typeof UserAdminDtoRoleEnum[keyof typeof UserAdminDtoRoleEnum];
 

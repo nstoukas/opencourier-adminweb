@@ -20,10 +20,13 @@ const ACTIONS: { id: SlotAction; Icon: Icon }[] = [
 export function ShiftSlotCard({
   slot,
   day,
+  canChange,
   onAction,
 }: {
   slot: ShiftSlotAdminDto
   day: string
+  // False for a dispatcher, who only reads a slot and its history (spec 0108).
+  canChange: boolean
   onAction: (action: SlotAction, slot: ShiftSlotAdminDto, button: HTMLElement) => void
 }) {
   // useTranslation gives t, which looks a key up in the reader's language.
@@ -43,7 +46,7 @@ export function ShiftSlotCard({
         {removed ? <p>{t('shiftSlots.page.removed')}</p> : null}
       </div>
       <div className="flex">
-        {ACTIONS.filter(({ id }) => !removed || id === 'history').map(({ id, Icon }) => {
+        {ACTIONS.filter(({ id }) => (canChange && !removed) || id === 'history').map(({ id, Icon }) => {
           // The day and the times too, so a screen reader's list of buttons tells the slots apart.
           const label = t(`shiftSlots.page.${id}Label`, { day, ...times })
           return (

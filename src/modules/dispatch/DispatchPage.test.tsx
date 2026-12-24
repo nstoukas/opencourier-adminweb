@@ -4,7 +4,7 @@ import { I18nextProvider } from 'react-i18next'
 import { createI18n } from '../../i18n/createI18n'
 import { DispatchPage } from './DispatchPage'
 import { useGetDispatchBoardQuery } from '../../api/dispatchBoardApi'
-import { useGetInstanceConfigQuery } from '../../api/configApi'
+import { useGetDispatchSettingsQuery } from '../../api/configApi'
 import { usePageVisible } from '../../hooks/usePageVisible'
 import type { DispatchBoardDto } from '@/backend-admin-sdk'
 import { DeliveryAdminDtoStatusEnum } from '@/backend-admin-sdk'
@@ -29,7 +29,7 @@ jest.mock('../../api/couriersApi', () => ({
 }))
 
 jest.mock('../../api/configApi', () => ({
-  useGetInstanceConfigQuery: jest.fn(),
+  useGetDispatchSettingsQuery: jest.fn(),
 }))
 
 jest.mock('../../hooks/usePageVisible', () => ({
@@ -57,7 +57,7 @@ const stopsAnswer = (over: Record<string, unknown> = {}) => ({
 })
 
 const mockUseGetDispatchBoardQuery = useGetDispatchBoardQuery as jest.Mock
-const mockUseGetInstanceConfigQuery = useGetInstanceConfigQuery as jest.Mock
+const mockUseGetDispatchSettingsQuery = useGetDispatchSettingsQuery as jest.Mock
 const mockUsePageVisible = usePageVisible as jest.Mock
 
 describe('DispatchPage (spec 0034, AC-1, AC-2, AC-11, AC-15, AC-16)', () => {
@@ -111,8 +111,8 @@ describe('DispatchPage (spec 0034, AC-1, AC-2, AC-11, AC-15, AC-16)', () => {
     jest.clearAllMocks()
     mockUsePageVisible.mockReturnValue(true)
     mockUseGetDispatchStopsQuery.mockReturnValue(stopsAnswer())
-    mockUseGetInstanceConfigQuery.mockReturnValue({
-      data: { details: { region: { type: 'Polygon', coordinates: [] } } },
+    mockUseGetDispatchSettingsQuery.mockReturnValue({
+      data: { region: { type: 'Polygon', coordinates: [] } },
     })
     mockUseGetDispatchBoardQuery.mockReturnValue({
       data: defaultBoardData,

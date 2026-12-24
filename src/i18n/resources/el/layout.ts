@@ -24,6 +24,14 @@ export const layout: Translations['layout'] = {
     cleared: 'Το όνομα σβήστηκε, φαίνεται η σύνδεσή σας',
     failed: 'Το όνομα δεν αποθηκεύτηκε. Δοκιμάστε ξανά.',
   },
+  password: {
+    title: 'Αλλαγή κωδικού',
+    body: 'Μένετε σε σύνδεση εδώ και αποσυνδέεστε παντού αλλού.',
+    current: 'Τωρινός κωδικός',
+    submit: 'Αλλαγή κωδικού',
+    saved: 'Ο κωδικός άλλαξε',
+    failed: 'Ο κωδικός δεν άλλαξε. Δοκιμάστε ξανά.',
+  },
   navGroup: {
     runTheDay: 'Η μέρα',
     people: 'Άνθρωποι',
@@ -39,6 +47,7 @@ export const layout: Translations['layout'] = {
     couriers: 'Διανομείς',
     restaurants: 'Καταστήματα',
     settings: 'Ρυθμίσεις',
+    logins: 'Λογαριασμοί',
     shiftSlots: 'Βάρδιες',
     charges: 'Χρεώσεις',
     reviews: 'Επανεξετάσεις',

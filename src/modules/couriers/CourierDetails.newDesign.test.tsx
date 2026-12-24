@@ -15,6 +15,7 @@ jest.mock('next/router', () => ({ useRouter: () => ({ query: {}, push: jest.fn()
 jest.mock('../../api/couriersApi', () => ({
   useGetCourierQuery: () => mockCourierQuery(),
   useRotateCourierPasswordMutation: () => [jest.fn(), { isLoading: false }],
+  useSetCourierStatusMutation: () => [jest.fn(), { isLoading: false }],
 }))
 jest.mock('../../api/deliveriesApi', () => ({
   useGetDeliveriesQuery: () => ({ data: { data: [] }, isLoading: false, isError: false }),
@@ -137,6 +138,8 @@ describe('the cards (spec 0100, AC-16)', () => {
       'Recent deliveries',
       'Statements',
       'Time worked',
+      // Spec 0108 (AC-4): Online or Offline, first on the side.
+      'Status',
       'Account',
       'Setup',
       'Account history',

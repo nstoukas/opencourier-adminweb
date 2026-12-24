@@ -4,6 +4,8 @@ export const history = {
   title: 'History',
   description: 'What admins did on deliveries, newest first. Days are Athens time.',
   admin: 'Admin',
+  // Spec 0108: a person whose login is closed, in the list of names.
+  closedLogin: '{{name}} (closed)',
   everyone: 'Everyone',
   from: 'From',
   to: 'To',

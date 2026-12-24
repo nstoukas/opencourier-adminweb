@@ -11,6 +11,7 @@ import {
   ClockCounterClockwise,
   Coins,
   GearSix,
+  Key,
   MapPin,
   Megaphone,
   Moped,
@@ -59,6 +60,7 @@ const MENU: [string, [string, string, unknown][]][] = [
     'Co-op',
     [
       ['Settings', '/instance-configuration', GearSix],
+      ['Logins', '/logins', Key],
       ['Privacy', '/privacy', ShieldCheck],
       ['Data requests', '/data-requests', ClipboardText],
       ['Charges', '/charges', Coins],
@@ -76,11 +78,11 @@ const palette = () => document.querySelector<HTMLElement>('[data-go-to-page]') a
 // The phone's bar: the box that holds the menu button.
 const bar = () => screen.getByRole('button', { name: /Open menu|Άνοιγμα/, hidden: true }).parentElement as HTMLElement
 
-// 18 since the History page (spec 0107).
-describe('the 18 links (AC-1, AC-8)', () => {
+// 19 since the Logins page (spec 0108).
+describe('the 19 links (AC-1, AC-8)', () => {
   it('stand in three groups, in this order, with their addresses and icons', () => {
     renderFrame()
-    expect(ALL).toHaveLength(18)
+    expect(ALL).toHaveLength(19)
     for (const [group, items] of MENU) {
       const links = within(screen.getByRole('list', { name: group })).getAllByRole('link')
       expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual(items.map(([n, h]) => [n, h]))
@@ -149,13 +151,14 @@ describe('the 18 links (AC-1, AC-8)', () => {
       })
     }
     const routes = files(path.join(src, 'pages'))
-      .filter((file) => /\.tsx?$/.test(file) && !/\.test\./.test(file) && drawsFrame(file))
+      // _app is no route: it wraps every page in RoleGuard, which draws the frame for a refusal (spec 0108).
+      .filter((file) => /\.tsx?$/.test(file) && !/\.test\.|_app\./.test(file) && drawsFrame(file))
       .map((file) => {
         const route = path.relative(path.join(src, 'pages'), file).replace(/\.tsx?$/, '')
         return '/' + route.replace(/(^|\/)(index|\[\[\.\.\.[^\]]+\]\])$/, '')
       })
     expect(routes).toEqual(expect.arrayContaining(['/', '/chat', '/privacy/notices/[audience]']))
-    expect(routes.filter((route) => !activeNavItem(route))).toEqual([])
+    expect(routes.filter((route) => !activeNavItem(route, 'ADMIN'))).toEqual([])
     // And the other way: each link has its page.
     expect(ALL.map(([, href]) => href).filter((href) => !routes.includes(href))).toEqual([])
   })
@@ -173,7 +176,7 @@ describe('the 18 links (AC-1, AC-8)', () => {
 })
 
 describe('head and foot (AC-2, AC-3)', () => {
-  it("has the sign, the co-op's name and Go to page at the head; name, language and Sign out at the foot", () => {
+  it("has the sign, the co-op's name and Go to page at the head; name, password, language and Sign out at the foot", () => {
     renderFrame()
     const header = document.querySelector('[data-slot="sidebar-header"]') as HTMLElement
     const footer = document.querySelector('[data-slot="sidebar-footer"]') as HTMLElement
@@ -182,7 +185,12 @@ describe('head and foot (AC-2, AC-3)', () => {
     expect(header).not.toHaveTextContent('Διαχείριση')
     expect(within(header).getByRole('button', { name: 'Go to page' })).toHaveClass('hidden', 'lg:flex')
     const nameButton = within(footer).getByRole('button', { name: 'Your name in records: Eleni' })
+    const password = within(footer).getByRole('button', { name: 'Change password' })
     const languages = within(footer).getByRole('group')
+    // Spec 0108 (AC-18): under the name, above the language line.
+    const before = (a: Element, b: Element) => expect(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    before(nameButton, password)
+    before(password, languages)
     const signOut = within(footer).getByRole('button', { name: 'Sign out' })
     // Sign out shares the language switch's line.
     expect(signOut.parentElement).toBe(languages.parentElement)
@@ -193,6 +201,14 @@ describe('head and foot (AC-2, AC-3)', () => {
     expect(content).toContainElement(menu())
     expect(content).not.toContainElement(header)
     expect(content).not.toContainElement(footer)
+  })
+
+  // Spec 0108: `cn` kept `h-svh` beside the height the menu asks for, and it won, so Sign out fell below the screen.
+  it("is as tall as what the SOS strips leave, with no other height beside it", () => {
+    renderFrame()
+    const panel = document.querySelector('[data-slot="sidebar"]') as HTMLElement
+    const heights = panel.className.split(' ').filter((name) => /^h-/.test(name))
+    expect(heights).toEqual(['h-[calc(100svh_-_var(--alerts-height,0px))]'])
   })
 
   it('keeps the place of the name button while the name loads', () => {

@@ -2,10 +2,13 @@ import { configureStore, ThunkAction, Action, combineReducers } from '@reduxjs/t
 import { createWrapper } from 'next-redux-wrapper'
 import { FLUSH, PAUSE, PERSIST, persistReducer, persistStore, PURGE, REGISTER, REHYDRATE } from 'redux-persist'
 import { api } from '@/api'
-import { authSlice } from '@/modules/auth/slices/authSlice'
+import { newerTokenFromAnotherTab } from '@/api/utils/otherTab'
+import { tokenIsBeingReplaced } from '@/api/utils/replacedToken'
+import { authSlice, setAccessToken } from '@/modules/auth/slices/authSlice'
 import { sheetsSlice } from '@/modules/shared/slices/sheetManagerSlice'
 import { setupListeners } from '@reduxjs/toolkit/query'
 import { storage } from '../ui-shared-utils'
+import { PERSIST_KEY } from './persistKey'
 
 const rootReducer = combineReducers({
   [authSlice.name]: authSlice.reducer,
@@ -46,7 +49,7 @@ export const makeStore = () => {
   }
   // we need it only on client side
   const persistConfig = {
-    key: 'opencourier',
+    key: PERSIST_KEY,
     whitelist: ['auth'], // make sure it does not clash with server keys
     storage,
   }
@@ -61,6 +64,14 @@ export const makeStore = () => {
     devTools: process.env.NODE_ENV !== 'production',
   })
   setupListeners(store.dispatch)
+  // The browser says `storage` in every other tab when one tab saves. You changed your password there: go on with the new token.
+  window.addEventListener('storage', () => {
+    const mine = store.getState().auth.accessToken
+    const newer = newerTokenFromAnotherTab(mine)
+    if (!mine || !newer) return
+    tokenIsBeingReplaced(mine)
+    store.dispatch(setAccessToken(newer))
+  })
   return {
     ...store,
     __persistor: persistStore(store),

@@ -30,6 +30,11 @@ export interface AdminHistoryRequest {
     cursor?: string;
 }
 
+// Spec 0108 (AC-12): the picker lists dispatchers and closed logins too.
+export interface AdminAccountDto extends AdminLabelDto {
+    closedAt?: string | null;
+}
+
 export class AdminHistoryApi extends runtime.BaseAPI {
     async getHistory(request: AdminHistoryRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<AdminHistoryPageDto> {
         const query: runtime.HTTPQuery = {};
@@ -50,7 +55,7 @@ export class AdminHistoryApi extends runtime.BaseAPI {
         };
     }
 
-    async getAdmins(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<AdminLabelDto[]> {
+    async getAdmins(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<AdminAccountDto[]> {
         return this.get('/api/admin/v1/users/admins', {}, initOverrides);
     }
 

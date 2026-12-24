@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import type { NextPage } from 'next'
 import { useGetPartnersQuery } from '@/api/partnersApi'
+import { useIsAdmin } from '@/modules/auth/role'
 import { DefaultLayout } from '@/components/layouts/DefaultLayout'
 import { PageHeader } from '@/components/layouts/PageHeader'
 import { EAdminRoutes, useAdminPageNavigator } from '@/hooks/useAdminPageNavigator'
@@ -23,11 +24,19 @@ const PartnersPage: NextPage = () => {
   const { t } = useTranslation()
   // The date formats in the reader's language, on Athens time (src/i18n/useFormat.ts).
   const f = useFormat()
+  // Spec 0108: a dispatcher adds no restaurant and receives no sign in email.
+  const isAdmin = useIsAdmin()
   // The search text, sent to the backend (row 106).
   // It ignores case and accents and wants every word to match (decision 106.1).
   const { text, setText, search, clear: clearSearch } = useListSearch()
   const list = useListPage(search ?? '', DEFAULT_PAGE_SIZE)
 
+  const emailColumn: DataTableColumn<PartnerAdminDto> = {
+    id: 'email',
+    head: t('partners.list.columns.signInEmail'),
+    isEmpty: (partner) => !partner.email,
+    cell: (partner) => <span className="break-all font-mono">{partner.email ?? '—'}</span>,
+  }
   const columns: DataTableColumn<PartnerAdminDto>[] = [
     {
       id: 'restaurant',
@@ -56,12 +65,7 @@ const PartnersPage: NextPage = () => {
       isEmpty: (partner) => !partner.phoneNumber,
       cell: (partner) => partner.phoneNumber ?? '—',
     },
-    {
-      id: 'email',
-      head: t('partners.list.columns.signInEmail'),
-      isEmpty: (partner) => !partner.email,
-      cell: (partner) => <span className="break-all font-mono">{partner.email ?? '—'}</span>,
-    },
+    ...(isAdmin ? [emailColumn] : []),
     {
       id: 'memberSince',
       head: t('partners.list.columns.memberSince'),
@@ -91,19 +95,21 @@ const PartnersPage: NextPage = () => {
       <PageHeader
         title={t('partners.list.title')}
         action={
-          <Button asChild>
-            <Link href={EAdminRoutes.PARTNER_NEW}>
-              <Plus aria-hidden="true" className="mr-2 h-4 w-4" />
-              {t('partners.list.addRestaurant')}
-            </Link>
-          </Button>
+          isAdmin ? (
+            <Button asChild>
+              <Link href={EAdminRoutes.PARTNER_NEW}>
+                <Plus aria-hidden="true" className="mr-2 h-4 w-4" />
+                {t('partners.list.addRestaurant')}
+              </Link>
+            </Button>
+          ) : null
         }
       />
 
       <ListFilters>
         <ListSearch
           label={t('partners.search.label')}
-          placeholder={t('partners.search.placeholder')}
+          placeholder={t(isAdmin ? 'partners.search.placeholder' : 'partners.search.placeholderDispatcher')}
           text={text}
           onChange={setText}
         />

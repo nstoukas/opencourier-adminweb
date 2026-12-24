@@ -105,6 +105,20 @@ export const couriersApi = baseApi.injectEndpoints({
       },
       invalidatesTags: [Tags.couriers, Tags.deliveries],
     }),
+    // Spec 0108 (AC-4): Online or Offline, by an admin or a dispatcher. Offline ends the rider's open offers, so the
+    // deliveries are asked again.
+    setCourierStatus: build.mutation<CourierAdminDto, { id: string; status: 'ONLINE' | 'OFFLINE' }>({
+      queryFn: async ({ id, status }, api) => {
+        try {
+          const { accessToken } = (api.getState() as AppState).auth
+          const data = await prepareAdminSdk(accessToken || '').couriers().setCourierStatus(id, status)
+          return { data }
+        } catch (error) {
+          return { error: handleBackendError(error, api) }
+        }
+      },
+      invalidatesTags: [Tags.couriers, Tags.deliveries],
+    }),
   }),
 })
 
@@ -114,4 +128,5 @@ export const {
   useGetCourierQuery,
   useCreateCourierMutation,
   useRotateCourierPasswordMutation,
+  useSetCourierStatusMutation,
 } = couriersApi

@@ -36,6 +36,11 @@ export const couriers: Translations['couriers'] = {
     action: 'Ενέργεια',
     deactivated: 'Απενεργοποιημένος',
   },
+  status: {
+    set: { ONLINE: 'Ορισμός: Σε σύνδεση', OFFLINE: 'Ορισμός: Εκτός σύνδεσης' },
+    done: { ONLINE: '{{name}}: Σε σύνδεση.', OFFLINE: '{{name}}: Εκτός σύνδεσης.' },
+    failed: 'Η κατάσταση δεν άλλαξε. Δοκιμάστε ξανά.',
+  },
   filters: {
     all: 'Όλοι',
     working: 'Εργάζονται τώρα',

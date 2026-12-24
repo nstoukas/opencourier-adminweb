@@ -43,6 +43,9 @@ export interface SosPointAdminDto {
 
 export interface SosIncidentDetailAdminDto extends SosIncidentAdminDto {
     points: SosPointAdminDto[];
+    // Spec 0108 (AC-7): who to call for this rider. Left out once the incident is closed; null when the rider gave none.
+    emergencyContactName?: string | null;
+    emergencyContactPhone?: string | null;
 }
 
 export interface SosIncidentPageAdminDto {

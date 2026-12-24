@@ -10,7 +10,7 @@ import { EnumDeliveryStatus } from '../../../shared-types'
 import { createI18n } from '../../../i18n/createI18n'
 import { useReassignDeliveryMutation } from '../../../api/deliveriesApi'
 import { useGetAllCouriersQuery } from '../../../api/couriersApi'
-import { useGetInstanceConfigQuery } from '../../../api/configApi'
+import { useGetDispatchSettingsQuery } from '../../../api/configApi'
 import { BOX_OVER_CAPACITY_WARNING_ID } from './BoxOverCapacityWarning'
 
 // Mock Radix Select primitive using React Context so deep SelectItems update state in JSDOM tests
@@ -82,13 +82,13 @@ jest.mock('../../../api/couriersApi', () => ({
 }))
 
 jest.mock('../../../api/configApi', () => ({
-  useGetInstanceConfigQuery: jest.fn(),
+  useGetDispatchSettingsQuery: jest.fn(),
 }))
 
 const mockReassignDeliveryMutation = jest.fn()
 const mockUseReassignDeliveryMutation = useReassignDeliveryMutation as jest.Mock
 const mockUseGetAllCouriersQuery = useGetAllCouriersQuery as jest.Mock
-const mockUseGetInstanceConfigQuery = useGetInstanceConfigQuery as jest.Mock
+const mockUseGetDispatchSettingsQuery = useGetDispatchSettingsQuery as jest.Mock
 
 const sampleCouriers = [
   { id: 'c1', firstName: 'Nikos', lastName: 'Papadopoulos', phoneNumber: '+306911111111' },
@@ -119,7 +119,7 @@ describe('ReassignCourierDialog component', () => {
       data: sampleCouriers,
       isLoading: false,
     })
-    mockUseGetInstanceConfigQuery.mockReturnValue({
+    mockUseGetDispatchSettingsQuery.mockReturnValue({
       data: {
         reassignmentPayoutPolicies: {
           FULL: 100,
@@ -176,7 +176,7 @@ describe('ReassignCourierDialog component', () => {
   })
 
   it('renders policy options per custom config keys and preselects default on open', async () => {
-    mockUseGetInstanceConfigQuery.mockReturnValue({
+    mockUseGetDispatchSettingsQuery.mockReturnValue({
       data: {
         reassignmentPayoutPolicies: {
           CUSTOM_POLICY_A: 80,
@@ -201,7 +201,7 @@ describe('ReassignCourierDialog component', () => {
   // one chosen is still sent by its stored name.
   describe('pay policy names in words (row 255)', () => {
     beforeEach(() => {
-      mockUseGetInstanceConfigQuery.mockReturnValue({
+      mockUseGetDispatchSettingsQuery.mockReturnValue({
         data: {
           reassignmentPayoutPolicies: { FULL_COMPENSATION: 100, HALF_COMPENSATION: 50, NO_COMPENSATION: 0 },
           reassignmentPayoutDefaultPolicy: 'FULL_COMPENSATION',
@@ -357,7 +357,7 @@ describe('ReassignCourierDialog component', () => {
   })
 
   it('disables submit button and shows error when instance config has invalid policy percentage', async () => {
-    mockUseGetInstanceConfigQuery.mockReturnValue({
+    mockUseGetDispatchSettingsQuery.mockReturnValue({
       data: {
         reassignmentPayoutPolicies: { BAD: 150 },
         reassignmentPayoutDefaultPolicy: 'BAD',

@@ -12,5 +12,9 @@ export const auth = {
   enterBoth: 'Enter your email and password, then press Sign In.',
   wrongLogin: "That email and password don't match. Check for typos and try again.",
   tooMany: 'Too many tries in a row. Wait a minute, then try again.',
+  // Spec 0108: an admins' page opened by a dispatcher, and who you are not loading.
+  adminsOnly: 'Only admins can open this page',
+  toDispatch: 'Go to Dispatch',
+  meFailed: 'Your account could not be loaded.',
   noAnswer: "The co-op's server didn't answer. Check your internet connection and try again in a minute.",
 }

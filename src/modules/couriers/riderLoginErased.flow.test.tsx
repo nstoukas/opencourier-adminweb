@@ -281,7 +281,8 @@ describe('Rider with an erased login (row 300, clauses 1 to 3)', () => {
 
       await screen.findByRole('heading', { level: 1, name: 'Πρώην διανομέας' })
       // Wait until the account answer (with deactivatedAt) has arrived and drawn, so loginErased has been evaluated.
-      await screen.findByText((text) => text.startsWith(words.deactivatedOnPrefix))
+      // Twice for an admin: the Status card (spec 0108) and the Account card.
+      await screen.findAllByText((text) => text.startsWith(words.deactivatedOnPrefix))
 
       expect(screen.queryByRole('button', { name: words.changePassword })).toBeNull()
       expect(screen.queryByRole('button', { name: words.message })).toBeNull()

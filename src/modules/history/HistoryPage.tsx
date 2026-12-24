@@ -99,7 +99,7 @@ function HistoryFilterRow({
             {missing ? <SelectItem value={chosen}>{shortId(chosen)}</SelectItem> : null}
             {admins.map((admin) => (
               <SelectItem key={admin.id} value={admin.id}>
-                {admin.label}
+                {admin.closedAt ? t('history.closedLogin', { name: admin.label }) : admin.label}
               </SelectItem>
             ))}
           </SelectContent>

@@ -81,8 +81,6 @@ export const sos = {
   contact: {
     title: 'Emergency contact',
     none: 'No emergency contact',
-    failed: 'The emergency contact could not be loaded.',
-    openRider: "Open the rider's page",
   },
   close: {
     title: "Close {{name}}'s SOS",

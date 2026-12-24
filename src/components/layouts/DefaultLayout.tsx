@@ -7,6 +7,7 @@ import { MagnifyingGlass } from '@phosphor-icons/react'
 import { AdminSidebar, useCoopName } from './AdminSidebar'
 import { GoToPage, useGoToPageKeys } from './GoToPage'
 import { activeNavItem } from './navGroups'
+import { useRole } from '@/modules/auth/role'
 import { SosAlerts } from '@/modules/sos/SosAlerts'
 import { ChatLive } from '@/modules/chat/ChatLive'
 
@@ -88,7 +89,7 @@ function AlertArea() {
 function MobileBar({ onGoToPage, pageScrolls }: { onGoToPage: () => void; pageScrolls: boolean }) {
   const { t } = useTranslation()
   const coopName = useCoopName()
-  const page = activeNavItem(usePathname() || '/')
+  const page = activeNavItem(usePathname() || '/', useRole())
 
   return (
     <div

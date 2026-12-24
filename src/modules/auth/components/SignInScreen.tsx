@@ -2,6 +2,7 @@ import { useLoginMutation, useSetLanguageMutation } from '@/api/authApi'
 import { LanguageSwitch } from '@/i18n/LanguageSwitch'
 import { applyLanguage, forgetChosenBeforeSignIn, wasChosenBeforeSignIn } from '@/i18n/languageChoice'
 import { toLanguage } from '@/i18n/language'
+import { errorCode } from '@/api/utils/errorCode'
 import { useAdminPageNavigator } from '@/hooks/useAdminPageNavigator'
 import { setAccessToken } from '@/modules/auth/slices/authSlice'
 import {
@@ -36,6 +37,10 @@ export function signInErrorMessage(error: unknown): string {
       ? (error as { statusCode?: unknown; response?: { status?: unknown } })
       : undefined
   const status = failure?.statusCode ?? failure?.response?.status
+  // Spec 0108 (AC-14): the password was right, but an admin closed this login.
+  if (errorCode(error) === 'LOGIN_CLOSED') {
+    return 'server.error.LOGIN_CLOSED'
+  }
   if (status === 400 || status === 401 || status === 403 || status === 404) {
     return 'auth.wrongLogin'
   }

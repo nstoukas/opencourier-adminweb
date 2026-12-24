@@ -1,5 +1,5 @@
 import { BaseAPI, Configuration, ConfigurationParameters } from './runtime'
-import { AddressSearchApi, AdminHistoryApi, AdminLabelsApi, AuthApi, ChatApi, ComplaintApi, ConfigApi, CourierApi, CourierSettingsApi, DeliveriesApi, DispatchBoardApi, DispatchStopApi, LocationsApi, PartnerApi, PartnerChargeApi, RemovalRequestApi, ReviewRequestApi, SavedCustomersApi, CourierAccountApi, ShiftOfflineEventApi, AddressNoteApi, StatementApi, SplitRequestApi, RetentionRunApi, DataRequestApi, PrivacyNoticeApi, ShiftSlotApi, SosApi, TimeWorkedApi } from "./apis";
+import { AddressSearchApi, AdminHistoryApi, AdminLabelsApi, AuthApi, ChatApi, ComplaintApi, ConfigApi, CourierApi, CourierSettingsApi, DashboardLoginApi, DeliveriesApi, DispatchBoardApi, DispatchStopApi, LocationsApi, PartnerApi, PartnerChargeApi, RemovalRequestApi, ReviewRequestApi, SavedCustomersApi, CourierAccountApi, ShiftOfflineEventApi, AddressNoteApi, StatementApi, SplitRequestApi, RetentionRunApi, DataRequestApi, PrivacyNoticeApi, ShiftSlotApi, SosApi, TimeWorkedApi } from "./apis";
 import { ApiError } from './errors'
 
 // The answers that are files, not JSON: their bytes must reach the caller untouched.
@@ -29,7 +29,7 @@ export class BackendAdminSdk {
                 throw new ApiError('UNAUTHORIZED', 'Unauthorized', 401)
               }
               if (ctx.response.status === 403) {
-                throw new ApiError('FORBIDDEN', 'Forbidden', 401)
+                throw new ApiError('FORBIDDEN', 'Forbidden', 403)
               }
             }
           },
@@ -56,7 +56,7 @@ export class BackendAdminSdk {
                   throw new ApiError('UNAUTHORIZED', 'Unauthorized', 401)
                 }
                 if (ctx.response.status === 403) {
-                  throw new ApiError('FORBIDDEN', 'Forbidden', 401)
+                  throw new ApiError('FORBIDDEN', 'Forbidden', 403)
                 }
                 if (body.result) {
                   return new Response(JSON.stringify(body.result), ctx.init)
@@ -90,6 +90,11 @@ export class BackendAdminSdk {
   // What admins did on deliveries, and the admins to filter by (spec 0107).
   adminHistory(): AdminHistoryApi {
     return this.getOrCreateApi(AdminHistoryApi)
+  }
+
+  // Who can sign in to this dashboard (spec 0108).
+  dashboardLogins(): DashboardLoginApi {
+    return this.getOrCreateApi(DashboardLoginApi)
   }
 
   // Stopping dispatch for heat or a storm (spec 0014).

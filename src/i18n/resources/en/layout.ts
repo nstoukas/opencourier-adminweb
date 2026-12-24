@@ -22,6 +22,15 @@ export const layout = {
     cleared: 'Name cleared, your login shows',
     failed: 'The name could not be saved. Try again.',
   },
+  // Spec 0108: your own password.
+  password: {
+    title: 'Change password',
+    body: 'You stay signed in here and are signed out everywhere else.',
+    current: 'Current password',
+    submit: 'Change password',
+    saved: 'Password changed',
+    failed: 'The password could not be changed. Try again.',
+  },
   navGroup: {
     runTheDay: 'Run the day',
     people: 'People',
@@ -37,6 +46,7 @@ export const layout = {
     couriers: 'Couriers',
     restaurants: 'Restaurants',
     settings: 'Settings',
+    logins: 'Logins',
     shiftSlots: 'Shift slots',
     charges: 'Charges',
     reviews: 'Reviews',

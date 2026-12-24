@@ -318,6 +318,36 @@ const MIRRORS: Mirror[] = [
     // The drift this row found showed on screen as a raw code, so every cause also needs its words.
     labels: 'timeWorked.cause',
   },
+  // Spec 0108: the dashboard's logins, on the Logins page.
+  {
+    name: 'DashboardRole (SDK)',
+    file: 'backend-admin-sdk/src/apis/DashboardLoginApi.ts',
+    read: union('DashboardRole'),
+    backend: { prismaEnum: 'EnumUserRole' },
+    leftOut: {
+      COURIER: "a rider signs in to the courier app, never to the dashboard",
+      PARTNER: "a restaurant signs in to its own page, never to the dashboard",
+    },
+    labels: 'logins.roles',
+  },
+  {
+    name: 'ROLES',
+    file: 'modules/logins/AddLoginPage.tsx',
+    read: list('ROLES'),
+    backend: { prismaEnum: 'EnumUserRole' },
+    leftOut: {
+      COURIER: "a rider signs in to the courier app, never to the dashboard",
+      PARTNER: "a restaurant signs in to its own page, never to the dashboard",
+    },
+    labels: 'logins.add.roles',
+  },
+  {
+    name: 'DashboardLoginChangeKind (SDK)',
+    file: 'backend-admin-sdk/src/apis/DashboardLoginApi.ts',
+    read: union('DashboardLoginChangeKind'),
+    backend: { prismaEnum: 'EnumDashboardLoginChangeKind' },
+    labels: 'logins.change',
+  },
 ]
 
 // The object at a dotted path in a language's texts ('settings.twoOrderPolicy'), or undefined.

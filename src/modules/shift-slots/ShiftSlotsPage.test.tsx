@@ -12,7 +12,7 @@ const mockUseGetShiftSlotChangesQuery = jest.fn()
 const mockCreateSlot = jest.fn()
 const mockUpdateSlot = jest.fn()
 const mockRemoveSlot = jest.fn()
-const mockUseGetInstanceConfigQuery = jest.fn()
+const mockUseGetDispatchSettingsQuery = jest.fn()
 
 jest.mock('../../api/shiftSlotApi', () => ({
   isShiftSlotConflict: jest.requireActual('../../api/shiftSlotApi').isShiftSlotConflict,
@@ -34,7 +34,7 @@ jest.mock('../../api/shiftOfflineEventApi', () => ({
 }))
 
 jest.mock('../../api/configApi', () => ({
-  useGetInstanceConfigQuery: (arg: unknown) => mockUseGetInstanceConfigQuery(arg),
+  useGetDispatchSettingsQuery: (arg: unknown) => mockUseGetDispatchSettingsQuery(arg),
 }))
 
 // The dialogs dispatch (a 409 reads the slots again), so the page renders inside a real store.
@@ -83,7 +83,7 @@ describe('ShiftSlotsPage (spec 0026, AC-6)', () => {
       slotsResult(includeRemoved ? [...currentSlots.slice(0, 1), removedSlot, ...currentSlots.slice(1)] : currentSlots)
     )
     mockUseGetShiftSlotChangesQuery.mockReturnValue(answer([]))
-    mockUseGetInstanceConfigQuery.mockReturnValue({ data: { shiftsEnabled: true } })
+    mockUseGetDispatchSettingsQuery.mockReturnValue({ data: { shiftsEnabled: true } })
     mockUseGetShiftOfflineEventsQuery.mockReturnValue(answer([]))
   })
 
@@ -219,7 +219,7 @@ describe('ShiftSlotsPage (spec 0026, AC-6)', () => {
 
   describe('the Shifts off notice', () => {
     it('shows on top when the config says Shifts are off, and the page still lets the admin prepare slots', () => {
-      mockUseGetInstanceConfigQuery.mockReturnValue({ data: { shiftsEnabled: false } })
+      mockUseGetDispatchSettingsQuery.mockReturnValue({ data: { shiftsEnabled: false } })
       renderPage()
       expect(screen.getByRole('note')).toHaveTextContent(OFF_NOTICE)
       expect(screen.getByRole('button', { name: 'Add slot' })).not.toBeDisabled()
@@ -227,19 +227,19 @@ describe('ShiftSlotsPage (spec 0026, AC-6)', () => {
     })
 
     it('treats a missing switch in a loaded config as off', () => {
-      mockUseGetInstanceConfigQuery.mockReturnValue({ data: {} })
+      mockUseGetDispatchSettingsQuery.mockReturnValue({ data: {} })
       renderPage()
       expect(screen.getByRole('note')).toHaveTextContent(OFF_NOTICE)
     })
 
     it('does not show when Shifts are on', () => {
-      mockUseGetInstanceConfigQuery.mockReturnValue({ data: { shiftsEnabled: true } })
+      mockUseGetDispatchSettingsQuery.mockReturnValue({ data: { shiftsEnabled: true } })
       renderPage()
       expect(screen.queryByRole('note')).toBeNull()
     })
 
     it('does not show before the config has loaded', () => {
-      mockUseGetInstanceConfigQuery.mockReturnValue({ data: undefined })
+      mockUseGetDispatchSettingsQuery.mockReturnValue({ data: undefined })
       renderPage()
       expect(screen.queryByRole('note')).toBeNull()
     })
@@ -552,7 +552,7 @@ describe('ShiftSlotsPage (spec 0026, AC-6)', () => {
       ['en', 'Settings'],
       ['el', 'Ρυθμίσεις'],
     ])('AC-4: the last word of the note leads to the shifts settings (%s)', (language, word) => {
-      mockUseGetInstanceConfigQuery.mockReturnValue({ data: { shiftsEnabled: false } })
+      mockUseGetDispatchSettingsQuery.mockReturnValue({ data: { shiftsEnabled: false } })
       if (language === 'el') renderGreek()
       else renderPage()
       const note = screen.getByRole('note')

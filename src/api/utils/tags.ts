@@ -27,6 +27,7 @@ const tagTypes = {
   settingChanges: 'SettingChanges',
   timeWorked: 'TimeWorked',
   addressNotes: 'AddressNotes',
+  dashboardLogins: 'DashboardLogins',
   dataRequests: 'DataRequests',
   privacyNotices: 'PrivacyNotices',
 }
@@ -64,6 +65,7 @@ export const Tags = {
   chatThreads: tagTypes['chatThreads'],
   chatMessages: tagTypes['chatMessages'],
   partnerCharges: tagTypes['partnerCharges'],
+  dashboardLogins: tagTypes['dashboardLogins'],
   dataRequests: tagTypes['dataRequests'],
   privacyNotices: tagTypes['privacyNotices'],
 }

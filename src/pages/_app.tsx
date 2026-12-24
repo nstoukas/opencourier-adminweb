@@ -1,4 +1,5 @@
 import AuthGuard from '@/modules/auth/components/auth-guard'
+import { RoleGuard } from '@/modules/auth/components/RoleGuard'
 import { SheetsManager } from '@/modules/shared/components/SheetManager'
 import { wrapper } from '@/redux/store'
 import {
@@ -92,8 +93,11 @@ function App({ Component, language = DEFAULT_LANGUAGE, ...rest }: AppPropsWithEx
             getLayout(<Component {...props.pageProps} />)
           ) : (
             <AuthGuard>
-              {/* No <main> here: the shell (DefaultLayout) draws the page's one <main>. */}
-              {getLayout(<Component {...props.pageProps} />)}
+              {/* Around the layout too, so a page someone may not open sends none of its requests (spec 0108). */}
+              <RoleGuard>
+                {/* No <main> here: the shell (DefaultLayout) draws the page's one <main>. */}
+                {getLayout(<Component {...props.pageProps} />)}
+              </RoleGuard>
             </AuthGuard>
           )}
         </PersistGate>

@@ -32,7 +32,7 @@ import { useGetAllCouriersQuery } from '@/api/couriersApi'
 import { enumLabel } from '@/i18n/enumLabel'
 import { payoutPolicyName } from '@/utils/payoutPolicyName'
 import { canBeGivenWork, ridersForAssignment } from '../utils/ridersForAssignment'
-import { useGetInstanceConfigQuery } from '@/api/configApi'
+import { useGetDispatchSettingsQuery } from '@/api/configApi'
 import { listPayoutPolicies, previewReassignmentPayout } from '@/utils/reassignmentPayout'
 import { useFormat } from '@/i18n/useFormat'
 import { useServerText } from '@/i18n/useServerText'
@@ -89,7 +89,7 @@ export const ReassignCourierDialog: React.FC<ReassignCourierDialogProps> = ({ de
     refetchOnMountOrArgChange: true,
   })
 
-  const { data: config } = useGetInstanceConfigQuery({}, { skip: !open })
+  const { data: config } = useGetDispatchSettingsQuery(undefined, { skip: !open })
 
   const policyOptions = listPayoutPolicies(config?.reassignmentPayoutPolicies, config?.reassignmentPayoutDefaultPolicy)
 

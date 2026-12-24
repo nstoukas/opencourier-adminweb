@@ -29,11 +29,10 @@ jest.mock('../../api/couriersApi', () => ({
   useGetCourierQuery: () => ({ currentData: undefined, isFetching: false }),
 }))
 
-// Row 123: the emergency contact box reads the rider's account from the Redux store, which these tests
-// do not set up; a stand in keeps them about the incident. The box has its own tests.
+// Row 123: the box has its own tests; a stand in shows what the page hands it (spec 0108: it comes with the SOS).
 jest.mock('./SosEmergencyContact', () => ({
-  SosEmergencyContact: ({ courierId }: { courierId: string }) => (
-    <div data-testid="sos-emergency-contact" data-courier-id={courierId} />
+  SosEmergencyContact: ({ name, phone }: { name?: string | null; phone?: string | null }) => (
+    <div data-testid="sos-emergency-contact" data-name={name ?? ''} data-phone={phone ?? ''} />
   ),
 }))
 
@@ -282,10 +281,13 @@ describe('SosIncidentDetails (spec 0022, AC-9, AC-10)', () => {
 
   // Row 123: The admin SOS screen shows the rider's emergency contact while the incident is open
   describe('emergency contact box (row 123)', () => {
-    it("while an SOS is ACTIVE, renders the rider's emergency contact box with the incident's courier id (clauses 1 & 3)", () => {
+    const CONTACT = { emergencyContactName: 'Maria Pappa', emergencyContactPhone: '+30 694 000 0000' }
+
+    it("while an SOS is ACTIVE, renders the rider's emergency contact box with the incident's contact (clauses 1 & 3, spec 0108 AC-7)", () => {
+      const withContact = { ...activeIncident, ...CONTACT }
       mockUseGetSosIncidentQuery.mockReturnValue({
-        data: activeIncident,
-        currentData: activeIncident,
+        data: withContact,
+        currentData: withContact,
         isLoading: false,
         isError: false,
       })
@@ -294,12 +296,14 @@ describe('SosIncidentDetails (spec 0022, AC-9, AC-10)', () => {
 
       const box = screen.getByTestId('sos-emergency-contact')
       expect(box).toBeInTheDocument()
-      expect(box).toHaveAttribute('data-courier-id', activeIncident.courier.id)
+      expect(box).toHaveAttribute('data-name', CONTACT.emergencyContactName)
+      expect(box).toHaveAttribute('data-phone', CONTACT.emergencyContactPhone)
     })
 
-    it("while an SOS is AWAITING_CLOSE, renders the rider's emergency contact box with the incident's courier id", () => {
+    it("while an SOS is AWAITING_CLOSE, renders the rider's emergency contact box with the incident's contact", () => {
       const awaitingIncident: SosIncidentDetailAdminDto = {
         ...activeIncident,
+        ...CONTACT,
         state: 'AWAITING_CLOSE',
       }
       mockUseGetSosIncidentQuery.mockReturnValue({
@@ -313,7 +317,8 @@ describe('SosIncidentDetails (spec 0022, AC-9, AC-10)', () => {
 
       const box = screen.getByTestId('sos-emergency-contact')
       expect(box).toBeInTheDocument()
-      expect(box).toHaveAttribute('data-courier-id', awaitingIncident.courier.id)
+      expect(box).toHaveAttribute('data-name', CONTACT.emergencyContactName)
+      expect(box).toHaveAttribute('data-phone', CONTACT.emergencyContactPhone)
     })
 
     it('when an SOS is CLOSED, the emergency contact box is absent', () => {

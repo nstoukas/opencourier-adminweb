@@ -8,6 +8,7 @@ export function isErasedRestaurant(partner: Pick<PartnerAdminDto, 'personalErase
 
 // Whether its login was erased at its request (row 297): it has a login, and no email in it. One with no login at all never
 // had an email to lose.
-export function isLoginErased(partner: Pick<PartnerAdminDto, 'userId' | 'email'>): boolean {
-  return !!partner.userId && !partner.email
+// Spec 0108: a dispatcher's answer holds neither the login nor its email, so there the server says it itself.
+export function isLoginErased(partner: Pick<PartnerAdminDto, 'userId' | 'email' | 'loginErased'>): boolean {
+  return partner.loginErased ?? (!!partner.userId && !partner.email)
 }

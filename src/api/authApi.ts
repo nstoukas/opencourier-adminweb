@@ -3,6 +3,8 @@ import { Tags } from '@/api/utils/tags'
 import { api as baseApi, prepareAdminSdk } from '.'
 import { AppState } from '@/redux/store'
 import { handleBackendError } from './utils/api'
+import { tokenIsBeingReplaced, tokenIsKept } from './utils/replacedToken'
+import { setAccessToken } from '@/modules/auth/slices/authSlice'
 
 export const authApi = baseApi.injectEndpoints({
   overrideExisting: true,
@@ -68,7 +70,23 @@ export const authApi = baseApi.injectEndpoints({
       },
       invalidatesTags: [Tags.me],
     }),
+    // Spec 0108 (AC-18): your own password. The answer's new token takes the old one's place here, so you stay signed in;
+    // the chat's live connection follows it by itself (ChatLive). `null`: nobody needs the session as a result.
+    changeOwnPassword: build.mutation<null, { currentPassword: string; newPassword: string }>({
+      queryFn: async ({ currentPassword, newPassword }, api) => {
+        const oldToken = (api.getState() as AppState).auth.accessToken || ''
+        tokenIsBeingReplaced(oldToken)
+        try {
+          const { session } = await prepareAdminSdk(oldToken).auth().changePassword(currentPassword, newPassword)
+          api.dispatch(setAccessToken(session?.accessToken ?? null))
+          return { data: null }
+        } catch (error) {
+          tokenIsKept()
+          return { error: handleBackendError(error, api) }
+        }
+      },
+    }),
   }),
 })
 
-export const { useLoginMutation, useGetMeQuery, useSetLanguageMutation, useSetDisplayNameMutation } = authApi
+export const { useLoginMutation, useGetMeQuery, useSetLanguageMutation, useSetDisplayNameMutation, useChangeOwnPasswordMutation } = authApi

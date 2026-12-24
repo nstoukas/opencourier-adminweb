@@ -8,6 +8,8 @@ Everything below sits on top of upstream `main` on the branch
 `fix/accepted-event-courier-id` (139 commits, 26 July to 2 November 2026). Each entry names
 its commit, and the commit message has the full reasoning and verification notes.
 
+Scope row 359 (a dispatcher login, spec 0108) was built on the branch `feat/dispatcher-login` on 24 December, after its backend half. A dispatcher sees only the pages and cards they may use, and an admins' page says so instead of signing them out. New Logins page for admins, and Change password for everyone at the foot of the menu; you stay signed in, in every tab of that browser. The menu no longer hides Sign out below the screen when an SOS strip stands above it.
+
 Scope row 365 (the history names the admin behind every act, spec 0107) was built on the branch `feat/history-names-the-admin` on 24 December, after its backend half. A delivery's history shows which admin did each act, or whose act set it off. A new History page lists what admins did, filtered by admin and by day, with no totals.
 
 Scope row 364 (the delivery page shows both addresses) was built on the branch `fix/second-round-majors` on 24 December, after its backend half. The pickup and drop off cards show the whole address. An erased customer's is not shown.

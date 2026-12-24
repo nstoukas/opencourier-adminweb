@@ -25,6 +25,7 @@ import { PartnerApiKeyCard } from './components/PartnerApiKeyCard'
 import { PartnerWebhookCard } from './components/PartnerWebhookCard'
 import { PartnerUnbilledLine } from '@/modules/charges/PartnerUnbilledLine'
 import { PartnerCustomersCard } from './components/PartnerCustomersCard'
+import { useIsAdmin } from '@/modules/auth/role'
 import { isErasedRestaurant, isLoginErased } from './partnerErasure'
 
 // Leaflet needs `window`, so the map loads only in the browser.
@@ -52,6 +53,9 @@ export function RestaurantDetails({ partnerId }: { partnerId: string }) {
   const { t } = useTranslation()
   // Dates in the reader's language, on Athens time.
   const f = useFormat()
+  // Spec 0108: the restaurant's login, key, address for updates, customers and charges are an admin's, and a dispatcher's page
+  // doesn't ask for them.
+  const isAdmin = useIsAdmin()
   const [rotateDialogOpen, setRotateDialogOpen] = useState(false)
   // The Set New Password button, which gets focus back when its dialog closes.
   const passwordButtonRef = useRef<HTMLButtonElement>(null)
@@ -95,6 +99,8 @@ export function RestaurantDetails({ partnerId }: { partnerId: string }) {
   const erased = isErasedRestaurant(partner)
   // Its login was erased at its request: nobody can sign in until Enable gives it a new email.
   const loginErased = isLoginErased(partner)
+  // A dispatcher isn't told whether it ever had a login; the server refuses the message if not.
+  const noLogin = loginErased || (isAdmin && !partner.userId)
   // The server's own count of the restaurant's deliveries that have not ended (AC-3).
   // `currentData`, as for the restaurant: only this restaurant's answer, never the previous one's.
   const liveCount = liveQuery.currentData?.pagination?.totalItems
@@ -123,7 +129,7 @@ export function RestaurantDetails({ partnerId }: { partnerId: string }) {
             <MessageButton
               party={{ partnerId: partner.id }}
               name={partner.name}
-              disabledReason={partner.userId && !loginErased ? undefined : NO_LOGIN_REASON}
+              disabledReason={noLogin ? NO_LOGIN_REASON : undefined}
             />
             {partner.phoneNumber ? (
               <Button asChild>
@@ -161,7 +167,7 @@ export function RestaurantDetails({ partnerId }: { partnerId: string }) {
                 )}
               </p>
               {/* What this restaurant still owes for this month, linking to its charges (spec 0036, AC-11). */}
-              <PartnerUnbilledLine partnerId={partner.id} />
+              {isAdmin ? <PartnerUnbilledLine partnerId={partner.id} /> : null}
             </DetailCard>
             <DetailCard title={t('partners.details.recentDeliveries')}>
               {recentQuery.isLoading ? (
@@ -191,7 +197,9 @@ export function RestaurantDetails({ partnerId }: { partnerId: string }) {
             </DetailCard>
             {/* key: another restaurant's page starts the card afresh (Next keeps it mounted otherwise),
                 so a search typed for one restaurant never carries over to the next. */}
-            <PartnerCustomersCard key={partner.id} partnerId={partner.id} restaurantName={partner.name} />
+            {isAdmin ? (
+              <PartnerCustomersCard key={partner.id} partnerId={partner.id} restaurantName={partner.name} />
+            ) : null}
             <DetailCard title={t('partners.details.pickupAndContact')}>
               {pickup ? (
                 <PickupPinMap latitude={pickup.latitude} longitude={pickup.longitude} />
@@ -217,15 +225,19 @@ export function RestaurantDetails({ partnerId }: { partnerId: string }) {
                     label: t('partners.details.phone'),
                     value: partner.phoneNumber ? <PhoneLink phone={partner.phoneNumber} /> : null,
                   },
-                  { label: t('partners.details.signInEmail'), value: partner.email, mono: true },
-                  {
-                    label: t('partners.details.statusUpdates'),
-                    value: partner.webhookUrl || t('partners.details.noWebhook'),
-                    mono: !!partner.webhookUrl,
-                  },
+                  ...(isAdmin
+                    ? [
+                        { label: t('partners.details.signInEmail'), value: partner.email, mono: true },
+                        {
+                          label: t('partners.details.statusUpdates'),
+                          value: partner.webhookUrl || t('partners.details.noWebhook'),
+                          mono: !!partner.webhookUrl,
+                        },
+                      ]
+                    : []),
                 ]}
               />
-              {erased ? null : (
+              {erased || !isAdmin ? null : (
                 <CardActions>
                   <Button asChild variant="outline">
                     {/* The Edit page gives the keyboard's place back to this id. */}
@@ -243,7 +255,9 @@ export function RestaurantDetails({ partnerId }: { partnerId: string }) {
               )}
             </DetailCard>
             {/* How long riders wait, how often it runs late, and the real prep time (spec 0030). */}
-            <PartnerWaitRecordCard partnerId={partner.id} partnerName={partner.name} erased={erased} />
+            {isAdmin ? (
+              <PartnerWaitRecordCard partnerId={partner.id} partnerName={partner.name} erased={erased} />
+            ) : null}
           </>
         }
         side={
@@ -253,10 +267,10 @@ export function RestaurantDetails({ partnerId }: { partnerId: string }) {
             {/* Whether the restaurant has an API key and since when; an admin makes or removes it (spec 0037). */}
             {/* key: another restaurant's page starts the card afresh, so a key shown for one restaurant can
                 never appear under the next one's name (Fable review, minor 3). */}
-            <PartnerApiKeyCard key={`api-key-${partner.id}`} partner={partner} />
+            {isAdmin ? <PartnerApiKeyCard key={`api-key-${partner.id}`} partner={partner} /> : null}
             {/* Messages to the restaurant's own system: signing, the last delivered, given up ones (spec 0079). Its own
                 key, so a secret shown for one restaurant never appears under the next one's name. */}
-            <PartnerWebhookCard key={`webhook-${partner.id}`} partner={partner} />
+            {isAdmin ? <PartnerWebhookCard key={`webhook-${partner.id}`} partner={partner} /> : null}
             <PartnerAvailabilityHistoryCard partnerId={partner.id} />
           </>
         }

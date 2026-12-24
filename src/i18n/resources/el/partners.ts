@@ -21,6 +21,7 @@ export const partners: Translations['partners'] = {
   search: {
     label: 'Αναζήτηση καταστημάτων',
     placeholder: 'Όνομα, οδός ή email',
+    placeholderDispatcher: 'Όνομα ή οδός',
   },
   details: {
     title: 'Κατάστημα',
@@ -190,6 +191,7 @@ export const partners: Translations['partners'] = {
     enabledSetPassword: 'Ενεργοποιήθηκε: {{name}}. Ορίστε τώρα κωδικό από το «{{setPassword}}».',
     enabledOtherEmail:
       'Ενεργοποιήθηκε: {{name}}, αλλά όχι με αυτό το email. Δείτε το email σύνδεσης στη σελίδα.',
+    askAdmin: 'Τα στοιχεία σύνδεσης διαγράφηκαν όταν το ζήτησε. Ζητήστε από διαχειριστή να το ενεργοποιήσει.',
     loginErased: 'Τα στοιχεία σύνδεσης διαγράφηκαν όταν το ζήτησε. Η ενεργοποίηση ζητά νέο email.',
     dialogTitle: 'Απενεργοποίηση: {{name}}',
     dialogDescription:

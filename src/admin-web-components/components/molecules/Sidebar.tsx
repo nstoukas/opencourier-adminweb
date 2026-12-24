@@ -87,7 +87,8 @@ function Sidebar({ className, children, ...props }: React.ComponentProps<'div'>)
       <div
         data-slot="sidebar"
         className={cn(
-          'sticky top-0 hidden h-svh w-[--sidebar-width] shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground lg:flex',
+          // `h-[100svh]`, not `h-svh`: `cn` doesn't know that one, so it kept it beside the height a page asks for, and it won.
+          'sticky top-0 hidden h-[100svh] w-[--sidebar-width] shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground lg:flex',
           className
         )}
         {...props}

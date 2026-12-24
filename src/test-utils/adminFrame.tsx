@@ -9,6 +9,8 @@ import { makeStore } from '../redux/store'
 import { DefaultLayout } from '../components/layouts/DefaultLayout'
 import { setAccessToken } from '../modules/auth/slices/authSlice'
 import { createI18n } from '../i18n/createI18n'
+import { RoleContext } from '../modules/auth/role'
+import type { DashboardRole } from '../backend-admin-sdk'
 
 /** What the faked router and server answer. A test changes a field and renders (or renders again). */
 export const frame = {
@@ -23,6 +25,8 @@ export const frame = {
   dataRequests: {} as object,
   sos: {} as object,
   me: {} as object,
+  // Who is signed in (spec 0108); null while the server has not said.
+  role: 'ADMIN' as DashboardRole | null,
 }
 
 export function resetFrame() {
@@ -38,6 +42,7 @@ export function resetFrame() {
   frame.dataRequests = { data: { dueSoon: 0, overdue: 0 } }
   frame.sos = { data: [] }
   frame.me = { data: { email: 'admin@example.test', displayName: 'Eleni' } }
+  frame.role = 'ADMIN'
 }
 
 jest.mock('next/navigation', () => ({ usePathname: () => frame.pathname }))
@@ -46,7 +51,7 @@ jest.mock('next/router', () => {
   return { __esModule: true, default: router, ...router, useRouter: () => router }
 })
 jest.mock('socket.io-client', () => ({ io: () => ({ on: jest.fn(), off: jest.fn(), removeAllListeners: jest.fn(), disconnect: jest.fn(), io: { on: jest.fn() } }) }))
-jest.mock('../api/configApi', () => ({ useGetInstanceConfigQuery: () => ({ data: { details: { name: frame.coopName } } }) }))
+jest.mock('../api/configApi', () => ({ useGetDispatchSettingsQuery: () => ({ data: { coopName: frame.coopName } }) }))
 jest.mock('../api/chatApi', () => ({
   chatApi: { util: { invalidateTags: () => ({ type: 'test/invalidate' }) } },
   useGetChatUnreadCountQuery: () => frame.chat,
@@ -60,6 +65,7 @@ jest.mock('../api/authApi', () => ({
   useGetMeQuery: () => frame.me,
   useSetDisplayNameMutation: () => [jest.fn(), { isLoading: false }],
   useSetLanguageMutation: () => [jest.fn(), { isLoading: false }],
+  useChangeOwnPasswordMutation: () => [jest.fn(), { isLoading: false }],
 }))
 
 // Written out, because `next build` cannot name the type of a dependency's dependency.
@@ -72,7 +78,9 @@ export function renderFrame(children: React.ReactNode = <p>Page content</p>, { l
   const tree = (node: React.ReactNode) => (
     <Provider store={store}>
       <I18nextProvider i18n={i18n}>
-        <DefaultLayout fillViewport={fillViewport}>{node}</DefaultLayout>
+        <RoleContext.Provider value={frame.role}>
+          <DefaultLayout fillViewport={fillViewport}>{node}</DefaultLayout>
+        </RoleContext.Provider>
       </I18nextProvider>
     </Provider>
   )

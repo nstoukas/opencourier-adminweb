@@ -114,6 +114,12 @@ export interface PartnerAdminDto {
      */
     personalErasedAt?: Date | null;
     /**
+     * Whether its login was erased (spec 0108, hand edited). Only in a dispatcher's answer, which holds no email to tell it by.
+     * @type {boolean}
+     * @memberof PartnerAdminDto
+     */
+    loginErased?: boolean;
+    /**
      * 
      * @type {LocationAdminDto}
      * @memberof PartnerAdminDto
@@ -174,6 +180,7 @@ export function PartnerAdminDtoFromJSONTyped(json: any, ignoreDiscriminator: boo
         'apiKeyCreatedAt': !exists(json, 'apiKeyCreatedAt') || json['apiKeyCreatedAt'] === null ? null : new Date(json['apiKeyCreatedAt']),
         'apiKeyRemovedByResetAt': !exists(json, 'apiKeyRemovedByResetAt') || json['apiKeyRemovedByResetAt'] === null ? null : new Date(json['apiKeyRemovedByResetAt']),
         'personalErasedAt': !exists(json, 'personalErasedAt') || json['personalErasedAt'] === null ? null : new Date(json['personalErasedAt']),
+        ...(typeof json['loginErased'] === 'boolean' ? { 'loginErased': json['loginErased'] } : {}),
         'pickupAddress': !exists(json, 'pickupAddress') || json['pickupAddress'] === null ? null : LocationAdminDtoFromJSON(json['pickupAddress']),
         'createdAt': (new Date(json['createdAt'])),
         'updatedAt': (new Date(json['updatedAt'])),

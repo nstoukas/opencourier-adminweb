@@ -20,6 +20,8 @@ export const partners = {
   search: {
     label: 'Search restaurants',
     placeholder: 'Name, street or email',
+    // Spec 0108: a dispatcher's search doesn't look in the sign in emails.
+    placeholderDispatcher: 'Name or street',
   },
   // A restaurant's page (RestaurantDetails).
   details: {
@@ -198,6 +200,8 @@ export const partners = {
     enabledOtherEmail:
       '{{name}} is enabled, but not with this email. Look at its sign-in email on this page.',
     loginErased: 'Its login was erased when it asked for it. Enable asks for a new email.',
+    // Spec 0108 (AC-5): the same to a dispatcher.
+    askAdmin: 'Its login was erased when it asked for it. Ask an admin to enable it.',
     dialogTitle: 'Disable {{name}}',
     dialogDescription: 'It keeps its sign in but cannot place orders. The restaurant reads your reason.',
     reason: 'Reason',

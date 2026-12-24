@@ -13,12 +13,20 @@
   // Row 291 (spec 0079): the same for PartnerApi's and DeliveriesApi's methods, called from src/api/partnersApi.ts and
   // src/api/deliveriesApi.ts as prepareAdminSdk(...).partners().createPartnerWebhookSecret(...) and the like.
   // Row 344 (spec 0105): AddressSearchApi's one method, called from src/api/addressSearchApi.ts.
+  // Row 359 (spec 0108): DashboardLoginApi's methods, called from src/api/dashboardLoginApi.ts, and one new method each in
+  // AuthApi, ConfigApi and CourierApi, called from authApi.ts, configApi.ts and couriersApi.ts. The fake answer in
+  // src/test-utils/fakeServer.ts: the SDK itself calls its json, text and clone.
   "ignoreFindings": [
     "src/backend-admin-sdk/src/apis/AddressSearchApi.ts",
     "src/backend-admin-sdk/src/apis/RetentionRunApi.ts",
     "src/backend-admin-sdk/src/apis/DataRequestApi.ts",
     "src/backend-admin-sdk/src/apis/PrivacyNoticeApi.ts",
     "src/backend-admin-sdk/src/apis/PartnerApi.ts",
-    "src/backend-admin-sdk/src/apis/DeliveriesApi.ts"
+    "src/backend-admin-sdk/src/apis/DeliveriesApi.ts",
+    "src/backend-admin-sdk/src/apis/DashboardLoginApi.ts",
+    "src/backend-admin-sdk/src/apis/AuthApi.ts",
+    "src/backend-admin-sdk/src/apis/ConfigApi.ts",
+    "src/backend-admin-sdk/src/apis/CourierApi.ts",
+    "src/test-utils/fakeServer.ts"
   ]
 }

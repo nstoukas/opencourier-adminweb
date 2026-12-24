@@ -1,0 +1,67 @@
+// logins: English texts (spec 0108). Every key here has its Greek in ../el/logins.ts.
+export const logins = {
+  title: 'Logins',
+  description: 'Who can sign in to this dashboard.',
+  // One of them, as a heading.
+  one: 'Login',
+  name: 'Name',
+  email: 'Email',
+  role: 'Role',
+  action: 'Action',
+  roles: { ADMIN: 'Admin', DISPATCHER: 'Dispatcher' },
+  open: 'Open',
+  closed: 'Closed',
+  you: 'This is you',
+  empty: 'No logins yet.',
+  loadFailed: 'Could not load the logins.',
+  failed: 'This could not be saved. Try again.',
+  add: {
+    title: 'New login',
+    nameHint: 'Shown beside what they do.',
+    emailHint: "It can't be changed later.",
+    roles: {
+      DISPATCHER: 'Dispatcher: runs the day',
+      ADMIN: 'Admin: everything, also settings, accounts and bills',
+    },
+    submit: 'Create login',
+    created: '{{name}} can sign in',
+    failed: 'The login could not be created. Try again.',
+  },
+  close: {
+    title: 'Close the login of {{name}}?',
+    body: "They are signed out at once and can't sign in until an admin reopens it.",
+    submit: 'Close login',
+    done: 'The login of {{name}} is closed.',
+  },
+  reopen: {
+    title: 'Reopen the login of {{name}}',
+    body: 'Give them a new password. The old one stays dead.',
+    submit: 'Reopen',
+    done: '{{name}} can sign in again.',
+  },
+  changeRole: {
+    title: 'Make {{name}}: {{role}}?',
+    body: {
+      ADMIN: 'They will be able to change everything, also settings, accounts and bills. They sign in again.',
+      DISPATCHER: 'They will only run the day: no settings, accounts or bills. They sign in again.',
+    },
+    submit: 'Change role',
+    done: '{{name}} is now: {{role}}.',
+  },
+  password: {
+    title: 'New password for {{name}}',
+    body: 'They are signed out everywhere and sign in with this one.',
+    submit: 'Set password',
+    done: 'New password set for {{name}}.',
+  },
+  changes: 'Changes',
+  changesFailed: 'Could not load the changes.',
+  noChanges: 'No changes yet.',
+  change: {
+    CREATED: 'Created as {{role}}',
+    CLOSED: 'Closed',
+    REOPENED: 'Reopened',
+    ROLE_CHANGED: 'Role: {{before}} → {{after}}',
+    PASSWORD_SET: 'New password',
+  },
+}

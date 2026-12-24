@@ -1,4 +1,4 @@
-import type { AdminHistoryPageDto, AdminHistoryRequest, AdminLabelDto } from '../backend-admin-sdk'
+import type { AdminAccountDto, AdminHistoryPageDto, AdminHistoryRequest } from '../backend-admin-sdk'
 import { api as baseApi, prepareAdminSdk } from '.'
 import { AppState } from '@/redux/store'
 import { handleBackendError } from './utils/api'
@@ -20,7 +20,7 @@ const adminHistoryApi = baseApi.injectEndpoints({
       // `me`: an admin who changes their own name sees it here at once, as the other labels do.
       providesTags: [Tags.deliveryEvents, Tags.me],
     }),
-    getAdmins: build.query<AdminLabelDto[], void>({
+    getAdmins: build.query<AdminAccountDto[], void>({
       queryFn: async (_, api) => {
         try {
           const { accessToken } = (api.getState() as AppState).auth

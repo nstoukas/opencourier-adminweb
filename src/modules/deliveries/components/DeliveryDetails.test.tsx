@@ -23,7 +23,7 @@ import {
   useResolveProductReportMutation,
 } from '../../../api/deliveriesApi'
 import { useGetAllCouriersQuery } from '../../../api/couriersApi'
-import { useGetInstanceConfigQuery } from '../../../api/configApi'
+import { useGetDispatchSettingsQuery } from '../../../api/configApi'
 import { useGetDeliveryRemovalRequestsQuery } from '../../../api/removalRequestApi'
 
 // Row 255: the admin labels hook asks the backend through RTK Query; here no admin is named, so ids show as before.
@@ -142,7 +142,7 @@ jest.mock('../../../api/couriersApi', () => ({
 }))
 
 jest.mock('../../../api/configApi', () => ({
-  useGetInstanceConfigQuery: jest.fn(),
+  useGetDispatchSettingsQuery: jest.fn(),
 }))
 
 jest.mock('../../../api/removalRequestApi', () => ({
@@ -195,7 +195,7 @@ const mockUseGetDeliveryProductReportsQuery = useGetDeliveryProductReportsQuery 
 const mockUseCreateDeliveryProductReportMutation = useCreateDeliveryProductReportMutation as jest.Mock
 const mockUseResolveProductReportMutation = useResolveProductReportMutation as jest.Mock
 const mockUseGetAllCouriersQuery = useGetAllCouriersQuery as jest.Mock
-const mockUseGetInstanceConfigQuery = useGetInstanceConfigQuery as jest.Mock
+const mockUseGetDispatchSettingsQuery = useGetDispatchSettingsQuery as jest.Mock
 const mockUseGetDeliveryRemovalRequestsQuery = useGetDeliveryRemovalRequestsQuery as jest.Mock
 
 const mockSubmitDeliveryEvent = jest.fn()
@@ -305,7 +305,7 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
     mockUseCreateDeliveryProductReportMutation.mockReturnValue([jest.fn(), { isLoading: false }])
     mockUseResolveProductReportMutation.mockReturnValue([jest.fn(), { isLoading: false }])
     mockUseGetAllCouriersQuery.mockReturnValue({ data: [], isLoading: false })
-    mockUseGetInstanceConfigQuery.mockReturnValue({ data: {}, isLoading: false })
+    mockUseGetDispatchSettingsQuery.mockReturnValue({ data: {}, isLoading: false })
   })
 
   it('renders loading state when API query is loading', () => {

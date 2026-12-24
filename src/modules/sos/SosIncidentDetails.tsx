@@ -111,7 +111,7 @@ export function SosIncidentDetails({ incidentId }: { incidentId: string }) {
       {/* Row 123: who to call, first on the page while the SOS is open (above the map, so a narrow
           window shows it without scrolling). Once closed it is gone: it is the contact as it is now,
           not as it was during the SOS. */}
-      {open ? <SosEmergencyContact courierId={incident.courier.id} /> : null}
+      {open ? <SosEmergencyContact name={incident.emergencyContactName} phone={incident.emergencyContactPhone} /> : null}
 
       <DetailColumns
         main={

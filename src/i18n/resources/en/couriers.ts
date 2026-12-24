@@ -35,6 +35,12 @@ export const couriers = {
     action: 'Action',
     deactivated: 'Deactivated',
   },
+  // Spec 0108: set by dispatch on the rider's page.
+  status: {
+    set: { ONLINE: 'Set Online', OFFLINE: 'Set Offline' },
+    done: { ONLINE: '{{name}} is Online.', OFFLINE: '{{name}} is Offline.' },
+    failed: 'The status could not be changed. Try again.',
+  },
   filters: {
     all: 'All',
     working: 'Working now',

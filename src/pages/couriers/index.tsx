@@ -1,4 +1,5 @@
 import { useGetCouriersQuery } from '@/api/couriersApi'
+import { useIsAdmin } from '@/modules/auth/role'
 import { DefaultLayout } from '@/components/layouts/DefaultLayout'
 import { PageHeader } from '@/components/layouts/PageHeader'
 import { EAdminRoutes, useAdminPageNavigator } from '@/hooks/useAdminPageNavigator'
@@ -22,6 +23,7 @@ const CouriersPage: NextPage = () => {
   const { t } = useTranslation()
   const f = useFormat()
   const { goToCourierDetails } = useAdminPageNavigator()
+  const isAdmin = useIsAdmin()
   // Which riders to show and the search text, both sent to the backend (row 97).
   const [status, setStatus] = useState<CourierListStatus>('all')
   const { text, setText, search, clear: clearSearch } = useListSearch()
@@ -104,12 +106,14 @@ const CouriersPage: NextPage = () => {
         title={t('couriers.list.title')}
         action={
           // The co-op issues every rider's login: there is no public sign up (spec 0013).
-          <Button asChild>
-            <Link href={EAdminRoutes.COURIER_NEW}>
-              <UserPlus aria-hidden="true" className="mr-2 h-4 w-4" />
-              {t('couriers.add.title')}
-            </Link>
-          </Button>
+          isAdmin ? (
+            <Button asChild>
+              <Link href={EAdminRoutes.COURIER_NEW}>
+                <UserPlus aria-hidden="true" className="mr-2 h-4 w-4" />
+                {t('couriers.add.title')}
+              </Link>
+            </Button>
+          ) : null
         }
       />
       <CouriersListFilters status={status} onStatusChange={setStatus} text={text} onTextChange={setText} />

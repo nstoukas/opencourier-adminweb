@@ -47,6 +47,7 @@ const mockUseRotateCourierPasswordMutation = jest.fn()
 jest.mock('../../api/couriersApi', () => ({
   useGetCourierQuery: (args: any, options: any) => mockUseGetCourierQuery(args, options),
   useRotateCourierPasswordMutation: () => mockUseRotateCourierPasswordMutation(),
+  useSetCourierStatusMutation: () => [jest.fn(), { isLoading: false }],
 }))
 
 const mockUseGetDeliveriesQuery = jest.fn()
@@ -170,7 +171,7 @@ describe('Courier details page (CourierDetails) (spec 0012, AC-2 to AC-6)', () =
   })
 
   describe('AC-2: Header, Breadcrumb, and Profile', () => {
-    it('renders breadcrumb "Couriers › <name>", full name h1, status badge, phone, member since, Call link, and no Set Offline button', () => {
+    it('renders breadcrumb "Couriers › <name>", full name h1, status badge, phone, member since, Call link, and Set Offline', () => {
       render(<CourierDetails courierId="c1" />)
 
       // Breadcrumb with Couriers step that navigates via goToCouriers
@@ -186,7 +187,8 @@ describe('Courier details page (CourierDetails) (spec 0012, AC-2 to AC-6)', () =
       expect(screen.getByRole('heading', { level: 1, name: 'Nikos Pappas' })).toBeInTheDocument()
 
       // Courier status badge, phone, and member since
-      expect(screen.getByText('Online')).toBeInTheDocument()
+      // In the head, and on the Status card (spec 0108).
+      expect(screen.getAllByText('Online')).toHaveLength(2)
       expect(screen.getByText('+306912345678')).toBeInTheDocument()
       expect(screen.getByText('Member since July 2026')).toBeInTheDocument()
 
@@ -195,8 +197,9 @@ describe('Courier details page (CourierDetails) (spec 0012, AC-2 to AC-6)', () =
       expect(callLink).toBeInTheDocument()
       expect(callLink).toHaveAttribute('href', 'tel:+306912345678')
 
-      // No Set Offline button (an admin changing rider status needs audit record)
-      expect(screen.queryByRole('button', { name: /set offline|offline/i })).toBeNull()
+      // Spec 0108 (AC-4): the other status is one press away; the server records who did it.
+      expect(screen.getByRole('button', { name: 'Set Offline' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Set Online' })).toBeNull()
     })
 
     it('renders "Call" alone when first name is empty', () => {

@@ -17,7 +17,8 @@ import { usePathname } from 'next/navigation'
 import Router from 'next/router'
 import React, { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { NAV_GROUPS } from './navGroups'
+import { useRole } from '@/modules/auth/role'
+import { navGroupsFor } from './navGroups'
 
 // Something that already holds the keyboard: a dialog, the phone's menu, an open list or menu.
 const OPEN_LAYER = ['dialog', 'alertdialog', 'menu', 'listbox'].map((role) => `[role="${role}"][data-state="open"]`).join(',')
@@ -92,10 +93,11 @@ export function GoToPage({ open, onOpenChange }: GoToPageProps) {
 function PageList({ onChosen }: { onChosen: (isOtherPage: boolean) => void }) {
   const { t } = useTranslation()
   const pathname = usePathname() || '/'
+  const role = useRole()
   const [text, setText] = useState('')
 
   const typed = foldText(text)
-  const groups = NAV_GROUPS.map((group) => ({
+  const groups = navGroupsFor(role).map((group) => ({
     label: group.label,
     items: group.items.filter((item) => {
       const name = foldText(t(item.title))

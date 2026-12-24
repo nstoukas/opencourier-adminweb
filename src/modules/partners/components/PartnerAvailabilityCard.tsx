@@ -17,6 +17,7 @@ import { errorCode } from '@/api/utils/errorCode'
 import type { PartnerAdminDto } from '@/backend-admin-sdk'
 import { useTranslation } from 'react-i18next'
 import { useServerText } from '@/i18n/useServerText'
+import { useIsAdmin } from '@/modules/auth/role'
 import { isErasedRestaurant, isLoginErased } from '../partnerErasure'
 import { EnableWithEmailDialog } from './EnableWithEmailDialog'
 
@@ -43,6 +44,9 @@ export function PartnerAvailabilityCard({ partner }: { partner: PartnerAdminDto 
   const availability = partner.availability
   const disabled = !!availability?.disabledAt
   const trimmed = reason.trim()
+  // Spec 0108 (AC-5): a new login email is an admin's to give, so a dispatcher is told to ask one.
+  const isAdmin = useIsAdmin()
+  const askAdmin = !isAdmin && isLoginErased(partner)
 
   const handleDisable = async () => {
     if (trimmed.length === 0 || trimmed.length > REASON_MAX) {
@@ -66,7 +70,8 @@ export function PartnerAvailabilityCard({ partner }: { partner: PartnerAdminDto 
     } catch (err: any) {
       // The page was older than the erase: ask for the email the server wants, instead of only saying so.
       if (errorCode(err) === 'RESTAURANT_NEEDS_EMAIL') {
-        setAskingEmail(true)
+        if (isAdmin) setAskingEmail(true)
+        else toast({ title: t('partners.availability.askAdmin'), variant: 'destructive' })
         return
       }
       toast({ title: errorText(err, t('partners.availability.enableFailed')), variant: 'destructive' })
@@ -91,12 +96,12 @@ export function PartnerAvailabilityCard({ partner }: { partner: PartnerAdminDto 
         <p>{t('partners.availability.busyMode', { minutes: availability.busyExtraMinutes })}</p>
       ) : null}
       {!isErasedRestaurant(partner) && disabled && isLoginErased(partner) ? (
-        <p>{t('partners.availability.loginErased')}</p>
+        <p>{t(askAdmin ? 'partners.availability.askAdmin' : 'partners.availability.loginErased')}</p>
       ) : null}
       {isErasedRestaurant(partner) ? (
         // Nobody to bring back: the server refuses every change (spec 0078, AC-19).
         <p>{t('partners.availability.erased')}</p>
-      ) : disabled ? (
+      ) : disabled && askAdmin ? null : disabled ? (
         <Button
           ref={enableButtonRef}
           type="button"

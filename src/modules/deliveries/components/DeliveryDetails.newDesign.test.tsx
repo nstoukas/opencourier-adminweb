@@ -52,7 +52,7 @@ jest.mock('../../../api/couriersApi', () => ({
     isLoading: false,
   }),
 }))
-jest.mock('../../../api/configApi', () => ({ useGetInstanceConfigQuery: () => ({ data: {} }) }))
+jest.mock('../../../api/configApi', () => ({ useGetDispatchSettingsQuery: () => ({ data: {} }) }))
 jest.mock('../../../api/removalRequestApi', () => ({
   useGetDeliveryRemovalRequestsQuery: () => ({ data: [], currentData: [] }),
 }))

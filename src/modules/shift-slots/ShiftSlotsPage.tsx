@@ -4,7 +4,8 @@ import { Trans, useTranslation } from 'react-i18next'
 import { CalendarPlus, Info } from '@phosphor-icons/react'
 import { Alert, AlertDescription, Button, Checkbox } from '@/admin-web-components'
 import type { ShiftSlotAdminDto } from '@/backend-admin-sdk'
-import { useGetInstanceConfigQuery } from '@/api/configApi'
+import { useGetDispatchSettingsQuery } from '@/api/configApi'
+import { useIsAdmin } from '@/modules/auth/role'
 import { useGetShiftSlotsQuery } from '@/api/shiftSlotApi'
 import { PageHeader } from '@/components/layouts/PageHeader'
 import { ListBody } from '@/components/lists/ListBody'
@@ -29,7 +30,9 @@ export function ShiftSlotsPage() {
   const { language } = useFormat()
   const [showRemoved, setShowRemoved] = useState(false)
   const slotsQuery = useGetShiftSlotsQuery({ includeRemoved: showRemoved })
-  const configQuery = useGetInstanceConfigQuery({})
+  const settings = useGetDispatchSettingsQuery().data
+  // Spec 0108: a dispatcher reads the slots; adding, editing and removing them is an admin's.
+  const isAdmin = useIsAdmin()
   // The Add and Edit dialog: open and the slot being edited are separate state, so the title does not
   // change while the dialog animates closed (adminweb AGENTS.md).
   const [editorOpen, setEditorOpen] = useState(false)
@@ -63,7 +66,7 @@ export function ShiftSlotsPage() {
 
   // currentData: ticking "Show removed" never leaves the other list under the new tick.
   const slots = slotsQuery.currentData ?? []
-  const shiftsOff = configQuery.data !== undefined && configQuery.data.shiftsEnabled !== true
+  const shiftsOff = settings !== undefined && settings.shiftsEnabled !== true
 
   return (
     <>
@@ -71,18 +74,20 @@ export function ShiftSlotsPage() {
         title={t('shiftSlots.page.title')}
         description={t('shiftSlots.page.description')}
         action={
-          <Button
-            ref={addRef}
-            type="button"
-            onClick={() => {
-              editorReturn.current = addRef.current
-              setEditing(null)
-              setEditorOpen(true)
-            }}
-          >
-            <CalendarPlus aria-hidden="true" className="mr-2 h-4 w-4" />
-            {t('shiftSlots.page.add')}
-          </Button>
+          isAdmin ? (
+            <Button
+              ref={addRef}
+              type="button"
+              onClick={() => {
+                editorReturn.current = addRef.current
+                setEditing(null)
+                setEditorOpen(true)
+              }}
+            >
+              <CalendarPlus aria-hidden="true" className="mr-2 h-4 w-4" />
+              {t('shiftSlots.page.add')}
+            </Button>
+          ) : null
         }
       />
 
@@ -91,18 +96,22 @@ export function ShiftSlotsPage() {
         <Alert variant="info" role="note" className="mb-6">
           <Info aria-hidden="true" className="size-4" />
           <AlertDescription>
-            {/* Trans puts the link where the sentence has <settings>…</settings>, in either language. */}
-            <Trans
-              i18nKey="shiftSlots.page.shiftsOff"
-              components={{
-                settings: (
-                  <Link
-                    href={`${EAdminRoutes.INSTANCE_CONFIGURATION}#shifts`}
-                    className="underline underline-offset-2"
-                  />
-                ),
-              }}
-            />
+            {isAdmin ? (
+              // Trans puts the link where the sentence has <settings>…</settings>, in either language.
+              <Trans
+                i18nKey="shiftSlots.page.shiftsOff"
+                components={{
+                  settings: (
+                    <Link
+                      href={`${EAdminRoutes.INSTANCE_CONFIGURATION}#shifts`}
+                      className="underline underline-offset-2"
+                    />
+                  ),
+                }}
+              />
+            ) : (
+              t('shiftSlots.page.shiftsOffDispatcher')
+            )}
           </AlertDescription>
         </Alert>
       ) : null}
@@ -142,7 +151,7 @@ export function ShiftSlotsPage() {
                 ) : (
                   <ul className="grid gap-2 md:grid-cols-2 xl:grid-cols-1">
                     {daySlots.map((slot) => (
-                      <ShiftSlotCard key={slot.id} slot={slot} day={day} onAction={onAction} />
+                      <ShiftSlotCard key={slot.id} slot={slot} day={day} canChange={isAdmin} onAction={onAction} />
                     ))}
                   </ul>
                 )}

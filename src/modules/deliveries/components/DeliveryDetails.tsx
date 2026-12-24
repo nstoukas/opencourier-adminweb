@@ -20,6 +20,7 @@ import { DeliveryIssues } from '@/modules/deliveries/components/DeliveryIssues'
 import { DeliveryRemovalRequests } from '@/modules/deliveries/components/DeliveryRemovalRequests'
 import { ProductReportsCard } from '@/modules/product-reports/ProductReportsCard'
 import { FileComplaintCard } from '@/modules/complaints/FileComplaintCard'
+import { useIsAdmin } from '@/modules/auth/role'
 import { DeliveryWebhookMessagesCard } from '@/modules/deliveries/components/DeliveryWebhookMessagesCard'
 import { customerText } from '@/modules/deliveries/utils/customerErased'
 import { optionalDateTime } from '@/modules/deliveries/utils/optionalDate'
@@ -145,6 +146,7 @@ const timeItems = (line: TimeLine | null, t: TFunction, f: Formats): DetailListI
 // showed is still here (AC-3).
 export function DeliveryDetails(props: DeliveryDetailsProps) {
   const { goToDeliveries } = useAdminPageNavigator()
+  const isAdmin = useIsAdmin()
   // useTranslation gives t, which looks a key up in the reader's language.
   const { t } = useTranslation()
   // Dates and money in the reader's language, on Athens time (spec 0054, AC-3).
@@ -370,8 +372,8 @@ export function DeliveryDetails(props: DeliveryDetailsProps) {
             <FileComplaintCard deliveryId={delivery.id} />
             <DeliveryIssues deliveryId={delivery.id} />
             <DeliveryRemovalRequests deliveryId={delivery.id} />
-            {/* Spec 0079 (AC-12): what the restaurant's own system was told, and whether it got it. */}
-            <DeliveryWebhookMessagesCard deliveryId={delivery.id} />
+            {/* Spec 0079 (AC-12): what the restaurant's own system was told, and whether it got it. Admins only. */}
+            {isAdmin ? <DeliveryWebhookMessagesCard deliveryId={delivery.id} /> : null}
             <Card className="px-5 py-1">
               <Accordion type="single" collapsible>
                 <AccordionItem value="technical">

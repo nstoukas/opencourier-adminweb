@@ -160,4 +160,24 @@ export class AuthApi extends runtime.BaseAPI {
         return await new runtime.JSONApiResponse<{ displayName: string | null }>(response).value();
     }
 
+    // Hand edited (spec 0108): your own password. The answer is a new session: the old token stops working.
+    async changePassword(currentPassword: string, newPassword: string, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<UserInfoAdminDto> {
+        const headerParameters: runtime.HTTPHeaders = {};
+        headerParameters['Content-Type'] = 'application/json';
+        if (this.configuration && this.configuration.accessToken) {
+            const tokenString = await this.configuration.accessToken("bearer", []);
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        const response = await this.request({
+            path: `/api/admin/v1/auth/password`,
+            method: 'PUT',
+            headers: headerParameters,
+            query: {},
+            body: { currentPassword, newPassword },
+        }, initOverrides);
+        return await new runtime.JSONApiResponse(response, (jsonValue) => UserInfoAdminDtoFromJSON(jsonValue)).value();
+    }
+
 }

@@ -17,6 +17,8 @@ import { MessageButton, RIDER_LOGIN_ERASED_REASON } from '@/modules/chat/Message
 import { CourierTimeWorkedCard } from '@/modules/time-worked/CourierTimeWorkedCard'
 import { CourierAccountCard, CourierAccountHistoryCard } from './CourierAccountCard'
 import { CourierStatementsCard } from './CourierStatementsCard'
+import { CourierStatusCard } from './CourierStatusCard'
+import { useIsAdmin } from '@/modules/auth/role'
 import Link from 'next/link'
 import type { CourierOpenOfferAdmin } from '@/backend-admin-sdk'
 import { WithdrawOfferDialog } from '@/modules/deliveries/components/WithdrawOfferDialog'
@@ -66,6 +68,8 @@ export function CourierDetails({ courierId }: { courierId: string }) {
   const { t } = useTranslation()
   const f = useFormat()
   const { goToCouriers, goToDeliveryDetails } = useAdminPageNavigator()
+  // Spec 0108: a rider's account, statements and time worked are an admin's to see, and not asked for by a dispatcher.
+  const isAdmin = useIsAdmin()
   // The Change password dialog (spec 0013), and its button, which gets focus back on close.
   const [passwordDialogOpen, setPasswordDialogOpen] = useState(false)
   const passwordButtonRef = useRef<HTMLButtonElement>(null)
@@ -79,7 +83,7 @@ export function CourierDetails({ courierId }: { courierId: string }) {
   // The account card below reads the same answer (RTK Query asks the server once for both). `currentData` again, so one
   // rider's erased login never hides the next rider's buttons. Asked again like the rider, since an erase made by another
   // admin, or in another tab, tells this page nothing.
-  const accountQuery = useGetCourierAccountQuery({ id: courierId }, { skip: !courier, pollingInterval })
+  const accountQuery = useGetCourierAccountQuery({ id: courierId }, { skip: !courier || !isAdmin, pollingInterval })
   // Spec 0078 (AC-11): years after they left, the name, phone and login are gone: nobody to call, write to or sign in.
   const erased = isErasedRider(courier)
   // Row 300: their login was erased at their request, so nobody can sign in until Reactivate gives them a new email.
@@ -194,34 +198,41 @@ export function CourierDetails({ courierId }: { courierId: string }) {
                 </ul>
               )}
             </DetailCard>
-            {/* Spec 0050 (AC-9): the rider's monthly statements, each download recorded. */}
-            <CourierStatementsCard courierId={courier.id} />
-            {/* Last: a busy week makes it longer than all the rest together. */}
-            <CourierTimeWorkedCard courierId={courierId} pollingInterval={pollingInterval} />
+            {isAdmin ? (
+              <>
+                {/* Spec 0050 (AC-9): the rider's monthly statements, each download recorded. */}
+                <CourierStatementsCard courierId={courier.id} />
+                {/* Last: a busy week makes it longer than all the rest together. */}
+                <CourierTimeWorkedCard courierId={courierId} pollingInterval={pollingInterval} />
+              </>
+            ) : null}
           </>
         }
         side={
           <>
+            <CourierStatusCard courier={courier} name={name} />
             {/* Spec 0051 (AC-6): deactivate or reactivate, edit every detail. */}
             {/* key: another rider's page starts the card afresh, so one rider's account never decides for the next. */}
-            <CourierAccountCard
-              key={courier.id}
-              courier={courier}
-              name={name}
-              // A password set before the new email would be cleared when Reactivate saves that email.
-              passwordButton={
-                erased || loginErased ? null : (
-                  <Button
-                    ref={passwordButtonRef}
-                    type="button"
-                    variant="outline"
-                    onClick={() => setPasswordDialogOpen(true)}
-                  >
-                    {t('couriers.rotate.title')}
-                  </Button>
-                )
-              }
-            />
+            {isAdmin ? (
+              <CourierAccountCard
+                key={courier.id}
+                courier={courier}
+                name={name}
+                // A password set before the new email would be cleared when Reactivate saves that email.
+                passwordButton={
+                  erased || loginErased ? null : (
+                    <Button
+                      ref={passwordButtonRef}
+                      type="button"
+                      variant="outline"
+                      onClick={() => setPasswordDialogOpen(true)}
+                    >
+                      {t('couriers.rotate.title')}
+                    </Button>
+                  )
+                }
+              />
+            ) : null}
             <DetailCard title={t('couriers.details.setup')}>
               <DetailList
                 items={[
@@ -232,7 +243,7 @@ export function CourierDetails({ courierId }: { courierId: string }) {
                 ]}
               />
             </DetailCard>
-            <CourierAccountHistoryCard key={`history-${courier.id}`} courierId={courier.id} />
+            {isAdmin ? <CourierAccountHistoryCard key={`history-${courier.id}`} courierId={courier.id} /> : null}
           </>
         }
       />

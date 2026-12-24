@@ -16,6 +16,7 @@ export const shiftSlots: Translations['shiftSlots'] = {
     add: 'Προσθήκη βάρδιας',
     shiftsOff:
       'Οι βάρδιες είναι απενεργοποιημένες. Οι διανομείς δεν βλέπουν τίποτα από αυτά μέχρι να τις ενεργοποιήσετε στις <settings>Ρυθμίσεις</settings>.',
+    shiftsOffDispatcher: 'Οι βάρδιες είναι απενεργοποιημένες. Οι διανομείς δεν τις βλέπουν μέχρι να τις ενεργοποιήσει διαχειριστής.',
     // A day with no slot, for a screen reader: the column is empty.
     noneOnDay: 'Καμία βάρδια',
     showRemoved: 'Εμφάνιση βαρδιών που αφαιρέθηκαν',

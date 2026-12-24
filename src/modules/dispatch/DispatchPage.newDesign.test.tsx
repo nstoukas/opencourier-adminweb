@@ -16,7 +16,7 @@ jest.mock('next/dynamic', () => () => function MockDispatchMap() {
 
 const mockBoardQuery = jest.fn()
 jest.mock('../../api/dispatchBoardApi', () => ({ useGetDispatchBoardQuery: () => mockBoardQuery() }))
-jest.mock('../../api/configApi', () => ({ useGetInstanceConfigQuery: () => ({ data: undefined }) }))
+jest.mock('../../api/configApi', () => ({ useGetDispatchSettingsQuery: () => ({ data: undefined }) }))
 jest.mock('../../hooks/usePageVisible', () => ({ usePageVisible: () => true }))
 // The stop panel has its own tests; here it is one line under the head.
 jest.mock('../dispatch-stop/DispatchPanel', () => ({ DispatchPanel: () => <div data-testid="stop-panel" /> }))

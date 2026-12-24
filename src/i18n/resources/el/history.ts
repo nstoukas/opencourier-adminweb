@@ -5,6 +5,7 @@ export const history: Translations['history'] = {
   title: 'Ιστορικό ενεργειών',
   description: 'Τι έκαναν οι διαχειριστές στις παραγγελίες, με τα νεότερα πρώτα. Ημέρες σε ώρα Ελλάδας.',
   admin: 'Διαχειριστής',
+  closedLogin: '{{name}} (κλειστός)',
   everyone: 'Όλοι',
   from: 'Από',
   to: 'Έως',

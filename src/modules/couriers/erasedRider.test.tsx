@@ -20,6 +20,7 @@ jest.mock('next/router', () => ({ useRouter: () => ({ query: {}, push: jest.fn()
 jest.mock('../../api/couriersApi', () => ({
   useGetCourierQuery: () => ({ currentData: mockCourier(), isLoading: false, isError: false }),
   useRotateCourierPasswordMutation: () => [jest.fn(), { isLoading: false }],
+  useSetCourierStatusMutation: () => [jest.fn(), { isLoading: false }],
 }))
 jest.mock('../../api/deliveriesApi', () => ({
   useGetDeliveriesQuery: () => ({ data: { data: [] }, isLoading: false, isError: false }),
@@ -113,7 +114,8 @@ describe('a rider whose personal data was erased (spec 0078, AC-11)', () => {
   it('keeps the page: the fixed name, when they left, and their statements', () => {
     open(erasedRider())
     expect(screen.getByRole('heading', { level: 1, name: 'Πρώην διανομέας' })).toBeInTheDocument()
-    expect(screen.getByText(/Deactivated on .*2021/)).toBeInTheDocument()
+    // The date is on the Account card only; an admin's Status card says just "Deactivated" (spec 0108).
+    expect(screen.getAllByText(/Deactivated on .*2021/)).toHaveLength(1)
     expect(screen.getByTestId('statements')).toBeInTheDocument()
   })
 

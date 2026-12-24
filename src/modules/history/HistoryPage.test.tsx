@@ -687,6 +687,8 @@ describe('no total and no count anywhere (AC-11)', () => {
   it('no sentence of the page has a place for a number, in either language', () => {
     const texts = [...Object.values(en.history), ...Object.values(el.history)]
     expect(texts.length).toBeGreaterThan(20)
-    expect(texts.filter((text) => /\{\{|\btotals?\b|\bcounts?\b|σύνολο|συνολικ|πλήθος/i.test(text))).toEqual([])
+    // A name has a place (spec 0108's "{{name}} (closed)" in the picker); nothing else may.
+    const counted = texts.map((text) => text.replace('{{name}}', ''))
+    expect(counted.filter((text) => /\{\{|\btotals?\b|\bcounts?\b|σύνολο|συνολικ|πλήθος/i.test(text))).toEqual([])
   })
 })

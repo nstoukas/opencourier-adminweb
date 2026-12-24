@@ -84,8 +84,6 @@ export const sos: Translations['sos'] = {
   contact: {
     title: 'Επαφή έκτακτης ανάγκης',
     none: 'Χωρίς επαφή έκτακτης ανάγκης',
-    failed: 'Η επαφή έκτακτης ανάγκης δεν φορτώθηκε.',
-    openRider: 'Άνοιγμα σελίδας διανομέα',
   },
   close: {
     title: 'Κλείσιμο SOS: {{name}}',

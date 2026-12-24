@@ -1,5 +1,5 @@
 import { api } from '@/api'
-import { useGetInstanceConfigQuery } from '@/api/configApi'
+import { useGetDispatchSettingsQuery } from '@/api/configApi'
 import { setAccessToken } from '@/modules/auth/slices/authSlice'
 import { closeAllSheets } from '@/modules/shared/slices/sheetManagerSlice'
 import {
@@ -22,21 +22,21 @@ import Link from 'next/link'
 import { useTranslation } from 'react-i18next'
 import { LanguageSwitch } from '@/i18n/LanguageSwitch'
 import { DisplayNameButton } from './DisplayNameButton'
+import { ChangePasswordButton } from './ChangePasswordButton'
+import { useRole } from '@/modules/auth/role'
 import { forgetChosenBeforeSignIn } from '@/i18n/languageChoice'
 import { usePathname } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { isMac } from './GoToPage'
-import { isActivePath, NAV_GROUPS, type NavItem } from './navGroups'
+import { isActivePath, navGroupsFor, type NavItem } from './navGroups'
 
 /**
- * The co-op's name, read from the instance settings (`details.name`). Until they load, or if
+ * The co-op's name, read from the settings both roles may read (spec 0108). Until they load, or if
  * the name is empty, the sidebar says OpenCourier.
  */
 export function useCoopName(): string {
-  const { data } = useGetInstanceConfigQuery({})
-  // `details` is typed as a plain `object`, so we say which field we read and that it may be missing.
-  const name = (data?.details as { name?: string } | null | undefined)?.name?.trim()
-  return name || 'OpenCourier'
+  const { data } = useGetDispatchSettingsQuery()
+  return data?.coopName?.trim() || 'OpenCourier'
 }
 
 // Scrolls the box around the links just enough to show `link`, and nothing else on the page.
@@ -96,6 +96,7 @@ export function AdminSidebar({ onGoToPage }: { onGoToPage: () => void }) {
   const pathname = usePathname() || '/'
   const dispatch = useAppDispatch()
   const coopName = useCoopName()
+  const role = useRole()
   // useTranslation gives `t`, which looks a key up in the reader's language.
   const { t } = useTranslation()
   // Known only in the browser, so it is read after the first draw.
@@ -147,7 +148,7 @@ export function AdminSidebar({ onGoToPage }: { onGoToPage: () => void }) {
       {/* On a phone on its side the head and foot would leave no room, so there the whole panel scrolls. */}
       <SidebarContent className="gap-3 pb-2 max-lg:[@media(max-height:500px)]:flex-none max-lg:[@media(max-height:500px)]:overflow-visible">
         <nav aria-label={t('layout.mainNav')} className="flex flex-col gap-3">
-          {NAV_GROUPS.map((group) => {
+          {navGroupsFor(role).map((group) => {
             // 'layout.navGroup.runTheDay' -> "nav-runTheDay": the same id in every language.
             const labelId = `nav-${group.label.split('.').pop()}`
             return (
@@ -173,6 +174,8 @@ export function AdminSidebar({ onGoToPage }: { onGoToPage: () => void }) {
         <div className="min-h-12 lg:min-h-8">
           <DisplayNameButton />
         </div>
+        {/* Spec 0108 (AC-18): your own password. */}
+        <ChangePasswordButton />
         <div className="flex items-center justify-between gap-2">
           {/* The language switch (spec 0054, AC-2): Greek or English, saved on this admin's account. */}
           <LanguageSwitch />
