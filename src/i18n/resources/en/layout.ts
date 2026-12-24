@@ -9,6 +9,11 @@ export const layout = {
     title: 'Go to page',
     none: 'No page matches',
   },
+  // Row 391: Next's page for a wrong address.
+  notFound: {
+    title: 'There is no such page',
+    line: 'The link may be old or mistyped.',
+  },
   // Row 268: the admin's own name in records, set from the sidebar.
   displayName: {
     edit: 'Your name in records',
