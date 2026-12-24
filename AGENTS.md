@@ -140,5 +140,10 @@ Yarn 1.22, **not Corepack**: run `node node_modules/.bin/next dev -p 3080` and
 - Detail pages (spec 0100, `src/components/details`): `<DetailPage>` (head and load states; pass the query's result whole, "not found"
   only on a 404), `<DetailColumns main side>`, `<DetailCard>`, `<Timeline>`. The 30 s poll can take an action away while its dialog
   is open: hide a dialog's button with `!can && !open`, and check again on yes that what was asked about has not moved.
+- Settings (rows 399, 390): the page sends `basedOnUpdatedAt`, and `LeaveGuard` asks before leaving with unsaved changes. After Back it puts
+  the address back with `history.pushState`, not the router, which would write over the entry before it. A policy is shown through
+  `payoutPolicyName` with the saved names, never by its code.
+- `radixOneCopy.js` (row 393) makes every Radix package use one copy of the layer that handles Escape, so Escape closes an open list
+  before its dialog. Check that again after any Radix upgrade.
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._
