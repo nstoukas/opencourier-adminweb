@@ -8,6 +8,8 @@ Everything below sits on top of upstream `main` on the branch
 `fix/accepted-event-courier-id` (139 commits, 26 July to 2 November 2026). Each entry names
 its commit, and the commit message has the full reasoning and verification notes.
 
+Scope rows 387 to 389, 391 to 395, 397 to 399 and 402 were built on the branch `feat/second-round-greek-and-more` on 24 December, after their backend halves. The server's refusals, removal reasons, settings history and map tools read in Greek. Planning a stop after noon opens on tomorrow, and cancelling one asks first. A wrong address shows a page with a way back. The keyboard keeps its place after a removal. Escape closes an open list before its dialog (`radixOneCopy.js`). An already answered split says how it ended. Tables fit from 360 to 1280 px. Orders show their short code, also on the bill and the CSV. A deactivated rider is shown as such. Leaving Settings with unsaved changes asks, and a save over newer settings is refused.
+
 Scope rows 384 and 400 (after their backend halves) were built on the branch `feat/second-round-server` on 24 December. A rider's phone may be typed with dashes, brackets or "(0)" and is sent in one form. Closing a data request picks no reason in advance, and leaves out one already ruled out. The restaurant address search says when nothing is found in the co-op's area (row 385).
 
 Scope row 369 (dispatch's screens say what really happened) was built on the branch `feat/dispatch-second-round` on 24 December, after its backend half. Assign and Reassign say that the order is offered and the rider still has to accept it, before and after the click. During a dispatch stop both dialogs say so and their button is off. Under the map, "No riders working" shows only when nobody works.
