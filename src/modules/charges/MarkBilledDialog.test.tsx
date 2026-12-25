@@ -413,7 +413,7 @@ describe('MarkBilledDialog (spec 0036, AC-5, AC-6)', () => {
     it('on 409 alreadyBilled parsed through BackendAdminSdk: still says "billed", not "waived"', async () => {
       const realSdkError = await sdkErrorFromEnvelope({
         error: true,
-        result: [{ code: 'PARTNER_CHARGES_ALREADY_BILLED', message: 'Already billed.', statusCode: 409, alreadyBilled: ['charge-2'] }],
+        result: [{ code: 'UNIQUE_CONSTRAINT', message: 'Some of these charges are already billed.', statusCode: 409, alreadyBilled: ['charge-2'] }],
       })
       const dispatchSpy = jest.spyOn(store, 'dispatch')
       mockCreatePartnerBill.mockReturnValue({ unwrap: () => Promise.reject(realSdkError) })
@@ -529,6 +529,159 @@ describe('MarkBilledDialog (spec 0036, AC-5, AC-6)', () => {
       expect(before(screen.getByRole('alert'), emptyMessage)).toBe(true)
       expect(screen.queryByText(/Όλες οι γραμμές του μήνα έχουν τιμολογηθεί/)).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: /Επιβεβαίωση 0 γραμμών/ })).toBeDisabled()
+    })
+
+    it.each([
+      [
+        'waived',
+        { code: 'CHARGES_WAIVED', message: 'Some of these charges are waived.', statusCode: 409, waived: ['charge-1'] },
+        'Nothing was billed: someone else just waived ORD-1 · 111111 (18/11/2026 12:00).',
+      ],
+      [
+        'alreadyBilled',
+        { code: 'UNIQUE_CONSTRAINT', message: 'Some of these charges are already billed.', statusCode: 409, alreadyBilled: ['charge-1'] },
+        'Nothing was billed: someone else just billed ORD-1 · 111111 (18/11/2026 12:00).',
+      ],
+    ] as const)(
+      'after 409 %s: while isReloading is true Confirm is disabled and no "up to date" text shows; once reloaded, second Confirm sends only remaining ids',
+      async (_kind, serverError, expectedStart) => {
+        const realSdkError = await sdkErrorFromEnvelope({ error: true, result: [serverError] })
+        mockCreatePartnerBill.mockReturnValueOnce({ unwrap: () => Promise.reject(realSdkError) })
+
+        const enI18n = createI18n('en')
+        const renderWith = (props: { unbilled: PartnerChargeBilledLineDto[]; isReloading: boolean; reloadFailed?: boolean }) => (
+          <Provider store={store}>
+            <I18nextProvider i18n={enI18n}>
+              <MarkBilledDialog
+                open
+                partnerId="partner-1"
+                month="2026-11"
+                unbilled={props.unbilled}
+                isReloading={props.isReloading}
+                reloadFailed={props.reloadFailed}
+                onOpenChange={mockOnOpenChange}
+                onSaved={mockOnSaved}
+                onCloseAutoFocus={mockOnCloseAutoFocus}
+              />
+            </I18nextProvider>
+          </Provider>
+        )
+
+        const { rerender } = render(renderWith({ unbilled: sampleUnbilled, isReloading: false }))
+        fireEvent.click(screen.getByRole('button', { name: 'Confirm 2 lines' }))
+
+        await waitFor(() => {
+          expect(mockCreatePartnerBill).toHaveBeenCalledTimes(1)
+        })
+
+        // Reload is now in flight while unbilled still holds the old 2 lines.
+        rerender(renderWith({ unbilled: sampleUnbilled, isReloading: true }))
+        expect(screen.getByRole('button', { name: /Confirm 2 lines/ })).toBeDisabled()
+        expect(screen.queryByRole('alert')).toBeNull()
+        expect(screen.queryByText(/up to date/i)).toBeNull()
+
+        // Reload finishes with only charge-2 left: alert names charge-1 and Confirm sends only charge-2.
+        const remaining = [present(sampleUnbilled[1])]
+        rerender(renderWith({ unbilled: remaining, isReloading: false }))
+        const alert = screen.getByRole('alert')
+        expect(alert).toHaveTextContent(expectedStart)
+        expect(alert).toHaveTextContent('The list is up to date now; check it and confirm again.')
+
+        const confirmRemaining = screen.getByRole('button', { name: 'Confirm 1 line' })
+        expect(confirmRemaining).toBeEnabled()
+
+        mockCreatePartnerBill.mockReturnValueOnce({ unwrap: () => Promise.resolve({ id: 'bill-2' }) })
+        fireEvent.click(confirmRemaining)
+        await waitFor(() => {
+          expect(mockCreatePartnerBill).toHaveBeenLastCalledWith({
+            partnerId: 'partner-1',
+            month: '2026-11',
+            chargeIds: ['charge-2'],
+          })
+        })
+        expect(mockOnSaved).toHaveBeenCalledTimes(1)
+        expect(mockOnOpenChange).toHaveBeenCalledWith(false)
+      }
+    )
+
+    it.each([
+      [
+        'en',
+        'Confirm 2 lines',
+        'Nothing was billed: some lines just changed, and the new list could not be read. Reload the page.',
+        /up to date/i,
+      ],
+      [
+        'el',
+        'Επιβεβαίωση 2 γραμμών',
+        'Δεν τιμολογήθηκε τίποτα: κάποιες γραμμές μόλις άλλαξαν και η νέα λίστα δεν διαβάστηκε. Ανανεώστε τη σελίδα.',
+        /Η λίστα ενημερώθηκε/,
+      ],
+    ] as const)(
+      'when reloadFailed is true after a 409 (%s): says the new list could not be read, keeps Confirm disabled, and never says up to date',
+      async (language, confirmLabel, expectedText, upToDatePattern) => {
+        const realSdkError = await sdkErrorFromEnvelope({
+          error: true,
+          result: [{ code: 'CHARGES_WAIVED', message: 'Some of these charges are waived.', statusCode: 409, waived: ['charge-1'] }],
+        })
+        mockCreatePartnerBill.mockReturnValueOnce({ unwrap: () => Promise.reject(realSdkError) })
+
+        const i18n = createI18n(language)
+        const renderWith = (reloadFailed: boolean) => (
+          <Provider store={store}>
+            <I18nextProvider i18n={i18n}>
+              <MarkBilledDialog
+                open
+                partnerId="partner-1"
+                month="2026-11"
+                unbilled={sampleUnbilled}
+                isReloading={false}
+                reloadFailed={reloadFailed}
+                onOpenChange={mockOnOpenChange}
+                onSaved={mockOnSaved}
+                onCloseAutoFocus={mockOnCloseAutoFocus}
+              />
+            </I18nextProvider>
+          </Provider>
+        )
+
+        const { rerender } = render(renderWith(false))
+        fireEvent.click(screen.getByRole('button', { name: confirmLabel }))
+        await screen.findByRole('alert')
+
+        rerender(renderWith(true))
+        const alert = screen.getByRole('alert')
+        expect(alert).toHaveClass('text-destructive')
+        expect(alert).toHaveTextContent(expectedText)
+        expect(screen.queryByText(upToDatePattern)).toBeNull()
+        expect(screen.getByRole('button', { name: confirmLabel })).toBeDisabled()
+      }
+    )
+
+    it('with no refusal, isReloading or reloadFailed alone does not disable Confirm or show an alert', () => {
+      const renderWith = (props: { isReloading: boolean; reloadFailed: boolean }) => (
+        <Provider store={store}>
+          <MarkBilledDialog
+            open
+            partnerId="partner-1"
+            month="2026-11"
+            unbilled={sampleUnbilled}
+            isReloading={props.isReloading}
+            reloadFailed={props.reloadFailed}
+            onOpenChange={mockOnOpenChange}
+            onSaved={mockOnSaved}
+            onCloseAutoFocus={mockOnCloseAutoFocus}
+          />
+        </Provider>
+      )
+
+      const { rerender } = render(renderWith({ isReloading: true, reloadFailed: false }))
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(screen.getByRole('button', { name: 'Confirm 2 lines' })).toBeEnabled()
+
+      rerender(renderWith({ isReloading: false, reloadFailed: true }))
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(screen.getByRole('button', { name: 'Confirm 2 lines' })).toBeEnabled()
     })
   })
 })

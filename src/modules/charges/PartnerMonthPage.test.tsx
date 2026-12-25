@@ -838,5 +838,40 @@ describe('PartnerMonthPage (spec 0103, AC-10, AC-12 to AC-16, AC-18)', () => {
         expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Lines' }))
       })
     })
+
+    it('hands the month query’s isFetching and error to MarkBilledDialog after a 409', async () => {
+      mockCreatePartnerBill.mockReturnValueOnce({
+        unwrap: () => Promise.reject({ statusCode: 409, waived: ['charge-1'] }),
+      })
+      const enI18n = createI18n('en')
+      const page = () => (
+        <Provider store={store}>
+          <I18nextProvider i18n={enI18n}>
+            <PartnerMonthPage />
+          </I18nextProvider>
+        </Provider>
+      )
+
+      const { rerender } = render(page())
+      fireEvent.click(screen.getByRole('button', { name: 'Mark as billed' }))
+      const dialog = () => within(screen.getByRole('dialog'))
+
+      fireEvent.click(dialog().getByRole('button', { name: 'Confirm 1 line' }))
+      await dialog().findByRole('alert')
+
+      // While the month query is refetching (isFetching: true), Confirm is disabled and no "up to date" alert shows.
+      answer({ isFetching: true, error: undefined })
+      rerender(page())
+      expect(dialog().getByRole('button', { name: /Confirm 1 line/ })).toBeDisabled()
+      expect(dialog().queryByRole('alert')).toBeNull()
+
+      // When the month query refetch fails (error set), the dialog says the new list could not be read and stays disabled.
+      answer({ isFetching: false, error: { statusCode: 500 } })
+      rerender(page())
+      expect(dialog().getByRole('alert')).toHaveTextContent(
+        'Nothing was billed: some lines just changed, and the new list could not be read. Reload the page.'
+      )
+      expect(dialog().getByRole('button', { name: 'Confirm 1 line' })).toBeDisabled()
+    })
   })
 })

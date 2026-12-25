@@ -221,6 +221,135 @@ describe('CorrectCancellationDialog (spec 0110, AC-1, AC-3, AC-4, AC-5, AC-6)', 
     expect(within(dialog).getByText('Choose who cancelled.')).toBeInTheDocument()
   })
 
+  it('after a 409 whose reloaded choices no longer hold the chosen one, does not show "Choose who cancelled." until Correct is pressed again (AC-5)', async () => {
+    let previewCalls = 0
+    const initialPreview: CancellationCorrectionDto = {
+      cancelledBy: 'RESTAURANT',
+      blocked: null,
+      choices: [
+        { cancelledBy: 'CUSTOMER', chargeEffect: 'WAIVED', amount: 420, currencyCode: 'EUR', refusal: null },
+        { cancelledBy: 'COOP', chargeEffect: 'WAIVED', amount: 420, currencyCode: 'EUR', refusal: null },
+      ],
+      bill: null,
+    }
+    // Another admin already corrected who cancelled to CUSTOMER, so CUSTOMER is no longer in choices.
+    const reloadedWithoutCustomer: CancellationCorrectionDto = {
+      cancelledBy: 'CUSTOMER',
+      blocked: null,
+      choices: [
+        { cancelledBy: 'RESTAURANT', chargeEffect: 'PUT_BACK', amount: 420, currencyCode: 'EUR', refusal: null },
+        { cancelledBy: 'COOP', chargeEffect: 'NONE', amount: null, currencyCode: null, refusal: null },
+      ],
+      bill: null,
+    }
+    server.answer = (req) => {
+      if (req.method === 'GET' && req.path === PREVIEW_PATH) {
+        previewCalls += 1
+        return ok(previewCalls <= 2 ? initialPreview : reloadedWithoutCustomer)
+      }
+      if (req.method === 'POST' && req.path === PREVIEW_PATH) {
+        return refused(409, 'CORRECTION_CHANGED', 'This order or its charge just changed, so nothing was saved. Look again.')
+      }
+      return ok({})
+    }
+
+    renderDialog('en')
+    fireEvent.click(await screen.findByRole('button', { name: 'Correct who cancelled' }))
+    const dialog = await screen.findByRole('dialog')
+
+    fireEvent.click(within(dialog).getByRole('radio', { name: /The customer/ }))
+    fireEvent.change(within(dialog).getByLabelText('Why (required)'), { target: { value: 'Customer called us' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Correct' }))
+
+    await within(dialog).findByRole('alert')
+    await waitFor(() => {
+      expect(dialog).toHaveTextContent('On record now: The customer.')
+    })
+
+    // The chosen option is gone from the reloaded choices, but no validation error shows until Correct is pressed again.
+    expect(within(dialog).queryByText('Choose who cancelled.')).toBeNull()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Correct' }))
+    expect(within(dialog).getByText('Choose who cancelled.')).toBeInTheDocument()
+    expect(server.count(`POST ${PREVIEW_PATH}`)).toBe(1)
+  })
+
+  it('on 409 CORRECTION_CHANGED with a changed chargeEffect and from: second Correct sends the new from and chargeEffect with the typed reason and closes (AC-5)', async () => {
+    let previewCalls = 0
+    let postCalls = 0
+    const initialPreview: CancellationCorrectionDto = {
+      cancelledBy: 'RESTAURANT',
+      blocked: null,
+      choices: [
+        { cancelledBy: 'CUSTOMER', chargeEffect: 'WAIVED', amount: 420, currencyCode: 'EUR', refusal: null },
+        { cancelledBy: 'COOP', chargeEffect: 'WAIVED', amount: 420, currencyCode: 'EUR', refusal: null },
+      ],
+      bill: null,
+    }
+    // Meanwhile another admin corrected RESTAURANT -> COOP (waiving the charge), so CUSTOMER now has from: COOP and effect: NONE.
+    const reloadedPreview: CancellationCorrectionDto = {
+      cancelledBy: 'COOP',
+      blocked: null,
+      choices: [
+        { cancelledBy: 'CUSTOMER', chargeEffect: 'NONE', amount: null, currencyCode: null, refusal: null },
+        { cancelledBy: 'RESTAURANT', chargeEffect: 'PUT_BACK', amount: 420, currencyCode: 'EUR', refusal: null },
+      ],
+      bill: null,
+    }
+    server.answer = (req) => {
+      if (req.method === 'GET' && req.path === PREVIEW_PATH) {
+        previewCalls += 1
+        return ok(previewCalls <= 2 ? initialPreview : reloadedPreview)
+      }
+      if (req.method === 'POST' && req.path === PREVIEW_PATH) {
+        postCalls += 1
+        if (postCalls === 1) {
+          return refused(409, 'CORRECTION_CHANGED', 'This order or its charge just changed, so nothing was saved. Look again.')
+        }
+        return ok({ cancelledBy: 'CUSTOMER', chargeEffect: 'NONE' })
+      }
+      return ok({})
+    }
+
+    renderDialog('en')
+    fireEvent.click(await screen.findByRole('button', { name: 'Correct who cancelled' }))
+    const dialog = await screen.findByRole('dialog')
+
+    fireEvent.click(within(dialog).getByRole('radio', { name: /The customer/ }))
+    fireEvent.change(within(dialog).getByLabelText('Why (required)'), { target: { value: 'Customer called us' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Correct' }))
+
+    await within(dialog).findByRole('alert')
+    await waitFor(() => {
+      expect(dialog).toHaveTextContent('On record now: The co-op.')
+      expect(dialog).toHaveTextContent('No change to charges.')
+      expect(within(dialog).getByRole('button', { name: 'Correct' })).toBeEnabled()
+    })
+    expect(within(dialog).getByRole('radio', { name: /The customer/ })).toBeChecked()
+    expect(within(dialog).getByLabelText('Why (required)')).toHaveValue('Customer called us')
+
+    // Second Correct sends the new from and chargeEffect with the preserved reason and closes the dialog.
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Correct' }))
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull()
+    })
+
+    const posts = server.sent.filter((r) => r.method === 'POST' && r.path === PREVIEW_PATH)
+    expect(posts).toHaveLength(2)
+    expect(posts[0]?.body).toEqual({
+      from: 'RESTAURANT',
+      to: 'CUSTOMER',
+      chargeEffect: 'WAIVED',
+      reason: 'Customer called us',
+    })
+    expect(posts[1]?.body).toEqual({
+      from: 'COOP',
+      to: 'CUSTOMER',
+      chargeEffect: 'NONE',
+      reason: 'Customer called us',
+    })
+  })
+
   it('keeps the selected choice after a 409 when the re-read preview still allows that choice (AC-5)', async () => {
     const preview: CancellationCorrectionDto = {
       cancelledBy: 'RESTAURANT',
@@ -337,7 +466,7 @@ describe('CorrectCancellationDialog (spec 0110, AC-1, AC-3, AC-4, AC-5, AC-6)', 
     expect(screen.queryByRole('button', { name: 'Correct who cancelled' })).toBeNull()
   })
 
-  it('on a failed load, says so, Retry works, and the dialog stays open while retrying (AC-4)', async () => {
+  it('on a failed load, pressing Retry keeps the alert and aria-disabled button in place with focus, blocks a second GET, and loads choices when answered (AC-4)', async () => {
     let attempts = 0
     const pending: { resolve?: (value: ReturnType<typeof ok>) => void } = {}
     const okPreview: CancellationCorrectionDto = {
@@ -365,12 +494,25 @@ describe('CorrectCancellationDialog (spec 0110, AC-1, AC-3, AC-4, AC-5, AC-6)', 
     const alert = await within(dialog).findByRole('alert')
     expect(alert).toHaveTextContent('Server unavailable')
 
-    // Click Retry -> request is now in flight; the dialog MUST remain open while retrying.
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Retry' }))
+    // Focus Retry as a keyboard or pointer press does, then click it while the retry stays in flight.
+    const retryBtn = within(dialog).getByRole('button', { name: 'Retry' })
+    retryBtn.focus()
+    fireEvent.click(retryBtn)
     await waitFor(() => {
       expect(pending.resolve).toBeDefined()
     })
-    expect(screen.getByRole('dialog')).toBeInTheDocument()
+
+    // The alert and Retry button stay mounted while fetching, Retry is aria-disabled (not disabled) and keeps focus.
+    expect(within(dialog).getByRole('alert')).toBe(alert)
+    expect(within(dialog).getByRole('button', { name: 'Retry' })).toBe(retryBtn)
+    expect(retryBtn).toHaveAttribute('aria-disabled', 'true')
+    expect(retryBtn).not.toBeDisabled()
+    expect(document.activeElement).toBe(retryBtn)
+
+    // Pressing Retry a second time while it is still reading sends no second GET.
+    const getsDuringRetry = server.count(`GET ${PREVIEW_PATH}`)
+    fireEvent.click(retryBtn)
+    expect(server.count(`GET ${PREVIEW_PATH}`)).toBe(getsDuringRetry)
 
     // Resolve retry -> choices appear inside the same open dialog.
     pending.resolve?.(ok(okPreview))

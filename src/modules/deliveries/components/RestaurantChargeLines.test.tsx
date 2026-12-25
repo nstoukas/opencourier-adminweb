@@ -8,7 +8,7 @@ import { Toaster } from '@/admin-web-components'
 import type { DeliveryAdminDto, DeliveryChargeAdmin } from '@/backend-admin-sdk'
 import { createI18n } from '@/i18n/createI18n'
 import { makeStore } from '@/redux/store'
-import { fakeServer, ok } from '@/test-utils/fakeServer'
+import { fakeServer, ok, refused } from '@/test-utils/fakeServer'
 import { CancellationCard } from './CancellationCard'
 
 jest.mock('next/link', () => {
@@ -331,5 +331,77 @@ describe('CancellationCard restaurant charges: waive, put back, bill link, and r
 
     renderCard(erasedCharge, { isAdmin: true, language: 'el' })
     expect(screen.getByText(/Η χρέωση αναιρέθηκε από Nikos K\., .*: \(το κείμενο διαγράφηκε\)$/)).toBeInTheDocument()
+  })
+
+  it('after a refused waive: returns focus to the button when it stays, or to the charges list when the reload removes it', async () => {
+    server.answer = (req) => {
+      if (req.method === 'GET' && req.path.endsWith('/cancellation-correction')) {
+        return ok({ cancelledBy: 'RESTAURANT', blocked: null, choices: [], bill: null })
+      }
+      if (req.method === 'POST' && req.path === '/api/admin/v1/partner-charges/ch-unbilled/waive') {
+        return refused(409, 'CHARGE_ON_BILL', 'This charge is on a bill. Undo that bill first.')
+      }
+      return ok({})
+    }
+
+    const unbilledCharge: DeliveryChargeAdmin = {
+      id: 'ch-unbilled',
+      reason: 'CANCELLATION',
+      amount: 450,
+      currencyCode: 'EUR',
+      createdAt: '2026-12-20T10:00:00Z',
+      waivedAt: null,
+      bill: null,
+      putBackRefusal: 'CHARGE_NOT_WAIVED',
+    }
+    const billedCharge: DeliveryChargeAdmin = {
+      ...unbilledCharge,
+      bill: { id: 'bill-1', reference: 'INV-1', createdAt: '2026-12-25T10:00:00Z', month: '2026-12' },
+    }
+
+    const store = makeStore()
+    store.dispatch({ type: 'auth/setAccessToken', payload: 'admin-token' })
+    const enI18n = createI18n('en')
+    const tree = (charges: DeliveryChargeAdmin[]) => (
+      <Provider store={store}>
+        <I18nextProvider i18n={enI18n}>
+          <CancellationCard delivery={{ ...baseDelivery, charges }} isAdmin />
+          <Toaster />
+        </I18nextProvider>
+      </Provider>
+    )
+
+    const { rerender } = render(tree([unbilledCharge]))
+    const card = screen.getByRole('heading', { name: 'Cancellation' }).closest('.bg-card') as HTMLElement
+    const chargesList = within(card).getByRole('list')
+
+    // 1. Waive is refused, but the opening button is still on the page -> Cancel puts focus back on the button.
+    const waiveBtn = screen.getByRole('button', { name: /Waive €4\.50/ })
+    fireEvent.click(waiveBtn)
+    fireEvent.change(screen.getByLabelText('Why (required)'), { target: { value: 'Try to waive' } })
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Waive' }))
+    await within(screen.getByRole('dialog')).findByRole('alert')
+
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(document.activeElement).toBe(waiveBtn)
+    })
+
+    // 2. Waive is refused and the reload updates the charge with a bill, removing the button -> Cancel focuses the charges list, not body.
+    fireEvent.click(waiveBtn)
+    fireEvent.change(screen.getByLabelText('Why (required)'), { target: { value: 'Try again' } })
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Waive' }))
+    await within(screen.getByRole('dialog')).findByRole('alert')
+
+    rerender(tree([billedCharge]))
+    expect(waiveBtn.isConnected).toBe(false)
+
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(document.activeElement).toBe(chargesList)
+      expect(document.activeElement).not.toBe(document.body)
+    })
   })
 })

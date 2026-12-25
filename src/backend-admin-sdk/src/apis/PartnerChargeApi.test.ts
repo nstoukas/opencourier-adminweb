@@ -197,8 +197,8 @@ describe('PartnerChargeApi (spec 0036, AC-1 to AC-9)', () => {
   describe('SDK error conversion (spec 0036, AC-6)', () => {
     it('converts 409 with alreadyBilled to ApiError keeping alreadyBilled array', () => {
       const backendError = {
-        code: 'PARTNER_CHARGES_ALREADY_BILLED',
-        message: 'Some charges are already billed',
+        code: 'UNIQUE_CONSTRAINT',
+        message: 'Some of these charges are already billed.',
         statusCode: 409,
         alreadyBilled: ['c1', 'c2'],
       }
@@ -207,7 +207,7 @@ describe('PartnerChargeApi (spec 0036, AC-1 to AC-9)', () => {
       const converted = (sdk as any).convertApiError(backendError)
 
       expect(converted).toBeInstanceOf(ApiError)
-      expect(converted.code).toBe('PARTNER_CHARGES_ALREADY_BILLED')
+      expect(converted.code).toBe('UNIQUE_CONSTRAINT')
       expect(converted.statusCode).toBe(409)
       expect(converted.alreadyBilled).toEqual(['c1', 'c2'])
     })
@@ -383,8 +383,8 @@ describe('PartnerChargeApi (spec 0036, AC-1 to AC-9)', () => {
         error: true,
         result: [
           {
-            code: 'PARTNER_CHARGES_ALREADY_BILLED',
-            message: 'Some charges are already billed.',
+            code: 'UNIQUE_CONSTRAINT',
+            message: 'Some of these charges are already billed.',
             statusCode: 409,
             alreadyBilled: ['ch-billed-1'],
           },

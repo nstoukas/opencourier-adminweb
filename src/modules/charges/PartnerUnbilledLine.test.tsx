@@ -160,4 +160,33 @@ describe('PartnerUnbilledLine (spec 0036, AC-11)', () => {
     expect(link).toBeInTheDocument()
     expect(link).toHaveAttribute('href', `/charges/${FIXED_MONTH}/p-1`)
   })
+
+  it('renders link with "No unbilled charges this month" when a month has only waived charges (spec 0110, AC-12)', () => {
+    mockUseGetPartnerChargeMonthQuery.mockReturnValue({
+      currentData: {
+        month: FIXED_MONTH,
+        restaurants: [],
+        charges: [
+          {
+            id: 'c-waived-1',
+            billId: null,
+            amount: 1240,
+            currencyCode: 'EUR',
+            waivedAt: '2026-11-12T10:00:00Z',
+          },
+        ],
+        earlierUnbilled: [],
+      } as unknown as PartnerChargeMonthDto,
+      isLoading: false,
+      isFetching: false,
+      isError: false,
+    })
+
+    render(<PartnerUnbilledLine partnerId="p-1" />)
+
+    const link = screen.getByRole('link', { name: 'No unbilled charges this month' })
+    expect(link).toBeInTheDocument()
+    expect(link).toHaveAttribute('href', `/charges/${FIXED_MONTH}/p-1`)
+    expect(screen.queryByText(/€12\.40/)).toBeNull()
+  })
 })

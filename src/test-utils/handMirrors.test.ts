@@ -264,7 +264,14 @@ const MIRRORS: Mirror[] = [
     read: union('PartnerChargeReason'),
     backend: { prismaEnum: 'EnumPartnerChargeReason' },
   },
-  // Spec 0110: who cancelled an order, and what correcting it does to the cancellation charge.
+  // Spec 0110: why a charge was waived, who cancelled an order, and what correcting it does to the cancellation charge.
+  {
+    name: 'ChargeWaivedCause (SDK)',
+    file: 'backend-admin-sdk/src/apis/PartnerChargeApi.ts',
+    read: union('ChargeWaivedCause'),
+    backend: { prismaEnum: 'EnumChargeWaivedCause' },
+    anchor: 'export type ChargeWaivedCause',
+  },
   {
     name: 'CancelledByWho (SDK)',
     file: 'backend-admin-sdk/src/apis/PartnerChargeApi.ts',

@@ -169,8 +169,8 @@ describe('partnerChargeApi cache invalidation through the real store (spec 0110)
           error: true,
           result: [
             {
-              code: 'PARTNER_CHARGES_ALREADY_BILLED',
-              message: 'Already billed.',
+              code: 'UNIQUE_CONSTRAINT',
+              message: 'Some of these charges are already billed.',
               statusCode: 409,
               alreadyBilled: ['c-b'],
             },

@@ -84,6 +84,35 @@ describe('an event whose quoted words were erased (spec 0078, AC-7)', () => {
     const { text } = textOf('en', 'DROPOFF_MOVED_BY_RIDER', { metres: 42, from: '1', to: '2', noteErased: true })
     expect(text).not.toContain('erased')
   })
+
+  it.each([
+    'CANCELLATION_CORRECTED',
+    'CANCELLATION_CORRECTED_CHARGE_ADDED',
+    'CANCELLATION_CORRECTED_CHARGE_WAIVED',
+    'CANCELLATION_CORRECTED_CHARGE_PUT_BACK',
+  ] as const)('%s with an erased note still names both sides in English and Greek, including from UNKNOWN (spec 0110, AC-11)', (code) => {
+    const base = { amount: 420, currency: 'EUR', chargeId: 'ch-1', note: 'Secret reason', noteErased: true }
+
+    const enKnown = textOf('en', code, { ...base, from: 'RESTAURANT', to: 'CUSTOMER' })
+    expect(enKnown.text).toContain('from the restaurant to the customer')
+    expect(enKnown.text).toContain(ERASED.en)
+    expect(enKnown.text).not.toContain('Secret reason')
+    expect(enKnown.text).not.toContain('(erased)')
+
+    const elKnown = textOf('el', code, { ...base, from: 'RESTAURANT', to: 'CUSTOMER' })
+    expect(elKnown.text).toContain('από: το κατάστημα, σε: τον πελάτη')
+    expect(elKnown.text).toContain(ERASED.el)
+    expect(elKnown.text).not.toContain('Secret reason')
+    expect(elKnown.text).not.toContain('(διαγράφηκε)')
+
+    const enUnknown = textOf('en', code, { ...base, from: 'UNKNOWN', to: 'COOP' })
+    expect(enUnknown.text).toContain('from not recorded to the co-op')
+    expect(enUnknown.text).toContain(ERASED.en)
+
+    const elUnknown = textOf('el', code, { ...base, from: 'UNKNOWN', to: 'COOP' })
+    expect(elUnknown.text).toContain('από: άγνωστο, σε: τον συνεταιρισμό')
+    expect(elUnknown.text).toContain(ERASED.el)
+  })
 })
 
 describe('the same event in the history on a delivery\'s page (spec 0078, AC-7)', () => {

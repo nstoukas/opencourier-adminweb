@@ -5,14 +5,22 @@ import { createI18n } from '@/i18n/createI18n'
 import { formatDateTime } from '@/i18n/format'
 import { CancellationCard } from './CancellationCard'
 import { useRecordFoodOutcomeMutation } from '../../../api/deliveriesApi'
+import { useCorrectCancellationMutation, useGetCancellationCorrectionQuery } from '../../../api/partnerChargeApi'
 import type { DeliveryAdminDto, DeliveryEventAdminDto, DeliveryPaymentAdmin } from '../../../backend-admin-sdk'
 
 // Spec 0081: CancellationCard mounts RecordFoodOutcomeDialog for post-pickup cancellations, which uses this mutation.
 jest.mock('../../../api/deliveriesApi', () => ({
   useRecordFoodOutcomeMutation: jest.fn(),
 }))
+// Spec 0110: CancellationCard mounts CorrectCancellationDialog for admins, which reads correction choices here.
+jest.mock('../../../api/partnerChargeApi', () => ({
+  useGetCancellationCorrectionQuery: jest.fn(),
+  useCorrectCancellationMutation: jest.fn(),
+}))
 
 const mockUseRecordFoodOutcomeMutation = useRecordFoodOutcomeMutation as jest.Mock
+const mockUseGetCancellationCorrectionQuery = useGetCancellationCorrectionQuery as jest.Mock
+const mockUseCorrectCancellationMutation = useCorrectCancellationMutation as jest.Mock
 
 const baseDelivery= {
   id: 'del-1',
@@ -24,6 +32,11 @@ describe('CancellationCard component (spec 0015, AC-13)', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     mockUseRecordFoodOutcomeMutation.mockReturnValue([jest.fn(), { isLoading: false }])
+    mockUseGetCancellationCorrectionQuery.mockReturnValue({
+      currentData: { cancelledBy: 'COOP', blocked: null, choices: [], bill: null },
+      isLoading: false,
+    })
+    mockUseCorrectCancellationMutation.mockReturnValue([jest.fn(), { isLoading: false }])
   })
   it('renders nothing when order is not cancelled and cancelledAt is null or undefined', () => {
     const active = { ...baseDelivery, status: 'DISPATCHED' } as DeliveryAdminDto
@@ -433,6 +446,56 @@ describe('CancellationCard component (spec 0015, AC-13)', () => {
       )
       expect(screen.getByText(`Κατέγραψε ο συντονισμός, ${timeEl}`)).toBeInTheDocument()
       expect(screen.getByText('Δεν έχει καταγραφεί αμοιβή επιστροφής')).toBeInTheDocument()
+    })
+
+    it('puts the food button and the correction button in one CardActions row without extra top margin (spec 0110)', () => {
+      render(<CancellationCard delivery={{ ...afterPickupDelivery, foodOutcome: null }} isAdmin />)
+
+      const foodBtn = screen.getByRole('button', { name: 'Record what happened' })
+      const correctBtn = screen.getByRole('button', { name: 'Correct who cancelled' })
+      const row = foodBtn.parentElement
+
+      expect(row).toBe(correctBtn.parentElement)
+      expect(row).toHaveClass('flex', 'flex-wrap', 'gap-2')
+      expect(row?.querySelector('dl')).toBeNull()
+      expect(foodBtn).not.toHaveClass('mt-4')
+    })
+
+    it('shows the correction button for an admin on an erased customer delivery and on a FAILED delivery with cancelledAt set (spec 0110, AC-1)', () => {
+      const { rerender } = render(
+        <CancellationCard
+          delivery={{
+            ...afterPickupDelivery,
+            customerErasedAt: new Date('2026-12-20T00:00:00.000Z'),
+          }}
+          isAdmin
+        />
+      )
+      expect(screen.getByRole('button', { name: 'Correct who cancelled' })).toBeInTheDocument()
+
+      rerender(
+        <CancellationCard
+          delivery={{
+            ...afterPickupDelivery,
+            status: 'FAILED',
+          }}
+          isAdmin
+        />
+      )
+      expect(screen.getByRole('button', { name: 'Correct who cancelled' })).toBeInTheDocument()
+
+      // Dispatcher (isAdmin false) still sees no correction button on either.
+      rerender(
+        <CancellationCard
+          delivery={{
+            ...afterPickupDelivery,
+            status: 'FAILED',
+            customerErasedAt: new Date('2026-12-20T00:00:00.000Z'),
+          }}
+          isAdmin={false}
+        />
+      )
+      expect(screen.queryByRole('button', { name: 'Correct who cancelled' })).toBeNull()
     })
   })
 })
