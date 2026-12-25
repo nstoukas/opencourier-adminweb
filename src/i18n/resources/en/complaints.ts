@@ -74,6 +74,8 @@ export const complaints = {
       "Complaints from riders about restaurants and customers, and from restaurants or callers about riders. A person decides each one; a complaint about a rider waits for the rider's reply first.",
     loadFailed: 'The complaints could not be loaded.',
     empty: 'No complaint here.',
+    // Row 413: on a delivery's page.
+    emptyForDelivery: 'No complaint about this order.',
   },
   file: {
     title: 'Complaint about the rider',

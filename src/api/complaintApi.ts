@@ -16,7 +16,7 @@ import { handleBackendError } from './utils/api'
 export const complaintApi = baseApi.injectEndpoints({
   overrideExisting: true,
   endpoints: (build) => ({
-    // AC-6: newest first, filtered by status, about and finding only. No rider filter exists (cross check 13).
+    // AC-6: newest first, filtered by status, about, finding and one order only. No rider filter exists (cross check 13).
     getComplaints: build.query<ComplaintAdminPageDto, ComplaintListAdminArgs>({
       queryFn: async (args, api) => {
         try {

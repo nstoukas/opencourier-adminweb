@@ -66,6 +66,25 @@ describe('ComplaintApi (spec 0052)', () => {
   }
 
   describe('list (AC-6, cross check 13)', () => {
+    // Row 413: one order's complaints.
+    const sentQuery = async (args: { deliveryId?: string }) => {
+      mockFetch.mockResolvedValueOnce(jsonResponse({ data: [], pagination: {} }))
+      await api.list({ page: 2, perPage: 5, ...args })
+      return Object.fromEntries(new URL(lastCall().url).searchParams)
+    }
+
+    it('sends the deliveryId beside the page (row 413)', async () => {
+      expect(await sentQuery({ deliveryId: 'del-1' })).toEqual({ page: '2', perPage: '5', deliveryId: 'del-1' })
+    })
+
+    it('sends an empty deliveryId as empty, so it cannot list every order (row 413)', async () => {
+      expect(await sentQuery({ deliveryId: '' })).toEqual({ page: '2', perPage: '5', deliveryId: '' })
+    })
+
+    it('leaves deliveryId out when none is given (row 413)', async () => {
+      expect(await sentQuery({})).toEqual({ page: '2', perPage: '5' })
+    })
+
     it('GET /api/admin/v1/complaints with status and about query parameters and bearer token', async () => {
       const mockResult: ComplaintAdminPageDto = {
         data: [

@@ -19,6 +19,7 @@ import { DeliveryEventTimeline } from '@/modules/deliveries/components/DeliveryE
 import { DeliveryIssues } from '@/modules/deliveries/components/DeliveryIssues'
 import { DeliveryRemovalRequests } from '@/modules/deliveries/components/DeliveryRemovalRequests'
 import { ProductReportsCard } from '@/modules/product-reports/ProductReportsCard'
+import { DeliveryComplaintsCard } from '@/modules/complaints/DeliveryComplaintsCard'
 import { FileComplaintCard } from '@/modules/complaints/FileComplaintCard'
 import { useIsAdmin } from '@/modules/auth/role'
 import { DeliveryWebhookMessagesCard } from '@/modules/deliveries/components/DeliveryWebhookMessagesCard'
@@ -375,6 +376,8 @@ export function DeliveryDetails(props: DeliveryDetailsProps) {
             {/* Spec 0044 (AC-8): why each offer went to its rider. */}
             <OfferReasonsCard reasons={delivery.offerReasons} courierNameById={courierNameById} />
             <ProductReportsCard deliveryId={delivery.id} canAdd={!erased} />
+            {/* Row 413: the complaints already filed about this order. Admins only: a dispatcher's page never asks. */}
+            {isAdmin ? <DeliveryComplaintsCard deliveryId={delivery.id} /> : null}
             {/* Spec 0052 (AC-3): file a complaint about the rider for someone who phoned in. */}
             <FileComplaintCard deliveryId={delivery.id} />
             <DeliveryIssues deliveryId={delivery.id} />

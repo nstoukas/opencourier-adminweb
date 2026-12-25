@@ -158,6 +158,12 @@ jest.mock('../../../api/removalRequestApi', () => ({
 }))
 
 jest.mock('../../../api/complaintApi', () => ({
+  // Row 413: the order's complaints, none here.
+  useGetComplaintsQuery: jest.fn().mockReturnValue({
+    currentData: { data: [], pagination: { totalItems: 0 } },
+    isFetching: false,
+    refetch: jest.fn(),
+  }),
   useGetComplaintDeliveryRidersQuery: jest.fn().mockReturnValue({
     data: [],
     currentData: [],
