@@ -4,7 +4,7 @@
 import * as runtime from '../runtime';
 
 // Spec 0052 (row 83): complaints both ways, with no ratings. Hand written, like the rest of this SDK.
-// The list's only filters are status, about and (spec 0075) finding: the backend takes no rider id, so
+// The list's only filters are status, about, (spec 0075) finding and (row 413) one order: the backend takes no rider id, so
 // nothing here can list, count or sort a rider's complaints (cross check 13, binding value 5).
 
 export type ComplaintStatus = 'OPEN' | 'AWAITING_REPLY' | 'DECIDED' | 'WITHDRAWN';
@@ -112,6 +112,8 @@ export interface ComplaintListAdminArgs {
     about?: ComplaintAbout;
     // Spec 0075: only decided complaints have one, so the page sends status DECIDED with it.
     finding?: ComplaintFinding;
+    // Row 413: the complaints about one order, for its page.
+    deliveryId?: string;
     page: number;
     perPage: number;
 }
@@ -135,6 +137,8 @@ export class ComplaintApi extends runtime.BaseAPI {
         if (args.status) query.status = args.status;
         if (args.about) query.about = args.about;
         if (args.finding) query.finding = args.finding;
+        // An empty id is sent as it is and finds nothing; left out, it would list every order's complaints.
+        if (args.deliveryId !== undefined) query.deliveryId = args.deliveryId;
         const response = await this.request({ path: '/api/admin/v1/complaints', method: 'GET', headers: await this.authHeaders(), query }, initOverrides);
         return await new runtime.JSONApiResponse<ComplaintAdminPageDto>(response).value();
     }
