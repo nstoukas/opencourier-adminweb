@@ -11,6 +11,7 @@ import { createI18n } from '@/i18n/createI18n'
 import { Toaster } from '@/admin-web-components'
 import { BackendAdminSdk } from '@/backend-admin-sdk/src/backend-admin-sdk'
 import type { DataRequestAdminDto, DataRequestDetailsAdminDto } from '@/backend-admin-sdk'
+import { FakeResponse } from '@/test-utils/fakeServer'
 import { athensDayTime } from '@/utils/athensMonth'
 import { DataRequestDetails } from './DataRequestDetails'
 
@@ -421,6 +422,43 @@ describe('erasing (spec 0078, AC-17 to AC-19)', () => {
       "This rider is still a member. End the membership first: deactivate the rider's account."
     )
     expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+  })
+
+  describe('an error page from the proxy, not from the backend (row 407)', () => {
+    // jsdom has no Response. The SDK makes one when it takes an answer as an empty success, which is the mistake pinned
+    // here: without this stand in that mistake would throw, and the test would pass for the wrong reason.
+    const globals = globalThis as unknown as { Response?: unknown }
+    const originalResponse = globals.Response
+    beforeAll(() => {
+      globals.Response = FakeResponse
+    })
+    afterAll(() => {
+      globals.Response = originalResponse
+    })
+
+    it.each([
+      ['en', 'text/html', 'Erase Their Data', 'erase', 'Erase', 'Could not erase.', /wait until their delivery or case ends/],
+      ['en', '', 'Erase Their Data', 'erase', 'Erase', 'Could not erase.', /wait until their delivery or case ends/],
+      ['el', 'text/html', 'Διαγραφή Στοιχείων', 'διαγραφή', 'Διαγραφή', 'Η διαγραφή δεν έγινε.', /περιμένουν να τελειώσει/],
+    ] as const)(
+      'in %s, a 502 of type "%s" shows the failure and never the done message',
+      async (language, type, open, word, confirmName, failure, done) => {
+        state = confirmed()
+        routes['POST /dr-1/erase'] = () => reply(502, '<html><h1>502 Bad Gateway</h1></html>', type)
+        renderPage(language)
+        // Toasts outlive a test (they are kept outside React), so an earlier test's may still be up: no new one may come.
+        const doneMessages = () => screen.queryAllByText(done).map((message) => message.textContent)
+        const before = doneMessages()
+        const dialog = await openEraseDialog(open)
+        fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: word } })
+        fireEvent.click(within(dialog).getByRole('button', { name: confirmName }))
+
+        expect(await within(dialog).findByRole('alert')).toHaveTextContent(failure)
+        expect(callsTo('POST /dr-1/erase')).toHaveLength(1)
+        expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+        expect(doneMessages()).toEqual(before)
+      }
+    )
   })
 })
 

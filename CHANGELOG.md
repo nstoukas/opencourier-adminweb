@@ -8,6 +8,8 @@ Everything below sits on top of upstream `main` on the branch
 `fix/accepted-event-courier-id` (139 commits, 26 July to 2 November 2026). Each entry names
 its commit, and the commit message has the full reasoning and verification notes.
 
+Scope row 407 (an error page never reads as success in admin) was built on the branch `fix/proxy-error-is-an-error` on 25 December. An error answer that is not JSON, such as nginx's 502 page while the backend restarts, became an empty success, so Erase, Close, Approve and Save could say done while nothing had happened. It is now a failure on every page. An answer with status 200 that is not JSON is still taken as empty.
+
 Scope row 404 (pay still owed after a long outage is paid, spec 0109) was built on the branch `feat/pay-owed-after-outage` on 25 December, after its backend half. Needs attention shows an order whose pay or payment records are still unfinished a day after they were earned, with a coins icon and one of four sentences in Greek and English. It shows no amount, and leaves when the money is written.
 
 Scope row 390 (a payout policy has a name in Greek and in English) was built on the branch `feat/food-outcome-and-policy-names` on 25 December, after its backend half. Each policy has two name boxes and no code to type; its code never changes, so a new name shows on past deliveries too, and a removed policy keeps its name. The Reassign list, the timeline, History, the save bar and the change history use the saved names. An order item's size reads in words.

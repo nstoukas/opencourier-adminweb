@@ -42,6 +42,11 @@ export class BackendAdminSdk {
                 return ctx.response
               }
               if (!contentType.includes('application/json')) {
+                // An error page from a proxy in front of the backend (502, 504) keeps its status, so the caller's
+                // own error handling runs. As "{}" with status 200 it read as success (row 407).
+                if (!ctx.response.ok) {
+                  return ctx.response
+                }
                 return new Response(JSON.stringify({}), ctx.init)
               }
               const body = await ctx.response.json()
