@@ -8,6 +8,10 @@ Everything below sits on top of upstream `main` on the branch
 `fix/accepted-event-courier-id` (139 commits, 26 July to 2 November 2026). Each entry names
 its commit, and the commit message has the full reasoning and verification notes.
 
+Scope row 413 (a delivery's page lists its complaints) was built on the branch `feat/complaints-on-delivery-page` on 25 December, after its backend half. A Complaints card shows what each one is about and its status, five to a page, with a link. A dispatcher sees no card, and the list is never asked for.
+
+The two server sentences of scope row 412 were copied on the branch `fix/webhook-inner-addresses` on 25 December.
+
 Scope row 408 (small privacy fixes) was built on the branch `fix/small-privacy-fixes` on 25 December, after its backend half. A new data request tells people with the same name apart by phone and the end of their id, and the request's page links to the person. Closing starts with nothing picked. The copy starts in the person's language. A success answer that is a web page is a failure on every page, and is never saved as a statement.
 
 Scope row 407 (an error page never reads as success in admin) was built on the branch `fix/proxy-error-is-an-error` on 25 December. An error answer that is not JSON, such as nginx's 502 page while the backend restarts, became an empty success, so Erase, Close, Approve and Save could say done while nothing had happened. It is now a failure on every page. An answer with status 200 that is not JSON is still taken as empty.
