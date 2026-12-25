@@ -28,10 +28,15 @@ jest.mock('../../couriers/CourierStatementsCard', () => ({
   saveBlob: (blob: Blob, name: string) => mockSaveBlob(blob, name),
 }))
 
+// Fills the route's [id] from the query, as Next does, so a test sees whose page a link leads to.
 jest.mock('next/link', () => {
   return function MockLink({ children, href, ...rest }: any) {
+    const to =
+      typeof href === 'string'
+        ? href
+        : href.pathname.replace(/\[(\w+)\]/g, (_: string, key: string) => href.query?.[key] ?? `[${key}]`)
     return (
-      <a href={typeof href === 'string' ? href : href.pathname} {...rest}>
+      <a href={to} {...rest}>
         {children}
       </a>
     )
@@ -487,9 +492,9 @@ describe('closing (spec 0078, AC-20)', () => {
   it('sends the outcome alone, with no refusal reason, when it is not a refusal', async () => {
     renderPage()
     const dialog = await openCloseDialog()
-    expect(within(dialog).getByLabelText('How it ended')).toHaveValue('DONE')
     expect(within(dialog).queryByLabelText('Why it was refused')).toBeNull()
     fireEvent.change(within(dialog).getByLabelText('How it ended'), { target: { value: 'WITHDRAWN' } })
+    expect(within(dialog).queryByLabelText('Why it was refused')).toBeNull()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
     await waitFor(() => expect(callsTo('POST /dr-1/close')).toHaveLength(1))
     expect(firstCallTo('POST /dr-1/close').body).toEqual({ outcome: 'WITHDRAWN' })
@@ -527,17 +532,11 @@ describe('closing (spec 0078, AC-20)', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Close Request' })).toHaveFocus())
   })
 
-  it('the outcome starts at "Partly done" while records still wait', async () => {
-    state = details({}, { records: { erased: 4, waiting: 1 } })
-    renderPage()
-    const dialog = await openCloseDialog()
-    expect(within(dialog).getByLabelText('How it ended')).toHaveValue('PARTLY_DONE')
-  })
-
   it('a refusal shows the server’s sentence and keeps the dialog open', async () => {
     routes['POST /dr-1/close'] = () => refusal(409, 'DATA_REQUEST_STILL_WAITING')
     renderPage()
     const dialog = await openCloseDialog()
+    fireEvent.change(within(dialog).getByLabelText('How it ended'), { target: { value: 'DONE' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
       'Something still waits to be erased. Close the request as partly done.'
@@ -564,6 +563,126 @@ describe('closing (spec 0078, AC-20)', () => {
     expect(screen.queryByRole('button', { name: 'Download' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Erase Their Data' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Close Request' })).toBeNull()
+  })
+})
+
+describe('how a request ended is the admin own choice (row 408)', () => {
+  const openCloseDialog = async (name = 'Close Request') => {
+    fireEvent.click(await screen.findByRole('button', { name }))
+    return screen.getByRole('alertdialog')
+  }
+  const outcomeBox = (dialog: HTMLElement, label = 'How it ended') =>
+    within(dialog).getByLabelText(label) as HTMLSelectElement
+  const pick = (dialog: HTMLElement, value: string) => fireEvent.change(outcomeBox(dialog), { target: { value } })
+  const closeButton = (dialog: HTMLElement, name = 'Close') => within(dialog).getByRole('button', { name })
+
+  it.each([
+    ['nothing was erased', { erased: 0, waiting: 0 }],
+    ['everything was erased', { erased: 4, waiting: 0 }],
+    ['records still wait', { erased: 4, waiting: 1 }],
+  ])('none is picked in advance when %s, and Close stays off until one is', async (_label, records) => {
+    state = details({}, { records })
+    renderPage()
+    const dialog = await openCloseDialog()
+
+    expect(outcomeBox(dialog)).toHaveValue('')
+    expect(closeButton(dialog)).toBeDisabled()
+    fireEvent.click(closeButton(dialog))
+    expect(callsTo('POST /dr-1/close')).toHaveLength(0)
+
+    pick(dialog, 'WITHDRAWN')
+    expect(closeButton(dialog)).toBeEnabled()
+    fireEvent.click(closeButton(dialog))
+    await waitFor(() => expect(callsTo('POST /dr-1/close')).toHaveLength(1))
+    expect(firstCallTo('POST /dr-1/close').body).toStrictEqual({ outcome: 'WITHDRAWN' })
+  })
+
+  it.each([
+    ['en', 'Close Request', 'How it ended', 'Choose how it ended', 'Close'],
+    ['el', 'Κλείσιμο Αιτήματος', 'Πώς έκλεισε', 'Διαλέξτε πώς έκλεισε', 'Κλείσιμο'],
+  ] as const)('in %s the empty choice says what to do, and can’t be picked itself', async (language, open, how, words, close) => {
+    renderPage(language)
+    const dialog = await openCloseDialog(open)
+
+    const empty = outcomeBox(dialog, how).selectedOptions[0]
+    expect(empty).toHaveTextContent(words)
+    expect(empty).toBeDisabled()
+    expect(closeButton(dialog, close)).toBeDisabled()
+  })
+
+  it('Done can be chosen with nothing erased', async () => {
+    state = details({ identityConfirmedAt: CONFIRMED_AT }, { records: { erased: 0, waiting: 0 } })
+    renderPage()
+    const dialog = await openCloseDialog()
+    pick(dialog, 'DONE')
+    fireEvent.click(closeButton(dialog))
+
+    await waitFor(() => expect(callsTo('POST /dr-1/close')).toHaveLength(1))
+    expect(firstCallTo('POST /dr-1/close').body).toStrictEqual({ outcome: 'DONE' })
+  })
+
+  it('is empty again when the dialog is opened again', async () => {
+    renderPage()
+    let dialog = await openCloseDialog()
+    pick(dialog, 'DONE')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+
+    dialog = await openCloseDialog()
+    expect(outcomeBox(dialog)).toHaveValue('')
+    expect(closeButton(dialog)).toBeDisabled()
+  })
+
+  it('Refused alone is not enough: it still needs its reason', async () => {
+    renderPage()
+    const dialog = await openCloseDialog()
+    pick(dialog, 'REFUSED')
+    expect(closeButton(dialog)).toBeDisabled()
+
+    fireEvent.change(within(dialog).getByLabelText('Why it was refused'), { target: { value: 'KEPT_BY_LAW' } })
+    expect(closeButton(dialog)).toBeEnabled()
+  })
+})
+
+describe('whose request it is leads to their page (row 408)', () => {
+  // Real ids are 25 characters; the page shows the last 6.
+  const ID = 'cmabcdefghijklmnopq7x2k9f'
+
+  it.each([
+    ['RIDER', { courierId: ID }, 'Maria Papa', `/couriers/${ID}`, 'en', 'Rider:'],
+    ['RESTAURANT', { partnerId: ID }, 'Volos Kitchen', `/partners/${ID}`, 'en', 'Restaurant:'],
+    ['RIDER', { courierId: ID }, 'Maria Papa', `/couriers/${ID}`, 'el', 'Διανομέας:'],
+    ['RESTAURANT', { partnerId: ID }, 'Volos Kitchen', `/partners/${ID}`, 'el', 'Κατάστημα:'],
+  ] as const)('a %s request %j links to that page, with the end of the id', async (subjectKind, ids, name, href, language, label) => {
+    state = details({ subjectKind, phone: null, subjectName: name, ...ids })
+    renderPage(language)
+
+    const link = await screen.findByRole('link', { name: new RegExp(name) })
+    expect(link).toHaveAttribute('href', href)
+    expect(link).toHaveTextContent('7x2k9f')
+    expect(link).not.toHaveTextContent(ID)
+    expect(link.parentElement).toHaveTextContent(label)
+  })
+
+  it('the link stays once the request is closed', async () => {
+    state = details({
+      subjectKind: 'RIDER',
+      phone: null,
+      courierId: ID,
+      subjectName: 'Maria Papa',
+      status: 'CLOSED',
+      outcome: 'DONE',
+      closedAt: '2026-12-10T10:00:00.000Z',
+    })
+    renderPage()
+    expect(await screen.findByRole('link', { name: /Maria Papa/ })).toHaveAttribute('href', `/couriers/${ID}`)
+  })
+
+  it('a customer has no page, so no link to a rider or a restaurant', async () => {
+    renderPage()
+    await loaded()
+    const pages = screen.queryAllByRole('link').map((link) => link.getAttribute('href'))
+    expect(pages.filter((href) => /couriers|partners/.test(href ?? ''))).toEqual([])
   })
 })
 
@@ -709,7 +828,8 @@ describe('the copy (spec 0078, AC-16)', () => {
     state = details({ identityConfirmedAt: CONFIRMED_AT })
   })
 
-  it('is fetched only on the click, in the reader’s language, saved as data-copy-<id>.pdf, then the request is read again', async () => {
+  it('is fetched only on the click, in the person’s language, saved as data-copy-<id>.pdf, then the request is read again', async () => {
+    state = details({ identityConfirmedAt: CONFIRMED_AT, subjectLanguage: 'en' })
     const pdf = new Blob(['%PDF-1.4 copy'], { type: 'application/pdf' })
     routes['GET /dr-1/export'] = () => reply(200, pdf, 'application/pdf')
     renderPage()
@@ -729,14 +849,35 @@ describe('the copy (spec 0078, AC-16)', () => {
     await waitFor(() => expect(callsTo('GET /dr-1').length).toBe(readsBefore + 1))
   })
 
-  it('a Greek reader gets Greek by default', async () => {
-    renderPage('el')
-    fireEvent.click(await screen.findByRole('button', { name: 'Λήψη' }))
+  // Spec 0078, "Value sourcing": preset to the subject's language, else Greek. The admin's own language plays no part.
+  it.each([
+    ['an English admin, a Greek person', 'en', 'el', 'el'],
+    ['a Greek admin, an English person', 'el', 'en', 'en'],
+    ['an English admin, an older server that does not say', 'en', undefined, 'el'],
+    ['a Greek admin, an older server that does not say', 'el', undefined, 'el'],
+  ] as const)('%s: the copy starts in the person’s language', async (_label, admin, subjectLanguage, expected) => {
+    state = details({ identityConfirmedAt: CONFIRMED_AT, ...(subjectLanguage ? { subjectLanguage } : {}) })
+    renderPage(admin)
+    const download = await screen.findByRole('button', { name: admin === 'en' ? 'Download' : 'Λήψη' })
+    expect(screen.getByLabelText(admin === 'en' ? 'Language' : 'Γλώσσα')).toHaveValue(expected)
+
+    fireEvent.click(download)
     await waitFor(() => expect(callsTo('GET /dr-1/export')).toHaveLength(1))
-    expect(firstCallTo('GET /dr-1/export').query).toEqual({ format: 'pdf', language: 'el' })
+    expect(firstCallTo('GET /dr-1/export').query).toEqual({ format: 'pdf', language: expected })
+  })
+
+  it('the admin can still change it', async () => {
+    state = details({ identityConfirmedAt: CONFIRMED_AT, subjectLanguage: 'el' })
+    renderPage()
+    const download = await screen.findByRole('button', { name: 'Download' })
+    fireEvent.change(screen.getByLabelText('Language'), { target: { value: 'en' } })
+    fireEvent.click(download)
+    await waitFor(() => expect(callsTo('GET /dr-1/export')).toHaveLength(1))
+    expect(firstCallTo('GET /dr-1/export').query).toEqual({ format: 'pdf', language: 'en' })
   })
 
   it('the data file in Greek: the JSON copy sent as application/octet-stream reaches the save untouched', async () => {
+    state = details({ identityConfirmedAt: CONFIRMED_AT, subjectLanguage: 'en' })
     const json = new Blob(['{"customer":{}}'], { type: 'application/octet-stream' })
     routes['GET /dr-1/export'] = () => reply(200, json, 'application/octet-stream')
     renderPage()
@@ -1161,10 +1302,10 @@ describe('erased name and person who came back (row 296, spec 0078 AC-19 and AC-
         await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
         expect(firstCallTo('POST /dr-1/erase').body).toEqual({ confirm: true })
 
-        // 4. Close the request as Done (default outcome since nothing waits).
+        // 4. Close the request as Done, picked by the admin (row 408).
         fireEvent.click(screen.getByRole('button', { name: 'Close Request' }))
         const closeDialog = screen.getByRole('alertdialog')
-        expect(within(closeDialog).getByLabelText('How it ended')).toHaveValue('DONE')
+        fireEvent.change(within(closeDialog).getByLabelText('How it ended'), { target: { value: 'DONE' } })
         fireEvent.click(within(closeDialog).getByRole('button', { name: 'Close' }))
 
         await waitFor(() => expect(callsTo('POST /dr-1/close')).toHaveLength(1))

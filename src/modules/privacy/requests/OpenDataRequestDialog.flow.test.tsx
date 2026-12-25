@@ -215,6 +215,117 @@ describe('opening a data request (spec 0078, AC-13)', () => {
     })
   })
 
+  // Row 408: two people with one name must not be mixed up, since an erase can't be undone.
+  describe('people who share a name are told apart (row 408)', () => {
+    // Real ids are 25 characters; the end is what the list shows.
+    const id = (end: string) => `cmabcdefghijklmnopq${end}`
+    const choose = (who: 'RIDER' | 'RESTAURANT') => {
+      const dialog = openDialog()
+      fireEvent.change(within(dialog).getByLabelText('Who it is about'), { target: { value: who } })
+      const picker = within(dialog).getByLabelText(who === 'RIDER' ? 'Rider' : 'Restaurant') as HTMLSelectElement
+      // The first option is the empty "choose" one.
+      const lines = () => Array.from(picker.options).slice(1).map((option) => option.textContent ?? '')
+      return { dialog, picker, lines }
+    }
+    const rider = (end: string, first: string, last: string, phoneNumber?: string | null, left = false) => ({
+      id: id(end),
+      firstName: first,
+      lastName: last,
+      phoneNumber,
+      deactivatedAt: left ? '2026-10-01T00:00:00.000Z' : null,
+    })
+
+    it('riders: by phone and the end of the id; one whose name nobody shares stands alone', async () => {
+      mockUseGetAllCouriersQuery.mockReturnValue({
+        data: [
+          rider('aaa111', 'Nikos', 'Pappas', '+306900000001'),
+          rider('bbb222', 'Nikos', 'Pappas', '+306900000002'),
+          rider('ccc333', 'Maria', 'Papa', '+306900000003'),
+        ],
+      })
+      renderButton()
+      const { dialog, picker, lines } = choose('RIDER')
+      const [first = '', second = '', alone] = lines()
+
+      expect(first).toContain('Nikos Pappas')
+      expect(first).toContain('+306900000001')
+      expect(first).toContain('aaa111')
+      expect(second).toContain('Nikos Pappas')
+      expect(second).toContain('+306900000002')
+      expect(second).toContain('bbb222')
+      expect(alone).toBe('Maria Papa')
+
+      // The id sent is the one picked, by the words the admin reads.
+      fireEvent.change(picker, { target: { value: (within(picker).getByText(second) as HTMLOptionElement).value } })
+      submit(dialog)
+      await waitFor(() => expect(posts()).toHaveLength(1))
+      expect(bodyOf(posts()[0])).toMatchObject({ subjectKind: 'RIDER', courierId: id('bbb222') })
+    })
+
+    it('riders who share the phone too still read differently', () => {
+      mockUseGetAllCouriersQuery.mockReturnValue({
+        data: [
+          rider('aaa111', 'Nikos', 'Pappas', '+306900000001'),
+          rider('bbb222', 'Nikos', 'Pappas', '+306900000001'),
+        ],
+      })
+      renderButton()
+      const { lines } = choose('RIDER')
+      expect(new Set(lines()).size).toBe(2)
+    })
+
+    it.each([[null], [undefined], ['']])('without a phone (%j) there is no stray separator', (phone) => {
+      mockUseGetAllCouriersQuery.mockReturnValue({
+        data: [rider('aaa111', 'Nikos', 'Pappas', phone), rider('bbb222', 'Nikos', 'Pappas', '+306900000002')],
+      })
+      renderButton()
+      expect(choose('RIDER').lines()[0]).toBe('Nikos Pappas · aaa111')
+    })
+
+    it('a name shared with a rider who left: both are told apart, and "(left)" stays', () => {
+      mockUseGetAllCouriersQuery.mockReturnValue({
+        data: [
+          rider('aaa111', 'Nikos', 'Pappas', '+306900000001'),
+          rider('bbb222', 'Nikos', 'Pappas', '+306900000002', true),
+        ],
+      })
+      renderButton()
+      const [stays = '', left = ''] = choose('RIDER').lines()
+      expect(stays).toContain('aaa111')
+      expect(stays).not.toContain('(left)')
+      expect(left).toContain('+306900000002')
+      expect(left).toContain('bbb222')
+      expect(left).toMatch(/\(left\)$/)
+    })
+
+    it('restaurants: the same, and the one picked is the one sent', async () => {
+      mockUseGetPartnersQuery.mockReturnValue({
+        data: {
+          data: [
+            { id: id('aaa111'), name: 'Taverna', phoneNumber: '+302421000001' },
+            { id: id('bbb222'), name: 'Taverna', phoneNumber: '+302421000001' },
+            { id: id('ccc333'), name: 'Taverna', phoneNumber: null },
+            { id: id('ddd444'), name: 'Volos Kitchen', phoneNumber: '+302421000004' },
+          ],
+        },
+      })
+      renderButton()
+      const { dialog, picker, lines } = choose('RESTAURANT')
+      const [first = '', second = '', noPhone, alone] = lines()
+      expect(first).toContain('Taverna')
+      expect(first).toContain('+302421000001')
+      expect(first).toContain('aaa111')
+      expect(second).toContain('bbb222')
+      expect(noPhone).toBe('Taverna · ccc333')
+      expect(alone).toBe('Volos Kitchen')
+
+      fireEvent.change(picker, { target: { value: (within(picker).getByText(second) as HTMLOptionElement).value } })
+      submit(dialog)
+      await waitFor(() => expect(posts()).toHaveLength(1))
+      expect(bodyOf(posts()[0])).toMatchObject({ subjectKind: 'RESTAURANT', partnerId: id('bbb222') })
+    })
+  })
+
   it('the phone stops at 40 characters', () => {
     renderButton()
     const dialog = openDialog()

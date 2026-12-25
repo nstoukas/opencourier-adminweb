@@ -234,7 +234,7 @@ describe("CourierStatementsCard (spec 0050, AC-9)", () => {
       fireEvent.click(busy);
       expect(mockDownloadStatement).toHaveBeenCalledTimes(1);
 
-      download.resolve(new Blob(["x"]));
+      download.resolve(new Blob(["x"], { type: "application/pdf" }));
 
       await waitFor(() => expect(pdf()).toBeEnabled());
       expect(csv()).toBeEnabled();
@@ -258,6 +258,47 @@ describe("CourierStatementsCard (spec 0050, AC-9)", () => {
       // A second try that works takes the message away.
       fireEvent.click(pdf());
       await waitFor(() => expect(saved).toHaveLength(1));
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+
+    // Row 408: a proxy's page, or nothing at all, must not land on the admin's disk as a statement.
+    it.each([
+      ["a web page", "<html>nginx</html>", "text/html"],
+      ["plain text", "OK", "text/plain"],
+      ["an answer that is JSON", "{}", "application/json"],
+      ["a file of no type", "bytes", ""],
+      ["an empty PDF", "", "application/pdf"],
+      ["an empty CSV", "", "text/csv; charset=utf-8"],
+    ])(
+      "%s is not saved, and the failure is said",
+      async (_label, text, type) => {
+        mockDownloadStatement.mockResolvedValue(new Blob([text], { type }));
+        render(<CourierStatementsCard courierId="rider-1" />);
+
+        fireEvent.click(pdf());
+
+        expect(await screen.findByRole("alert")).toHaveTextContent(
+          "The statement could not be downloaded. Please try again."
+        );
+        expect(saved).toHaveLength(0);
+        expect(URL.createObjectURL).not.toHaveBeenCalled();
+        expect(pdf()).toBeEnabled();
+      }
+    );
+
+    it.each([
+      ["PDF", "application/pdf", "statement-2026-10.pdf"],
+      ["CSV", "text/csv; charset=utf-8", "statement-2026-10.csv"],
+    ])("a real %s (%s) is saved", async (button, type, name) => {
+      const file = new Blob(["a statement"], { type });
+      mockDownloadStatement.mockResolvedValue(file);
+      render(<CourierStatementsCard courierId="rider-1" />);
+
+      fireEvent.click(screen.getByRole("button", { name: button }));
+
+      await waitFor(() => expect(saved).toHaveLength(1));
+      expect(saved[0]?.download).toBe(name);
+      expect(blobs).toEqual([file]);
       expect(screen.queryByRole("alert")).toBeNull();
     });
 
@@ -292,7 +333,7 @@ describe("CourierStatementsCard (spec 0050, AC-9)", () => {
       await screen.findByRole("button", { name: "Downloading…" });
 
       expect(mockDispatch).not.toHaveBeenCalled();
-      download.resolve(new Blob(["x"]));
+      download.resolve(new Blob(["x"], { type: "application/pdf" }));
       await waitFor(() => expect(mockDispatch).toHaveBeenCalledWith(REFRESH));
     });
   });

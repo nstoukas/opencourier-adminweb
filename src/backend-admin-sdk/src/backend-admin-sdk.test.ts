@@ -2,6 +2,8 @@ import { BackendAdminSdk } from './backend-admin-sdk'
 import { ApiError } from './errors'
 import { FakeResponse, noContent, ok, refused } from '../../test-utils/fakeServer'
 import { errorCode, httpStatus } from '../../api/utils/errorCode'
+import { createI18n } from '../../i18n/createI18n'
+import { serverErrorText } from '../../i18n/serverText'
 
 describe('BackendAdminSdk error conversion (spec 0043, AC-6)', () => {
   const sdk = new BackendAdminSdk({ accessToken: 'test-token' })
@@ -163,12 +165,41 @@ describe('BackendAdminSdk answers that are not JSON (row 407)', () => {
     expect(httpStatus(error)).toBe(502)
   })
 
-  it.each([
-    ['text/html', 'OK'],
-    ['text/plain', 'OK'],
+  // Row 408: the backend answers with nothing, JSON or a file. Any other words are another server's page, so the act
+  // may never have happened.
+  const STRANGE: [number, string | null, string][] = [
+    [200, 'text/html', PAGE],
+    [200, 'text/html; charset=utf-8', 'OK'],
+    [201, 'text/plain', 'OK'],
+    [200, null, 'OK'],
+    [200, null, PAGE],
+  ]
+  const CALLS: [string, (sdk: BackendAdminSdk) => Promise<unknown>][] = [
+    ['a call that gives something back', (sdk) => sdk.dataRequests().erase('dr-1')],
+    ['a call that gives nothing back', (sdk) => sdk.addressNotes().remove('note-1')],
+  ]
+
+  describe.each(CALLS)('%s (row 408)', (_label, call) => {
+    it.each(STRANGE)('a %s of type %s with words in it (%j) rejects, with no English for the reader', async (status, type, text) => {
+      const error = await thrownBy(call(sdkAnswering(answerOf(status, type, text))))
+
+      expect(error).toBeInstanceOf(Error)
+      expect(errorCode(error)).toBeUndefined()
+      // So a page shows its own words, in the reader's language.
+      expect(serverErrorText(createI18n('el'), error)).toBeUndefined()
+      expect(serverErrorText(createI18n('en'), error)).toBeUndefined()
+    })
+  })
+
+  const EMPTY: [string | null, string][] = [
     [null, ''],
-  ])('a 200 of type %s is still an empty success', async (contentType, text) => {
-    await expect(sdkAnswering(answerOf(200, contentType, text)).dataRequests().erase('dr-1')).resolves.toEqual({})
+    [null, ' \n'],
+    ['text/plain', ''],
+    ['text/html', '\r\n '],
+  ]
+  it.each(EMPTY)('a 200 of type %s with nothing in it (%j) is still an empty success', async (type, text) => {
+    await expect(sdkAnswering(answerOf(200, type, text)).dataRequests().erase('dr-1')).resolves.toEqual({})
+    await expect(sdkAnswering(answerOf(200, type, text)).addressNotes().remove('note-1')).resolves.toBeUndefined()
   })
 
   it('an act with nothing to give back: a 204 still succeeds, a 502 page rejects', async () => {
@@ -177,7 +208,7 @@ describe('BackendAdminSdk answers that are not JSON (row 407)', () => {
     expect(httpStatus(error)).toBe(502)
   })
 
-  it.each(['application/pdf', 'application/octet-stream'])('a file of type %s still arrives as it was sent', async (type) => {
+  it.each(['application/pdf', 'application/octet-stream', 'text/csv; charset=utf-8'])('a file of type %s still arrives as it was sent', async (type) => {
     const file = await sdkAnswering(answerOf(200, type, '%PDF-1.4 copy')).dataRequests().copy('dr-1', 'pdf', 'el')
     expect(file.type).toBe(type)
     expect(file.size).toBe('%PDF-1.4 copy'.length)
