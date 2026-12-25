@@ -426,5 +426,109 @@ describe('MarkBilledDialog (spec 0036, AC-5, AC-6)', () => {
       expect(alert).not.toHaveTextContent('waived')
       expect(dispatchSpy).toHaveBeenCalledWith(refreshPartnerCharges())
     })
+
+    it('after 409 CHARGES_WAIVED empties the list, says no line is left to bill (never that every line is billed)', async () => {
+      const realSdkError = await sdkErrorFromEnvelope({
+        error: true,
+        result: [{ code: 'CHARGES_WAIVED', message: 'Some of these charges are waived.', statusCode: 409, waived: ['charge-1'] }],
+      })
+      mockCreatePartnerBill.mockReturnValue({ unwrap: () => Promise.reject(realSdkError) })
+
+      const onlyLine = [present(sampleUnbilled[0])]
+      const { rerender } = render(
+        <Provider store={store}>
+          <I18nextProvider i18n={createI18n('en')}>
+            <MarkBilledDialog
+              open
+              partnerId="partner-1"
+              month="2026-11"
+              unbilled={onlyLine}
+              onOpenChange={mockOnOpenChange}
+              onSaved={mockOnSaved}
+              onCloseAutoFocus={mockOnCloseAutoFocus}
+            />
+          </I18nextProvider>
+        </Provider>
+      )
+
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm 1 line' }))
+
+      const alert = await screen.findByRole('alert')
+      expect(alert).toHaveTextContent('Nothing was billed: someone else just waived ORD-1 · 111111 (18/11/2026 12:00).')
+
+      // Simulate the reload triggered by refreshPartnerCharges() returning no unbilled lines.
+      rerender(
+        <Provider store={store}>
+          <I18nextProvider i18n={createI18n('en')}>
+            <MarkBilledDialog
+              open
+              partnerId="partner-1"
+              month="2026-11"
+              unbilled={[]}
+              onOpenChange={mockOnOpenChange}
+              onSaved={mockOnSaved}
+              onCloseAutoFocus={mockOnCloseAutoFocus}
+            />
+          </I18nextProvider>
+        </Provider>
+      )
+
+      const emptyMessage = screen.getByText('No line of this month is left to bill.')
+      expect(before(screen.getByRole('alert'), emptyMessage)).toBe(true)
+      expect(screen.queryByText(/Every line of this month is billed/i)).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Confirm 0 lines' })).toBeDisabled()
+    })
+
+    it('in Greek, after 409 CHARGES_WAIVED empties the list, shows the empty-to-bill message under the alert', async () => {
+      const realSdkError = await sdkErrorFromEnvelope({
+        error: true,
+        result: [{ code: 'CHARGES_WAIVED', message: 'Some of these charges are waived.', statusCode: 409, waived: ['charge-1'] }],
+      })
+      mockCreatePartnerBill.mockReturnValue({ unwrap: () => Promise.reject(realSdkError) })
+
+      const onlyLine = [present(sampleUnbilled[0])]
+      const greekI18n = createI18n('el')
+      const { rerender } = render(
+        <Provider store={store}>
+          <I18nextProvider i18n={greekI18n}>
+            <MarkBilledDialog
+              open
+              partnerId="partner-1"
+              month="2026-11"
+              unbilled={onlyLine}
+              onOpenChange={mockOnOpenChange}
+              onSaved={mockOnSaved}
+              onCloseAutoFocus={mockOnCloseAutoFocus}
+            />
+          </I18nextProvider>
+        </Provider>
+      )
+
+      fireEvent.click(screen.getByRole('button', { name: /Επιβεβαίωση 1 γραμμής/ }))
+
+      const alert = await screen.findByRole('alert')
+      expect(alert).toHaveTextContent('ORD-1 · 111111 (18/11/2026 12:00)')
+
+      rerender(
+        <Provider store={store}>
+          <I18nextProvider i18n={greekI18n}>
+            <MarkBilledDialog
+              open
+              partnerId="partner-1"
+              month="2026-11"
+              unbilled={[]}
+              onOpenChange={mockOnOpenChange}
+              onSaved={mockOnSaved}
+              onCloseAutoFocus={mockOnCloseAutoFocus}
+            />
+          </I18nextProvider>
+        </Provider>
+      )
+
+      const emptyMessage = screen.getByText('Δεν έμεινε γραμμή του μήνα προς τιμολόγηση.')
+      expect(before(screen.getByRole('alert'), emptyMessage)).toBe(true)
+      expect(screen.queryByText(/Όλες οι γραμμές του μήνα έχουν τιμολογηθεί/)).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /Επιβεβαίωση 0 γραμμών/ })).toBeDisabled()
+    })
   })
 })

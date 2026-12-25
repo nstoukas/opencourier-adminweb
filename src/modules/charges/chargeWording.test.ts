@@ -268,4 +268,20 @@ describe('waivedText (spec 0110, AC-11, AC-15)', () => {
     )
     expect(waivedText(tEnglish, { waivedByLabel: null }, when)).toBe('Waived by —, 21/12/2026 12:00')
   })
+
+  // Both lines appear on the restaurant month page, so Greek must distinguish a waived charge from an undone bill.
+  it('in Greek, never uses the same sentence as an undone bill for the same name and time', () => {
+    const name = 'Maria P.'
+    const reason = 'Λάθος χρέωση'
+
+    expect(waivedText(tGreek, { waivedByLabel: name }, when)).not.toBe(
+      tGreek('charges.partnerMonth.undoneByNoReason', { name, when })
+    )
+    expect(waivedText(tGreek, { waivedByLabel: name, waiveReason: reason }, when)).not.toBe(
+      tGreek('charges.partnerMonth.undoneBy', { name, when, reason })
+    )
+    expect(waivedText(tGreek, { waivedByLabel: name, waiveReason: null }, when)).not.toBe(
+      tGreek('charges.partnerMonth.undoneBy', { name, when, reason: tGreek('common.textErased') })
+    )
+  })
 })
