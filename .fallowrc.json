@@ -17,6 +17,7 @@
   // AuthApi, ConfigApi and CourierApi, called from authApi.ts, configApi.ts and couriersApi.ts. The fake answer in
   // src/test-utils/fakeServer.ts: the SDK itself calls its json, text and clone.
   // Row 414 (spec 0110): PartnerChargeApi's four new methods, called from src/api/partnerChargeApi.ts.
+  // Row 415 (spec 0111): ShiftSlotApi's four new methods, called from src/api/shiftSlotApi.ts.
   "ignoreFindings": [
     "src/backend-admin-sdk/src/apis/AddressSearchApi.ts",
     "src/backend-admin-sdk/src/apis/RetentionRunApi.ts",
@@ -29,6 +30,7 @@
     "src/backend-admin-sdk/src/apis/AuthApi.ts",
     "src/backend-admin-sdk/src/apis/ConfigApi.ts",
     "src/backend-admin-sdk/src/apis/CourierApi.ts",
+    "src/backend-admin-sdk/src/apis/ShiftSlotApi.ts",
     "src/test-utils/fakeServer.ts"
   ]
 }

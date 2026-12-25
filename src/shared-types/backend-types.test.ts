@@ -1177,6 +1177,8 @@ describe('Shared types parity (row 170: adminweb copies checked against backend)
         riderFacingSettingEl: 'Backend-only Greek rider-facing setting resolver function with no adminweb copy',
         REMOVAL_REASON_KEY: 'Backend-only removal reason key constant with no adminweb copy',
         SHIFT_SLOT_KEY: 'Backend-only shift slot key constant with no adminweb copy',
+        SHIFT_DATE_KEY: 'Backend-only shift date key constant with no adminweb copy',
+        dateParts: 'Backend-only date reader for the shift date wording with no adminweb copy',
         isMissing: 'Backend-only rider-facing settings predicate function with no adminweb copy',
         asNumber: 'Backend-only rider-facing settings number parser function with no adminweb copy',
         formatCents: 'Backend-only rider-facing cents formatter function with no adminweb copy',
