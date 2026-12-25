@@ -490,6 +490,45 @@ describe('ComingShiftsTab (spec 0111)', () => {
       expect(screen.getByText(verbatim)).toBeInTheDocument()
     })
 
+    it('in Greek, marks a rider offering their place as «Για ανταλλαγή» and formats a limit of 1 as «έως 1 διανομέα»', () => {
+      renderTab(
+        queryOf(
+          coming({
+            shifts: [
+              shift({
+                riders: [
+                  { courierId: 'c-1', name: 'Anna Dimitriou', swapOffered: false, ownTimes: null },
+                  { courierId: 'c-2', name: 'Nikos Georgiou', swapOffered: true, ownTimes: null },
+                ],
+              }),
+            ],
+            laterChanges: [
+              {
+                shiftSlotId: 'slot-fri-eve',
+                date: '2027-01-29',
+                startTime: '18:00',
+                endTime: '23:00',
+                closed: false,
+                riderCap: 1,
+                usualRiderCap: 6,
+                note: null,
+                changeSeen: '2026-12-20T10:00:00.000Z',
+              },
+            ],
+          }),
+        ),
+        { language: 'el' },
+      )
+
+      const ridersList = screen.getByRole('list', { name: 'Διανομείς με κράτηση, 18:00 έως 23:00' })
+      const [annaRow, nikosRow] = within(ridersList).getAllByRole('listitem') as [HTMLElement, HTMLElement]
+      expect(within(annaRow).queryByText('Για ανταλλαγή')).toBeNull()
+      expect(within(nikosRow).getByText('Για ανταλλαγή')).toBeInTheDocument()
+
+      const laterSection = screen.getByRole('region', { name: 'Αλλαγές σε επόμενες ημερομηνίες' })
+      expect(laterSection).toHaveTextContent('Παρασκευή 29 Ιανουαρίου 2027, 18:00 έως 23:00: έως 1 διανομέα')
+    })
+
     it('AC-13: hides Change this date on a started shift and shows it on an unstarted on-schedule shift', () => {
       renderTab(
         queryOf(
@@ -703,6 +742,42 @@ describe('ComingShiftsTab (spec 0111)', () => {
       expect(rowButton.isConnected).toBe(false)
 
       // Focus stays on "Change a date" after the row has left, never falling back to the page body.
+      expect(document.activeElement).toBe(changeADateButton)
+      expect(document.activeElement).not.toBe(document.body)
+    })
+
+    it('moves focus to Change a date when a later change is set back to usual by hand and saved', async () => {
+      const refreshedList = deferred<ComingShiftsAdminDto>()
+      sdk.coming.mockResolvedValueOnce(initialList).mockReturnValueOnce(refreshedList.promise)
+      sdk.onDate.mockResolvedValue(laterOnDate)
+
+      renderLiveTab()
+
+      const laterSection = await screen.findByRole('region', { name: 'Later changed dates' })
+      const rowButton = within(laterSection).getByRole('button', {
+        name: /Change Friday, 29 January 2027, 18:00 to 23:00/,
+      })
+      const changeADateButton = screen.getByRole('button', { name: 'Change a date' })
+
+      fireEvent.click(rowButton)
+      // Set back to usual by hand: "The shift runs", usual 6 riders, spaces-only note -> Save triggers undo.
+      fireEvent.click(await screen.findByLabelText('The shift runs'))
+      fireEvent.change(screen.getByLabelText('Note (optional)'), { target: { value: '   ' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      expect(sdk.undoDate).toHaveBeenCalledWith('slot-fri-eve', '2027-01-29', '2026-12-20T11:00:00.000Z')
+      expect(sdk.changeDate).not.toHaveBeenCalled()
+      expect(document.activeElement).toBe(changeADateButton)
+      expect(document.activeElement).not.toBe(rowButton)
+      expect(document.activeElement).not.toBe(document.body)
+
+      await act(() => {
+        refreshedList.resolve(coming({ shifts: [inWindowChangedShift], laterChanges: [] }))
+        return Promise.resolve()
+      })
+      await waitFor(() => expect(screen.queryByRole('region', { name: 'Later changed dates' })).toBeNull())
+      expect(rowButton.isConnected).toBe(false)
       expect(document.activeElement).toBe(changeADateButton)
       expect(document.activeElement).not.toBe(document.body)
     })

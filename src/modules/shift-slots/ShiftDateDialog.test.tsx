@@ -1,7 +1,9 @@
 import React from 'react'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { I18nextProvider } from 'react-i18next'
 import { Provider } from 'react-redux'
 import { ApiError, type ShiftOnDateAdminDto, type ShiftSlotAdminDto } from '@/backend-admin-sdk'
+import { createI18n } from '@/i18n/createI18n'
 import { makeStore } from '@/redux/store'
 import { prepareAdminSdk } from '../../api'
 import type { ShiftDateTarget } from './ComingShiftRow'
@@ -80,7 +82,7 @@ describe('ShiftDateDialog (spec 0111)', () => {
   let dispatchSpy: jest.SpyInstance
 
   beforeEach(() => {
-    jest.clearAllMocks()
+    jest.resetAllMocks()
     store = makeStore()
     dispatchSpy = jest.spyOn(store, 'dispatch')
     mockPrepareAdminSdk.mockReturnValue({ shiftSlots: () => sdk })
@@ -97,17 +99,20 @@ describe('ShiftDateDialog (spec 0111)', () => {
     sdk.undoDate.mockResolvedValue(undefined)
   })
 
-  function renderDialog(target: ShiftDateTarget | null = fridayTarget, open = true) {
+  function renderDialog(target: ShiftDateTarget | null = fridayTarget, open = true, language?: 'en' | 'el') {
+    const dialog = (
+      <ShiftDateDialog
+        open={open}
+        target={target}
+        today={TODAY}
+        onOpenChange={onOpenChange}
+        onUndone={onUndone}
+        onCloseAutoFocus={onCloseAutoFocus}
+      />
+    )
     return render(
       <Provider store={store}>
-        <ShiftDateDialog
-          open={open}
-          target={target}
-          today={TODAY}
-          onOpenChange={onOpenChange}
-          onUndone={onUndone}
-          onCloseAutoFocus={onCloseAutoFocus}
-        />
+        {language ? <I18nextProvider i18n={createI18n(language)}>{dialog}</I18nextProvider> : dialog}
       </Provider>,
     )
   }
@@ -241,15 +246,117 @@ describe('ShiftDateDialog (spec 0111)', () => {
       expect(onOpenChange).not.toHaveBeenCalled()
     })
 
+    it('sends riderCap: null when riders matches the usual limit and is not stored as this date’s own limit', async () => {
+      // Unchanged date (usualRiderCap: 6): adding only a note leaves riders at 6, which must go out as null.
+      renderDialog()
+      const ridersBox = (await screen.findByLabelText('Riders this date')) as HTMLInputElement
+      expect(ridersBox.value).toBe('6')
+
+      fireEvent.change(screen.getByLabelText('Note (optional)'), { target: { value: 'Watch the rain' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+      await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+      expect(sdk.changeDate).toHaveBeenCalledWith('slot-fri', '2026-12-25', {
+        closed: false,
+        riderCap: null,
+        note: 'Watch the rain',
+        seen: null,
+      })
+    })
+
+    it('sends riderCap: null when an existing custom limit is changed back to the usual limit with a note', async () => {
+      sdk.onDate.mockResolvedValue(
+        onDateAnswer({
+          usualRiderCap: 6,
+          change: {
+            shiftSlotId: 'slot-fri',
+            date: '2026-12-25',
+            closed: false,
+            riderCap: 4,
+            note: 'Busy evening',
+            updatedAt: '2026-12-23T15:00:00.000Z',
+          },
+        }),
+      )
+      renderDialog()
+      const ridersBox = (await screen.findByLabelText('Riders this date')) as HTMLInputElement
+      fireEvent.change(ridersBox, { target: { value: '6' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+      await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+      expect(sdk.undoDate).not.toHaveBeenCalled()
+      expect(sdk.changeDate).toHaveBeenCalledWith('slot-fri', '2026-12-25', {
+        closed: false,
+        riderCap: null,
+        note: 'Busy evening',
+        seen: '2026-12-23T15:00:00.000Z',
+      })
+    })
+
+    it('sends the number when riders equals the usual limit but is also the limit stored on this date', async () => {
+      // Happens if the weekly slot was later edited to match the date’s own stored limit (both 6).
+      sdk.onDate.mockResolvedValue(
+        onDateAnswer({
+          usualRiderCap: 6,
+          change: {
+            shiftSlotId: 'slot-fri',
+            date: '2026-12-25',
+            closed: false,
+            riderCap: 6,
+            note: 'Old note',
+            updatedAt: '2026-12-23T15:00:00.000Z',
+          },
+        }),
+      )
+      renderDialog()
+      const noteBox = (await screen.findByLabelText('Note (optional)')) as HTMLInputElement
+      fireEvent.change(noteBox, { target: { value: 'Updated note' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+      await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+      expect(sdk.changeDate).toHaveBeenCalledWith('slot-fri', '2026-12-25', {
+        closed: false,
+        riderCap: 6,
+        note: 'Updated note',
+        seen: '2026-12-23T15:00:00.000Z',
+      })
+    })
+
+    it('in Greek, shows a limit of 1 as «έως 1 διανομέα» on the recorded line', async () => {
+      sdk.onDate.mockResolvedValue(
+        onDateAnswer({
+          change: {
+            shiftSlotId: 'slot-fri',
+            date: '2026-12-25',
+            closed: false,
+            riderCap: 1,
+            note: null,
+            updatedAt: '2026-12-23T15:00:00.000Z',
+          },
+        }),
+      )
+      renderDialog(fridayTarget, true, 'el')
+      expect(await screen.findByText('Ισχύει τώρα: έως 1 διανομέα')).toBeInTheDocument()
+    })
+
     it('shows the server refusal sentence when saving fails (e.g. nothing changed) and stays open', async () => {
       sdk.changeDate.mockRejectedValue(
         new ApiError('SHIFT_DATE_NOTHING_CHANGED' as never, 'Close the shift, change its riders or add a note.', 400),
       )
       renderDialog()
       await screen.findByLabelText('Riders this date')
+      // Spaces-only note with no existing change still goes to PUT (never DELETE) and shows the server refusal.
+      fireEvent.change(screen.getByLabelText('Note (optional)'), { target: { value: '   ' } })
       fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
       expect(await screen.findByRole('alert')).toHaveTextContent('Close the shift, change its riders or add a note.')
+      expect(sdk.changeDate).toHaveBeenCalledWith('slot-fri', '2026-12-25', {
+        closed: false,
+        riderCap: null,
+        note: null,
+        seen: null,
+      })
+      expect(sdk.undoDate).not.toHaveBeenCalled()
       expect(onOpenChange).not.toHaveBeenCalled()
     })
 
@@ -425,6 +532,97 @@ describe('ShiftDateDialog (spec 0111)', () => {
       expect(screen.getByLabelText('Riders this date')).toBeDisabled()
       expect(screen.getByLabelText('Note (optional)')).toBeDisabled()
     })
+
+    it('when an existing closed change is set back to usual by hand (spaces count as empty), Save calls undo instead of PUT, calls onUndone and closes', async () => {
+      sdk.onDate.mockResolvedValue(
+        onDateAnswer({
+          usualRiderCap: 6,
+          change: {
+            shiftSlotId: 'slot-fri',
+            date: '2026-12-25',
+            closed: true,
+            riderCap: null,
+            note: 'Christmas',
+            updatedAt: '2026-12-24T08:00:00.000Z',
+          },
+        }),
+      )
+      renderDialog()
+      fireEvent.click(await screen.findByLabelText('The shift runs'))
+      // Riders box shows the usual 6; clearing note to spaces-only counts as empty.
+      expect((screen.getByLabelText('Riders this date') as HTMLInputElement).value).toBe('6')
+      fireEvent.change(screen.getByLabelText('Note (optional)'), { target: { value: '   ' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+      await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+      expect(sdk.undoDate).toHaveBeenCalledTimes(1)
+      expect(sdk.undoDate).toHaveBeenCalledWith('slot-fri', '2026-12-25', '2026-12-24T08:00:00.000Z')
+      expect(sdk.changeDate).not.toHaveBeenCalled()
+      expect(onUndone).toHaveBeenCalledTimes(1)
+      const undoneOrder = onUndone.mock.invocationCallOrder[0] as number
+      const closeOrder = onOpenChange.mock.invocationCallOrder[0] as number
+      expect(undoneOrder).toBeLessThan(closeOrder)
+    })
+
+    it('when an existing resized open change is set back to the usual number and empty note by hand, Save calls undo instead of PUT', async () => {
+      sdk.onDate.mockResolvedValue(
+        onDateAnswer({
+          usualRiderCap: 6,
+          change: {
+            shiftSlotId: 'slot-fri',
+            date: '2026-12-25',
+            closed: false,
+            riderCap: 4,
+            note: 'Busy',
+            updatedAt: '2026-12-24T08:15:00.000Z',
+          },
+        }),
+      )
+      renderDialog()
+      fireEvent.change(await screen.findByLabelText('Riders this date'), { target: { value: '6' } })
+      fireEvent.change(screen.getByLabelText('Note (optional)'), { target: { value: '' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+      await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+      expect(sdk.undoDate).toHaveBeenCalledWith('slot-fri', '2026-12-25', '2026-12-24T08:15:00.000Z')
+      expect(sdk.changeDate).not.toHaveBeenCalled()
+      expect(onUndone).toHaveBeenCalledTimes(1)
+    })
+
+    it('when a hand-reset Save triggers undo and the server refuses it, keeps the dialog open with the server sentence and does not call onUndone', async () => {
+      sdk.onDate.mockResolvedValue(
+        onDateAnswer({
+          usualRiderCap: 6,
+          change: {
+            shiftSlotId: 'slot-fri',
+            date: '2026-12-25',
+            closed: true,
+            riderCap: null,
+            note: 'Christmas',
+            updatedAt: '2026-12-24T08:00:00.000Z',
+          },
+        }),
+      )
+      sdk.undoDate.mockRejectedValueOnce(
+        new ApiError(
+          'SHIFT_DATE_REOPEN_TOO_LATE' as never,
+          'A rider is still booked and was told they can drop until the start, so this date stays closed.',
+          409,
+        ),
+      )
+      renderDialog()
+      fireEvent.click(await screen.findByLabelText('The shift runs'))
+      fireEvent.change(screen.getByLabelText('Note (optional)'), { target: { value: '' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'A rider is still booked and was told they can drop until the start, so this date stays closed.',
+      )
+      expect(sdk.undoDate).toHaveBeenCalledWith('slot-fri', '2026-12-25', '2026-12-24T08:00:00.000Z')
+      expect(sdk.changeDate).not.toHaveBeenCalled()
+      expect(onUndone).not.toHaveBeenCalled()
+      expect(onOpenChange).not.toHaveBeenCalled()
+    })
   })
 
   describe('AC-15: names already booked riders and says they keep their place', () => {
@@ -585,6 +783,249 @@ describe('ShiftDateDialog (spec 0111)', () => {
       await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
       expect(sdk.undoDate).toHaveBeenNthCalledWith(1, 'slot-fri', '2026-12-25', '2026-12-24T08:00:00.000Z')
       expect(sdk.undoDate).toHaveBeenNthCalledWith(2, 'slot-fri', '2026-12-25', '2026-12-24T09:45:00.000Z')
+    })
+
+    it('after 409 when admin A typed only a note and admin B closed with "Christmas", takes Close from B, keeps A’s note, and sends both with the new seen', async () => {
+      // Main case: date starts unchanged, A edits only the note, B closes it with "Christmas".
+      sdk.onDate
+        .mockResolvedValueOnce(onDateAnswer({ usualRiderCap: 6, change: null }))
+        .mockResolvedValueOnce(
+          onDateAnswer({
+            usualRiderCap: 6,
+            change: {
+              shiftSlotId: 'slot-fri',
+              date: '2026-12-25',
+              closed: true,
+              riderCap: null,
+              note: 'Christmas',
+              updatedAt: '2026-12-24T10:00:00.000Z',
+            },
+          }),
+        )
+
+      sdk.changeDate
+        .mockRejectedValueOnce(new ApiError('SHIFT_DATE_CHANGED' as never, 'This date just changed. Look again.', 409))
+        .mockResolvedValueOnce({
+          shiftSlotId: 'slot-fri',
+          date: '2026-12-25',
+          closed: true,
+          riderCap: null,
+          note: 'A note',
+          updatedAt: '2026-12-24T10:01:00.000Z',
+        })
+
+      renderDialog()
+      const noteBox = (await screen.findByLabelText('Note (optional)')) as HTMLInputElement
+      fireEvent.change(noteBox, { target: { value: 'A note' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('This date just changed. Look again.')
+      await waitFor(() => expect(sdk.onDate).toHaveBeenCalledTimes(2))
+
+      // Untouched open/close choice takes B's Close (riders box disappears); A's typed note stays.
+      expect(await screen.findByText('On record now: closed (Christmas)')).toBeInTheDocument()
+      expect(screen.getByLabelText('Close this shift')).toBeChecked()
+      expect(screen.queryByLabelText('Riders this date')).toBeNull()
+      expect((screen.getByLabelText('Note (optional)') as HTMLInputElement).value).toBe('A note')
+
+      const saveBtn = screen.getByRole('button', { name: 'Save' })
+      await waitFor(() => expect(saveBtn).toBeEnabled())
+      fireEvent.click(saveBtn)
+
+      await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+      expect(sdk.changeDate).toHaveBeenNthCalledWith(2, 'slot-fri', '2026-12-25', {
+        closed: true,
+        riderCap: null,
+        note: 'A note',
+        seen: '2026-12-24T10:00:00.000Z',
+      })
+    })
+
+    it('after 409 when admin A changed only riders and admin B changed only the note, keeps A’s riders and takes B’s note', async () => {
+      sdk.onDate
+        .mockResolvedValueOnce(onDateAnswer({ usualRiderCap: 6, change: null }))
+        .mockResolvedValueOnce(
+          onDateAnswer({
+            usualRiderCap: 6,
+            change: {
+              shiftSlotId: 'slot-fri',
+              date: '2026-12-25',
+              closed: false,
+              riderCap: null,
+              note: 'Watch weather',
+              updatedAt: '2026-12-24T10:05:00.000Z',
+            },
+          }),
+        )
+
+      sdk.changeDate
+        .mockRejectedValueOnce(new ApiError('SHIFT_DATE_CHANGED' as never, 'This date just changed. Look again.', 409))
+        .mockResolvedValueOnce({
+          shiftSlotId: 'slot-fri',
+          date: '2026-12-25',
+          closed: false,
+          riderCap: 3,
+          note: 'Watch weather',
+          updatedAt: '2026-12-24T10:06:00.000Z',
+        })
+
+      renderDialog()
+      const ridersBox = (await screen.findByLabelText('Riders this date')) as HTMLInputElement
+      fireEvent.change(ridersBox, { target: { value: '3' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('This date just changed. Look again.')
+      await waitFor(() => expect(sdk.onDate).toHaveBeenCalledTimes(2))
+
+      expect(await screen.findByText('On record now: as usual (Watch weather)')).toBeInTheDocument()
+      expect((screen.getByLabelText('Riders this date') as HTMLInputElement).value).toBe('3')
+      expect((screen.getByLabelText('Note (optional)') as HTMLInputElement).value).toBe('Watch weather')
+
+      const saveBtn = screen.getByRole('button', { name: 'Save' })
+      await waitFor(() => expect(saveBtn).toBeEnabled())
+      fireEvent.click(saveBtn)
+
+      await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+      expect(sdk.changeDate).toHaveBeenNthCalledWith(2, 'slot-fri', '2026-12-25', {
+        closed: false,
+        riderCap: 3,
+        note: 'Watch weather',
+        seen: '2026-12-24T10:05:00.000Z',
+      })
+    })
+
+    it('after 409 when admin A chose Close and admin B changed riders, Close stays chosen', async () => {
+      sdk.onDate
+        .mockResolvedValueOnce(onDateAnswer({ usualRiderCap: 6, change: null }))
+        .mockResolvedValueOnce(
+          onDateAnswer({
+            usualRiderCap: 6,
+            change: {
+              shiftSlotId: 'slot-fri',
+              date: '2026-12-25',
+              closed: false,
+              riderCap: 4,
+              note: null,
+              updatedAt: '2026-12-24T10:10:00.000Z',
+            },
+          }),
+        )
+
+      sdk.changeDate
+        .mockRejectedValueOnce(new ApiError('SHIFT_DATE_CHANGED' as never, 'This date just changed. Look again.', 409))
+        .mockResolvedValueOnce({
+          shiftSlotId: 'slot-fri',
+          date: '2026-12-25',
+          closed: true,
+          riderCap: null,
+          note: null,
+          updatedAt: '2026-12-24T10:11:00.000Z',
+        })
+
+      renderDialog()
+      fireEvent.click(await screen.findByLabelText('Close this shift'))
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('This date just changed. Look again.')
+      await waitFor(() => expect(sdk.onDate).toHaveBeenCalledTimes(2))
+
+      expect(await screen.findByText('On record now: up to 4 riders')).toBeInTheDocument()
+      expect(screen.getByLabelText('Close this shift')).toBeChecked()
+      expect(screen.queryByLabelText('Riders this date')).toBeNull()
+
+      const saveBtn = screen.getByRole('button', { name: 'Save' })
+      await waitFor(() => expect(saveBtn).toBeEnabled())
+      fireEvent.click(saveBtn)
+
+      await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+      expect(sdk.changeDate).toHaveBeenNthCalledWith(2, 'slot-fri', '2026-12-25', {
+        closed: true,
+        riderCap: null,
+        note: null,
+        seen: '2026-12-24T10:10:00.000Z',
+      })
+    })
+
+    it('merges the same way across a second 409 in a row, tracking untouched fields against each latest server answer', async () => {
+      // Initial: unchanged. Admin A edits only the note.
+      // 1st 409: Admin B closes with "Christmas". Untouched closed becomes true; A's note stays.
+      // 2nd 409: Admin C reopens with 2 riders and "Storm". Untouched closed becomes false and riders becomes 2; A's note still stays.
+      sdk.onDate
+        .mockResolvedValueOnce(onDateAnswer({ usualRiderCap: 6, change: null }))
+        .mockResolvedValueOnce(
+          onDateAnswer({
+            usualRiderCap: 6,
+            change: {
+              shiftSlotId: 'slot-fri',
+              date: '2026-12-25',
+              closed: true,
+              riderCap: null,
+              note: 'Christmas',
+              updatedAt: '2026-12-24T10:00:00.000Z',
+            },
+          }),
+        )
+        .mockResolvedValueOnce(
+          onDateAnswer({
+            usualRiderCap: 6,
+            change: {
+              shiftSlotId: 'slot-fri',
+              date: '2026-12-25',
+              closed: false,
+              riderCap: 2,
+              note: 'Storm',
+              updatedAt: '2026-12-24T10:05:00.000Z',
+            },
+          }),
+        )
+
+      sdk.changeDate
+        .mockRejectedValueOnce(new ApiError('SHIFT_DATE_CHANGED' as never, 'This date just changed. Look again.', 409))
+        .mockRejectedValueOnce(new ApiError('SHIFT_DATE_CHANGED' as never, 'This date just changed. Look again.', 409))
+        .mockResolvedValueOnce({
+          shiftSlotId: 'slot-fri',
+          date: '2026-12-25',
+          closed: false,
+          riderCap: 2,
+          note: 'A note',
+          updatedAt: '2026-12-24T10:06:00.000Z',
+        })
+
+      renderDialog()
+      fireEvent.change(await screen.findByLabelText('Note (optional)'), { target: { value: 'A note' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+      await waitFor(() => expect(sdk.onDate).toHaveBeenCalledTimes(2))
+      expect(await screen.findByText('On record now: closed (Christmas)')).toBeInTheDocument()
+      expect(screen.getByLabelText('Close this shift')).toBeChecked()
+      expect((screen.getByLabelText('Note (optional)') as HTMLInputElement).value).toBe('A note')
+
+      const saveBtn = screen.getByRole('button', { name: 'Save' })
+      await waitFor(() => expect(saveBtn).toBeEnabled())
+      fireEvent.click(saveBtn)
+
+      await waitFor(() => expect(sdk.onDate).toHaveBeenCalledTimes(3))
+      expect(await screen.findByText('On record now: up to 2 riders (Storm)')).toBeInTheDocument()
+      expect(screen.getByLabelText('The shift runs')).toBeChecked()
+      expect((screen.getByLabelText('Riders this date') as HTMLInputElement).value).toBe('2')
+      expect((screen.getByLabelText('Note (optional)') as HTMLInputElement).value).toBe('A note')
+
+      await waitFor(() => expect(saveBtn).toBeEnabled())
+      fireEvent.click(saveBtn)
+
+      await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+      expect(sdk.changeDate).toHaveBeenNthCalledWith(2, 'slot-fri', '2026-12-25', {
+        closed: true,
+        riderCap: null,
+        note: 'A note',
+        seen: '2026-12-24T10:00:00.000Z',
+      })
+      expect(sdk.changeDate).toHaveBeenNthCalledWith(3, 'slot-fri', '2026-12-25', {
+        closed: false,
+        riderCap: 2,
+        note: 'A note',
+        seen: '2026-12-24T10:05:00.000Z',
+      })
     })
   })
 })

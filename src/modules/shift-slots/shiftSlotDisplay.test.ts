@@ -269,7 +269,7 @@ describe('shiftSlotDisplay (spec 0026)', () => {
 
         // Greek keeps the note verbatim, never translated.
         expect(dateStateText({ closed: true, riderCap: null, note: 'Christmas' }, tEl)).toBe('κλειστή (Christmas)')
-        expect(dateStateText({ closed: false, riderCap: 1, note: null }, tEl)).toBe('έως 1 διανομέας')
+        expect(dateStateText({ closed: false, riderCap: 1, note: null }, tEl)).toBe('έως 1 διανομέα')
         expect(dateStateText({ closed: false, riderCap: 2, note: null }, tEl)).toBe('έως 2 διανομείς')
         expect(dateStateText({ closed: false, riderCap: null, note: 'Busy night' }, tEl)).toBe('όπως συνήθως (Busy night)')
       })
