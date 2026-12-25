@@ -112,6 +112,8 @@ export const charges = {
       'Nothing was billed: someone else just waived {{names}}. The list is up to date now; check it and confirm again.',
     someoneWaivedUnknown:
       'Nothing was billed: some of these lines were just waived by someone else. The list is up to date now.',
+    reloadFailed:
+      'Nothing was billed: some lines just changed, and the new list could not be read. Reload the page.',
     saveFailed: 'The bill could not be saved. Try again in a moment.',
     confirm_one: 'Confirm {{count}} line',
     confirm_other: 'Confirm {{count}} lines',

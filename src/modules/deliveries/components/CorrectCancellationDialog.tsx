@@ -118,6 +118,8 @@ function OpenDialog({
     } catch (error: unknown) {
       // The choices are read again by themselves after a refusal (partnerChargeApi.ts). What was typed stays.
       setFailure({ error })
+      // The choice made may be gone from the new list: nothing is marked as missing until the next Correct.
+      setChecked(false)
     }
   }
 
@@ -166,11 +168,19 @@ function OpenDialog({
                   readOnly={isSaving}
                 />
               </>
-            ) : query.isError ? (
+            ) : query.error !== undefined ? (
               <Alert variant="destructive">
                 <AlertDescription>
                   {errorText(query.error, t('deliveries.correctionDialog.loadFailed'))}{' '}
-                  <Button type="button" variant="outline" size="sm" disabled={query.isFetching} onClick={() => query.refetch()}>
+                  {/* aria-disabled, not disabled: the pressed button keeps the keyboard's place while it reads again. */}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    aria-disabled={query.isFetching}
+                    className="aria-disabled:cursor-default aria-disabled:opacity-50"
+                    onClick={() => !query.isFetching && query.refetch()}
+                  >
                     {t('common.retry')}
                   </Button>
                 </AlertDescription>

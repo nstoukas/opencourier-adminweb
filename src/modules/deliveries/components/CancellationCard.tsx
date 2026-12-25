@@ -1,4 +1,4 @@
-import { DetailCard } from '@/components/details/DetailCard'
+import { CardActions, DetailCard } from '@/components/details/DetailCard'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
 import type { DeliveryAdminDto, DeliveryEventAdminDto } from '@/backend-admin-sdk'
@@ -107,10 +107,12 @@ export const CancellationCard: React.FC<{
           </React.Fragment>
         ))}
       </dl>
-      {afterPickup ? (
-        <RecordFoodOutcomeDialog delivery={delivery} riderName={riderNameOf(delivery, courierNameById)} />
-      ) : null}
-      {isAdmin ? <CorrectCancellationDialog key={delivery.id} deliveryId={delivery.id} /> : null}
+      <CardActions>
+        {afterPickup ? (
+          <RecordFoodOutcomeDialog delivery={delivery} riderName={riderNameOf(delivery, courierNameById)} />
+        ) : null}
+        {isAdmin ? <CorrectCancellationDialog key={delivery.id} deliveryId={delivery.id} /> : null}
+      </CardActions>
     </DetailCard>
   )
 }

@@ -129,7 +129,7 @@ export const RecordFoodOutcomeDialog: React.FC<{ delivery: DeliveryAdminDto; rid
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
-        <Button ref={triggerRef} type="button" variant="outline" size="sm" className="mt-4">
+        <Button ref={triggerRef} type="button" variant="outline" size="sm">
           {t(foodOutcome === 'NOT_RETURNED' ? 'deliveries.foodDialog.correctButton' : 'deliveries.foodDialog.button')}
         </Button>
       </DialogTrigger>

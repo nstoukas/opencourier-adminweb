@@ -232,6 +232,8 @@ export function PartnerMonthPage() {
           partnerId={partnerId}
           month={month}
           unbilled={unbilled}
+          isReloading={query.isFetching}
+          reloadFailed={query.error !== undefined}
           onOpenChange={setBillOpen}
           onSaved={onSaved}
           onCloseAutoFocus={returnFocus(billButtonRef)}

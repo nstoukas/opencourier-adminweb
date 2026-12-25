@@ -41,6 +41,8 @@ export function MarkBilledDialog({
   partnerId,
   month,
   unbilled,
+  isReloading = false,
+  reloadFailed = false,
   onOpenChange,
   onSaved,
   onCloseAutoFocus,
@@ -50,6 +52,9 @@ export function MarkBilledDialog({
   month: string
   // The month's lines still unbilled, as the page last read them.
   unbilled: PartnerChargeBilledLineDto[]
+  // Whether those lines are being read again now, and whether the last reading failed.
+  isReloading?: boolean
+  reloadFailed?: boolean
   onOpenChange: (open: boolean) => void
   // Called once the bill is saved, before the dialog closes.
   onSaved?: () => void
@@ -78,11 +83,16 @@ export function MarkBilledDialog({
     }
   }, [open])
 
+  // Someone else took some of the lines. Until the new list is here the one on screen is old: nothing can be confirmed,
+  // and the dialog does not call it up to date.
+  const taken = error && error.kind !== 'server' ? error : null
+  const listIsOld = taken !== null && (isReloading || reloadFailed)
+
   // It stands above the lines, which may be scrolled out of sight from the button that was pressed.
   const billedFirst = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (error && error.kind !== 'server') billedFirst.current?.scrollIntoView({ block: 'nearest' })
-  }, [error])
+    if (taken && !isReloading) billedFirst.current?.scrollIntoView({ block: 'nearest' })
+  }, [taken, isReloading])
 
   const ticked = useMemo(() => unbilled.filter((line) => !unticked.has(line.id)), [unbilled, unticked])
   const trimmed = reference.trim()
@@ -109,13 +119,13 @@ export function MarkBilledDialog({
       onOpenChange(false)
     } catch (err) {
       const waived = waivedIds(err)
-      const taken = waived ?? alreadyBilledIds(err)
-      if (taken !== null) {
+      const takenIds = waived ?? alreadyBilledIds(err)
+      if (takenIds !== null) {
         // Nothing was written. Read the lines again; the billed or waived ones drop out of this list.
         dispatch(refreshPartnerCharges())
         // Time and order, since one order can carry more than one charge.
         const names = unbilled
-          .filter((line) => taken.includes(line.id))
+          .filter((line) => takenIds.includes(line.id))
           .map((line) => `${adminOrderLabel(line)} (${athensDayTime(line.happenedAt)})`)
         setError({ kind: waived ? 'waived' : 'alreadyBilled', names })
         return
@@ -132,14 +142,16 @@ export function MarkBilledDialog({
           <DialogDescription>{t('charges.markBilled.description')}</DialogDescription>
         </DialogHeader>
 
-        {error && error.kind !== 'server' ? (
-          <Alert ref={billedFirst} variant="warning">
+        {taken && !isReloading ? (
+          <Alert ref={billedFirst} variant={reloadFailed ? 'destructive' : 'warning'}>
             <AlertDescription>
-              {error.names.length > 0
-                ? t(`charges.markBilled.${error.kind === 'waived' ? 'someoneWaived' : 'someoneBilled'}`, {
-                    names: error.names.join(', '),
+              {reloadFailed
+                ? t('charges.markBilled.reloadFailed')
+                : taken.names.length > 0
+                ? t(`charges.markBilled.${taken.kind === 'waived' ? 'someoneWaived' : 'someoneBilled'}`, {
+                    names: taken.names.join(', '),
                   })
-                : t(`charges.markBilled.${error.kind === 'waived' ? 'someoneWaivedUnknown' : 'someoneBilledUnknown'}`)}
+                : t(`charges.markBilled.${taken.kind === 'waived' ? 'someoneWaivedUnknown' : 'someoneBilledUnknown'}`)}
             </AlertDescription>
           </Alert>
         ) : null}
@@ -210,8 +222,8 @@ export function MarkBilledDialog({
           <Button type="button" variant="outline" disabled={isLoading} onClick={() => onOpenChange(false)}>
             {t('common.cancel')}
           </Button>
-          <Button type="button" onClick={confirm} disabled={isLoading || ticked.length === 0 || referenceTooLong}>
-            {isLoading ? <Spinner className="mr-2 h-4 w-4" /> : null}
+          <Button type="button" onClick={confirm} disabled={isLoading || listIsOld || ticked.length === 0 || referenceTooLong}>
+            {isLoading || (taken && isReloading) ? <Spinner className="mr-2 h-4 w-4" /> : null}
             {t('charges.markBilled.confirm', { count: ticked.length })}
           </Button>
         </DialogFooter>

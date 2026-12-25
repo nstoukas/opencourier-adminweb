@@ -28,9 +28,11 @@ export function RestaurantChargeLines({
   const [changing, setChanging] = useState<{ change: ChargeChange; chargeId: string; summary: string } | null>(null)
   // The button that opened the dialog. After a save the same button says the other act, so focus can go back to it.
   const openerRef = useRef<HTMLElement | null>(null)
+  // Where focus goes when that button is gone: someone else billed or changed the charge meanwhile.
+  const listRef = useRef<HTMLUListElement>(null)
 
   return (
-    <ul className="space-y-3">
+    <ul ref={listRef} tabIndex={-1} className="space-y-3 focus:outline-none">
       {charges.map((charge, index) => {
         // chargeLines words a list; here each charge is asked for alone.
         const [summary = ''] = chargeLines([charge], t, f)
@@ -75,9 +77,9 @@ export function RestaurantChargeLines({
           {...changing}
           onClose={() => setChanging(null)}
           onCloseAutoFocus={(event) => {
-            if (!openerRef.current?.isConnected) return
             event.preventDefault()
-            openerRef.current.focus()
+            if (openerRef.current?.isConnected) openerRef.current.focus()
+            else listRef.current?.focus()
           }}
         />
       ) : null}

@@ -13,6 +13,9 @@ import * as runtime from '../runtime';
 // SPLIT_LEG (spec 0047): a box the rider could not take, charged as the extra rider's full pay.
 export type PartnerChargeReason = 'CANCELLATION' | 'WAITING' | 'REMOVAL' | 'SPLIT_LEG';
 
+// Spec 0110: an admin waived the charge itself, or correcting who cancelled took it back.
+export type ChargeWaivedCause = 'ADMIN' | 'CORRECTION';
+
 // One charge as the statement shows it. Nothing about the customer.
 export interface PartnerChargeLineDto {
     id: string;
@@ -41,7 +44,7 @@ export interface PartnerChargeBilledLineDto extends PartnerChargeLineDto {
     // Spec 0110: set when the co-op took the charge back; it then counts in no total. The four are null while it counts.
     // Optional: a server from before row 414 does not send them.
     waivedAt?: string | null;
-    waivedCause?: 'ADMIN' | 'CORRECTION' | null;
+    waivedCause?: ChargeWaivedCause | null;
     waivedByLabel?: string | null;
     // Null on a waived charge: the text was erased.
     waiveReason?: string | null;
