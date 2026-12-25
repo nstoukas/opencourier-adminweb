@@ -298,6 +298,54 @@ describe('opening a data request (spec 0078, AC-13)', () => {
       expect(left).toMatch(/\(left\)$/)
     })
 
+    // The same person can be typed in capitals or without accents. A capital Σ ends a word as ς, never σ.
+    it.each([
+      ['Greek capitals', ['Νίκος', 'Παππάς'], ['ΝΙΚΟΣ', 'ΠΑΠΠΑΣ']],
+      ['Greek with no accents', ['Νίκος', 'Παππάς'], ['Νικος', 'Παππας']],
+      ['only the surname in capitals', ['Νίκος', 'Παππάς'], ['Νίκος', 'ΠΑΠΠΑΣ']],
+      ['Latin capitals', ['Nikos', 'Pappas'], ['NIKOS', 'PAPPAS']],
+      ['a Latin accent', ['José', 'Pérez'], ['Jose', 'Perez']],
+    ] as const)('riders whose names differ only by %s are told apart, each as it was written', (_label, one, two) => {
+      mockUseGetAllCouriersQuery.mockReturnValue({
+        data: [
+          rider('aaa111', one[0], one[1], '+306900000001'),
+          rider('bbb222', two[0], two[1], '+306900000002'),
+        ],
+      })
+      renderButton()
+      expect(choose('RIDER').lines()).toEqual([
+        `${one[0]} ${one[1]} · +306900000001 · aaa111`,
+        `${two[0]} ${two[1]} · +306900000002 · bbb222`,
+      ])
+    })
+
+    it('restaurants whose names differ only by capitals and accents are told apart too', () => {
+      mockUseGetPartnersQuery.mockReturnValue({
+        data: {
+          data: [
+            { id: id('aaa111'), name: 'Ο Γλάρος', phoneNumber: '+302421000001' },
+            { id: id('bbb222'), name: 'Ο ΓΛΑΡΟΣ', phoneNumber: '+302421000002' },
+          ],
+        },
+      })
+      renderButton()
+      expect(choose('RESTAURANT').lines()).toEqual([
+        'Ο Γλάρος · +302421000001 · aaa111',
+        'Ο ΓΛΑΡΟΣ · +302421000002 · bbb222',
+      ])
+    })
+
+    it('really different names stand alone, however close', () => {
+      mockUseGetAllCouriersQuery.mockReturnValue({
+        data: [
+          rider('aaa111', 'Νίκος', 'Παππάς', '+306900000001'),
+          rider('bbb222', 'ΝΙΚΟΣ', 'ΠΑΠΠΑ', '+306900000002'),
+        ],
+      })
+      renderButton()
+      expect(choose('RIDER').lines()).toEqual(['Νίκος Παππάς', 'ΝΙΚΟΣ ΠΑΠΠΑ'])
+    })
+
     it('restaurants: the same, and the one picked is the one sent', async () => {
       mockUseGetPartnersQuery.mockReturnValue({
         data: {
