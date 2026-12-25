@@ -119,14 +119,18 @@ function renderPage(language: 'en' | 'el' = 'en') {
     (accessToken: string) =>
       new BackendAdminSdk({ basePath: 'http://api.test', accessToken: () => accessToken, fetchApi: mockFetch })
   )
-  return render(
+  const i18n = createI18n(language)
+  const page = (requestId: string) => (
     <Provider store={store}>
-      <I18nextProvider i18n={createI18n(language)}>
-        <DataRequestDetails requestId="dr-1" />
+      <I18nextProvider i18n={i18n}>
+        <DataRequestDetails requestId={requestId} />
         <Toaster />
       </I18nextProvider>
     </Provider>
   )
+  const view = render(page('dr-1'))
+  // Another request on the same page, as the router does it: the page is not made anew, only its id changes.
+  return { ...view, goTo: (requestId: string) => view.rerender(page(requestId)) }
 }
 
 // The calls the page made, as "METHOD /path" with their parsed body and query.
@@ -683,6 +687,76 @@ describe('whose request it is leads to their page (row 408)', () => {
     await loaded()
     const pages = screen.queryAllByRole('link').map((link) => link.getAttribute('href'))
     expect(pages.filter((href) => /couriers|partners/.test(href ?? ''))).toEqual([])
+  })
+})
+
+describe('the line under the title tells people with one name apart (row 408)', () => {
+  const ID = 'cmabcdefghijklmnopq7x2k9f'
+  const head = async () => (await screen.findByRole('heading', { level: 1 })).closest('header') as HTMLElement
+  const CLOSED = { status: 'CLOSED', outcome: 'DONE', closedAt: '2026-12-10T10:00:00.000Z' } as const
+
+  it.each([
+    ['RIDER', 'open', { courierId: ID }, {}],
+    ['RIDER', 'closed', { courierId: ID }, CLOSED],
+    ['RESTAURANT', 'open', { partnerId: ID }, {}],
+    ['RESTAURANT', 'closed', { partnerId: ID }, CLOSED],
+  ] as const)('a %s request, %s: the name and the end of the id', async (subjectKind, _state, ids, rest) => {
+    state = details({ subjectKind, phone: null, subjectName: 'Maria Papa', ...ids, ...rest })
+    renderPage()
+    await screen.findByText('Maria Papa · 7x2k9f', { selector: 'a' })
+
+    expect(await head()).toHaveTextContent('Maria Papa · 7x2k9f')
+    expect(await head()).not.toHaveTextContent(ID)
+  })
+
+  it.each([
+    ['open', {}, '+306912345678 · Due'],
+    ['closed', { ...CLOSED, phone: null }, 'A customer'],
+  ] as const)('a customer request, %s: no id', async (_state, rest, words) => {
+    state = details({ ...rest })
+    renderPage()
+    await screen.findByRole('heading', { name: 'Record' })
+
+    expect(await head()).toHaveTextContent(words)
+    expect(await head()).not.toHaveTextContent('dr-1')
+    expect(await head()).not.toHaveTextContent(/null|undefined/)
+  })
+})
+
+describe('moving from one request to another on the same page (row 408)', () => {
+  it.each([
+    // What the admin picked on the first one, and the language of the second one's person.
+    ['a language and a file were picked', { language: 'en', file: 'json' }, 'el'],
+    ['nothing was picked, and the second person reads another language', null, 'en'],
+  ] as const)('%s: the second starts from its own person’s language', async (_label, picked, second) => {
+    const request = (id: string, over: Partial<DataRequestAdminDto>) => details({ id, identityConfirmedAt: CONFIRMED_AT, ...over })
+    routes['GET /dr-1'] = () => reply(200, request('dr-1', { phone: '+306900000001', subjectLanguage: 'el' }))
+    routes['GET /dr-2'] = () => reply(200, request('dr-2', { phone: '+306900000002', subjectLanguage: second }))
+    routes['GET /dr-2/export'] = defaultRoutes()['GET /dr-1/export']!
+    const { goTo } = renderPage()
+    // Both are loaded once, so the move below shows the second at once, with no loading in between.
+    await screen.findByText(/\+306900000001 · Due/)
+    goTo('dr-2')
+    await screen.findByText(/\+306900000002 · Due/)
+    goTo('dr-1')
+    await screen.findByText(/\+306900000001 · Due/)
+    // Back on the first: its own person's language, not the second's.
+    expect(screen.getByLabelText('Language')).toHaveValue('el')
+    if (picked) {
+      fireEvent.change(screen.getByLabelText('Language'), { target: { value: picked.language } })
+      fireEvent.change(screen.getByLabelText('File'), { target: { value: picked.file } })
+      expect(screen.getByLabelText('Language')).toHaveValue(picked.language)
+    }
+
+    goTo('dr-2')
+    // Straight away: the second was already loaded.
+    expect(screen.getByText(/\+306900000002 · Due/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Language')).toHaveValue(second)
+    expect(screen.getByLabelText('File')).toHaveValue('pdf')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Download' }))
+    await waitFor(() => expect(callsTo('GET /dr-2/export')).toHaveLength(1))
+    expect(firstCallTo('GET /dr-2/export').query).toEqual({ format: 'pdf', language: second })
   })
 })
 

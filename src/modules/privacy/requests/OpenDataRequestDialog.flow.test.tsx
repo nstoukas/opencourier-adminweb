@@ -335,6 +335,33 @@ describe('opening a data request (spec 0078, AC-13)', () => {
       ])
     })
 
+    it('riders and restaurants whose names differ only in the spaces inside are told apart', () => {
+      mockUseGetAllCouriersQuery.mockReturnValue({
+        data: [
+          rider('aaa111', 'Nikos ', 'Pappas', '+306900000001'),
+          rider('bbb222', 'Nikos', 'Pappas', '+306900000002'),
+        ],
+      })
+      mockUseGetPartnersQuery.mockReturnValue({
+        data: {
+          data: [
+            { id: id('ccc333'), name: 'Volos  Kitchen', phoneNumber: '+302421000003' },
+            { id: id('ddd444'), name: 'Volos Kitchen', phoneNumber: '+302421000004' },
+          ],
+        },
+      })
+      renderButton()
+      const { dialog, lines } = choose('RIDER')
+      expect(lines()).toEqual(['Nikos  Pappas · +306900000001 · aaa111', 'Nikos Pappas · +306900000002 · bbb222'])
+
+      fireEvent.change(within(dialog).getByLabelText('Who it is about'), { target: { value: 'RESTAURANT' } })
+      const restaurants = Array.from((within(dialog).getByLabelText('Restaurant') as HTMLSelectElement).options)
+      expect(restaurants.slice(1).map((option) => option.textContent)).toEqual([
+        'Volos  Kitchen · +302421000003 · ccc333',
+        'Volos Kitchen · +302421000004 · ddd444',
+      ])
+    })
+
     it('really different names stand alone, however close', () => {
       mockUseGetAllCouriersQuery.mockReturnValue({
         data: [
