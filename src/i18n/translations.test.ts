@@ -844,6 +844,8 @@ describe('Spec 0079: the webhook refusals are copied word for word, and the new 
     'WEBHOOK_SIGNING_UNAVAILABLE',
     'WEBHOOK_MESSAGE_NOT_FOUND',
     'WEBHOOK_MESSAGE_NOT_GIVEN_UP',
+    // Row 412.
+    'WEBHOOK_ADDRESS_NOT_PUBLIC',
   ] as const
   const enErrors = en.server.error as Record<string, unknown>
   const elErrors = el.server.error as Record<string, unknown>
