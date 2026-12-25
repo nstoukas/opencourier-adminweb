@@ -42,7 +42,7 @@ import { useServerText } from '@/i18n/useServerText'
 import { saveBlob } from '@/modules/couriers/CourierStatementsCard'
 import { athensDay, athensDayTime } from '@/utils/athensMonth'
 import { shortId } from '@/utils/shortId'
-import { dueText, kindText, outcomeText, subjectText } from './dataRequestDisplay'
+import { dueText, kindText, outcomeText, plainWord, subjectText } from './dataRequestDisplay'
 
 const OUTCOMES: DataRequestOutcome[] = ['DONE', 'PARTLY_DONE', 'NOTHING_FOUND', 'REFUSED', 'WITHDRAWN']
 const REFUSALS: DataRequestRefusalReason[] = ['IDENTITY_NOT_CONFIRMED', 'KEPT_BY_LAW', 'MEMBERSHIP_ACTIVE']
@@ -554,16 +554,6 @@ function CloseCard({ details }: { details: DataRequestDetailsAdminDto }) {
       </AlertDialog>
     </DetailCard>
   )
-}
-
-// The typed word, in lower case and without accents: «ΔΙΑΓΡΑΦΗ» and «διαγραφη» both match «διαγραφή».
-// `normalize('NFD')` splits each accent off its letter, and the pattern then drops the accents.
-function plainWord(text: string): string {
-  return text
-    .trim()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLocaleLowerCase()
 }
 
 // An act's numbers: a download as its rows in total, any other act by what it counted.
