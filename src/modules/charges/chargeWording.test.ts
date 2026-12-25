@@ -8,6 +8,7 @@ import {
   orderLabel,
   adminOrderLabel,
   billLabel,
+  waivedText,
 } from './chargeWording'
 import type { PartnerChargeLineDto } from '@/backend-admin-sdk'
 import { createI18n } from '@/i18n/createI18n'
@@ -230,5 +231,41 @@ describe('charge lines have no machine made id (row 397)', () => {
   ])('%s', (orderReference, deliveryId, printed, onAdmin) => {
     expect(orderLabel({ orderReference, deliveryId })).toBe(printed)
     expect(adminOrderLabel({ orderReference, deliveryId })).toBe(onAdmin)
+  })
+})
+
+// Spec 0110 (AC-11, AC-15): a dispatcher is never sent waiveReason (undefined) and must never see "(text erased)",
+// whereas an admin whose charge's reason was erased (null) does see "(text erased)".
+describe('waivedText (spec 0110, AC-11, AC-15)', () => {
+  const tGreek = createI18n('el').t
+  const when = '21/12/2026 12:00'
+
+  it('omits reason and never shows "(text erased)" when waiveReason is undefined (dispatcher / WaitChargesCard)', () => {
+    const enText = waivedText(tEnglish, { waivedByLabel: 'Maria P.' }, when)
+    expect(enText).toBe('Waived by Maria P., 21/12/2026 12:00')
+    expect(enText).not.toContain('(text erased)')
+
+    const elText = waivedText(tGreek, { waivedByLabel: 'Maria P.' }, when)
+    expect(elText).toBe('Αναιρέθηκε από Maria P., 21/12/2026 12:00')
+    expect(elText).not.toContain('(το κείμενο διαγράφηκε)')
+  })
+
+  it('shows "(text erased)" when waiveReason is null (admin after retention/erasure)', () => {
+    expect(waivedText(tEnglish, { waivedByLabel: 'Nikos K.', waiveReason: null }, when)).toBe(
+      'Waived by Nikos K., 21/12/2026 12:00: (text erased)'
+    )
+    expect(waivedText(tGreek, { waivedByLabel: 'Nikos K.', waiveReason: null }, when)).toBe(
+      'Αναιρέθηκε από Nikos K., 21/12/2026 12:00: (το κείμενο διαγράφηκε)'
+    )
+  })
+
+  it('shows the reason when present and uses an em dash when waivedByLabel is missing', () => {
+    expect(waivedText(tEnglish, { waivedByLabel: 'Eleni D.', waiveReason: 'Wrong charge' }, when)).toBe(
+      'Waived by Eleni D., 21/12/2026 12:00: Wrong charge'
+    )
+    expect(waivedText(tGreek, { waivedByLabel: null, waiveReason: 'Λάθος χρέωση' }, when)).toBe(
+      'Αναιρέθηκε από —, 21/12/2026 12:00: Λάθος χρέωση'
+    )
+    expect(waivedText(tEnglish, { waivedByLabel: null }, when)).toBe('Waived by —, 21/12/2026 12:00')
   })
 })

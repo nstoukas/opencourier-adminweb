@@ -189,4 +189,59 @@ describe('partnerChargeApi cache invalidation through the real store (spec 0110)
     expect(waivedIds(billedErr)).toBeNull()
     expect(alreadyBilledIds(billedErr)).toEqual(['c-b'])
   })
+
+  it.each([
+    [
+      'createPartnerBill',
+      'POST /api/admin/v1/partner-bills',
+      (store: ReturnType<typeof makeStore>): Promise<{ data?: unknown; error?: unknown }> =>
+        store.dispatch(
+          partnerChargeApi.endpoints.createPartnerBill.initiate({
+            partnerId: 'p-1',
+            month: '2026-11',
+            chargeIds: ['ch-1'],
+          })
+        ),
+    ],
+    [
+      'undoPartnerBill',
+      'POST /api/admin/v1/partner-bills/bill-1/undo',
+      (store: ReturnType<typeof makeStore>): Promise<{ data?: unknown; error?: unknown }> =>
+        store.dispatch(
+          partnerChargeApi.endpoints.undoPartnerBill.initiate({
+            billId: 'bill-1',
+            reason: 'Wrong bill',
+          })
+        ),
+    ],
+  ] as const)(
+    '%s refetches a subscribed getDelivery query so the order page updates its bill link (AC-6)',
+    async (_name, mutationLine, runMutation) => {
+      server.sent.length = 0
+      server.answer = (req) => {
+        const read = defaultReads(req)
+        if (read) return read
+        if (`${req.method} ${req.path}` === mutationLine) return ok({ id: 'bill-1' })
+        return ok({})
+      }
+
+      const store = setupStore()
+      const unsubscribe = await subscribeAll(store)
+
+      expect(server.count(`GET ${DELIVERY_PATH}`)).toBe(1)
+      expect(server.count(`GET ${MONTH_PATH}`)).toBe(1)
+      expect(server.count(`GET ${PREVIEW_PATH}`)).toBe(1)
+
+      const result = await runMutation(store)
+      await flush()
+
+      expect('data' in result && result.data).toBeDefined()
+      expect(server.count(mutationLine)).toBe(1)
+      expect(server.count(`GET ${DELIVERY_PATH}`)).toBe(2)
+      expect(server.count(`GET ${MONTH_PATH}`)).toBe(2)
+      expect(server.count(`GET ${PREVIEW_PATH}`)).toBe(2)
+
+      unsubscribe()
+    }
+  )
 })

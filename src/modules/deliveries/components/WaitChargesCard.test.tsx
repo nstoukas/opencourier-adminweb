@@ -142,6 +142,7 @@ describe('WaitChargesCard component (spec 0033, AC-10, decision 23.20)', () => {
 
     expect(screen.getByText('€2.50')).toHaveClass('line-through')
     expect(screen.getByText(`Waived by Maria P., ${formatOptionalDate(waivedTime)}`)).toBeInTheDocument()
+    expect(screen.queryByText(/text erased/i)).toBeNull()
     expect(screen.getByText('€1.00')).not.toHaveClass('line-through')
     expect(screen.queryByRole('button')).toBeNull()
     unmount()
@@ -152,7 +153,9 @@ describe('WaitChargesCard component (spec 0033, AC-10, decision 23.20)', () => {
       </I18nextProvider>
     )
     expect(screen.getByText(/2,50\s€/)).toHaveClass('line-through')
-    expect(screen.getByText(/^Αναιρέθηκε από Maria P\., /)).toBeInTheDocument()
+    const greekWaived = screen.getByText(/^Αναιρέθηκε από Maria P\., /)
+    expect(greekWaived.textContent).not.toContain('(το κείμενο διαγράφηκε)')
+    expect(greekWaived.textContent).not.toContain('(')
     expect(screen.queryByRole('button')).toBeNull()
   })
 })

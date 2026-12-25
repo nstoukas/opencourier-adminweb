@@ -238,27 +238,98 @@ describe('CancellationCard restaurant charges: waive, put back, bill link, and r
   })
 
   it('as a dispatcher (isAdmin false): shows crossed-out waived charge with who and when and no reason, and no buttons (AC-15)', () => {
+    const waivedAt = '2026-12-21T10:00:00Z'
+    const dispatcherCharges: DeliveryChargeAdmin[] = [
+      {
+        reason: 'CANCELLATION',
+        amount: 450,
+        currencyCode: 'EUR',
+        createdAt: '2026-12-20T10:00:00Z',
+        waivedAt,
+        waivedByLabel: 'Maria P.',
+        // Server omits id, waiveReason, bill, putBackRefusal for a dispatcher.
+      },
+    ]
+
+    const { unmount } = renderCard(dispatcherCharges, { isAdmin: false, language: 'en' })
+    const card = screen.getByRole('heading', { name: 'Cancellation' }).closest('.bg-card') as HTMLElement
+    expect(within(card).getByText(/€4\.50/)).toHaveClass('line-through')
+    const waivedLineEn = within(card).getByText(/^Waived by Maria P\., /)
+    expect(waivedLineEn.textContent).not.toContain('(text erased)')
+    expect(waivedLineEn.textContent).not.toMatch(/:\s*$/)
+    expect(within(card).queryByRole('button')).toBeNull()
+    // Never even asks the server for cancellation-correction preview.
+    expect(server.sent).toHaveLength(0)
+    unmount()
+
+    // Same in Greek: shows who and when, never "(το κείμενο διαγράφηκε)".
+    renderCard(dispatcherCharges, { isAdmin: false, language: 'el' })
+    const cardEl = screen.getByRole('heading', { name: 'Ακύρωση' }).closest('.bg-card') as HTMLElement
+    const waivedLineEl = within(cardEl).getByText(/^Αναιρέθηκε από Maria P\., /)
+    expect(waivedLineEl.textContent).not.toContain('(το κείμενο διαγράφηκε)')
+    expect(within(cardEl).queryByRole('button')).toBeNull()
+  })
+
+  it('as a dispatcher (isAdmin false): hides Waive and Put back even when charges carry id, bill null, and putBackRefusal null (AC-15)', () => {
     renderCard(
       [
+        // Counting unbilled charge that an admin could Waive.
         {
+          id: 'ch-counting',
           reason: 'CANCELLATION',
           amount: 450,
           currencyCode: 'EUR',
           createdAt: '2026-12-20T10:00:00Z',
+          waivedAt: null,
+          bill: null,
+          putBackRefusal: null,
+        },
+        // Waived charge eligible for Put back that an admin could Put back.
+        {
+          id: 'ch-waived',
+          reason: 'WAITING',
+          amount: 200,
+          currencyCode: 'EUR',
+          createdAt: '2026-12-20T10:05:00Z',
           waivedAt: '2026-12-21T10:00:00Z',
           waivedByLabel: 'Maria P.',
-          // Server omits id, waiveReason, bill, putBackRefusal for a dispatcher.
+          bill: null,
+          putBackRefusal: null,
         },
       ],
       { isAdmin: false }
     )
 
     const card = screen.getByRole('heading', { name: 'Cancellation' }).closest('.bg-card') as HTMLElement
-    expect(within(card).getByText(/€4\.50/)).toHaveClass('line-through')
-    expect(within(card).getByText(/^Waived by Maria P\., /)).toBeInTheDocument()
-    expect(within(card).queryByText(/text erased/i)).toBeNull()
+    expect(within(card).getByText(/€4\.50/)).not.toHaveClass('line-through')
+    expect(within(card).getByText(/€2\.00/)).toHaveClass('line-through')
+    expect(within(card).queryByRole('button', { name: /Waive/i })).toBeNull()
+    expect(within(card).queryByRole('button', { name: /Put back/i })).toBeNull()
     expect(within(card).queryByRole('button')).toBeNull()
-    // Never even asks the server for cancellation-correction preview.
-    expect(server.sent).toHaveLength(0)
+  })
+
+  it('as an admin with an erased waiveReason (null): shows "(text erased)" in English and Greek (AC-11, AC-15)', () => {
+    server.answer = () => ok({ cancelledBy: 'RESTAURANT', blocked: null, choices: [], bill: null })
+    const erasedCharge: DeliveryChargeAdmin[] = [
+      {
+        id: 'ch-erased',
+        reason: 'CANCELLATION',
+        amount: 450,
+        currencyCode: 'EUR',
+        createdAt: '2026-12-20T10:00:00Z',
+        waivedAt: '2026-12-21T10:00:00Z',
+        waivedByLabel: 'Nikos K.',
+        waiveReason: null,
+        bill: null,
+        putBackRefusal: 'CHARGE_PUT_BACK_TOO_LATE',
+      },
+    ]
+
+    const { unmount } = renderCard(erasedCharge, { isAdmin: true, language: 'en' })
+    expect(screen.getByText(/Waived by Nikos K\., .*: \(text erased\)$/)).toBeInTheDocument()
+    unmount()
+
+    renderCard(erasedCharge, { isAdmin: true, language: 'el' })
+    expect(screen.getByText(/Αναιρέθηκε από Nikos K\., .*: \(το κείμενο διαγράφηκε\)$/)).toBeInTheDocument()
   })
 })

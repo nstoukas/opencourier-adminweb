@@ -1,19 +1,29 @@
 // Spec 0110 (AC-6, AC-7): ChargeChangeDialog and chargeChangeOf for waiving a restaurant charge or putting it back,
 // in English and Greek, including reason validation (1 to 500 chars after trimming) and server error handling.
-import React from 'react'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import React, { useState } from 'react'
+import { Provider } from 'react-redux'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
 import { Toaster } from '@/admin-web-components'
 import { createI18n } from '@/i18n/createI18n'
+import { makeStore } from '@/redux/store'
+import { fakeServer, refused } from '@/test-utils/fakeServer'
 import { ChargeChangeDialog, chargeChangeOf, type ChargeChange } from './ChargeChangeDialog'
 
 const mockWaive = jest.fn()
 const mockPutBack = jest.fn()
+// Existing tests below use mockWaive/mockPutBack; the in-flight Escape test flips this to the real RTK Query hooks.
+let useRealApi = false
+const realApi = jest.requireActual<typeof import('../../api/partnerChargeApi')>('../../api/partnerChargeApi')
 
 jest.mock('../../api/partnerChargeApi', () => ({
-  useWaivePartnerChargeMutation: () => [mockWaive, { isLoading: false }],
-  usePutBackPartnerChargeMutation: () => [mockPutBack, { isLoading: false }],
+  useWaivePartnerChargeMutation: (...args: unknown[]) =>
+    useRealApi ? realApi.useWaivePartnerChargeMutation(...(args as [])) : [mockWaive, { isLoading: false }],
+  usePutBackPartnerChargeMutation: (...args: unknown[]) =>
+    useRealApi ? realApi.usePutBackPartnerChargeMutation(...(args as [])) : [mockPutBack, { isLoading: false }],
 }))
+
+const server = fakeServer()
 
 describe('chargeChangeOf (spec 0110, AC-6, AC-7)', () => {
   it('returns WAIVE for an unbilled counting charge, and null for a billed charge', () => {
@@ -139,4 +149,93 @@ describe('ChargeChangeDialog (spec 0110, AC-6, AC-7)', () => {
       expect(mockPutBack).toHaveBeenCalledWith({ chargeId: 'ch-42', reason: 'Αναιρέθηκε κατά λάθος' })
     })
   })
+})
+
+describe('ChargeChangeDialog in-flight save ignores Escape (spec 0110, AC-6, AC-7)', () => {
+  beforeEach(() => {
+    useRealApi = true
+  })
+  afterEach(() => {
+    useRealApi = false
+  })
+
+  // Mirrors RestaurantChargeLines and ChargeLines: mounts the dialog only while open, and unmounts it on onClose.
+  function Host({ change }: { change: ChargeChange }) {
+    const [open, setOpen] = useState(true)
+    return open ? (
+      <ChargeChangeDialog
+        change={change}
+        chargeId="ch-42"
+        summary="€4.20 · ORD-7 · Cancelled after a rider accepted"
+        onClose={() => setOpen(false)}
+        onCloseAutoFocus={() => {}}
+      />
+    ) : null
+  }
+
+  it.each([
+    [
+      'WAIVE',
+      'Waive',
+      '/api/admin/v1/partner-charges/ch-42/waive',
+      'CHARGE_ON_BILL',
+      'This charge is on a bill. Undo that bill first.',
+    ],
+    [
+      'PUT_BACK',
+      'Put back',
+      '/api/admin/v1/partner-charges/ch-42/put-back',
+      'CHARGE_PUT_BACK_TOO_LATE',
+      'A waived charge can be put back for 30 days. They have passed.',
+    ],
+  ] as const)(
+    '%s: Escape while POST is open does not close the dialog; a later 409 shows the sentence and keeps the text',
+    async (change, buttonName, postPath, errorCode, expectedSentence) => {
+      const pendingPost: { resolve?: (res: ReturnType<typeof refused>) => void } = {}
+      server.answer = (req) => {
+        if (req.method === 'POST' && req.path === postPath) {
+          return new Promise((resolve) => {
+            pendingPost.resolve = resolve
+          })
+        }
+        return refused(500, 'UNEXPECTED', 'Unexpected')
+      }
+
+      const store = makeStore()
+      store.dispatch({ type: 'auth/setAccessToken', payload: 'admin-token' })
+      render(
+        <Provider store={store}>
+          <I18nextProvider i18n={createI18n('en')}>
+            <Host change={change} />
+          </I18nextProvider>
+        </Provider>
+      )
+
+      const dialog = screen.getByRole('dialog')
+      const reasonBox = within(dialog).getByLabelText('Why (required)')
+      fireEvent.change(reasonBox, { target: { value: 'Keep my explanation' } })
+      fireEvent.click(within(dialog).getByRole('button', { name: buttonName }))
+
+      await waitFor(() => {
+        expect(pendingPost.resolve).toBeDefined()
+      })
+
+      // Pressing Escape while the POST is in flight must not close the dialog.
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+
+      // When the server then refuses, its sentence shows and the typed text is kept.
+      pendingPost.resolve?.(refused(409, errorCode, expectedSentence))
+      const alert = await within(dialog).findByRole('alert')
+      expect(alert).toHaveTextContent(expectedSentence)
+      expect(within(dialog).getByLabelText('Why (required)')).toHaveValue('Keep my explanation')
+
+      // Once saving has settled, Escape closes the dialog (proves Escape reached Radix above).
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBeNull()
+      })
+    }
+  )
 })

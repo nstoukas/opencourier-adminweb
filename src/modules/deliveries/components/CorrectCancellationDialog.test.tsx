@@ -421,4 +421,145 @@ describe('CorrectCancellationDialog (spec 0110, AC-1, AC-3, AC-4, AC-5, AC-6)', 
     expect(dialog2).toHaveTextContent(/Η χρέωση του καταστήματος, 3,50\s€, ισχύει ξανά\./)
     expect(dialog2).toHaveTextContent(/Η χρέωση του καταστήματος, 3,50\s€, αναιρείται\./)
   })
+
+  it('disables Correct and blocks form submit while re-reading choices, then sends the NEW effect once loaded (AC-5)', async () => {
+    const cachedPreview: CancellationCorrectionDto = {
+      cancelledBy: 'RESTAURANT',
+      blocked: null,
+      choices: [
+        { cancelledBy: 'CUSTOMER', chargeEffect: 'WAIVED', amount: 420, currencyCode: 'EUR', refusal: null },
+        { cancelledBy: 'COOP', chargeEffect: 'WAIVED', amount: 420, currencyCode: 'EUR', refusal: null },
+      ],
+      bill: null,
+    }
+    const freshPreview: CancellationCorrectionDto = {
+      cancelledBy: 'RESTAURANT',
+      blocked: null,
+      choices: [
+        // Between mount and opening the dialog, the charge was already waived, so the new effect is NONE.
+        { cancelledBy: 'CUSTOMER', chargeEffect: 'NONE', amount: null, currencyCode: null, refusal: null },
+        { cancelledBy: 'COOP', chargeEffect: 'NONE', amount: null, currencyCode: null, refusal: null },
+      ],
+      bill: null,
+    }
+
+    let getCount = 0
+    const pendingSecondGet: { resolve?: (res: ReturnType<typeof ok>) => void } = {}
+    server.answer = (req) => {
+      if (req.method === 'GET' && req.path === PREVIEW_PATH) {
+        getCount += 1
+        if (getCount === 1) return ok(cachedPreview)
+        if (getCount === 2) {
+          return new Promise((resolve) => {
+            pendingSecondGet.resolve = resolve
+          })
+        }
+        return ok(freshPreview)
+      }
+      if (req.method === 'POST' && req.path === PREVIEW_PATH) {
+        return ok({ cancelledBy: 'CUSTOMER', chargeEffect: 'NONE' })
+      }
+      return ok({})
+    }
+
+    renderDialog('en')
+    const openBtn = await screen.findByRole('button', { name: 'Correct who cancelled' })
+    expect(getCount).toBe(1)
+
+    // Opening the dialog keeps the cached preview on screen while a second GET runs in the background.
+    fireEvent.click(openBtn)
+    const dialog = await screen.findByRole('dialog')
+    await waitFor(() => {
+      expect(pendingSecondGet.resolve).toBeDefined()
+    })
+
+    const confirmBtn = within(dialog).getByRole('button', { name: 'Correct' })
+    expect(confirmBtn).toBeDisabled()
+
+    // Even after picking a choice, typing a reason, and submitting the form directly, no POST is sent while fetching.
+    fireEvent.click(within(dialog).getByRole('radio', { name: /The customer/ }))
+    fireEvent.change(within(dialog).getByLabelText('Why (required)'), { target: { value: 'Customer called' } })
+    const form = dialog.querySelector('form')
+    if (!form) throw new Error('Expected form inside CorrectCancellationDialog')
+    fireEvent.submit(form)
+    fireEvent.click(confirmBtn)
+    expect(server.count(`POST ${PREVIEW_PATH}`)).toBe(0)
+
+    // Once the second GET answers, the new effect appears, Correct is enabled, and submitting sends the NEW effect.
+    pendingSecondGet.resolve?.(ok(freshPreview))
+    await waitFor(() => {
+      expect(confirmBtn).toBeEnabled()
+    })
+    expect(dialog).toHaveTextContent('No change to charges.')
+
+    fireEvent.click(confirmBtn)
+    await waitFor(() => {
+      expect(server.count(`POST ${PREVIEW_PATH}`)).toBe(1)
+    })
+    const postReq = server.sent.find((r) => r.method === 'POST' && r.path === PREVIEW_PATH)
+    expect(postReq?.body).toEqual({
+      from: 'RESTAURANT',
+      to: 'CUSTOMER',
+      chargeEffect: 'NONE',
+      reason: 'Customer called',
+    })
+  })
+
+  it('ignores Escape while saving is in flight, then shows the refusal sentence and keeps typed text (AC-5)', async () => {
+    const preview: CancellationCorrectionDto = {
+      cancelledBy: 'RESTAURANT',
+      blocked: null,
+      choices: [
+        { cancelledBy: 'CUSTOMER', chargeEffect: 'WAIVED', amount: 420, currencyCode: 'EUR', refusal: null },
+        { cancelledBy: 'COOP', chargeEffect: 'WAIVED', amount: 420, currencyCode: 'EUR', refusal: null },
+      ],
+      bill: null,
+    }
+    const pendingPost: { resolve?: (res: ReturnType<typeof refused>) => void } = {}
+    server.answer = (req) => {
+      if (req.method === 'GET' && req.path === PREVIEW_PATH) return ok(preview)
+      if (req.method === 'POST' && req.path === PREVIEW_PATH) {
+        return new Promise((resolve) => {
+          pendingPost.resolve = resolve
+        })
+      }
+      return ok({})
+    }
+
+    renderDialog('en')
+    fireEvent.click(await screen.findByRole('button', { name: 'Correct who cancelled' }))
+    const dialog = await screen.findByRole('dialog')
+
+    // Wait for the dialog's fresh GET to finish before submitting.
+    await waitFor(() => {
+      expect(within(dialog).getByRole('button', { name: 'Correct' })).toBeEnabled()
+    })
+
+    fireEvent.click(within(dialog).getByRole('radio', { name: /The customer/ }))
+    fireEvent.change(within(dialog).getByLabelText('Why (required)'), { target: { value: 'Keep during save' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Correct' }))
+
+    await waitFor(() => {
+      expect(pendingPost.resolve).toBeDefined()
+    })
+
+    // Pressing Escape while the POST is open must not close the dialog.
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+
+    // When the server then refuses, the sentence shows and the typed reason is still there.
+    pendingPost.resolve?.(
+      refused(409, 'CORRECTION_CHANGED', 'This order or its charge just changed, so nothing was saved. Look again.')
+    )
+    const alert = await within(dialog).findByRole('alert')
+    expect(alert).toHaveTextContent('This order or its charge just changed, so nothing was saved. Look again.')
+    expect(within(dialog).getByLabelText('Why (required)')).toHaveValue('Keep during save')
+
+    // Once saving has settled, Escape does close the dialog (proves Escape reached Radix above).
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull()
+    })
+  })
 })
