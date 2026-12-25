@@ -1,4 +1,4 @@
-import { BaseAPI, Configuration, ConfigurationParameters } from './runtime'
+import { BaseAPI, Configuration, ConfigurationParameters, ResponseError } from './runtime'
 import { AddressSearchApi, AdminHistoryApi, AdminLabelsApi, AuthApi, ChatApi, ComplaintApi, ConfigApi, CourierApi, CourierSettingsApi, DashboardLoginApi, DeliveriesApi, DispatchBoardApi, DispatchStopApi, LocationsApi, PartnerApi, PartnerChargeApi, RemovalRequestApi, ReviewRequestApi, SavedCustomersApi, CourierAccountApi, ShiftOfflineEventApi, AddressNoteApi, StatementApi, SplitRequestApi, RetentionRunApi, DataRequestApi, PrivacyNoticeApi, ShiftSlotApi, SosApi, TimeWorkedApi } from "./apis";
 import { ApiError } from './errors'
 
@@ -46,6 +46,11 @@ export class BackendAdminSdk {
                 // own error handling runs. As "{}" with status 200 it read as success (row 407).
                 if (!ctx.response.ok) {
                   return ctx.response
+                }
+                // The backend sends either nothing or JSON. Words of any other kind with a success status are some
+                // other server's page, so the act may never have happened (row 408).
+                if ((await ctx.response.text()).trim() !== '') {
+                  throw new ResponseError(ctx.response, 'The answer is not from the co-op server')
                 }
                 return new Response(JSON.stringify({}), ctx.init)
               }

@@ -47,6 +47,8 @@ export function CourierStatementsCard({ courierId }: { courierId: string }) {
     setProblem(null)
     try {
       const blob = await downloadStatement(accessToken || '', { id: courierId, month: chosen, format, lang })
+      // A proxy's page passed on as an answer is not a statement (row 408).
+      if (blob.size === 0 || !/pdf|csv/.test(blob.type)) throw new Error('not a statement')
       saveBlob(blob, `statement-${chosen}.${format}`)
     } catch {
       setProblem('couriers.statements.downloadFailed')

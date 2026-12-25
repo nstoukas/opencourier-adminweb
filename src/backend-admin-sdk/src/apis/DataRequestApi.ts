@@ -29,6 +29,8 @@ export interface DataRequestAdminDto {
     subjectName: string | null;
     // When the rider's or restaurant's name was erased for good; null while it has not been (row 296).
     subjectErasedAt?: string | null;
+    // The language the person uses the app in, Greek for a customer (row 408). Missing from an older server.
+    subjectLanguage?: 'el' | 'en';
     receivedAt: string;
     dueAt: string;
     identityConfirmedAt: string | null;

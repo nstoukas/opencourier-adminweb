@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { DataRequestAdminDto, DataRequestStatus } from '@/backend-admin-sdk'
+import { shortId } from '@/utils/shortId'
 
 // Spec 0078 (AC-13): how a data request reads on the list and on its own page.
 
@@ -26,6 +27,19 @@ export function subjectText(t: TFunction, request: DataRequestAdminDto): string 
   if (request.subjectName) return request.subjectName
   if (request.phone) return t('privacy.requests.customerPhone', { phone: request.phone })
   return t(`privacy.requests.subject.${request.subjectKind}`, { defaultValue: request.subjectKind })
+}
+
+// What tells people with the same name apart in a list to pick from (row 408): their phone, and the end of their id for
+// two that share a phone too. A name nobody shares stands alone.
+export function namesToPick(people: { id: string; name: string; phone?: string | null }[]): Map<string, string> {
+  const uses = new Map<string, number>()
+  for (const { name } of people) uses.set(name, (uses.get(name) ?? 0) + 1)
+  return new Map(
+    people.map(({ id, name, phone }) => [
+      id,
+      (uses.get(name) ?? 0) > 1 ? [name, phone, shortId(id)].filter(Boolean).join(' · ') : name,
+    ]),
+  )
 }
 
 // A code the backend adds later reads as itself.

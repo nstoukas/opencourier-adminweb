@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import Link from 'next/link'
 import { useDispatch } from 'react-redux'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
@@ -40,6 +41,7 @@ import useAppSelector from '@/hooks/useAppSelector'
 import { useServerText } from '@/i18n/useServerText'
 import { saveBlob } from '@/modules/couriers/CourierStatementsCard'
 import { athensDay, athensDayTime } from '@/utils/athensMonth'
+import { shortId } from '@/utils/shortId'
 import { dueText, kindText, outcomeText, subjectText } from './dataRequestDisplay'
 
 const OUTCOMES: DataRequestOutcome[] = ['DONE', 'PARTLY_DONE', 'NOTHING_FOUND', 'REFUSED', 'WITHDRAWN']
@@ -116,7 +118,7 @@ function RequestBody({ details }: { details: DataRequestDetailsAdminDto }) {
           {isOpen ? <IdentityCard details={details} /> : null}
           {/* Before the erase, on a phone too: it says what the erase will not reach yet. */}
           {isOpen ? <HoldsCard details={details} /> : null}
-          {isOpen && confirmed ? <CopyCard requestId={request.id} /> : null}
+          {isOpen && confirmed ? <CopyCard request={request} /> : null}
           {isOpen && confirmed ? <EraseCard details={details} /> : null}
           {isOpen ? <CloseCard details={details} /> : null}
           {isOpen ? null : <RecordCard details={details} />}
@@ -125,6 +127,7 @@ function RequestBody({ details }: { details: DataRequestDetailsAdminDto }) {
       side={
         <>
           <DetailCard title={t('privacy.requests.details.title')}>
+            <SubjectLink request={request} />
             <p>
               {t('privacy.requests.details.received')}: {athensDay(request.receivedAt)}
             </p>
@@ -171,6 +174,24 @@ function RequestBody({ details }: { details: DataRequestDetailsAdminDto }) {
         </>
       }
     />
+  )
+}
+
+// Row 408: two riders can share a name, so the name leads to the page of the one this request is about.
+function SubjectLink({ request }: { request: DataRequestDetailsAdminDto['request'] }) {
+  const { t } = useTranslation()
+  const id = request.courierId ?? request.partnerId
+  if (!id) return null
+  const href = request.courierId
+    ? { pathname: EAdminRoutes.COURIER_DETAILS, query: { courierId: id } }
+    : { pathname: EAdminRoutes.PARTNER_DETAILS, query: { partnerId: id } }
+  return (
+    <p>
+      {t(request.courierId ? 'privacy.requests.open.rider' : 'privacy.requests.open.restaurant')}:{' '}
+      <Link href={href} className="underline underline-offset-2">
+        {subjectText(t, request)} · {shortId(id)}
+      </Link>
+    </p>
   )
 }
 
@@ -245,13 +266,15 @@ function HoldsCard({ details }: { details: DataRequestDetailsAdminDto }) {
 }
 
 // AC-16: made on the admin's click only, since every download is recorded. The file never stays on the server.
-function CopyCard({ requestId }: { requestId: string }) {
-  const { t, i18n } = useTranslation()
+function CopyCard({ request }: { request: DataRequestDetailsAdminDto['request'] }) {
+  const requestId = request.id
+  const { t } = useTranslation()
   const dispatch = useDispatch()
   const { errorText } = useServerText()
   const accessToken = useAppSelector((state) => state.auth.accessToken)
   const [format, setFormat] = useState<DataCopyFormat>('pdf')
-  const [language, setLanguage] = useState<DataCopyLanguage>(i18n.language === 'en' ? 'en' : 'el')
+  // Starts from the language of the person who gets the file, not the admin's (spec 0078, row 408).
+  const [language, setLanguage] = useState<DataCopyLanguage>(request.subjectLanguage ?? 'el')
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
 
@@ -426,8 +449,9 @@ function CloseCard({ details }: { details: DataRequestDetailsAdminDto }) {
   const { errorText } = useServerText()
   const [close, { isLoading: busy }] = useCloseDataRequestMutation()
   const [asking, setAsking] = useState(false)
-  const [outcome, setOutcome] = useState<DataRequestOutcome>('DONE')
-  // Nothing picked in advance (row 400): a closed request can't be reopened, so the reason is always the admin's own choice.
+  // Nothing picked in advance (rows 400 and 408): a closed request can't be reopened, so how it ended and why are always
+  // the admin's own choice.
+  const [outcome, setOutcome] = useState<DataRequestOutcome | ''>('')
   const [reason, setReason] = useState<DataRequestRefusalReason | ''>('')
   const [problem, setProblem] = useState<string | null>(null)
   const { request } = details
@@ -437,6 +461,7 @@ function CloseCard({ details }: { details: DataRequestDetailsAdminDto }) {
   const chosen = reasons.find((value) => value === reason) ?? null
 
   const run = async () => {
+    if (!outcome) return
     setProblem(null)
     try {
       await close({ id: request.id, outcome, refusalReason: outcome === 'REFUSED' ? chosen : null }).unwrap()
@@ -458,7 +483,7 @@ function CloseCard({ details }: { details: DataRequestDetailsAdminDto }) {
         variant="outline"
         onClick={() => {
           setProblem(null)
-          setOutcome(details.records.waiting > 0 ? 'PARTLY_DONE' : 'DONE')
+          setOutcome('')
           setReason('')
           setAsking(true)
         }}
@@ -485,6 +510,9 @@ function CloseCard({ details }: { details: DataRequestDetailsAdminDto }) {
               value={outcome}
               onChange={(e) => setOutcome(e.target.value as DataRequestOutcome)}
             >
+              <option value="" disabled>
+                {t('privacy.requests.details.close.chooseOutcome')}
+              </option>
               {OUTCOMES.map((value) => (
                 <option key={value} value={value}>
                   {outcomeText(t, value)}
@@ -518,7 +546,7 @@ function CloseCard({ details }: { details: DataRequestDetailsAdminDto }) {
           ) : null}
           <AlertDialogFooter>
             <AlertDialogCancel disabled={busy}>{t('common.cancel')}</AlertDialogCancel>
-            <Button type="button" disabled={busy || (outcome === 'REFUSED' && !chosen)} onClick={run}>
+            <Button type="button" disabled={busy || !outcome || (outcome === 'REFUSED' && !chosen)} onClick={run}>
               {t('privacy.requests.details.close.confirm')}
             </Button>
           </AlertDialogFooter>

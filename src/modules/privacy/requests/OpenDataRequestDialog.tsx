@@ -20,6 +20,7 @@ import { useOpenDataRequestMutation } from '@/api/dataRequestApi'
 import { useGetPartnersQuery } from '@/api/partnersApi'
 import { EAdminRoutes } from '@/hooks/useAdminPageNavigator'
 import { useServerText } from '@/i18n/useServerText'
+import { namesToPick } from './dataRequestDisplay'
 
 const KINDS: DataRequestKind[] = ['ACCESS', 'ERASURE', 'CORRECTION', 'OBJECTION']
 const SUBJECTS: DataRequestSubjectKind[] = ['CUSTOMER', 'RIDER', 'RESTAURANT']
@@ -68,6 +69,20 @@ function OpenDataRequestDialog({ onClose }: { onClose: () => void }) {
   // A request may come from a rider who left, so riders are listed whatever their status. Fetched only when needed.
   const couriers = useGetAllCouriersQuery(undefined, { skip: subjectKind !== 'RIDER' })
   const partners = useGetPartnersQuery({ page: 1, perPage: 100 }, { skip: subjectKind !== 'RESTAURANT' })
+  const riderNames = namesToPick(
+    (couriers.data ?? []).map((courier) => ({
+      id: courier.id,
+      name: `${courier.firstName} ${courier.lastName}`.trim(),
+      phone: courier.phoneNumber,
+    })),
+  )
+  const restaurantNames = namesToPick(
+    (partners.data?.data ?? []).map((partner) => ({
+      id: partner.id,
+      name: partner.name.trim(),
+      phone: partner.phoneNumber,
+    })),
+  )
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
@@ -148,7 +163,7 @@ function OpenDataRequestDialog({ onClose }: { onClose: () => void }) {
               <NativeSelect id="data-request-rider" value={courierId} onChange={(e) => setCourierId(e.target.value)}>
                 <option value="">{t('privacy.requests.open.choose')}</option>
                 {(couriers.data ?? []).map((courier) => {
-                  const name = `${courier.firstName} ${courier.lastName}`.trim()
+                  const name = riderNames.get(courier.id)
                   return (
                     <option key={courier.id} value={courier.id}>
                       {courier.deactivatedAt ? t('privacy.requests.open.formerRider', { name }) : name}
@@ -175,7 +190,7 @@ function OpenDataRequestDialog({ onClose }: { onClose: () => void }) {
                 <option value="">{t('privacy.requests.open.choose')}</option>
                 {(partners.data?.data ?? []).map((partner) => (
                   <option key={partner.id} value={partner.id}>
-                    {partner.name}
+                    {restaurantNames.get(partner.id)}
                   </option>
                 ))}
               </NativeSelect>

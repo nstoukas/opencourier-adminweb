@@ -240,6 +240,7 @@ export const privacy: Translations['privacy'] = {
         button: 'Κλείσιμο Αιτήματος',
         dialogTitle: 'Κλείσιμο αυτού του αιτήματος;',
         outcome: 'Πώς έκλεισε',
+        chooseOutcome: 'Διαλέξτε πώς έκλεισε',
         reason: 'Γιατί απορρίφθηκε',
         chooseReason: 'Διαλέξτε λόγο',
         phoneNote: 'Με το κλείσιμο διαγράφεται το τηλέφωνο του πελάτη από αυτό το αίτημα.',
