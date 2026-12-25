@@ -70,7 +70,7 @@ export const shiftSlots: Translations['shiftSlots'] = {
     changedLimit_one: '{{count}} διανομέας αυτή την ημέρα, συνήθως {{usual}}',
     changedLimit_other: '{{count}} διανομείς αυτή την ημέρα, συνήθως {{usual}}',
     ridersLabel: 'Διανομείς με κράτηση, {{start}} έως {{end}}',
-    swapOffered: 'Ζητά αλλαγή',
+    swapOffered: 'Για ανταλλαγή',
     ownTimes: 'κράτηση {{start}} έως {{end}}',
     laterTitle: 'Αλλαγές σε επόμενες ημερομηνίες',
     laterDescription: 'Ημερομηνίες μετά τις επόμενες 14 ημέρες που διαφέρουν από την εβδομαδιαία βάρδια.',
@@ -108,7 +108,7 @@ export const shiftSlots: Translations['shiftSlots'] = {
     state: {
       closed: 'κλειστή',
       asUsual: 'όπως συνήθως',
-      upTo_one: 'έως {{count}} διανομέας',
+      upTo_one: 'έως {{count}} διανομέα',
       upTo_other: 'έως {{count}} διανομείς',
       withNote: '{{state}} ({{note}})',
     },

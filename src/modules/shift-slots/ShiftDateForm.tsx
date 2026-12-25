@@ -41,8 +41,25 @@ function typedFrom(answer: ShiftOnDateAdminDto): Typed {
   }
 }
 
-// What an admin sets on one date (spec 0111). The boxes start from the server's answer, once; after a 409 it is read
-// again and what was typed stays (AC-18).
+// After a 409: a box the admin changed keeps what they typed, and one they left alone takes the server's new value, so
+// a second Save never undoes another admin's change unasked.
+function keepTyped(typed: Typed, before: Typed, now: Typed): Typed {
+  return {
+    closed: typed.closed === before.closed ? now.closed : typed.closed,
+    riders: typed.riders === before.riders ? now.riders : typed.riders,
+    note: typed.note === before.note ? now.note : typed.note,
+  }
+}
+
+// The number goes out only when it is this date's own. The usual number goes as null, "as the weekly slot", so a slot
+// edited while the dialog is open still reaches this date.
+function ownLimit(riders: number, answer: ShiftOnDateAdminDto): number | null {
+  const isUsual = riders === answer.usualRiderCap && riders !== answer.change?.riderCap
+  return isUsual ? null : riders
+}
+
+// What an admin sets on one date (spec 0111). The boxes start from the server's answer; after a 409 it is read again and
+// what was typed stays (AC-18).
 export function ShiftDateForm({
   shift,
   onSaving,
@@ -65,6 +82,8 @@ export function ShiftDateForm({
   const [changeDate, { isLoading: changing }] = useChangeShiftDateMutation()
   const [undoDate, { isLoading: undoing }] = useUndoShiftDateMutation()
   const [typed, setTyped] = useState<Typed | null>(null)
+  // The boxes as the last answer filled them, to tell which ones the admin changed.
+  const filled = useRef<Typed | null>(null)
   const [ridersWrong, setRidersWrong] = useState(false)
   // What the server threw, kept as it came: its words are worked out when drawn.
   const [failure, setFailure] = useState<{ error: unknown } | null>(null)
@@ -75,7 +94,11 @@ export function ShiftDateForm({
 
   const answer = query.currentData
   useEffect(() => {
-    if (answer) setTyped((current) => current ?? typedFrom(answer))
+    if (!answer) return
+    const now = typedFrom(answer)
+    const before = filled.current
+    filled.current = now
+    setTyped((current) => (current && before ? keepTyped(current, before, now) : now))
   }, [answer])
 
   const send = async (save: () => Promise<unknown>) => {
@@ -95,6 +118,13 @@ export function ShiftDateForm({
     }
   }
 
+  const change = answer?.change ?? null
+  const backToNormal = (seen: string) =>
+    void send(async () => {
+      await undoDate({ ...args, seen }).unwrap()
+      onUndone?.()
+    })
+
   const save = () => {
     if (!answer || !typed) return
     const riders = Number(typed.riders.trim())
@@ -106,14 +136,18 @@ export function ShiftDateForm({
     }
     const input = {
       closed: typed.closed,
-      riderCap: typed.closed ? null : riders,
+      riderCap: typed.closed ? null : ownLimit(riders, answer),
       note: typed.note.trim() || null,
-      seen: answer.change?.updatedAt ?? null,
+      seen: change?.updatedAt ?? null,
+    }
+    // Everything set back to usual by hand is the same as Back to normal.
+    if (change && !input.closed && input.riderCap === null && input.note === null) {
+      backToNormal(change.updatedAt)
+      return
     }
     void send(() => changeDate({ ...args, input }).unwrap())
   }
 
-  const change = answer?.change ?? null
   const blocked = answer?.reopenBlocked ?? false
   const started = answer?.started ?? false
   // While the date is read again after a 409, `seen` would still be the old one.
@@ -155,12 +189,7 @@ export function ShiftDateForm({
             variant="outline"
             className="sm:mr-auto"
             disabled={waiting}
-            onClick={() =>
-              void send(async () => {
-                await undoDate({ ...args, seen: change.updatedAt }).unwrap()
-                onUndone?.()
-              })
-            }
+            onClick={() => backToNormal(change.updatedAt)}
           >
             {t('shiftSlots.date.backToNormal')}
           </Button>
