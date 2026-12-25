@@ -6,10 +6,11 @@ import { useFormat } from '@/i18n/useFormat'
 import { statusText } from '@/utils/deliveryEventDisplay'
 import { optionalDateTime } from '../utils/optionalDate'
 import { foodRecordLines, riderNameOf } from '../utils/foodOutcome'
+import { CorrectCancellationDialog } from './CorrectCancellationDialog'
 import { RecordFoodOutcomeDialog } from './RecordFoodOutcomeDialog'
+import { RestaurantChargeLines } from './RestaurantChargeLines'
 import {
   cancelledByText,
-  chargeLines,
   foodOutcomeText,
   paymentLines,
   PICKED_UP_STATUSES,
@@ -22,17 +23,22 @@ import {
 // that moved before the cancel (a reassign's award, a split leg's charge) never reads as "None".
 // Spec 0081: after a pickup the food line also says who recorded the outcome and when (`events` are the ones the page
 // loaded for its timeline, left out when they could not be read), and an admin can record it for the rider.
+// Spec 0110: an admin can correct who cancelled, and waive a charge or put it back. A dispatcher sees the result only.
 export const CancellationCard: React.FC<{
   delivery: DeliveryAdminDto
   events?: DeliveryEventAdminDto[]
   courierNameById?: Map<string, string>
-}> = ({ delivery, events, courierNameById }) => {
+  // Left out means no buttons, as for a dispatcher.
+  isAdmin?: boolean
+}> = ({ delivery, events, courierNameById, isAdmin = false }) => {
   // useTranslation gives t, which looks a key up in the reader's language. Hooks come before the
   // early return: React needs the same hooks in the same order on every render.
   const { t } = useTranslation()
   // Dates and money in the reader's language (spec 0054, AC-3).
   const f = useFormat()
-  if (!delivery.cancelledAt) return null
+  // An old order can be cancelled with no time on record (spec 0110, AC-1): the card then says only who cancelled.
+  const hasRecord = !!delivery.cancelledAt
+  if (!hasRecord && delivery.status !== 'CANCELED') return null
 
   const afterPickup = !!delivery.cancelledFromStatus && PICKED_UP_STATUSES.includes(delivery.cancelledFromStatus)
   const accepted = wasAcceptedWhenCancelled(delivery.cancelledFromStatus)
@@ -40,7 +46,7 @@ export const CancellationCard: React.FC<{
   const none = [t('deliveries.cancellation.none')]
   // Each row's value is one or more lines. An older backend sends no lists (undefined): then the two rows say what
   // they said before row 253.
-  const moneyRows: { label: string; lines: string[] }[] =
+  const moneyRows: Row[] =
     delivery.payments && delivery.charges
       ? [
           {
@@ -49,7 +55,17 @@ export const CancellationCard: React.FC<{
           },
           {
             label: t('deliveries.cancellation.restaurantCharges'),
-            lines: orNone(chargeLines(delivery.charges, t, f), none),
+            lines:
+              delivery.charges.length > 0
+                ? [
+                    <RestaurantChargeLines
+                      key="charges"
+                      charges={delivery.charges}
+                      partnerId={delivery.partnerId}
+                      isAdmin={isAdmin}
+                    />,
+                  ]
+                : none,
           },
         ]
       : [
@@ -62,8 +78,7 @@ export const CancellationCard: React.FC<{
             lines: [charge ? f.money(charge.amount, charge.currencyCode) : t('deliveries.cancellation.none')],
           },
         ]
-  const rows: { label: string; lines: string[] }[] = [
-    { label: t('deliveries.cancellation.whoAsked'), lines: [cancelledByText(delivery.cancelledBy, t)] },
+  const rows: Row[] = [
     { label: t('deliveries.cancellation.cancelled'), lines: [optionalDateTime(f, delivery.cancelledAt)] },
     { label: t('deliveries.cancellation.cancelledFrom'), lines: [statusText(t, delivery.cancelledFromStatus)] },
     ...moneyRows,
@@ -76,10 +91,12 @@ export const CancellationCard: React.FC<{
     },
   ]
 
+  const whoRow: Row = { label: t('deliveries.cancellation.whoAsked'), lines: [cancelledByText(delivery.cancelledBy, t)] }
+
   return (
     <DetailCard title={t('deliveries.cancellation.title')}>
       <dl className="grid grid-cols-[min(11rem,40%)_minmax(0,1fr)] gap-x-4 gap-y-2">
-        {rows.map((row) => (
+        {[whoRow, ...(hasRecord ? rows : [])].map((row) => (
           <React.Fragment key={row.label}>
             <dt className="min-w-0 break-words text-muted-foreground">{row.label}</dt>
             <dd className="font-medium break-words">
@@ -93,9 +110,13 @@ export const CancellationCard: React.FC<{
       {afterPickup ? (
         <RecordFoodOutcomeDialog delivery={delivery} riderName={riderNameOf(delivery, courierNameById)} />
       ) : null}
+      {isAdmin ? <CorrectCancellationDialog key={delivery.id} deliveryId={delivery.id} /> : null}
     </DetailCard>
   )
 }
+
+// One row of the card. A line is words, or a part of the page of its own (the charges, with their buttons).
+type Row = { label: string; lines: React.ReactNode[] }
 
 // The lines, or the one "None" line when there are none.
 function orNone(lines: string[], none: string[]): string[] {

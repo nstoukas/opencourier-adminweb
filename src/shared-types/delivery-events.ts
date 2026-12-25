@@ -87,7 +87,12 @@ export enum EnumDeliveryEventType {
   ADD_ON_LEFT = 'ADD_ON_LEFT',
   // Row 160: a restaurant's edit changed the tip, with the old and new amounts. Recorded by the backend,
   // never in STATE_MACHINE or the admin menus.
-  TIP_CHANGED = 'TIP_CHANGED'
+  TIP_CHANGED = 'TIP_CHANGED',
+  // Spec 0110: an admin corrected who cancelled, or waived a restaurant's charge, or put it back. Recorded by the backend
+  // with no status, never in STATE_MACHINE or the admin menus.
+  CANCELLATION_CORRECTED = 'CANCELLATION_CORRECTED',
+  PARTNER_CHARGE_WAIVED = 'PARTNER_CHARGE_WAIVED',
+  PARTNER_CHARGE_PUT_BACK = 'PARTNER_CHARGE_PUT_BACK'
 }
 
 export enum EnumEventActor {

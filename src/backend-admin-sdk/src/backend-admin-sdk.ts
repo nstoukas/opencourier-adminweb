@@ -245,6 +245,8 @@ export class BackendAdminSdk {
           : undefined
       // A finish for the rider that lost its race says whether it had already set the rider Offline (spec 0055, AC-7).
       const riderSetOffline = typeof errorObject.riderSetOffline === 'boolean' ? errorObject.riderSetOffline : undefined
+      // The same for a bill that names waived charges (spec 0110, AC-13).
+      const waived = Array.isArray(errorObject.waived) ? errorObject.waived : undefined
       return new ApiError(
         errorObject.code,
         errorObject.message,
@@ -253,6 +255,7 @@ export class BackendAdminSdk {
         boxUnits,
         params,
         riderSetOffline,
+        waived,
       )
     }
     return new Error(errorObject)

@@ -5,7 +5,8 @@ type Props<Value extends string> = {
   // The start of every id here: the rows are `${id}-${value}`.
   id: string
   label: string
-  options: { value: Value; label: string }[]
+  // `note` stands under a row's label. A `disabled` row can't be chosen; its note should say why.
+  options: { value: Value; label: string; note?: string; disabled?: boolean }[]
   // '' while nothing is chosen.
   value: Value | ''
   onChange: (value: Value) => void
@@ -43,10 +44,15 @@ export function ChoiceRows<Value extends string>({
           <label
             key={option.value}
             htmlFor={`${id}-${option.value}`}
-            className="flex min-h-12 cursor-pointer items-center gap-3 px-3 text-sm"
+            className={`flex min-h-12 items-center gap-3 px-3 text-sm ${option.note ? 'py-2' : ''} ${
+              option.disabled ? 'cursor-not-allowed' : 'cursor-pointer'
+            }`}
           >
-            <RadioGroupItem id={`${id}-${option.value}`} value={option.value} />
-            <span>{option.label}</span>
+            <RadioGroupItem id={`${id}-${option.value}`} value={option.value} disabled={option.disabled} />
+            <span className={option.disabled ? 'text-muted-foreground' : undefined}>
+              {option.label}
+              {option.note ? <span className="block text-muted-foreground">{option.note}</span> : null}
+            </span>
           </label>
         ))}
       </RadioGroup>

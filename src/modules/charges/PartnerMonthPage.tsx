@@ -3,30 +3,29 @@ import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { useTranslation } from 'react-i18next'
 import { DownloadSimple, Printer, Receipt } from '@phosphor-icons/react'
-import { Breadcrumb, Button, DataTable, type DataTableColumn } from '@/admin-web-components'
-import type { PartnerBillDto, PartnerChargeBilledLineDto } from '@/backend-admin-sdk'
+import { Breadcrumb, Button } from '@/admin-web-components'
+import type { PartnerBillDto } from '@/backend-admin-sdk'
 import { useGetPartnerChargePartnerMonthQuery } from '@/api/partnerChargeApi'
 import { DetailPage } from '@/components/details/DetailPage'
 import { PageHeader } from '@/components/layouts/PageHeader'
 import { EAdminRoutes } from '@/hooks/useAdminPageNavigator'
 import { athensDayTime, isMonth, monthTitle } from '@/utils/athensMonth'
 import { toLanguage } from '@/i18n/language'
-import { useFormat } from '@/i18n/useFormat'
 import { buildChargesCsv, downloadCsv } from './chargesCsv'
-import { formatAmounts, formatTotals, lineCounts } from './chargeTotals'
-import { DELIVERY_FEE_NOTE_KEY, adminOrderLabel, billLabel, reasonText } from './chargeWording'
+import { formatAmounts, formatTotals, lineCounts, unbilledLines } from './chargeTotals'
+import { billLabel } from './chargeWording'
+import { ChargeLines } from './ChargeLines'
 import { MonthNav } from './MonthNav'
 import { MarkBilledDialog } from './MarkBilledDialog'
 import { UndoBillDialog } from './UndoBillDialog'
 
 // Spec 0036, AC-3 to AC-8, AC-10. One restaurant's month: every charge oldest first, the totals, its
 // bills newest first, Mark as billed, Undo, each bill's statement and the month's CSV.
+// Spec 0110, AC-12: what was waived has a total of its own, only in a month that has some.
 export function PartnerMonthPage() {
   const router = useRouter()
   // useTranslation gives t (a key in the reader's language) and i18n (which language that is).
   const { t, i18n } = useTranslation()
-  // useFormat gives money and numbers in the reader's language.
-  const f = useFormat()
   const language = toLanguage(i18n.language)
   // The CSV is a Greek document whatever the reader's language (spec 0054, cross check 11).
   const tGreek = i18n.getFixedT('el')
@@ -75,50 +74,10 @@ export function PartnerMonthPage() {
   }
 
   const title = validMonth ? monthTitle(month, language) : ''
-  const unbilled = data ? data.charges.filter((line) => line.billId === null) : []
+  const unbilled = unbilledLines(data?.charges ?? [])
 
   const counts = lineCounts(data?.charges ?? [])
-
-  const columns: DataTableColumn<PartnerChargeBilledLineDto>[] = [
-    {
-      id: 'when',
-      head: t('charges.columns.when'),
-      className: 'whitespace-nowrap tabular-nums',
-      cell: (line) => <time dateTime={line.happenedAt}>{athensDayTime(line.happenedAt)}</time>,
-    },
-    {
-      id: 'order',
-      head: t('charges.columns.order'),
-      // A restaurant's own order number can be long, with no space to break at.
-      className: '[overflow-wrap:anywhere]',
-      cell: (line) => (
-        <Link
-          className="underline underline-offset-2"
-          href={{ pathname: EAdminRoutes.DELIVERY_DETAILS, query: { deliveryId: line.deliveryId } }}
-        >
-          {adminOrderLabel(line)}
-        </Link>
-      ),
-    },
-    { id: 'reason', head: t('charges.columns.reason'), cell: (line) => reasonText(t, line) },
-    {
-      id: 'amount',
-      head: t('charges.columns.amount'),
-      numeric: true,
-      className: 'whitespace-nowrap',
-      cell: (line) => f.money(line.amount, line.currencyCode),
-    },
-    {
-      id: 'billed',
-      head: t('charges.columns.billing'),
-      cell: (line) =>
-        line.bill ? (
-          billLabel(t, line.bill)
-        ) : (
-          <span className="text-muted-foreground md:whitespace-nowrap">{t('charges.partnerMonth.notBilled')}</span>
-        ),
-    },
-  ]
+  const totalKeys = ['charged', 'billed', 'unbilled', ...(counts.waived > 0 ? (['waived'] as const) : [])] as const
 
   return (
     <>
@@ -136,7 +95,7 @@ export function PartnerMonthPage() {
             <Button
               type="button"
               variant="outline"
-              disabled={!data || data.charges.length === 0}
+              disabled={counts.charged === 0}
               onClick={() =>
                 data &&
                 downloadCsv(
@@ -173,8 +132,12 @@ export function PartnerMonthPage() {
         {data ? (
           <div className="space-y-10">
             <section aria-label={t('charges.partnerMonth.totals')}>
-              <dl className="grid grid-cols-1 gap-x-6 gap-y-4 border-y py-4 sm:grid-cols-3">
-                {(['charged', 'billed', 'unbilled'] as const).map((key) => (
+              <dl
+                className={`grid grid-cols-1 gap-x-6 gap-y-4 border-y py-4 ${
+                  counts.waived > 0 ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-3'
+                }`}
+              >
+                {totalKeys.map((key) => (
                   <div key={key}>
                     <dt className="text-sm text-muted-foreground">{t(`charges.columns.${key}`)}</dt>
                     <dd className="mt-1 text-2xl font-semibold tabular-nums">{formatTotals(data.totals, key, language)}</dd>
@@ -186,22 +149,7 @@ export function PartnerMonthPage() {
               </dl>
             </section>
 
-            <section aria-labelledby="charge-lines">
-              <h3 id="charge-lines" className="mb-2 text-lg font-semibold">
-                {t('charges.partnerMonth.lines')}
-              </h3>
-              {data.charges.length === 0 ? (
-                <p className="text-sm text-muted-foreground">{t('charges.noChargesIn', { month: title })}</p>
-              ) : (
-                <DataTable
-                  label={t('charges.partnerMonth.lines')}
-                  columns={columns}
-                  data={data.charges}
-                  rowKey={(line) => line.id}
-                />
-              )}
-              <p className="mt-3 text-sm text-muted-foreground">{t(DELIVERY_FEE_NOTE_KEY)}</p>
-            </section>
+            <ChargeLines lines={data.charges} monthName={title} />
 
             <section aria-labelledby="charge-bills">
               {/* tabIndex -1: focus can be put here by code, but Tab never stops on it. */}

@@ -18,7 +18,7 @@ import {
   Spinner,
 } from '@/admin-web-components'
 import type { PartnerChargeBilledLineDto } from '@/backend-admin-sdk'
-import { alreadyBilledIds, refreshPartnerCharges, useCreatePartnerBillMutation } from '@/api/partnerChargeApi'
+import { alreadyBilledIds, refreshPartnerCharges, useCreatePartnerBillMutation, waivedIds } from '@/api/partnerChargeApi'
 import { useFormat } from '@/i18n/useFormat'
 import { useServerText } from '@/i18n/useServerText'
 import { useAppDispatch } from '@/ui-shared-utils'
@@ -29,12 +29,12 @@ import { adminOrderLabel, reasonText } from './chargeWording'
 export const REFERENCE_MAX = 60
 
 // What went wrong, kept as facts rather than words, so the message is written in the language shown
-// now. A union type (`|`): either someone else billed some of the lines (with their names, which may
+// now. A union type (`|`): either someone else billed or waived some of the lines (with their names, which may
 // be empty), or the server refused for another reason (its error, worded by errorText).
-type BillError = { kind: 'alreadyBilled'; names: string[] } | { kind: 'server'; error: unknown }
+type BillError = { kind: 'alreadyBilled' | 'waived'; names: string[] } | { kind: 'server'; error: unknown }
 
 // Spec 0036, AC-5, AC-6. Every unbilled line starts ticked; untick what this invoice does not cover.
-// One bill is written for the ticked lines, all or nothing. If another admin billed one of them a
+// One bill is written for the ticked lines, all or nothing. If another admin billed or waived one of them a
 // moment earlier, nothing is written: the lines are read again and the dialog says which ones.
 export function MarkBilledDialog({
   open,
@@ -81,7 +81,7 @@ export function MarkBilledDialog({
   // It stands above the lines, which may be scrolled out of sight from the button that was pressed.
   const billedFirst = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (error?.kind === 'alreadyBilled') billedFirst.current?.scrollIntoView({ block: 'nearest' })
+    if (error && error.kind !== 'server') billedFirst.current?.scrollIntoView({ block: 'nearest' })
   }, [error])
 
   const ticked = useMemo(() => unbilled.filter((line) => !unticked.has(line.id)), [unbilled, unticked])
@@ -108,15 +108,16 @@ export function MarkBilledDialog({
       onSaved?.()
       onOpenChange(false)
     } catch (err) {
-      const billed = alreadyBilledIds(err)
-      if (billed !== null) {
-        // Nothing was written. Read the lines again; the billed ones drop out of this list.
+      const waived = waivedIds(err)
+      const taken = waived ?? alreadyBilledIds(err)
+      if (taken !== null) {
+        // Nothing was written. Read the lines again; the billed or waived ones drop out of this list.
         dispatch(refreshPartnerCharges())
         // Time and order, since one order can carry more than one charge.
         const names = unbilled
-          .filter((line) => billed.includes(line.id))
+          .filter((line) => taken.includes(line.id))
           .map((line) => `${adminOrderLabel(line)} (${athensDayTime(line.happenedAt)})`)
-        setError({ kind: 'alreadyBilled', names })
+        setError({ kind: waived ? 'waived' : 'alreadyBilled', names })
         return
       }
       setError({ kind: 'server', error: err })
@@ -131,12 +132,14 @@ export function MarkBilledDialog({
           <DialogDescription>{t('charges.markBilled.description')}</DialogDescription>
         </DialogHeader>
 
-        {error?.kind === 'alreadyBilled' ? (
+        {error && error.kind !== 'server' ? (
           <Alert ref={billedFirst} variant="warning">
             <AlertDescription>
               {error.names.length > 0
-                ? t('charges.markBilled.someoneBilled', { names: error.names.join(', ') })
-                : t('charges.markBilled.someoneBilledUnknown')}
+                ? t(`charges.markBilled.${error.kind === 'waived' ? 'someoneWaived' : 'someoneBilled'}`, {
+                    names: error.names.join(', '),
+                  })
+                : t(`charges.markBilled.${error.kind === 'waived' ? 'someoneWaivedUnknown' : 'someoneBilledUnknown'}`)}
             </AlertDescription>
           </Alert>
         ) : null}

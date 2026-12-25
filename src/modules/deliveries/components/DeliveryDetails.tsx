@@ -261,7 +261,12 @@ export function DeliveryDetails(props: DeliveryDetailsProps) {
           <DetailColumn>
             <RiderCard key={delivery.id} delivery={delivery} now={now} />
             {/* Spec 0081 (AC-12): events that could not be read are not passed, so the card names nobody. */}
-            <CancellationCard delivery={delivery} events={events} courierNameById={courierNameById} />
+            <CancellationCard
+              delivery={delivery}
+              events={events}
+              courierNameById={courierNameById}
+              isAdmin={isAdmin}
+            />
             <FactsCard
               title={t('deliveries.details.pickup')}
               items={[

@@ -29,6 +29,10 @@ export const charges = {
     charged: 'Charged',
     billed: 'Billed',
     unbilled: 'Unbilled',
+    // Spec 0110: charges taken back, in none of the other totals.
+    waived: 'Waived',
+    waivedCount: 'Waived charges',
+    actions: 'Actions',
     // The head over a line's bill, or "Not billed".
     billing: 'Billing',
     when: 'When',
@@ -68,6 +72,30 @@ export const charges = {
     undo: 'Undo',
     undoLabel: 'Undo {{bill}}',
   },
+  // Spec 0110: a charge the co-op took back, and the dialog that takes it back or puts it back (ChargeChangeDialog).
+  waived: {
+    by: 'Waived by {{name}}, {{when}}',
+    byWithReason: 'Waived by {{name}}, {{when}}: {{reason}}',
+    onBill: 'On bill {{bill}}',
+    WAIVE: {
+      button: 'Waive',
+      buttonLabel: 'Waive {{charge}}',
+      title: 'Waive this charge?',
+      description: 'The restaurant no longer owes it. It stays on the record, with your name and reason.',
+      confirm: 'Waive',
+      done: 'Charge waived.',
+      failed: 'The charge could not be waived. Try again in a moment.',
+    },
+    PUT_BACK: {
+      button: 'Put back',
+      buttonLabel: 'Put back {{charge}}',
+      title: 'Put this charge back?',
+      description: 'The restaurant owes it again, unbilled, in the month it was first charged.',
+      confirm: 'Put back',
+      done: 'Charge put back.',
+      failed: 'The charge could not be put back. Try again in a moment.',
+    },
+  },
   markBilled: {
     total: 'Total',
     description: 'Tick the lines your invoice covers. Lines you untick stay unbilled and can go in a later bill.',
@@ -78,6 +106,10 @@ export const charges = {
       'Nothing was billed: someone else just billed {{names}}. The list is up to date now; check it and confirm again.',
     someoneBilledUnknown:
       'Nothing was billed: some of these lines were just billed by someone else. The list is up to date now.',
+    someoneWaived:
+      'Nothing was billed: someone else just waived {{names}}. The list is up to date now; check it and confirm again.',
+    someoneWaivedUnknown:
+      'Nothing was billed: some of these lines were just waived by someone else. The list is up to date now.',
     saveFailed: 'The bill could not be saved. Try again in a moment.',
     confirm_one: 'Confirm {{count}} line',
     confirm_other: 'Confirm {{count}} lines',

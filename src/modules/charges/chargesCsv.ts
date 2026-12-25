@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next'
 import type { PartnerChargeBilledLineDto } from '@/backend-admin-sdk'
 import { athensIsoMinute } from '@/utils/athensMonth'
+import { countingLines } from './chargeTotals'
 import { greekBillLabel, greekReason, orderLabel } from './chargeWording'
 
 // Spec 0036, AC-10. A CSV that opens straight into columns in Greek Excel: a byte order mark so it
@@ -47,7 +48,8 @@ export interface CsvChargeLine extends PartnerChargeBilledLineDto {
 // `tGreek` is a Greek translator: `i18n.getFixedT('el')` from useTranslation's i18n.
 export function buildChargesCsv(tGreek: TFunction, lines: CsvChargeLine[]): string {
   const header = CSV_COLUMNS.map((column) => tGreek(`charges.statement.csv.${column}`)).join(';')
-  const rows = lines.map((line) =>
+  // Spec 0110 (AC-14): a waived charge is left out, so the amounts add up to what the restaurant owes.
+  const rows = countingLines(lines).map((line) =>
     [
       csvText(line.partnerName),
       csvText(athensIsoMinute(line.happenedAt)),

@@ -9,6 +9,8 @@ export class ApiError extends Error implements ApiException {
   readonly statusCode: number;
   // Only on a bill's 409 (spec 0036, AC-6): the ids of the charges another bill already covers.
   readonly alreadyBilled?: string[];
+  // Only on CHARGES_WAIVED (spec 0110, AC-13): the ids of the charges that are waived.
+  readonly waived?: string[];
   // Only on BOX_OVER_CAPACITY (spec 0043, AC-6): what the rider holds and what the order takes, out of 100.
   readonly heldUnits?: number;
   readonly deliveryUnits?: number;
@@ -25,12 +27,14 @@ export class ApiError extends Error implements ApiException {
     boxUnits?: { heldUnits: number; deliveryUnits: number },
     params?: Record<string, unknown>,
     riderSetOffline?: boolean,
+    waived?: string[],
   ) {
     super(message)
     this.code = code
     this.message = message
     this.statusCode = statusCode
     if (alreadyBilled) this.alreadyBilled = alreadyBilled
+    if (waived) this.waived = waived
     if (params) this.params = params
     if (typeof riderSetOffline === 'boolean') this.riderSetOffline = riderSetOffline
     if (boxUnits) {

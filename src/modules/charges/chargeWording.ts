@@ -93,3 +93,15 @@ export function greekBillLabel(tGreek: TFunction, bill: { reference: string | nu
   const reference = bill.reference?.trim()
   return reference ? reference : tGreek('charges.statement.billedAt', { when: athensDayTime(bill.createdAt) })
 }
+
+// Spec 0110: who took a charge back, when, and why, in the reader's language. `when` is already words. The reason is
+// undefined for a reader who is not sent it (a dispatcher), and null once it was erased.
+export function waivedText(
+  t: TFunction,
+  charge: { waivedByLabel?: string | null; waiveReason?: string | null },
+  when: string
+): string {
+  const name = charge.waivedByLabel ?? t('common.dash')
+  if (charge.waiveReason === undefined) return t('charges.waived.by', { name, when })
+  return t('charges.waived.byWithReason', { name, when, reason: charge.waiveReason ?? t('common.textErased') })
+}

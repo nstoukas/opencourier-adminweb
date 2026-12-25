@@ -59,6 +59,9 @@ export const deliveries = {
     ADD_ON_JOINED: 'One more order added',
     ADD_ON_LEFT: 'Added order taken off',
     TIP_CHANGED: 'Tip changed',
+    CANCELLATION_CORRECTED: 'Who cancelled corrected',
+    PARTNER_CHARGE_WAIVED: 'Restaurant charge waived',
+    PARTNER_CHARGE_PUT_BACK: 'Restaurant charge put back',
     REASSIGNED: 'Reassigned',
     RETURNED_TO_WAITING: 'Returned to waiting',
   },
@@ -319,6 +322,27 @@ export const deliveries = {
       recordedAt: 'Recorded {{time}}',
       noTripPay: 'No pay recorded for the trip back',
     },
+  },
+  // Spec 0110: correcting who cancelled (CorrectCancellationDialog).
+  correctionDialog: {
+    button: 'Correct who cancelled',
+    title: 'Who really cancelled?',
+    today: 'On record now: {{who}}.',
+    notRecorded: 'nobody',
+    choose: 'Correct it to',
+    effect: {
+      NONE: 'No change to charges.',
+      ADDED: 'The restaurant is charged {{amount}}.',
+      WAIVED: 'The restaurant’s charge of {{amount}} is taken back.',
+      PUT_BACK: 'The restaurant’s charge of {{amount}} counts again.',
+    },
+    riderPay: 'The rider’s pay doesn’t change.',
+    loading: 'Reading the charges…',
+    loadFailed: 'Could not read what a correction would do.',
+    chooseProblem: 'Choose who cancelled.',
+    confirm: 'Correct',
+    done: 'Corrected.',
+    failed: 'It could not be corrected. Try again.',
   },
   // Spec 0055: Mark delivered for the rider (FinishForRiderDialog).
   // Spec 0058: Withdraw offer (WithdrawOfferDialog).

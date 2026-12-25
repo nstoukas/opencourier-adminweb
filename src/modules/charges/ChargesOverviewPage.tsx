@@ -12,7 +12,7 @@ import { EAdminRoutes } from '@/hooks/useAdminPageNavigator'
 import { toLanguage } from '@/i18n/language'
 import { currentAthensMonth, isMonth, monthTitle } from '@/utils/athensMonth'
 import { buildChargesCsv, downloadCsv } from './chargesCsv'
-import { formatTotals } from './chargeTotals'
+import { countingLines, formatTotals } from './chargeTotals'
 import { DELIVERY_FEE_NOTE_KEY } from './chargeWording'
 import { MonthNav } from './MonthNav'
 
@@ -42,8 +42,28 @@ export function ChargesOverviewPage() {
   const data = query.currentData
   const title = monthTitle(month, language)
 
+  // Spec 0110 (AC-12): what was taken back has columns of its own, only in a month that has some.
+  const someWaived = !!data?.restaurants.some((restaurant) => restaurant.waivedCount)
+
   const goToMonth = (next: string) => router.push({ pathname: EAdminRoutes.CHARGES, query: { month: next } })
 
+  const waivedColumns: DataTableColumn<RestaurantRow>[] = [
+    {
+      id: 'waivedCount',
+      head: t('charges.columns.waivedCount'),
+      numeric: true,
+      isEmpty: (restaurant) => !restaurant.waivedCount,
+      cell: (restaurant) => restaurant.waivedCount || t('common.dash'),
+    },
+    {
+      id: 'waived',
+      head: t('charges.columns.waived'),
+      numeric: true,
+      isEmpty: (restaurant) => !restaurant.waivedCount,
+      cell: (restaurant) =>
+        restaurant.waivedCount ? formatTotals(restaurant.totals, 'waived', language) : t('common.dash'),
+    },
+  ]
   const columns: DataTableColumn<RestaurantRow>[] = [
     {
       id: 'restaurant',
@@ -81,6 +101,7 @@ export function ChargesOverviewPage() {
       className: 'font-medium',
       cell: (restaurant) => formatTotals(restaurant.totals, 'unbilled', language),
     },
+    ...(someWaived ? waivedColumns : []),
   ]
 
   return (
@@ -92,7 +113,7 @@ export function ChargesOverviewPage() {
           <Button
             type="button"
             variant="outline"
-            disabled={!data || data.charges.length === 0}
+            disabled={!data || countingLines(data.charges).length === 0}
             onClick={() => data && downloadCsv(`charges-${month}.csv`, buildChargesCsv(tGreek, data.charges))}
           >
             <DownloadSimple aria-hidden="true" className="mr-2 h-4 w-4" />

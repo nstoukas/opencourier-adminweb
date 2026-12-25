@@ -4,6 +4,7 @@
  * Hand edited (spec 0036, row 109): what each restaurant owes, and bills admins make by hand.
  * GET /api/admin/v1/partner-charges/months/{month} (?partnerId=), GET .../months/{month}/partners/{partnerId},
  * POST /api/admin/v1/partner-bills, POST /partner-bills/{id}/undo, GET /partner-bills/{id}/statement.
+ * Spec 0110: GET and POST /deliveries/{id}/cancellation-correction, POST /partner-charges/{id}/waive and /put-back.
  * Amounts are integer cents. A month is YYYY-MM, the Athens calendar month a charge was written in.
  */
 
@@ -37,6 +38,15 @@ export interface PartnerChargeLineDto {
 export interface PartnerChargeBilledLineDto extends PartnerChargeLineDto {
     billId: string | null;
     bill: { id: string; reference: string | null; createdAt: string } | null;
+    // Spec 0110: set when the co-op took the charge back; it then counts in no total. The four are null while it counts.
+    // Optional: a server from before row 414 does not send them.
+    waivedAt?: string | null;
+    waivedCause?: 'ADMIN' | 'CORRECTION' | null;
+    waivedByLabel?: string | null;
+    // Null on a waived charge: the text was erased.
+    waiveReason?: string | null;
+    // Null when a put back would be accepted now, else the code it would answer.
+    putBackRefusal?: string | null;
 }
 
 export interface PartnerChargeOverviewLineDto extends PartnerChargeBilledLineDto {
@@ -50,6 +60,8 @@ export interface PartnerChargeTotalsDto {
     charged: number;
     billed: number;
     unbilled: number;
+    // Spec 0110: charges taken back, in none of the three above.
+    waived?: number;
 }
 
 export interface AmountTotalDto {
@@ -73,7 +85,7 @@ export interface PartnerBillDto {
 
 export interface PartnerChargeMonthDto {
     month: string;
-    restaurants: { partnerId: string; partnerName: string; count: number; totals: PartnerChargeTotalsDto[] }[];
+    restaurants: { partnerId: string; partnerName: string; count: number; waivedCount?: number; totals: PartnerChargeTotalsDto[] }[];
     charges: PartnerChargeOverviewLineDto[];
     // Earlier months that still hold unbilled charges, oldest first.
     earlierUnbilled: { month: string; count: number }[];
@@ -101,6 +113,38 @@ export interface PartnerBillCreateInput {
     month: string;
     chargeIds: string[];
     reference?: string;
+}
+
+// Spec 0110: who cancelled an order, and what correcting it does to the restaurant's cancellation charge.
+export type CancelledByWho = 'RESTAURANT' | 'CUSTOMER' | 'COOP';
+export type ChargeEffect = 'NONE' | 'ADDED' | 'WAIVED' | 'PUT_BACK';
+
+export interface CancellationCorrectionChoiceDto {
+    cancelledBy: CancelledByWho;
+    chargeEffect: ChargeEffect;
+    // Both null when the effect is NONE.
+    amount: number | null;
+    currencyCode: string | null;
+    // Why this choice is refused now (a code), beside the effect it would have had.
+    refusal: string | null;
+}
+
+export interface CancellationCorrectionDto {
+    // Null: an old order that never recorded who cancelled.
+    cancelledBy: CancelledByWho | null;
+    // Why nothing about this cancel can be corrected (a code); `choices` is then empty.
+    blocked: string | null;
+    choices: CancellationCorrectionChoiceDto[];
+    // The open bill the cancellation charge is on, if any.
+    bill: { id: string; reference: string | null; createdAt: string; month: string; partnerId: string } | null;
+}
+
+export interface CancellationCorrectionInput {
+    // Who cancelled and what happens to the charge, as the page showed them.
+    from: CancelledByWho | null;
+    to: CancelledByWho;
+    chargeEffect: ChargeEffect;
+    reason: string;
 }
 
 export class PartnerChargeApi extends runtime.BaseAPI {
@@ -140,5 +184,25 @@ export class PartnerChargeApi extends runtime.BaseAPI {
     async statement(id: string, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PartnerBillStatementDto> {
         const response = await this.request({ path: `/api/admin/v1/partner-bills/${encodeURIComponent(id)}/statement`, method: 'GET', headers: await this.authHeaders(), query: {} }, initOverrides);
         return await new runtime.JSONApiResponse<PartnerBillStatementDto>(response).value();
+    }
+
+    async cancellationCorrection(deliveryId: string, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<CancellationCorrectionDto> {
+        const response = await this.request({ path: `/api/admin/v1/deliveries/${encodeURIComponent(deliveryId)}/cancellation-correction`, method: 'GET', headers: await this.authHeaders(), query: {} }, initOverrides);
+        return await new runtime.JSONApiResponse<CancellationCorrectionDto>(response).value();
+    }
+
+    async correctCancellation(deliveryId: string, input: CancellationCorrectionInput, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<{ cancelledBy: CancelledByWho; chargeEffect: ChargeEffect }> {
+        const response = await this.request({ path: `/api/admin/v1/deliveries/${encodeURIComponent(deliveryId)}/cancellation-correction`, method: 'POST', headers: await this.authHeaders(true), query: {}, body: input }, initOverrides);
+        return await new runtime.JSONApiResponse<{ cancelledBy: CancelledByWho; chargeEffect: ChargeEffect }>(response).value();
+    }
+
+    async waive(chargeId: string, reason: string, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PartnerChargeBilledLineDto> {
+        const response = await this.request({ path: `/api/admin/v1/partner-charges/${encodeURIComponent(chargeId)}/waive`, method: 'POST', headers: await this.authHeaders(true), query: {}, body: { reason } }, initOverrides);
+        return await new runtime.JSONApiResponse<PartnerChargeBilledLineDto>(response).value();
+    }
+
+    async putBack(chargeId: string, reason: string, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PartnerChargeBilledLineDto> {
+        const response = await this.request({ path: `/api/admin/v1/partner-charges/${encodeURIComponent(chargeId)}/put-back`, method: 'POST', headers: await this.authHeaders(true), query: {}, body: { reason } }, initOverrides);
+        return await new runtime.JSONApiResponse<PartnerChargeBilledLineDto>(response).value();
     }
 }

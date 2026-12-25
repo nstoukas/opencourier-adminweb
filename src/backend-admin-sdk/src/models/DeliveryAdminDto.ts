@@ -39,6 +39,17 @@ export interface DeliveryChargeAdmin {
     amount: number;
     currencyCode: string;
     createdAt: string;
+    // Spec 0110: when the co-op took the charge back, and who did. Null while it counts.
+    waivedAt?: string | null;
+    waivedByLabel?: string | null;
+    // The rest is sent to admins only, so it is undefined for a dispatcher (AC-15).
+    id?: string;
+    // Null on a waived charge: the text was erased.
+    waiveReason?: string | null;
+    // The open bill the charge is on.
+    bill?: { id: string; reference: string | null; createdAt: string; month: string } | null;
+    // Null when a put back would be accepted now, else the code it would answer.
+    putBackRefusal?: string | null;
 }
 // Spec 0044 (AC-6, AC-8): one offer's reason as the admin answer sends it. Hand edited (rows 12 and 13).
 export interface OfferReasonAdmin {
@@ -455,7 +466,14 @@ export interface DeliveryAdminDto {
     /** Spec 0015: what the restaurant was charged for its own cancellation (cents). Hand edited. */
     partnerCharge?: { amount: number; currencyCode: string; createdAt: string } | null;
     /** Spec 0033: what the restaurant was charged for keeping riders waiting (cents). Hand edited. */
-    waitCharges?: { amount: number; currencyCode: string; createdAt: string }[];
+    waitCharges?: {
+        amount: number;
+        currencyCode: string;
+        createdAt: string;
+        // Spec 0110: when the co-op took it back, and who did.
+        waivedAt?: string | null;
+        waivedByLabel?: string | null;
+    }[];
     /**
      * Row 253: every payment to a rider and every charge to the restaurant on a cancelled delivery, oldest first. Only the
      * get by id answer carries them; empty elsewhere, and left out (undefined) by an older backend. Hand edited.

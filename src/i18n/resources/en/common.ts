@@ -30,6 +30,12 @@ export const common = {
   dash: '—',
   // Spec 0078 (AC-7): where someone's own words were, once they are erased; the backend writes the same.
   textErased: '(text erased)',
+  // The box for a required written reason (src/components/forms/ReasonField.tsx).
+  reason: {
+    label: 'Why (required)',
+    hint: 'Up to {{max}} characters. No customer details.',
+    required: 'Write why.',
+  },
   of: 'of',
   from: 'From',
   to: 'to',

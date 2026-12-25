@@ -30,6 +30,11 @@ export const common: Translations['common'] = {
   required: 'Υποχρεωτικό',
   dash: '—',
   textErased: '(το κείμενο διαγράφηκε)',
+  reason: {
+    label: 'Λόγος (υποχρεωτικός)',
+    hint: 'Έως {{max}} χαρακτήρες. Χωρίς στοιχεία πελάτη.',
+    required: 'Γράψτε τον λόγο.',
+  },
   of: 'από',
   from: 'Από',
   to: 'έως',
