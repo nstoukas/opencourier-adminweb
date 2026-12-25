@@ -65,6 +65,13 @@ jest.mock('../../../api/complaintApi', () => ({
   useGetComplaintDeliveryRidersQuery: () => ({ data: [], currentData: [] }),
   useFileComplaintMutation: () => [jest.fn(), { isLoading: false }],
 }))
+jest.mock('../../../api/partnerChargeApi', () => ({
+  // Spec 0110: an admin's order page asks for cancellation correction choices and can waive or put back a charge.
+  useGetCancellationCorrectionQuery: () => ({ currentData: undefined, isLoading: false, isFetching: false, isError: false }),
+  useCorrectCancellationMutation: () => [jest.fn(), { isLoading: false }],
+  useWaivePartnerChargeMutation: () => [jest.fn(), { isLoading: false }],
+  usePutBackPartnerChargeMutation: () => [jest.fn(), { isLoading: false }],
+}))
 
 const deliveryQuery = useGetDeliveryQuery as jest.Mock
 const eventsQuery = useGetDeliveryEventsQuery as jest.Mock

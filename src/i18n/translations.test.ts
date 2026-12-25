@@ -1052,3 +1052,15 @@ describe('spec 0103 AC-24: Greek time is "ώρα Ελλάδας"', () => {
     expect(new Map(greek).get(key)).toContain('ώρα Ελλάδας')
   })
 })
+
+// Spec 0110 (AC-9): the three new event types have human-readable labels in both English and Greek.
+describe('spec 0110 AC-9: event type labels in English and Greek', () => {
+  it.each([
+    ['CANCELLATION_CORRECTED', 'Who cancelled corrected', 'Διορθώθηκε ποιος ακύρωσε'],
+    ['PARTNER_CHARGE_WAIVED', 'Restaurant charge waived', 'Αναιρέθηκε χρέωση καταστήματος'],
+    ['PARTNER_CHARGE_PUT_BACK', 'Restaurant charge put back', 'Επανήλθε χρέωση καταστήματος'],
+  ] as const)('%s has its English and Greek eventType label', (eventType, expectedEn, expectedEl) => {
+    expect(en.deliveries.eventType[eventType]).toBe(expectedEn)
+    expect(el.deliveries.eventType[eventType]).toBe(expectedEl)
+  })
+})

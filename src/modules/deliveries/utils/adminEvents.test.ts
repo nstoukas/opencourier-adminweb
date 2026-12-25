@@ -438,9 +438,20 @@ describe('adminEvents utility functions', () => {
 
       // Exclude the cases that only refuse: REASSIGNED (it has its own endpoint), REJECTED (spec 0056: a decline
       // is the rider's answer, so the admin path answers 400 ADMIN_REJECTED_REFUSED), DROPPED_OFF (spec 0055: an
-      // admin finishes a delivery through finish-for-rider), and FOOD_RETURNED / FOOD_NOT_RETURNED (spec 0081,
-      // AC-10: cancelled food is recorded through POST /api/admin/v1/deliveries/:id/food-outcome).
-      const REFUSED_BY_ADMIN_PATH = ['REASSIGNED', 'REJECTED', 'DROPPED_OFF', 'FOOD_RETURNED', 'FOOD_NOT_RETURNED']
+      // admin finishes a delivery through finish-for-rider), FOOD_RETURNED / FOOD_NOT_RETURNED (spec 0081,
+      // AC-10: cancelled food is recorded through POST /api/admin/v1/deliveries/:id/food-outcome), and
+      // CANCELLATION_CORRECTED / PARTNER_CHARGE_WAIVED / PARTNER_CHARGE_PUT_BACK (spec 0110, AC-9: recorded only
+      // through the cancellation correction and partner charge routes).
+      const REFUSED_BY_ADMIN_PATH = [
+        'REASSIGNED',
+        'REJECTED',
+        'DROPPED_OFF',
+        'FOOD_RETURNED',
+        'FOOD_NOT_RETURNED',
+        'CANCELLATION_CORRECTED',
+        'PARTNER_CHARGE_WAIVED',
+        'PARTNER_CHARGE_PUT_BACK',
+      ]
       const backendHandledEvents = cases.filter((c) => !REFUSED_BY_ADMIN_PATH.includes(c))
 
       const adminPathEventNames = ADMIN_PATH_EVENTS.map(String)
@@ -448,6 +459,9 @@ describe('adminEvents utility functions', () => {
       expect([...adminPathEventNames].sort()).toEqual([...backendHandledEvents].sort())
       expect(adminPathEventNames).not.toContain('FOOD_RETURNED')
       expect(adminPathEventNames).not.toContain('FOOD_NOT_RETURNED')
+      expect(adminPathEventNames).not.toContain('CANCELLATION_CORRECTED')
+      expect(adminPathEventNames).not.toContain('PARTNER_CHARGE_WAIVED')
+      expect(adminPathEventNames).not.toContain('PARTNER_CHARGE_PUT_BACK')
     })
   })
 })

@@ -1,5 +1,7 @@
 import React from 'react'
 import { render, screen } from '@testing-library/react'
+import { I18nextProvider } from 'react-i18next'
+import { createI18n } from '@/i18n/createI18n'
 import { WaitChargesCard } from './WaitChargesCard'
 import type { DeliveryAdminDto } from '@/backend-admin-sdk'
 import { formatOptionalDate } from '../../../ui-shared-utils'
@@ -111,5 +113,46 @@ describe('WaitChargesCard component (spec 0033, AC-10, decision 23.20)', () => {
 
     expect(screen.getByText('—')).toBeInTheDocument()
     expect(screen.getByText(formatOptionalDate(chargeTime))).toBeInTheDocument()
+  })
+
+  it('renders a waived wait charge crossed out with who and when, and no button (spec 0110, AC-6, AC-15)', () => {
+    const chargeTime = '2026-11-09T10:30:00.000Z'
+    const waivedTime = '2026-11-10T12:15:00.000Z'
+    const delivery = {
+      ...baseDelivery,
+      waitCharges: [
+        {
+          amount: 250,
+          currencyCode: 'EUR',
+          createdAt: chargeTime,
+          waivedAt: waivedTime,
+          waivedByLabel: 'Maria P.',
+        },
+        {
+          amount: 100,
+          currencyCode: 'EUR',
+          createdAt: '2026-11-09T11:00:00.000Z',
+          waivedAt: null,
+          waivedByLabel: null,
+        },
+      ],
+    } as DeliveryAdminDto
+
+    const { unmount } = render(<WaitChargesCard delivery={delivery} />)
+
+    expect(screen.getByText('€2.50')).toHaveClass('line-through')
+    expect(screen.getByText(`Waived by Maria P., ${formatOptionalDate(waivedTime)}`)).toBeInTheDocument()
+    expect(screen.getByText('€1.00')).not.toHaveClass('line-through')
+    expect(screen.queryByRole('button')).toBeNull()
+    unmount()
+
+    render(
+      <I18nextProvider i18n={createI18n('el')}>
+        <WaitChargesCard delivery={delivery} />
+      </I18nextProvider>
+    )
+    expect(screen.getByText(/2,50\s€/)).toHaveClass('line-through')
+    expect(screen.getByText(/^Αναιρέθηκε από Maria P\., /)).toBeInTheDocument()
+    expect(screen.queryByRole('button')).toBeNull()
   })
 })

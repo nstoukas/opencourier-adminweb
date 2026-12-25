@@ -1,4 +1,4 @@
-import { formatTotals, formatAmounts, unbilledThisMonthText, amountsOf, lineCounts } from './chargeTotals'
+import { formatTotals, formatAmounts, unbilledThisMonthText, amountsOf, lineCounts, countingLines, unbilledLines } from './chargeTotals'
 import type { AmountTotalDto, PartnerChargeTotalsDto } from '@/backend-admin-sdk'
 import { createI18n } from '@/i18n/createI18n'
 
@@ -83,8 +83,9 @@ describe('chargeTotals (spec 0103, AC-13, AC-16)', () => {
       charged: 3,
       billed: 1,
       unbilled: 2,
+      waived: 0,
     })
-    expect(lineCounts([])).toEqual({ charged: 0, billed: 0, unbilled: 0 })
+    expect(lineCounts([])).toEqual({ charged: 0, billed: 0, unbilled: 0, waived: 0 })
   })
 
   it('adds lines up per currency, never across them', () => {
@@ -98,5 +99,44 @@ describe('chargeTotals (spec 0103, AC-13, AC-16)', () => {
       { currencyCode: 'EUR', amount: 200 },
       { currencyCode: 'USD', amount: 150 },
     ])
+  })
+})
+
+describe('chargeTotals with waived charges (spec 0110, AC-12)', () => {
+  const waivedOnly = {
+    id: 'c-waived',
+    billId: null,
+    amount: 900,
+    currencyCode: 'EUR',
+    waivedAt: '2026-11-15T10:00:00Z',
+  }
+  const lines = [
+    { id: 'c-billed', billId: 'b-1', amount: 500, currencyCode: 'EUR', waivedAt: null },
+    { id: 'c-unbilled', billId: null, amount: 700, currencyCode: 'EUR', waivedAt: null },
+    waivedOnly,
+  ]
+
+  it('countingLines and unbilledLines leave waived lines out', () => {
+    expect(countingLines(lines).map((l) => l.id)).toEqual(['c-billed', 'c-unbilled'])
+    expect(unbilledLines(lines).map((l) => l.id)).toEqual(['c-unbilled'])
+  })
+
+  it('lineCounts excludes waived from charged, billed, and unbilled, and reports waived separately', () => {
+    expect(lineCounts(lines)).toEqual({ charged: 2, billed: 1, unbilled: 1, waived: 1 })
+    expect(lineCounts([waivedOnly])).toEqual({ charged: 0, billed: 0, unbilled: 0, waived: 1 })
+  })
+
+  it('formatTotals formats the waived key per currency and defaults missing waived to zero', () => {
+    const totals: PartnerChargeTotalsDto[] = [
+      { currencyCode: 'EUR', charged: 1200, billed: 500, unbilled: 700, waived: 900 },
+      { currencyCode: 'USD', charged: 1000, billed: 1000, unbilled: 0 },
+    ]
+    expect(formatTotals(totals, 'waived', 'en')).toBe('€9.00 · US$0.00')
+  })
+
+  it('unbilledThisMonthText leaves waived charges out of the unbilled amount', () => {
+    expect(unbilledThisMonthText(tEnglish, lines, 'en')).toBe('Unbilled charges this month: €7.00')
+    // A restaurant with only waived charges (billId null) must never show them as unbilled.
+    expect(unbilledThisMonthText(tEnglish, [waivedOnly], 'en')).toBe('No unbilled charges this month')
   })
 })

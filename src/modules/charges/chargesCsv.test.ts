@@ -290,3 +290,47 @@ describe("the CSV's order column (row 397)", () => {
     expect(csv).not.toContain('T358-B#')
   })
 })
+
+describe('chargesCsv leaves waived charges out (spec 0110, AC-14)', () => {
+  const baseLine: CsvChargeLine = {
+    id: 'c-counting',
+    partnerName: 'Nosh',
+    createdAt: '2026-11-15T10:00:00Z',
+    happenedAt: '2026-11-15T10:00:00Z',
+    reason: 'CANCELLATION',
+    waitMinutes: null,
+    removalLabel: null,
+    amount: 420,
+    currencyCode: 'EUR',
+    deliveryId: 'del-counting-111111',
+    orderReference: 'ORD-KEEP',
+    billId: null,
+    bill: null,
+    waivedAt: null,
+  }
+  const waivedLine: CsvChargeLine = {
+    ...baseLine,
+    id: 'c-waived',
+    amount: 990,
+    deliveryId: 'del-waived-222222',
+    orderReference: 'ORD-WAIVED',
+    waivedAt: '2026-11-16T12:00:00Z',
+    waivedByLabel: 'Maria P.',
+    waiveReason: 'Mistake',
+  }
+
+  it('omits waived lines so the CSV contains only counting lines', () => {
+    const csv = buildChargesCsv(tGreek, [baseLine, waivedLine])
+    const rows = csv.split('\r\n').filter(Boolean)
+    expect(rows).toHaveLength(2) // header + 1 counting line
+    expect(csv).toContain('del-counting-111111')
+    expect(csv).not.toContain('del-waived-222222')
+    expect(csv).not.toContain('ORD-WAIVED')
+    expect(csv).not.toContain('9,90')
+  })
+
+  it('produces only the header row when every line is waived', () => {
+    const csv = buildChargesCsv(tGreek, [waivedLine])
+    expect(csv).toBe(`\uFEFF${GREEK.csvHeader}\r\n`)
+  })
+})

@@ -2,7 +2,7 @@
 // Query; only the server, the router and the frame are faked.
 import { askedFor, showAs } from '../../../test-utils/asRole'
 import { pass, resetListPages, router, server } from '../../../test-utils/listPages'
-import { fireEvent, screen } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import DeliveryRoute from '../../../pages/deliveries/[deliveryId]'
 
 jest.mock('next/dynamic', () => () => () => null)
@@ -115,5 +115,76 @@ describe('reassigning a rider reads only the dispatch settings (AC-8)', () => {
     expect(screen.getByRole('dialog')).toHaveTextContent('€1.75')
     expect(askedFor()).toContain('config.getDispatchSettings')
     expect(askedFor()).not.toContain('config.getInstanceConfig')
+  })
+})
+
+describe('cancellation correction and charge waivers by role (spec 0110, AC-15)', () => {
+  const cancelledForDispatcher = {
+    ...order,
+    status: 'CANCELED',
+    partnerId: 'partner-1',
+    cancelledAt: new Date('2026-12-23T17:05:00Z'),
+    cancelledBy: 'CUSTOMER',
+    cancelledFromStatus: 'ACCEPTED',
+    payments: [],
+    charges: [
+      {
+        reason: 'CANCELLATION',
+        amount: 420,
+        currencyCode: 'EUR',
+        createdAt: '2026-12-23T17:05:00.000Z',
+        waivedAt: '2026-12-23T17:20:00.000Z',
+        waivedByLabel: 'Maria P.',
+      },
+    ],
+  }
+  const cancelledForAdmin = {
+    ...cancelledForDispatcher,
+    charges: [
+      {
+        ...cancelledForDispatcher.charges[0],
+        id: 'ch-1',
+        waiveReason: 'Admin internal reason',
+        bill: null,
+        putBackRefusal: null,
+      },
+    ],
+  }
+
+  it('a dispatcher sees no Correct, Waive or Put back button and never asks for the correction preview, but sees the corrected value and crossed-out charge with who and when and no reason', async () => {
+    server.answers['deliveries.getDelivery'] = () => cancelledForDispatcher
+    await showOrder('DISPATCHER')
+    await pass(61_000)
+
+    expect(askedFor()).not.toContain('partnerCharges.cancellationCorrection')
+    expect(screen.queryByRole('button', { name: 'Correct who cancelled' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Waive/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Put back/ })).toBeNull()
+
+    const cancelCard = screen.getByRole('heading', { level: 2, name: 'Cancellation' }).closest('.bg-card') as HTMLElement
+    expect(within(cancelCard).getByText('Who asked').nextElementSibling?.textContent).toBe('The customer')
+    expect(within(cancelCard).getByText(/€4\.20/)).toHaveClass('line-through')
+    expect(within(cancelCard).getByText(/^Waived by Maria P\., /)).toBeInTheDocument()
+    expect(within(cancelCard).queryByText(/Admin internal reason/)).toBeNull()
+    expect(within(cancelCard).queryByText(/text erased/i)).toBeNull()
+  })
+
+  it('an admin asks for the correction preview and sees Correct who cancelled and Put back buttons', async () => {
+    server.answers['deliveries.getDelivery'] = () => cancelledForAdmin
+    server.answers['partnerCharges.cancellationCorrection'] = () => ({
+      cancelledBy: 'CUSTOMER',
+      blocked: null,
+      choices: [
+        { cancelledBy: 'RESTAURANT', chargeEffect: 'PUT_BACK', amount: 420, currencyCode: 'EUR', refusal: null },
+        { cancelledBy: 'COOP', chargeEffect: 'NONE', amount: null, currencyCode: null, refusal: null },
+      ],
+      bill: null,
+    })
+    await showOrder('ADMIN')
+
+    expect(askedFor()).toContain('partnerCharges.cancellationCorrection')
+    expect(screen.getByRole('button', { name: 'Correct who cancelled' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Put back/ })).toBeInTheDocument()
+    expect(screen.getByText(/Admin internal reason/)).toBeInTheDocument()
   })
 })

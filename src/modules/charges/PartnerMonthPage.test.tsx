@@ -56,12 +56,16 @@ jest.mock('next/router', () => ({
 
 const mockCreatePartnerBill = jest.fn()
 const mockUndoPartnerBill = jest.fn()
+const mockWaivePartnerCharge = jest.fn()
+const mockPutBackPartnerCharge = jest.fn()
 
 jest.mock('../../api/partnerChargeApi', () => ({
   ...jest.requireActual('../../api/partnerChargeApi'),
   useGetPartnerChargePartnerMonthQuery: jest.fn(),
   useCreatePartnerBillMutation: () => [mockCreatePartnerBill, { isLoading: false }],
   useUndoPartnerBillMutation: () => [mockUndoPartnerBill, { isLoading: false }],
+  useWaivePartnerChargeMutation: () => [mockWaivePartnerCharge, { isLoading: false }],
+  usePutBackPartnerChargeMutation: () => [mockPutBackPartnerCharge, { isLoading: false }],
 }))
 
 const mockUseGetPartnerChargePartnerMonthQuery = useGetPartnerChargePartnerMonthQuery as jest.Mock
@@ -605,6 +609,7 @@ describe('PartnerMonthPage (spec 0103, AC-10, AC-12 to AC-16, AC-18)', () => {
       'Reason',
       'Amount',
       'Billing',
+      null,
     ])
   })
 
@@ -648,5 +653,190 @@ describe('PartnerMonthPage (spec 0103, AC-10, AC-12 to AC-16, AC-18)', () => {
     expect(dialog().getAllByRole('checkbox')).toHaveLength(1)
     expect(dialog().queryByText('€15.40')).toBeNull()
     expect(dialog().getByText('Total').parentElement).toHaveTextContent('€3.00')
+  })
+
+  describe('waived charges, waive/put back actions, CSV, and focus (spec 0110, AC-6, AC-7, AC-12, AC-13, AC-14)', () => {
+    const waivedCanPutBack = {
+      id: 'charge-waived-1',
+      createdAt: '2026-11-11T10:00:00Z',
+      happenedAt: '2026-11-11T09:00:00Z',
+      reason: 'WAITING' as const,
+      waitMinutes: 8,
+      removalLabel: null,
+      amount: 600,
+      currencyCode: 'EUR',
+      deliveryId: 'del-333333333333',
+      orderReference: 'ORD-W1',
+      billId: null,
+      bill: null,
+      waivedAt: '2026-11-12T10:00:00Z',
+      waivedCause: 'ADMIN' as const,
+      waivedByLabel: 'Maria P.',
+      waiveReason: 'Kitchen delay was ours',
+      putBackRefusal: null,
+    }
+    const waivedErasedFollowsCancel = {
+      ...waivedCanPutBack,
+      id: 'charge-waived-2',
+      happenedAt: '2026-11-11T11:00:00Z',
+      reason: 'CANCELLATION' as const,
+      waitMinutes: null,
+      amount: 500,
+      deliveryId: 'del-444444444444',
+      orderReference: 'ORD-W2',
+      waivedCause: 'CORRECTION' as const,
+      waivedByLabel: 'Nikos K.',
+      waiveReason: null,
+      putBackRefusal: 'CHARGE_FOLLOWS_CANCELLATION',
+    }
+    const waivedTooLate = {
+      ...waivedCanPutBack,
+      id: 'charge-waived-3',
+      happenedAt: '2026-11-11T12:00:00Z',
+      deliveryId: 'del-555555555555',
+      orderReference: 'ORD-W3',
+      putBackRefusal: 'CHARGE_PUT_BACK_TOO_LATE',
+    }
+
+    it('hides the Waived total when no charge is waived, and shows it with count when there is one', () => {
+      const { unmount } = renderIn('en')
+      expect(within(screen.getByRole('region', { name: 'Totals' })).queryByText('Waived')).toBeNull()
+      unmount()
+
+      month({
+        charges: [present(sampleData.charges[0]), waivedCanPutBack, present(sampleData.charges[1])],
+        totals: [{ currencyCode: 'EUR', charged: 2040, billed: 800, unbilled: 1240, waived: 600 }],
+      })
+      renderIn('en')
+
+      expect(totalText('Charged', 'Totals')).toEqual(['€20.40', '2 lines'])
+      expect(totalText('Billed', 'Totals')).toEqual(['€8.00', '1 line'])
+      expect(totalText('Unbilled', 'Totals')).toEqual(['€12.40', '1 line'])
+      expect(totalText('Waived', 'Totals')).toEqual(['€6.00', '1 line'])
+    })
+
+    it('keeps waived lines in place, crossed out and in words (with "(text erased)" when null), and excludes them from Mark as billed and CSV', () => {
+      month({
+        charges: [present(sampleData.charges[0]), waivedCanPutBack, waivedErasedFollowsCancel, waivedTooLate, present(sampleData.charges[1])],
+        totals: [{ currencyCode: 'EUR', charged: 2040, billed: 800, unbilled: 1240, waived: 1700 }],
+      })
+      renderIn('en')
+
+      const rows = within(screen.getByRole('table', { name: 'Lines' })).getAllByRole('row').slice(1)
+      expect(rows).toHaveLength(5)
+
+      // Row 0: unbilled counting charge -> has Waive button
+      expect(within(present(rows[0])).getByRole('button', { name: /Waive/ })).toBeInTheDocument()
+
+      // Row 1: waived with reason and putBackRefusal null -> crossed out, words with who/when/why, has Put back button
+      const row1 = present(rows[1])
+      expect(within(row1).getByText('€6.00')).toHaveClass('line-through')
+      expect(within(row1).getByText('Rider kept waiting, 8 min past the agreed ready time')).toHaveClass('line-through')
+      expect(row1).toHaveTextContent('Waived by Maria P., 12/11/2026 12:00: Kitchen delay was ours')
+      expect(within(row1).getByRole('button', { name: /Put back/ })).toBeInTheDocument()
+
+      // Row 2: waived with null reason and CHARGE_FOLLOWS_CANCELLATION -> "(text erased)", sentence to correct who cancelled, NO button
+      const row2 = present(rows[2])
+      expect(within(row2).getByText('€5.00')).toHaveClass('line-through')
+      expect(row2).toHaveTextContent('Waived by Nikos K., 12/11/2026 12:00: (text erased)')
+      expect(row2).toHaveTextContent(
+        'This charge counts only while the restaurant is the one who cancelled. Correct who cancelled instead.'
+      )
+      expect(within(row2).queryByRole('button')).toBeNull()
+
+      // Row 3: waived with CHARGE_PUT_BACK_TOO_LATE -> NO Put back button
+      expect(within(present(rows[3])).queryByRole('button')).toBeNull()
+
+      // Row 4: billed charge -> NO Waive or Put back button
+      expect(within(present(rows[4])).queryByRole('button')).toBeNull()
+
+      // Mark as billed dialog includes only the 1 unbilled counting line (never the waived lines)
+      fireEvent.click(screen.getByRole('button', { name: 'Mark as billed' }))
+      const dialog = within(screen.getByRole('dialog'))
+      expect(dialog.getAllByRole('checkbox')).toHaveLength(1)
+      expect(dialog.getByText(/ORD-1/)).toBeInTheDocument()
+      expect(dialog.queryByText(/ORD-W1/)).toBeNull()
+      fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }))
+
+      // Download CSV excludes waived lines
+      fireEvent.click(screen.getByRole('button', { name: /Download CSV/i }))
+      const csv = mockDownloadCsv.mock.calls[0]?.[1] as string
+      expect(csv).toContain('del-111111111111')
+      expect(csv).not.toContain('del-333333333333')
+      expect(csv).not.toContain('del-444444444444')
+    })
+
+    it('disables Download CSV and Mark as billed when a month has only waived lines', () => {
+      month({
+        charges: [waivedCanPutBack],
+        totals: [{ currencyCode: 'EUR', charged: 0, billed: 0, unbilled: 0, waived: 600 }],
+      })
+      renderIn('en')
+
+      expect(screen.getByRole('button', { name: /Download CSV/i })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Mark as billed' })).toBeDisabled()
+    })
+
+    it('waiving sends chargeId and trimmed reason, and moves focus to Lines heading on save; Cancel returns focus to opener', async () => {
+      mockWaivePartnerCharge.mockReturnValue({ unwrap: () => Promise.resolve({ id: 'charge-1' }) })
+      renderIn('en')
+
+      const waiveBtn = screen.getByRole('button', { name: /^Waive €12\.40/ })
+      fireEvent.click(waiveBtn)
+      expect(screen.getByRole('heading', { name: 'Waive this charge?' })).toBeInTheDocument()
+
+      // Cancel returns focus to opening button
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      await waitFor(() => {
+        expect(screen.queryByRole('heading', { name: 'Waive this charge?' })).toBeNull()
+        expect(document.activeElement).toBe(waiveBtn)
+      })
+
+      // Save sends trimmed reason and moves focus to Lines heading
+      fireEvent.click(waiveBtn)
+      fireEvent.change(screen.getByLabelText('Why (required)'), { target: { value: '  Agreed to drop it  ' } })
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Waive' }))
+
+      await waitFor(() => {
+        expect(mockWaivePartnerCharge).toHaveBeenCalledWith({
+          chargeId: 'charge-1',
+          reason: 'Agreed to drop it',
+        })
+        expect(screen.queryByRole('dialog')).toBeNull()
+        expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Lines' }))
+      })
+    })
+
+    it('putting back sends chargeId and trimmed reason, and moves focus to Lines heading on save; Cancel returns focus to opener', async () => {
+      mockPutBackPartnerCharge.mockReturnValue({ unwrap: () => Promise.resolve({ id: 'charge-waived-1' }) })
+      month({
+        charges: [waivedCanPutBack],
+        totals: [{ currencyCode: 'EUR', charged: 0, billed: 0, unbilled: 0, waived: 600 }],
+      })
+      renderIn('en')
+
+      const putBackBtn = screen.getByRole('button', { name: /^Put back €6\.00/ })
+      fireEvent.click(putBackBtn)
+      expect(screen.getByRole('heading', { name: 'Put this charge back?' })).toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBeNull()
+        expect(document.activeElement).toBe(putBackBtn)
+      })
+
+      fireEvent.click(putBackBtn)
+      fireEvent.change(screen.getByLabelText('Why (required)'), { target: { value: '  Waived wrong line  ' } })
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Put back' }))
+
+      await waitFor(() => {
+        expect(mockPutBackPartnerCharge).toHaveBeenCalledWith({
+          chargeId: 'charge-waived-1',
+          reason: 'Waived wrong line',
+        })
+        expect(screen.queryByRole('dialog')).toBeNull()
+        expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Lines' }))
+      })
+    })
   })
 })

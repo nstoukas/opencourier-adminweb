@@ -6,7 +6,8 @@ import { I18nextProvider } from 'react-i18next'
 import { createI18n } from '@/i18n/createI18n'
 import { MarkBilledDialog, REFERENCE_MAX } from './MarkBilledDialog'
 import { refreshPartnerCharges } from '@/api/partnerChargeApi'
-import type { PartnerChargeBilledLineDto } from '@/backend-admin-sdk'
+import { BackendAdminSdk, type PartnerChargeBilledLineDto } from '@/backend-admin-sdk'
+import { FakeResponse } from '@/test-utils/fakeServer'
 
 const mockCreatePartnerBill = jest.fn()
 
@@ -343,5 +344,87 @@ describe('MarkBilledDialog (spec 0036, AC-5, AC-6)', () => {
     expect(before(screen.getByLabelText(/Invoice number/i), box)).toBe(true)
     expect(before(box, screen.getByRole('button', { name: 'Cancel' }))).toBe(true)
     expect(screen.getByLabelText(/Invoice number/i)).toHaveValue('INV-7')
+  })
+
+  describe('409 CHARGES_WAIVED vs alreadyBilled parsed through BackendAdminSdk (spec 0110, AC-13)', () => {
+    // Runs a real BackendAdminSdk call against the exact server error envelope JSON so the test exercises
+    // the SDK's real error conversion (including `waived` and `alreadyBilled`) before MarkBilledDialog sees it.
+    async function sdkErrorFromEnvelope(envelope: unknown): Promise<unknown> {
+      const sdk = new BackendAdminSdk({
+        basePath: 'http://localhost:3000',
+        accessToken: () => 'admin-token',
+        fetchApi: jest.fn().mockResolvedValueOnce(new FakeResponse(JSON.stringify(envelope), { status: 409 })),
+      })
+      try {
+        await sdk.partnerCharges().createBill({ partnerId: 'partner-1', month: '2026-11', chargeIds: ['charge-1'] })
+        throw new Error('Expected createBill to reject with 409')
+      } catch (err) {
+        return err
+      }
+    }
+
+    it('on 409 CHARGES_WAIVED: says "waived" (not "billed"), names the line, stays open, and reloads lines', async () => {
+      const realSdkError = await sdkErrorFromEnvelope({
+        error: true,
+        result: [{ code: 'CHARGES_WAIVED', message: 'Some of these charges are waived.', statusCode: 409, waived: ['charge-1'] }],
+      })
+      const dispatchSpy = jest.spyOn(store, 'dispatch')
+      mockCreatePartnerBill.mockReturnValue({ unwrap: () => Promise.reject(realSdkError) })
+
+      renderDialog()
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm 2 lines' }))
+
+      const alert = await screen.findByRole('alert')
+      expect(alert).toHaveTextContent('Nothing was billed: someone else just waived ORD-1 · 111111 (18/11/2026 12:00).')
+      expect(alert).not.toHaveTextContent('just billed')
+      expect(mockOnOpenChange).not.toHaveBeenCalledWith(false)
+      expect(mockOnSaved).not.toHaveBeenCalled()
+      expect(dispatchSpy).toHaveBeenCalledWith(refreshPartnerCharges())
+    })
+
+    it('on 409 CHARGES_WAIVED with empty/unknown ids: shows generic waived message in Greek too', async () => {
+      const realSdkError = await sdkErrorFromEnvelope({
+        error: true,
+        result: [{ code: 'CHARGES_WAIVED', message: 'Some of these charges are waived.', statusCode: 409, waived: ['unknown-id'] }],
+      })
+      mockCreatePartnerBill.mockReturnValue({ unwrap: () => Promise.reject(realSdkError) })
+
+      render(
+        <Provider store={store}>
+          <I18nextProvider i18n={createI18n('el')}>
+            <MarkBilledDialog
+              open
+              partnerId="partner-1"
+              month="2026-11"
+              unbilled={sampleUnbilled}
+              onOpenChange={mockOnOpenChange}
+              onCloseAutoFocus={mockOnCloseAutoFocus}
+            />
+          </I18nextProvider>
+        </Provider>
+      )
+      fireEvent.click(screen.getByRole('button', { name: /Επιβεβαίωση 2 γραμμών/ }))
+
+      const alert = await screen.findByRole('alert')
+      expect(alert).toHaveTextContent('κάποιες από αυτές τις γραμμές μόλις αναιρέθηκαν από άλλον')
+      expect(alert).not.toHaveTextContent('μόλις τιμολογήθηκαν')
+    })
+
+    it('on 409 alreadyBilled parsed through BackendAdminSdk: still says "billed", not "waived"', async () => {
+      const realSdkError = await sdkErrorFromEnvelope({
+        error: true,
+        result: [{ code: 'PARTNER_CHARGES_ALREADY_BILLED', message: 'Already billed.', statusCode: 409, alreadyBilled: ['charge-2'] }],
+      })
+      const dispatchSpy = jest.spyOn(store, 'dispatch')
+      mockCreatePartnerBill.mockReturnValue({ unwrap: () => Promise.reject(realSdkError) })
+
+      renderDialog()
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm 2 lines' }))
+
+      const alert = await screen.findByRole('alert')
+      expect(alert).toHaveTextContent('Nothing was billed: someone else just billed 222222 (18/11/2026 13:00).')
+      expect(alert).not.toHaveTextContent('waived')
+      expect(dispatchSpy).toHaveBeenCalledWith(refreshPartnerCharges())
+    })
   })
 })

@@ -25,16 +25,35 @@ describe('CancellationCard component (spec 0015, AC-13)', () => {
     jest.clearAllMocks()
     mockUseRecordFoodOutcomeMutation.mockReturnValue([jest.fn(), { isLoading: false }])
   })
-  it('renders nothing when cancelledAt is null or undefined', () => {
+  it('renders nothing when order is not cancelled and cancelledAt is null or undefined', () => {
+    const active = { ...baseDelivery, status: 'DISPATCHED' } as DeliveryAdminDto
     const { container: containerNull } = render(
-      <CancellationCard delivery={{ ...baseDelivery, cancelledAt: null }} />
+      <CancellationCard delivery={{ ...active, cancelledAt: null }} />
     )
     expect(containerNull.firstChild).toBeNull()
 
     const { container: containerUndef } = render(
-      <CancellationCard delivery={{ ...baseDelivery, cancelledAt: undefined }} />
+      <CancellationCard delivery={{ ...active, cancelledAt: undefined }} />
     )
     expect(containerUndef.firstChild).toBeNull()
+  })
+
+  it('shows who cancelled only when status is CANCELED with no cancelledAt (spec 0110, AC-1)', () => {
+    const { rerender } = render(
+      <CancellationCard delivery={{ ...baseDelivery, cancelledAt: null, cancelledBy: null }} />
+    )
+    expect(screen.getByRole('heading', { name: 'Cancellation' })).toBeInTheDocument()
+    expect(screen.getByText('Who asked').nextElementSibling?.textContent).toBe('—')
+    expect(screen.queryByText('Cancelled')).toBeNull()
+    expect(screen.queryByText('Cancelled from')).toBeNull()
+    expect(screen.queryByText('Restaurant charge')).toBeNull()
+    expect(screen.queryByText('Food')).toBeNull()
+
+    rerender(
+      <CancellationCard delivery={{ ...baseDelivery, cancelledAt: undefined, cancelledBy: 'COOP' }} />
+    )
+    expect(screen.getByText('Who asked').nextElementSibling?.textContent).toBe('The co-op')
+    expect(screen.queryByText('Cancelled')).toBeNull()
   })
 
   it('renders the Cancellation card heading and details when cancelledAt is present', () => {

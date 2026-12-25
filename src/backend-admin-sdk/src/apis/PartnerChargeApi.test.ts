@@ -2,7 +2,8 @@ import { PartnerChargeApi } from './PartnerChargeApi'
 import { Configuration } from '../runtime'
 import { BackendAdminSdk } from '../backend-admin-sdk'
 import { ApiError } from '../errors'
-import { alreadyBilledIds } from '@/api/partnerChargeApi'
+import { alreadyBilledIds, waivedIds } from '@/api/partnerChargeApi'
+import { FakeResponse } from '../../../test-utils/fakeServer'
 import type {
   PartnerChargeMonthDto,
   PartnerChargePartnerMonthDto,
@@ -252,6 +253,162 @@ describe('PartnerChargeApi (spec 0036, AC-1 to AC-9)', () => {
       expect(alreadyBilledIds({ statusCode: 500 })).toBeNull()
       expect(alreadyBilledIds(null)).toBeNull()
       expect(alreadyBilledIds(undefined)).toBeNull()
+    })
+  })
+
+  describe('Spec 0110: cancellation correction, waive, put back, and 409 CHARGES_WAIVED conversion', () => {
+    const globals = globalThis as unknown as { Response?: unknown }
+    const originalResponse = globals.Response
+    beforeAll(() => {
+      // BackendAdminSdk's middleware constructs a Response on JSON success; jsdom lacks global Response.
+      globals.Response = FakeResponse
+    })
+    afterAll(() => {
+      globals.Response = originalResponse
+    })
+
+    it('GETs /api/admin/v1/deliveries/:id/cancellation-correction', async () => {
+      const preview = {
+        cancelledBy: 'RESTAURANT',
+        blocked: null,
+        choices: [
+          { cancelledBy: 'CUSTOMER', chargeEffect: 'WAIVED', amount: 420, currencyCode: 'EUR', refusal: null },
+          { cancelledBy: 'COOP', chargeEffect: 'WAIVED', amount: 420, currencyCode: 'EUR', refusal: null },
+        ],
+        bill: null,
+      }
+      mockFetch.mockResolvedValueOnce(createMockResponse(preview))
+
+      const result = await api.cancellationCorrection('del/1')
+
+      const [url, init] = mockFetch.mock.calls[0]
+      expect(url).toBe('http://localhost:3000/api/admin/v1/deliveries/del%2F1/cancellation-correction')
+      expect(init.method).toBe('GET')
+      expect(init.headers['Authorization']).toBe('Bearer test-admin-token')
+      expect(result).toEqual(preview)
+    })
+
+    it('POSTs /api/admin/v1/deliveries/:id/cancellation-correction with from, to, chargeEffect, reason', async () => {
+      const input = {
+        from: 'RESTAURANT' as const,
+        to: 'CUSTOMER' as const,
+        chargeEffect: 'WAIVED' as const,
+        reason: 'Customer called to cancel',
+      }
+      mockFetch.mockResolvedValueOnce(createMockResponse({ cancelledBy: 'CUSTOMER', chargeEffect: 'WAIVED' }))
+
+      const result = await api.correctCancellation('del-42', input)
+
+      const [url, init] = mockFetch.mock.calls[0]
+      expect(url).toBe('http://localhost:3000/api/admin/v1/deliveries/del-42/cancellation-correction')
+      expect(init.method).toBe('POST')
+      expect(init.headers['Content-Type']).toBe('application/json')
+      expect(JSON.parse(init.body)).toEqual(input)
+      expect(result).toEqual({ cancelledBy: 'CUSTOMER', chargeEffect: 'WAIVED' })
+    })
+
+    it('POSTs /api/admin/v1/partner-charges/:id/waive with reason', async () => {
+      const waivedLine = { id: 'ch-1', waivedAt: '2026-12-25T10:00:00Z' }
+      mockFetch.mockResolvedValueOnce(createMockResponse(waivedLine))
+
+      const result = await api.waive('ch-1', 'Wrong charge')
+
+      const [url, init] = mockFetch.mock.calls[0]
+      expect(url).toBe('http://localhost:3000/api/admin/v1/partner-charges/ch-1/waive')
+      expect(init.method).toBe('POST')
+      expect(JSON.parse(init.body)).toEqual({ reason: 'Wrong charge' })
+      expect(result).toEqual(waivedLine)
+    })
+
+    it('POSTs /api/admin/v1/partner-charges/:id/put-back with reason', async () => {
+      const restoredLine = { id: 'ch-1', waivedAt: null }
+      mockFetch.mockResolvedValueOnce(createMockResponse(restoredLine))
+
+      const result = await api.putBack('ch-1', 'Waived the wrong line')
+
+      const [url, init] = mockFetch.mock.calls[0]
+      expect(url).toBe('http://localhost:3000/api/admin/v1/partner-charges/ch-1/put-back')
+      expect(init.method).toBe('POST')
+      expect(JSON.parse(init.body)).toEqual({ reason: 'Waived the wrong line' })
+      expect(result).toEqual(restoredLine)
+    })
+
+    it('parses 409 CHARGES_WAIVED from the real server envelope through BackendAdminSdk middleware (AC-13)', async () => {
+      const realSdk = new BackendAdminSdk({
+        fetchApi: mockFetch,
+        basePath: 'http://localhost:3000',
+        accessToken: () => Promise.resolve('test-admin-token'),
+      })
+      const serverEnvelope = {
+        error: true,
+        result: [
+          {
+            code: 'CHARGES_WAIVED',
+            message: 'Some of these charges are waived.',
+            statusCode: 409,
+            waived: ['ch-waived-1', 'ch-waived-2'],
+          },
+        ],
+      }
+      mockFetch.mockResolvedValueOnce(new FakeResponse(JSON.stringify(serverEnvelope), { status: 409 }))
+
+      let caught: unknown
+      try {
+        await realSdk.partnerCharges().createBill({
+          partnerId: 'p-1',
+          month: '2026-11',
+          chargeIds: ['ch-waived-1', 'ch-waived-2'],
+        })
+      } catch (err) {
+        caught = err
+      }
+
+      expect(caught).toBeInstanceOf(ApiError)
+      const apiErr = caught as ApiError
+      expect(apiErr.code).toBe('CHARGES_WAIVED')
+      expect(apiErr.statusCode).toBe(409)
+      expect(apiErr.waived).toEqual(['ch-waived-1', 'ch-waived-2'])
+      expect(waivedIds(apiErr)).toEqual(['ch-waived-1', 'ch-waived-2'])
+      // Must not be misread as alreadyBilled (which would show the wrong "billed" wording).
+      expect(alreadyBilledIds(apiErr)).toBeNull()
+    })
+
+    it('still parses 409 alreadyBilled from the real server envelope through BackendAdminSdk middleware (AC-13)', async () => {
+      const realSdk = new BackendAdminSdk({
+        fetchApi: mockFetch,
+        basePath: 'http://localhost:3000',
+        accessToken: () => Promise.resolve('test-admin-token'),
+      })
+      const serverEnvelope = {
+        error: true,
+        result: [
+          {
+            code: 'PARTNER_CHARGES_ALREADY_BILLED',
+            message: 'Some charges are already billed.',
+            statusCode: 409,
+            alreadyBilled: ['ch-billed-1'],
+          },
+        ],
+      }
+      mockFetch.mockResolvedValueOnce(new FakeResponse(JSON.stringify(serverEnvelope), { status: 409 }))
+
+      let caught: unknown
+      try {
+        await realSdk.partnerCharges().createBill({
+          partnerId: 'p-1',
+          month: '2026-11',
+          chargeIds: ['ch-billed-1'],
+        })
+      } catch (err) {
+        caught = err
+      }
+
+      expect(caught).toBeInstanceOf(ApiError)
+      const apiErr = caught as ApiError
+      expect(apiErr.statusCode).toBe(409)
+      expect(apiErr.alreadyBilled).toEqual(['ch-billed-1'])
+      expect(alreadyBilledIds(apiErr)).toEqual(['ch-billed-1'])
+      expect(waivedIds(apiErr)).toBeNull()
     })
   })
 })

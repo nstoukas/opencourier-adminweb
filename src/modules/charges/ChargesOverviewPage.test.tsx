@@ -482,4 +482,97 @@ describe('ChargesOverviewPage (spec 0103, AC-5, AC-10, AC-11, AC-18)', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Could not refresh.')
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
   })
+
+  describe('waived charges on the overview (spec 0110, AC-12, AC-14)', () => {
+    const waivedLine = {
+      id: 'c-waived',
+      partnerId: 'p-waived-only',
+      partnerName: 'Only Waived Grill',
+      createdAt: '2026-11-10T10:00:00Z',
+      happenedAt: '2026-11-10T10:00:00Z',
+      reason: 'CANCELLATION' as const,
+      waitMinutes: null,
+      removalLabel: null,
+      amount: 600,
+      currencyCode: 'EUR',
+      deliveryId: 'del-waived-111111',
+      orderReference: 'ORD-W',
+      billId: null,
+      bill: null,
+      waivedAt: '2026-11-11T10:00:00Z',
+      waivedByLabel: 'Maria P.',
+      waiveReason: 'Mistake',
+    }
+    const countingLine = {
+      ...waivedLine,
+      id: 'c-count',
+      partnerId: 'p-1',
+      partnerName: 'Nosh',
+      amount: 1000,
+      deliveryId: 'del-count-222222',
+      orderReference: 'ORD-C',
+      waivedAt: null,
+      waivedByLabel: null,
+      waiveReason: null,
+    }
+
+    it('hides waived columns when no restaurant has waived charges', () => {
+      answer({ restaurants: [restaurant], charges: [countingLine] })
+      render(<ChargesOverviewPage />)
+
+      expect(screen.queryByRole('columnheader', { name: 'Waived' })).toBeNull()
+      expect(screen.queryByRole('columnheader', { name: 'Waived charges' })).toBeNull()
+    })
+
+    it('shows waived count and total columns when any restaurant has waived charges, and still lists a restaurant with only waived charges', () => {
+      answer({
+        restaurants: [
+          { ...restaurant, waivedCount: 0, totals: [{ currencyCode: 'EUR', charged: 1000, billed: 0, unbilled: 1000, waived: 0 }] },
+          {
+            partnerId: 'p-waived-only',
+            partnerName: 'Only Waived Grill',
+            count: 0,
+            waivedCount: 2,
+            totals: [{ currencyCode: 'EUR', charged: 0, billed: 0, unbilled: 0, waived: 600 }],
+          },
+        ],
+        charges: [countingLine, waivedLine],
+      })
+      render(<ChargesOverviewPage />)
+
+      expect(screen.getByRole('columnheader', { name: 'Waived charges' })).toBeInTheDocument()
+      expect(screen.getByRole('columnheader', { name: 'Waived' })).toBeInTheDocument()
+      const onlyWaivedLink = screen.getByRole('link', { name: 'Only Waived Grill' })
+      expect(onlyWaivedLink).toHaveAttribute('href', '/charges/2026-11/p-waived-only')
+      const onlyWaivedRow = onlyWaivedLink.closest('tr') as HTMLElement
+      expect(onlyWaivedRow).toHaveTextContent('€6.00')
+
+      // CSV includes counting line and leaves waived line out.
+      const csvButton = screen.getByRole('button', { name: /Download CSV/i })
+      expect(csvButton).toBeEnabled()
+      fireEvent.click(csvButton)
+      const csvContent = mockDownloadCsv.mock.calls[0]?.[1] as string
+      expect(csvContent).toContain('del-count-222222')
+      expect(csvContent).not.toContain('del-waived-111111')
+    })
+
+    it('disables Download CSV when the month has only waived charges, while still listing the restaurant', () => {
+      answer({
+        restaurants: [
+          {
+            partnerId: 'p-waived-only',
+            partnerName: 'Only Waived Grill',
+            count: 0,
+            waivedCount: 1,
+            totals: [{ currencyCode: 'EUR', charged: 0, billed: 0, unbilled: 0, waived: 600 }],
+          },
+        ],
+        charges: [waivedLine],
+      })
+      render(<ChargesOverviewPage />)
+
+      expect(screen.getByRole('link', { name: 'Only Waived Grill' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /Download CSV/i })).toBeDisabled()
+    })
+  })
 })

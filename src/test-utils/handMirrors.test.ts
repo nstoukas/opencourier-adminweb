@@ -47,6 +47,7 @@ type BackendSource =
   | { sharedTypesFile: string; exportName: string }
   | { backendFile: string; unionType: string }
   | { backendFile: string; inlineProp: string }
+  | { backendFile: string; listConst: string }
 
 interface Mirror {
   // The copy's name, as the test title shows it.
@@ -263,6 +264,21 @@ const MIRRORS: Mirror[] = [
     read: union('PartnerChargeReason'),
     backend: { prismaEnum: 'EnumPartnerChargeReason' },
   },
+  // Spec 0110: who cancelled an order, and what correcting it does to the cancellation charge.
+  {
+    name: 'CancelledByWho (SDK)',
+    file: 'backend-admin-sdk/src/apis/PartnerChargeApi.ts',
+    read: union('CancelledByWho'),
+    backend: { prismaEnum: 'EnumCancelledBy' },
+    anchor: 'export type CancelledByWho',
+  },
+  {
+    name: 'ChargeEffect (SDK)',
+    file: 'backend-admin-sdk/src/apis/PartnerChargeApi.ts',
+    read: union('ChargeEffect'),
+    backend: { backendFile: 'src/domains/partner-billing/charge-correction.ts', listConst: 'CHARGE_EFFECTS' },
+    anchor: 'export type ChargeEffect',
+  },
   {
     name: 'ReviewTopic (SDK)',
     file: 'backend-admin-sdk/src/apis/ReviewRequestApi.ts',
@@ -377,6 +393,7 @@ function getBackendValues(
   if ('backendFile' in source) {
     const filePath = path.join(paths.backendDir, source.backendFile)
     if ('unionType' in source) return readStringUnion(filePath, source.unionType)
+    if ('listConst' in source) return readStringList(filePath, source.listConst)
     // Every place the property is written as a union of two or more values, as one list: a value added in any
     // of them is a backend value. A single value `kind: 'X'` is an arm of some other union (chat's message
     // senders), not this list, so it is skipped (row 192 review).
@@ -775,9 +792,10 @@ describe('Negative tests: hand mirror parity checks fail when either side change
   describe('(b2) Backend side: a value added to a union in a backend source file fails comparison', () => {
     const fileMirrors = MIRRORS.filter((m) => 'backendFile' in m.backend)
 
-    // Spec 0079 added the third: the restaurant's signing state, kept as the backend's WebhookSigning type.
-    it('covers the three SDK unions the backend keeps as types', () => {
+    // Spec 0079 added PartnerWebhookSigning; spec 0110 added ChargeEffect (kept as CHARGE_EFFECTS in the backend).
+    it('covers the four SDK unions the backend keeps as types or const lists', () => {
       expect(fileMirrors.map((m) => m.name).sort()).toEqual([
+        'ChargeEffect (SDK)',
         'ChatPartyKind (SDK)',
         'PartnerWebhookSigning (SDK)',
         'SosIncidentState (SDK)',
@@ -786,11 +804,13 @@ describe('Negative tests: hand mirror parity checks fail when either side change
 
     describe.each(fileMirrors.map((m) => [m.name, m] as const))('%s', (_name, mirror) => {
       itRow181('fails when the backend file gains a value', () => {
-        const source = mirror.backend as { backendFile: string }
+        const source = mirror.backend as { backendFile: string; listConst?: string }
         const realContent = fs.readFileSync(path.join(backendPaths.backendDir, source.backendFile), 'utf-8')
-        // The backend's own union gains 'EXTRA_BACKEND_VAL' next to an existing value of the copy.
+        // The backend's own union or const list gains 'EXTRA_BACKEND_VAL' next to an existing value of the copy.
         const target = must(mirror.read(path.join(SRC, mirror.file))[0]?.[0], 'a copied value')
-        const mutated = realContent.split(`'${target}' |`).join(`'${target}' | 'EXTRA_BACKEND_VAL' |`)
+        const mutated = source.listConst
+          ? realContent.split(`'${target}',`).join(`'${target}', 'EXTRA_BACKEND_VAL',`)
+          : realContent.split(`'${target}' |`).join(`'${target}' | 'EXTRA_BACKEND_VAL' |`)
         expect(mutated).not.toBe(realContent)
 
         withScratchDir((dir) => {

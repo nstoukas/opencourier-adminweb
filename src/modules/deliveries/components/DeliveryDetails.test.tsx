@@ -173,6 +173,19 @@ jest.mock('../../../api/complaintApi', () => ({
   useFileComplaintMutation: jest.fn().mockReturnValue([jest.fn(), { isLoading: false }]),
 }))
 
+jest.mock('../../../api/partnerChargeApi', () => ({
+  // Spec 0110: an admin's order page asks for cancellation correction choices and can waive or put back a charge.
+  useGetCancellationCorrectionQuery: jest.fn().mockReturnValue({
+    currentData: undefined,
+    isLoading: false,
+    isFetching: false,
+    isError: false,
+  }),
+  useCorrectCancellationMutation: jest.fn().mockReturnValue([jest.fn(), { isLoading: false }]),
+  useWaivePartnerChargeMutation: jest.fn().mockReturnValue([jest.fn(), { isLoading: false }]),
+  usePutBackPartnerChargeMutation: jest.fn().mockReturnValue([jest.fn(), { isLoading: false }]),
+}))
+
 const mockGoToDeliveries = jest.fn()
 jest.mock('../../../hooks/useAdminPageNavigator', () => {
   const actual = jest.requireActual('../../../hooks/useAdminPageNavigator')
