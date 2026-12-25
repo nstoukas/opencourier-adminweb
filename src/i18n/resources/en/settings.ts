@@ -495,6 +495,7 @@ export const settings = {
       defaultPolicy: 'Default pay when a job is reassigned',
       removalReason: 'Reason to be taken off an order',
       shiftSlot: 'Shift',
+      shiftDate: 'Shift on one date',
       details: 'Instance details',
       pageAddress: 'Public page address',
     },

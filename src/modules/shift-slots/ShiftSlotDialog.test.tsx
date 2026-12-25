@@ -79,11 +79,11 @@ describe('ShiftSlotDialog (spec 0026, AC-6)', () => {
     renderWithStore(<ShiftSlotDialog open slot={slot} onOpenChange={onOpenChange} returnFocusTo={returnFocusTo} />)
 
   describe('fields', () => {
-    it('shows Day, Start, End and Rider cap in that order, each label bound to its box', () => {
+    it('shows Day, Start, End, Rider cap and the minimum in that order, each label bound to its box', () => {
       renderAdd()
       const dialog = screen.getByRole('dialog')
       const labels = Array.from(dialog.querySelectorAll('label')).map((label) => label.textContent)
-      expect(labels).toEqual(['Day', 'Start', 'End', 'Rider cap'])
+      expect(labels).toEqual(['Day', 'Start', 'End', 'Rider cap', 'Minimum riders (optional)'])
 
       expect(within(dialog).getByLabelText('Day').tagName).toBe('SELECT')
       expect(within(dialog).getByLabelText('Start')).toBe(box('shift-slot-start'))
@@ -267,7 +267,7 @@ describe('ShiftSlotDialog (spec 0026, AC-6)', () => {
 
       await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
       expect(mockCreateSlot).toHaveBeenCalledTimes(1)
-      expect(mockCreateSlot).toHaveBeenCalledWith({ weekday: 3, startMinute: 1140, endMinute: 1410, riderCap: 6 })
+      expect(mockCreateSlot).toHaveBeenCalledWith({ weekday: 3, startMinute: 1140, endMinute: 1410, riderCap: 6, minRiders: null })
       const sent = mockCreateSlot.mock.calls[0][0]
       for (const key of ['weekday', 'startMinute', 'endMinute', 'riderCap']) {
         expect(typeof sent[key]).toBe('number')
@@ -284,7 +284,7 @@ describe('ShiftSlotDialog (spec 0026, AC-6)', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Add slot' }))
 
       await waitFor(() =>
-        expect(mockCreateSlot).toHaveBeenCalledWith({ weekday: 7, startMinute: 1320, endMinute: 1440, riderCap: 2 })
+        expect(mockCreateSlot).toHaveBeenCalledWith({ weekday: 7, startMinute: 1320, endMinute: 1440, riderCap: 2, minRiders: null })
       )
     })
 
@@ -297,7 +297,7 @@ describe('ShiftSlotDialog (spec 0026, AC-6)', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Add slot' }))
 
       await waitFor(() =>
-        expect(mockCreateSlot).toHaveBeenCalledWith({ weekday: 1, startMinute: 0, endMinute: 120, riderCap: 1 })
+        expect(mockCreateSlot).toHaveBeenCalledWith({ weekday: 1, startMinute: 0, endMinute: 120, riderCap: 1, minRiders: null })
       )
     })
   })
@@ -321,7 +321,7 @@ describe('ShiftSlotDialog (spec 0026, AC-6)', () => {
       await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
       expect(mockUpdateSlot).toHaveBeenCalledWith({
         id: 'slot-fri',
-        input: { weekday: 5, startMinute: 1140, endMinute: 1380, riderCap: 8 },
+        input: { weekday: 5, startMinute: 1140, endMinute: 1380, riderCap: 8, minRiders: null },
       })
       expect(mockCreateSlot).not.toHaveBeenCalled()
     })

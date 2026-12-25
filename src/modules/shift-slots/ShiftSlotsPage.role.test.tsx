@@ -1,6 +1,6 @@
 // Spec 0108 (AC-8, AC-23): Shift slots for a dispatcher, who reads slots and their history and changes none.
 import { askedFor, showAs } from '../../test-utils/asRole'
-import { pass, resetListPages, server } from '../../test-utils/listPages'
+import { pass, resetListPages, router, server } from '../../test-utils/listPages'
 import { screen } from '@testing-library/react'
 import ShiftSlotsRoute from '../../pages/shift-slots'
 
@@ -17,6 +17,9 @@ const slot = {
 
 beforeEach(() => {
   resetListPages()
+  // Spec 0111: the weekly slots are the page's second tab.
+  router.query = { tab: 'weekly' }
+  server.answers['shiftSlots.coming'] = () => ({ serverNow: '2026-11-01T10:00:00.000Z', shifts: [], laterChanges: [] })
   server.answers['shiftSlots.list'] = () => [slot]
   server.answers['shiftOfflineEvents.list'] = () => []
   server.answers['config.getDispatchSettings'] = () => ({ shiftsEnabled: false })

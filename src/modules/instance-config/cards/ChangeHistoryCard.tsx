@@ -6,7 +6,7 @@ import { useGetSettingChangesQuery } from '@/api/reviewRequestApi'
 import type { PayoutPolicyName, SettingChangeAdminDto, ShiftSlotFieldsAdmin } from '@/backend-admin-sdk'
 import type { Language } from '@/i18n/language'
 import { useFormat } from '@/i18n/useFormat'
-import { describeSlot } from '@/modules/shift-slots/shiftSlotDisplay'
+import { describeDateValues, describeSlot, isDateValues } from '@/modules/shift-slots/shiftSlotDisplay'
 import { athensDayTime } from '@/utils/athensMonth'
 import { payoutPolicyName } from '@/utils/payoutPolicyName'
 import { ListBody } from '@/components/lists/ListBody'
@@ -88,6 +88,7 @@ function describeObject(
 ): string {
   if (key === 'removalReason' && typeof value.label === 'string') return removalReasonWords(t, value)
   if (key === 'shiftSlot' && isSlot(value)) return describeSlot(value, t, language)
+  if (key === 'shiftDate' && isDateValues(value)) return describeDateValues(value, t, language)
   const entries = Object.entries(value)
   if (entries.length === 0) return t('settings.changeHistory.none')
   if (key === POLICY_NAMES_KEY) return policyNamesWords(value)
@@ -108,6 +109,8 @@ export function describeSettingValue(
   language: Language = 'el',
   policyNames?: PolicyNames,
 ): string {
+  // Spec 0111: a date with no change of its own is as usual, not "none".
+  if (key === 'shiftDate' && value === null) return t('shiftSlots.date.state.asUsual')
   if (value === null || value === undefined || value === '') return t('settings.changeHistory.none')
   if (typeof value === 'boolean') return t(value ? 'settings.changeHistory.on' : 'settings.changeHistory.off')
   if (typeof value === 'string') {

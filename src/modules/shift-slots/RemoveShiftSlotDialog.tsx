@@ -13,21 +13,25 @@ import {
   Button,
   Spinner,
 } from '@/admin-web-components'
-import type { ShiftSlotAdminDto } from '@/backend-admin-sdk'
+import type { ComingShiftsAdminDto, ShiftSlotAdminDto } from '@/backend-admin-sdk'
 import { isShiftSlotConflict, refreshShiftSlots, useRemoveShiftSlotMutation } from '@/api/shiftSlotApi'
 import { useAppDispatch } from '@/ui-shared-utils'
 import { useFormat } from '@/i18n/useFormat'
 import { useServerText } from '@/i18n/useServerText'
+import { ChangedDatesNotice } from './ChangedDatesNotice'
 import { describeSlot } from './shiftSlotDisplay'
 
 // Asks first, naming the slot (spec 0026, AC-6). The slot leaves the list; it and its record stay.
 export function RemoveShiftSlotDialog({
   slot,
+  coming,
   onRemoved,
   onClose,
   onCloseAutoFocus,
 }: {
   slot: ShiftSlotAdminDto
+  // The coming shifts, for the slot's changed dates; undefined while they could not be read.
+  coming?: ComingShiftsAdminDto
   // Called when the removal went through, before the dialog closes.
   onRemoved?: () => void
   onClose: () => void
@@ -63,6 +67,7 @@ export function RemoveShiftSlotDialog({
             {t('shiftSlots.remove.description', { slot: describeSlot(slot, t, language) })}
           </AlertDialogDescription>
         </AlertDialogHeader>
+        <ChangedDatesNotice coming={coming} slotId={slot.id} />
         {failure ? (
           <Alert variant="destructive">
             <AlertDescription>{errorText(failure.error, t('shiftSlots.remove.failed'))}</AlertDescription>

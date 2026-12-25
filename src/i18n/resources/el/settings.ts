@@ -478,6 +478,7 @@ export const settings: Translations['settings'] = {
       defaultPolicy: 'Προεπιλεγμένη πολιτική αμοιβής σε ανάθεση σε άλλον',
       removalReason: 'Αιτία αποδέσμευσης',
       shiftSlot: 'Βάρδια',
+      shiftDate: 'Βάρδια σε μία ημερομηνία',
       details: 'Στοιχεία εγκατάστασης',
       pageAddress: 'Διεύθυνση δημόσιας σελίδας',
     },

@@ -157,12 +157,12 @@ describe('phone targets in the shift and charges dialogs (spec 0103, AC-23)', ()
     mockChanges.mockReturnValue({ currentData: [], data: [], isFetching: false, refetch: jest.fn() })
   })
 
-  it('the slot dialog: the day, the three boxes, Cancel, Add and the close button', async () => {
+  it('the slot dialog: the day, the four boxes, Cancel, Add and the close button', async () => {
     inStore(
       <ShiftSlotDialog open slot={null} onOpenChange={noop} returnFocusTo={{ current: null }} />,
     )
     const found = targets(screen.getByRole('dialog'))
-    expect(found).toHaveLength(7)
+    expect(found).toHaveLength(8)
     expect(await tooSmall(found)).toEqual([])
   })
 

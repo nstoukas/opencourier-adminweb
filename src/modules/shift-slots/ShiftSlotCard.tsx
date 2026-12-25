@@ -4,7 +4,7 @@ import { ClockCounterClockwise, PencilSimple, Trash, type Icon } from '@phosphor
 import { Button } from '@/admin-web-components'
 import type { ShiftSlotAdminDto } from '@/backend-admin-sdk'
 import { cn } from '@/ui-shared-utils'
-import { minutesToClock } from './shiftSlotDisplay'
+import { minutesToClock, ridersText } from './shiftSlotDisplay'
 
 export type SlotAction = 'edit' | 'remove' | 'history'
 
@@ -15,7 +15,7 @@ const ACTIONS: { id: SlotAction; Icon: Icon }[] = [
   { id: 'history', Icon: ClockCounterClockwise },
 ]
 
-// One slot of the week (spec 0103, AC-2, AC-3): its times, how many riders it takes, and its buttons. `onAction` gets
+// One slot of the week (spec 0103, AC-2, AC-3): its times, how many riders it takes (and at least needs), and its buttons. `onAction` gets
 // the button too, which takes the keyboard's place back when the dialog closes.
 export function ShiftSlotCard({
   slot,
@@ -42,7 +42,7 @@ export function ShiftSlotCard({
     >
       <div className="min-w-0">
         <p className={cn('tabular-nums', !removed && 'font-semibold')}>{t('shiftSlots.times', times)}</p>
-        <p>{t('shiftSlots.riders', { count: slot.riderCap })}</p>
+        <p>{ridersText(slot, t)}</p>
         {removed ? <p>{t('shiftSlots.page.removed')}</p> : null}
       </div>
       <div className="flex">

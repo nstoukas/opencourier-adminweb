@@ -271,6 +271,7 @@ const OTHER_NAMES: Record<string, string> = {
   reassignmentPayoutDefaultPolicy: 'settings.changeHistory.names.defaultPolicy',
   removalReason: 'settings.changeHistory.names.removalReason',
   shiftSlot: 'settings.changeHistory.names.shiftSlot',
+  shiftDate: 'settings.changeHistory.names.shiftDate',
   details: 'settings.changeHistory.names.details',
 }
 

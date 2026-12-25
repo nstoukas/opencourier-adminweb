@@ -13,6 +13,14 @@ const mockCreateSlot = jest.fn()
 const mockUpdateSlot = jest.fn()
 const mockRemoveSlot = jest.fn()
 const mockUseGetDispatchSettingsQuery = jest.fn()
+const mockUseGetComingShiftsQuery = jest.fn()
+
+// Spec 0111: the page opens on Coming shifts; these tests are about the weekly slots, one tab further.
+let mockTab: string | undefined = 'weekly'
+jest.mock('next/router', () => ({
+  ...jest.requireActual('next/router'),
+  useRouter: () => ({ isReady: true, query: mockTab ? { tab: mockTab } : {}, push: jest.fn() }),
+}))
 
 jest.mock('../../api/shiftSlotApi', () => ({
   isShiftSlotConflict: jest.requireActual('../../api/shiftSlotApi').isShiftSlotConflict,
@@ -22,6 +30,10 @@ jest.mock('../../api/shiftSlotApi', () => ({
   useCreateShiftSlotMutation: () => [mockCreateSlot, { isLoading: false }],
   useUpdateShiftSlotMutation: () => [mockUpdateSlot, { isLoading: false }],
   useRemoveShiftSlotMutation: () => [mockRemoveSlot, { isLoading: false }],
+  useGetComingShiftsQuery: () => mockUseGetComingShiftsQuery(),
+  useGetShiftOnDateQuery: jest.fn(),
+  useChangeShiftDateMutation: () => [jest.fn(), { isLoading: false }],
+  useUndoShiftDateMutation: () => [jest.fn(), { isLoading: false }],
 }))
 
 // Spec 0049: the page also holds the "Offline during a booked shift" card, which has its own tests
@@ -79,6 +91,10 @@ describe('ShiftSlotsPage (spec 0026, AC-6)', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     store = makeStore()
+    mockTab = 'weekly'
+    mockUseGetComingShiftsQuery.mockReturnValue(
+      answer({ serverNow: '2026-11-01T10:00:00.000Z', shifts: [], laterChanges: [] })
+    )
     mockUseGetShiftSlotsQuery.mockImplementation(({ includeRemoved }: { includeRemoved: boolean }) =>
       slotsResult(includeRemoved ? [...currentSlots.slice(0, 1), removedSlot, ...currentSlots.slice(1)] : currentSlots)
     )
@@ -97,7 +113,8 @@ describe('ShiftSlotsPage (spec 0026, AC-6)', () => {
   const slotsOf = (name: string) => within(within(day(name)).getByRole('list')).getAllByRole('listitem')
 
   // Spec 0049 (AC-6): "Adminweb's Shifts page gains 'Offline during a booked shift'".
-  it('holds the "Offline during a booked shift" card, below the slots', () => {
+  it('holds the "Offline during a booked shift" card, below the coming shifts', () => {
+    mockTab = undefined
     mockUseGetShiftOfflineEventsQuery.mockReturnValue(
       answer([
         {
@@ -120,9 +137,8 @@ describe('ShiftSlotsPage (spec 0026, AC-6)', () => {
     expect(title).toBeInTheDocument()
     expect(screen.getByText('Maria Papadopoulou')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Mark followed up: Maria Papadopoulou/ })).toBeInTheDocument()
-    // Below the slots: the last day card comes before it in the page.
-    const sunday = screen.getByText('Sunday')
-    expect(sunday.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const coming = screen.getByText('No shifts in the next 14 days.')
+    expect(coming.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('has one h1, "Shift slots", and an Add slot button', () => {
@@ -200,13 +216,13 @@ describe('ShiftSlotsPage (spec 0026, AC-6)', () => {
       expect(screen.queryByText('No shift slots yet.')).toBeNull()
     })
 
-    it('the slots list does not say it is loading just because the Offline card is', () => {
+    it('the coming shifts do not say they are loading just because the Offline card is', () => {
+      mockTab = undefined
       mockUseGetShiftOfflineEventsQuery.mockReturnValue(answer(undefined, { isFetching: true }))
       renderPage()
-      // One "Loading…", inside the Offline card; the slots are listed.
-      const loading = screen.getAllByText('Loading…')
-      expect(loading).toHaveLength(1)
-      expect(daysWithSlots()).toEqual(['Monday', 'Friday', 'Sunday'])
+      // One "Loading…", inside the Offline card; the coming shifts are answered.
+      expect(screen.getAllByText('Loading…')).toHaveLength(1)
+      expect(screen.getByText('No shifts in the next 14 days.')).toBeInTheDocument()
     })
 
     it('says so in words when the slots cannot load, never "No shift slots yet."', () => {
@@ -332,7 +348,7 @@ describe('ShiftSlotsPage (spec 0026, AC-6)', () => {
       await waitFor(() =>
         expect(mockUpdateSlot).toHaveBeenCalledWith({
           id: 'mon-am',
-          input: { weekday: 1, startMinute: 420, endMinute: 660, riderCap: 5 },
+          input: { weekday: 1, startMinute: 420, endMinute: 660, riderCap: 5, minRiders: null },
         })
       )
     })

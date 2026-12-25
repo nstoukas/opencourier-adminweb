@@ -1,5 +1,11 @@
 import type { TFunction } from 'i18next'
-import type { ShiftOfflineEventAdminDto, ShiftSlotFieldsAdmin } from '@/backend-admin-sdk'
+import type {
+  ComingShiftAdminDto,
+  ComingShiftsAdminDto,
+  ShiftDateValuesAdmin,
+  ShiftOfflineEventAdminDto,
+  ShiftSlotFieldsAdmin,
+} from '@/backend-admin-sdk'
 import { formatTime, formatWeekdayDate, TIME_ZONE } from '@/i18n/format'
 import { LOCALES, type Language } from '@/i18n/language'
 
@@ -38,8 +44,82 @@ export function describeSlot(slot: ShiftSlotFieldsAdmin, t: TFunction, language:
     day: weekdayLabel(slot.weekday, t, language),
     start: minutesToClock(slot.startMinute),
     end: minutesToClock(slot.endMinute),
-    riders: t('shiftSlots.riders', { count: slot.riderCap }),
+    riders: ridersText(slot, t),
   })
+}
+
+// "6 riders", or "6 riders, at least 3" when the slot has a minimum (spec 0111).
+export function ridersText(slot: Pick<ShiftSlotFieldsAdmin, 'riderCap' | 'minRiders'>, t: TFunction): string {
+  const riders = t('shiftSlots.riders', { count: slot.riderCap })
+  return slot.minRiders ? t('shiftSlots.withMinimum', { riders, minimum: slot.minRiders }) : riders
+}
+
+// Spec 0111: dates travel as "2026-12-25" and stand for a whole Athens day. They are read and written as UTC here, so
+// neither the browser's zone nor a clock change can move the day.
+const asUtc = (date: string) => new Date(`${date}T00:00:00Z`)
+
+// "Friday 25 December 2026" or "Παρασκευή 25 Δεκεμβρίου 2026".
+export function describeDate(date: string, language: Language): string {
+  return new Intl.DateTimeFormat(LOCALES[language], {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(asUtc(date))
+}
+
+// ISO weekday of a date: 1 Monday to 7 Sunday.
+export function weekdayOf(date: string): number {
+  return asUtc(date).getUTCDay() || 7
+}
+
+export function addDays(date: string, days: number): string {
+  const day = asUtc(date)
+  day.setUTCDate(day.getUTCDate() + days)
+  return day.toISOString().slice(0, 10)
+}
+
+// A type guard: where it answers true, TypeScript knows the value is one date's change and not a slot's fields.
+export function isDateValues(value: unknown): value is ShiftDateValuesAdmin {
+  return typeof value === 'object' && value !== null && 'date' in value && 'startMinute' in value
+}
+
+// What a change does to its date: "closed (Christmas)", "up to 2 riders", or "as usual (note)" for a note alone.
+export function dateStateText(change: Pick<ShiftDateValuesAdmin, 'closed' | 'riderCap' | 'note'>, t: TFunction): string {
+  const state = change.closed
+    ? t('shiftSlots.date.state.closed')
+    : change.riderCap === null
+      ? t('shiftSlots.date.state.asUsual')
+      : t('shiftSlots.date.state.upTo', { count: change.riderCap })
+  return change.note ? t('shiftSlots.date.state.withNote', { state, note: change.note }) : state
+}
+
+// "Friday 25 December 2026, 18:00 to 23:00: closed (Christmas)", as both histories word one date.
+export function describeDateValues(values: ShiftDateValuesAdmin, t: TFunction, language: Language): string {
+  return t('shiftSlots.date.line', {
+    date: describeDate(values.date, language),
+    start: minutesToClock(values.startMinute),
+    end: minutesToClock(values.endMinute),
+    state: dateStateText(values, t),
+  })
+}
+
+// "2 of 6 booked"; "4 booked, limit 2" when the limit came down under them; "4 booked" where nobody else can book.
+export function bookedText(
+  shift: Pick<ComingShiftAdminDto, 'placesTaken' | 'riderCap' | 'closed' | 'onSchedule'>,
+  t: TFunction,
+): string {
+  const { placesTaken: taken, riderCap: cap } = shift
+  if (shift.closed || !shift.onSchedule) return t('shiftSlots.coming.booked', { taken })
+  if (taken > cap) return t('shiftSlots.coming.bookedOverLimit', { taken, cap })
+  return t('shiftSlots.coming.bookedOf', { taken, cap })
+}
+
+// AC-24: the changed dates of one slot that stop applying when it is removed or moved to another weekday.
+export function changedDatesOf(coming: ComingShiftsAdminDto, shiftSlotId: string): string[] {
+  const soon = coming.shifts.filter((shift) => shift.onSchedule && shift.changeSeen !== null)
+  return [...soon, ...coming.laterChanges].filter((row) => row.shiftSlotId === shiftSlotId).map((row) => row.date)
 }
 
 // Built once, since building a formatter is slow (format.ts caches its own for the same reason).
@@ -47,7 +127,7 @@ const ATHENS_DATE = new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE, year
 
 // The YYYY-MM-DD day of a valid date on Athens time. formatToParts hands back the year, month and day as
 // separate pieces, so the result never depends on how a locale orders or separates them.
-function athensDay(date: Date): string {
+export function athensDay(date: Date): string {
   const parts = ATHENS_DATE.formatToParts(date)
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? ''
   return `${part('year')}-${part('month')}-${part('day')}`

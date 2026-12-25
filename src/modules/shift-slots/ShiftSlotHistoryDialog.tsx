@@ -8,12 +8,19 @@ import { LoadNotice } from '@/components/LoadNotice'
 import { Timeline } from '@/components/details/Timeline'
 import { useFormat } from '@/i18n/useFormat'
 import type { Language } from '@/i18n/language'
-import { describeSlot } from './shiftSlotDisplay'
+import { describeDateValues, describeSlot, isDateValues } from './shiftSlotDisplay'
 import { useAdminLabels } from '@/hooks/useAdminLabels'
 
 // What a change did, in words: the new slot, the old one, or both.
 function changeText(change: ShiftSlotChangeAdminDto, t: TFunction, language: Language): string {
-  const describe = (slot: Parameters<typeof describeSlot>[0]) => describeSlot(slot, t, language)
+  // `NonNullable<...>` is the type without its null: a slot's fields, or one date's values (spec 0111).
+  const describe = (value: NonNullable<ShiftSlotChangeAdminDto['after']>) =>
+    isDateValues(value) ? describeDateValues(value, t, language) : describeSlot(value, t, language)
+  // One date: null stands for "as usual", so the side that is there says which date it is.
+  if (change.action === 'DATE_CHANGED' && change.after && !change.before) return describe(change.after)
+  if (change.action === 'DATE_RESTORED' && change.before) {
+    return `${describe(change.before)} → ${t('shiftSlots.date.state.asUsual')}`
+  }
   if (change.action === 'CREATED' && change.after) return describe(change.after)
   if (change.action === 'REMOVED' && change.before) return describe(change.before)
   if (change.before && change.after) return `${describe(change.before)} → ${describe(change.after)}`
