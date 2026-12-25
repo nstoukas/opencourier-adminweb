@@ -1,8 +1,14 @@
 import React from 'react'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { I18nextProvider } from 'react-i18next'
-import type { ComingShiftAdminDto, ComingShiftsAdminDto, LaterDateChangeAdminDto } from '@/backend-admin-sdk'
+import {
+  ApiError,
+  type ComingShiftAdminDto,
+  type ComingShiftsAdminDto,
+  type LaterDateChangeAdminDto,
+} from '@/backend-admin-sdk'
+import { useGetComingShiftsQuery } from '@/api/shiftSlotApi'
 import { createI18n } from '@/i18n/createI18n'
 import { makeStore } from '@/redux/store'
 import { prepareAdminSdk } from '../../api'
@@ -93,6 +99,7 @@ function queryOf(currentData: ComingShiftsAdminDto | undefined, extra: Record<st
 // Spec 0111 (row 415): Coming shifts list, rider rows, cover marks, off-schedule shifts, later changes.
 describe('ComingShiftsTab (spec 0111)', () => {
   const sdk = {
+    coming: jest.fn(),
     list: jest.fn(),
     onDate: jest.fn(),
     changeDate: jest.fn(),
@@ -102,6 +109,7 @@ describe('ComingShiftsTab (spec 0111)', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     mockPrepareAdminSdk.mockReturnValue({ shiftSlots: () => sdk })
+    sdk.coming.mockResolvedValue(coming())
     sdk.list.mockResolvedValue([])
     sdk.onDate.mockResolvedValue({
       startsAt: '2026-12-25T16:00:00.000Z',
@@ -113,6 +121,15 @@ describe('ComingShiftsTab (spec 0111)', () => {
       riders: [],
       change: null,
     })
+    sdk.changeDate.mockResolvedValue({
+      shiftSlotId: 'slot-fri-eve',
+      date: '2027-01-29',
+      closed: true,
+      riderCap: null,
+      note: 'Updated holiday',
+      updatedAt: '2026-12-25T12:00:00.000Z',
+    })
+    sdk.undoDate.mockResolvedValue(undefined)
   })
 
   function renderTab(
@@ -549,6 +566,285 @@ describe('ComingShiftsTab (spec 0111)', () => {
     it('omits the Later changed dates section when there are none', () => {
       renderTab(queryOf(coming({ shifts: [shift()], laterChanges: [] })))
       expect(screen.queryByRole('region', { name: 'Later changed dates' })).toBeNull()
+    })
+  })
+
+  describe('AC-13 & AC-14: keyboard focus after closing the date dialog', () => {
+    // A promise whose resolve callback is exposed so each test controls when the refreshed list lands.
+    function deferred<T>() {
+      let resolve: (value: T) => void = () => {}
+      const promise = new Promise<T>((res) => {
+        resolve = res
+      })
+      return { promise, resolve }
+    }
+
+    // Drives ComingShiftsTab with the real RTK Query hook so undo/save invalidates ShiftSlots and asks for
+    // the list again, matching the two-step timing in the browser (dialog closes before the new list lands).
+    function LiveComingShiftsTab() {
+      const query = useGetComingShiftsQuery()
+      return <ComingShiftsTab query={query} isAdmin />
+    }
+
+    function renderLiveTab() {
+      const store = makeStore()
+      return render(
+        <Provider store={store}>
+          <I18nextProvider i18n={createI18n('en')}>
+            <LiveComingShiftsTab />
+          </I18nextProvider>
+        </Provider>,
+      )
+    }
+
+    // Both the in-window shift and the later change belong to the same weekly slot on different dates,
+    // so the check must match both slot and date rather than only the slot or "any later change".
+    const inWindowChangedShift = shift({
+      shiftSlotId: 'slot-fri-eve',
+      date: '2026-12-25',
+      startTime: '18:00',
+      endTime: '23:00',
+      closed: true,
+      riderCap: 0,
+      usualRiderCap: 6,
+      placesTaken: 0,
+      placesFree: 0,
+      note: 'Christmas',
+      changeSeen: '2026-12-20T10:00:00.000Z',
+      riders: [],
+    })
+
+    const laterChange: LaterDateChangeAdminDto = {
+      shiftSlotId: 'slot-fri-eve',
+      date: '2027-01-29',
+      startTime: '18:00',
+      endTime: '23:00',
+      closed: true,
+      riderCap: 0,
+      usualRiderCap: 6,
+      note: 'Town holiday',
+      changeSeen: '2026-12-20T11:00:00.000Z',
+    }
+
+    const initialList = coming({
+      shifts: [inWindowChangedShift],
+      laterChanges: [laterChange],
+    })
+
+    const laterOnDate = {
+      startsAt: '2027-01-29T16:00:00.000Z',
+      endsAt: '2027-01-29T21:00:00.000Z',
+      usualRiderCap: 6,
+      minRiders: null,
+      started: false,
+      reopenBlocked: false,
+      riders: [],
+      change: {
+        shiftSlotId: 'slot-fri-eve',
+        date: '2027-01-29',
+        closed: true,
+        riderCap: null,
+        note: 'Town holiday',
+        updatedAt: '2026-12-20T11:00:00.000Z',
+      },
+    }
+
+    const inWindowOnDate = {
+      startsAt: '2026-12-25T16:00:00.000Z',
+      endsAt: '2026-12-25T21:00:00.000Z',
+      usualRiderCap: 6,
+      minRiders: null,
+      started: false,
+      reopenBlocked: false,
+      riders: [],
+      change: {
+        shiftSlotId: 'slot-fri-eve',
+        date: '2026-12-25',
+        closed: true,
+        riderCap: null,
+        note: 'Christmas',
+        updatedAt: '2026-12-20T10:00:00.000Z',
+      },
+    }
+
+    it('moves focus to Change a date when undoing a later change, both right after close and after the row leaves', async () => {
+      const refreshedList = deferred<ComingShiftsAdminDto>()
+      sdk.coming.mockResolvedValueOnce(initialList).mockReturnValueOnce(refreshedList.promise)
+      sdk.onDate.mockResolvedValue(laterOnDate)
+
+      renderLiveTab()
+
+      const laterSection = await screen.findByRole('region', { name: 'Later changed dates' })
+      const rowButton = within(laterSection).getByRole('button', {
+        name: /Change Friday, 29 January 2027, 18:00 to 23:00/,
+      })
+      const changeADateButton = screen.getByRole('button', { name: 'Change a date' })
+
+      fireEvent.click(rowButton)
+      fireEvent.click(await screen.findByRole('button', { name: 'Back to normal' }))
+
+      // Wait until the dialog closes; the refreshed list has not answered yet, so the row is still in the DOM.
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      expect(sdk.undoDate).toHaveBeenCalledWith('slot-fri-eve', '2027-01-29', '2026-12-20T11:00:00.000Z')
+      expect(sdk.coming).toHaveBeenCalledTimes(2)
+      expect(rowButton.isConnected).toBe(true)
+
+      // Focus must already be on "Change a date", never on the row about to leave or on the page body.
+      expect(document.activeElement).toBe(changeADateButton)
+      expect(document.activeElement).not.toBe(rowButton)
+      expect(document.activeElement).not.toBe(document.body)
+
+      // Now answer the second list read without the undone later change.
+      await act(() => {
+        refreshedList.resolve(coming({ shifts: [inWindowChangedShift], laterChanges: [] }))
+        return Promise.resolve()
+      })
+      await waitFor(() => expect(screen.queryByRole('region', { name: 'Later changed dates' })).toBeNull())
+      expect(rowButton.isConnected).toBe(false)
+
+      // Focus stays on "Change a date" after the row has left, never falling back to the page body.
+      expect(document.activeElement).toBe(changeADateButton)
+      expect(document.activeElement).not.toBe(document.body)
+    })
+
+    it('returns focus to the row button when undoing a shift inside the coming 14 days', async () => {
+      const refreshedList = deferred<ComingShiftsAdminDto>()
+      sdk.coming.mockResolvedValueOnce(initialList).mockReturnValueOnce(refreshedList.promise)
+      sdk.onDate.mockResolvedValue(inWindowOnDate)
+
+      renderLiveTab()
+
+      const comingList = await screen.findByRole('list', { name: 'Coming shifts' })
+      const rowButton = within(comingList).getByRole('button', {
+        name: /Change Friday, 25 December 2026, 18:00 to 23:00/,
+      })
+      const changeADateButton = screen.getByRole('button', { name: 'Change a date' })
+
+      fireEvent.click(rowButton)
+      fireEvent.click(await screen.findByRole('button', { name: 'Back to normal' }))
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      expect(sdk.undoDate).toHaveBeenCalledWith('slot-fri-eve', '2026-12-25', '2026-12-20T10:00:00.000Z')
+
+      // That shift stays in the 14-day list, so focus returns to its own button.
+      expect(document.activeElement).toBe(rowButton)
+      expect(document.activeElement).not.toBe(changeADateButton)
+
+      await act(() => {
+        refreshedList.resolve(
+          coming({
+            shifts: [shift({ shiftSlotId: 'slot-fri-eve', date: '2026-12-25', closed: false, note: null, changeSeen: null })],
+            laterChanges: [laterChange],
+          }),
+        )
+        return Promise.resolve()
+      })
+      await waitFor(() => expect(screen.queryByText('Christmas')).toBeNull())
+
+      expect(rowButton.isConnected).toBe(true)
+      expect(document.activeElement).toBe(rowButton)
+    })
+
+    it('returns focus to the later-change row button when Cancel is pressed', async () => {
+      sdk.coming.mockResolvedValueOnce(initialList)
+      sdk.onDate.mockResolvedValue(laterOnDate)
+
+      renderLiveTab()
+
+      const laterSection = await screen.findByRole('region', { name: 'Later changed dates' })
+      const rowButton = within(laterSection).getByRole('button', {
+        name: /Change Friday, 29 January 2027, 18:00 to 23:00/,
+      })
+      const changeADateButton = screen.getByRole('button', { name: 'Change a date' })
+
+      fireEvent.click(rowButton)
+      await screen.findByRole('button', { name: 'Back to normal' })
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      expect(sdk.undoDate).not.toHaveBeenCalled()
+      expect(document.activeElement).toBe(rowButton)
+      expect(document.activeElement).not.toBe(changeADateButton)
+    })
+
+    it('returns focus to the later-change row button when Save (not undo) succeeds', async () => {
+      const refreshedList = deferred<ComingShiftsAdminDto>()
+      sdk.coming.mockResolvedValueOnce(initialList).mockReturnValueOnce(refreshedList.promise)
+      sdk.onDate.mockResolvedValue(laterOnDate)
+
+      renderLiveTab()
+
+      const laterSection = await screen.findByRole('region', { name: 'Later changed dates' })
+      const rowButton = within(laterSection).getByRole('button', {
+        name: /Change Friday, 29 January 2027, 18:00 to 23:00/,
+      })
+      const changeADateButton = screen.getByRole('button', { name: 'Change a date' })
+
+      fireEvent.click(rowButton)
+      const noteInput = await screen.findByLabelText('Note (optional)')
+      fireEvent.change(noteInput, { target: { value: 'Updated holiday' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      expect(sdk.changeDate).toHaveBeenCalledTimes(1)
+      expect(sdk.undoDate).not.toHaveBeenCalled()
+      expect(document.activeElement).toBe(rowButton)
+      expect(document.activeElement).not.toBe(changeADateButton)
+
+      await act(() => {
+        refreshedList.resolve(
+          coming({
+            shifts: [inWindowChangedShift],
+            laterChanges: [{ ...laterChange, note: 'Updated holiday', changeSeen: '2026-12-25T12:00:00.000Z' }],
+          }),
+        )
+        return Promise.resolve()
+      })
+      await waitFor(() => expect(screen.getByText(/Updated holiday/)).toBeInTheDocument())
+
+      expect(rowButton.isConnected).toBe(true)
+      expect(document.activeElement).toBe(rowButton)
+    })
+
+    it('keeps the dialog open when undo is refused with 409, and Cancel returns focus to the later-change row button', async () => {
+      const updatedLater = { ...laterChange, note: 'Edited by another admin', changeSeen: '2026-12-25T11:30:00.000Z' }
+      sdk.coming
+        .mockResolvedValueOnce(initialList)
+        .mockResolvedValueOnce(coming({ shifts: [inWindowChangedShift], laterChanges: [updatedLater] }))
+      sdk.onDate
+        .mockResolvedValueOnce(laterOnDate)
+        .mockResolvedValueOnce({
+          ...laterOnDate,
+          change: { ...laterOnDate.change, note: 'Edited by another admin', updatedAt: '2026-12-25T11:30:00.000Z' },
+        })
+      sdk.undoDate.mockRejectedValueOnce(
+        new ApiError('SHIFT_DATE_CHANGED' as never, 'This date just changed. Look again.', 409),
+      )
+
+      renderLiveTab()
+
+      const laterSection = await screen.findByRole('region', { name: 'Later changed dates' })
+      const rowButton = within(laterSection).getByRole('button', {
+        name: /Change Friday, 29 January 2027, 18:00 to 23:00/,
+      })
+      const changeADateButton = screen.getByRole('button', { name: 'Change a date' })
+
+      fireEvent.click(rowButton)
+      fireEvent.click(await screen.findByRole('button', { name: 'Back to normal' }))
+
+      // The 409 conflict leaves the dialog open and shows the server's sentence.
+      expect(await screen.findByRole('alert')).toHaveTextContent('This date just changed. Look again.')
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+
+      // Wait for the 409 refetch to finish, then cancel the dialog.
+      await waitFor(() => expect(sdk.onDate).toHaveBeenCalledTimes(2))
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      expect(rowButton.isConnected).toBe(true)
+      expect(document.activeElement).toBe(rowButton)
+      expect(document.activeElement).not.toBe(changeADateButton)
+      expect(document.activeElement).not.toBe(document.body)
     })
   })
 })

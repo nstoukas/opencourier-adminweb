@@ -1,5 +1,5 @@
 import React from 'react'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { ApiError, type ShiftOnDateAdminDto, type ShiftSlotAdminDto } from '@/backend-admin-sdk'
 import { makeStore } from '@/redux/store'
@@ -74,6 +74,7 @@ describe('ShiftDateDialog (spec 0111)', () => {
     undoDate: jest.fn(),
   }
   const onOpenChange = jest.fn()
+  const onUndone = jest.fn()
   const onCloseAutoFocus = jest.fn()
   let store: ReturnType<typeof makeStore>
   let dispatchSpy: jest.SpyInstance
@@ -104,6 +105,7 @@ describe('ShiftDateDialog (spec 0111)', () => {
           target={target}
           today={TODAY}
           onOpenChange={onOpenChange}
+          onUndone={onUndone}
           onCloseAutoFocus={onCloseAutoFocus}
         />
       </Provider>,
@@ -291,6 +293,76 @@ describe('ShiftDateDialog (spec 0111)', () => {
       await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
       expect(sdk.undoDate).toHaveBeenCalledTimes(1)
       expect(sdk.undoDate).toHaveBeenCalledWith('slot-fri', '2026-12-25', '2026-12-24T08:00:00.000Z')
+    })
+
+    it('calls onUndone only after undoDate succeeds and before closing, never on failure, Save or Cancel', async () => {
+      const existingChange = {
+        shiftSlotId: 'slot-fri',
+        date: '2026-12-25',
+        closed: true,
+        riderCap: null,
+        note: 'Christmas',
+        updatedAt: '2026-12-24T08:00:00.000Z',
+      }
+      sdk.onDate.mockResolvedValue(onDateAnswer({ change: existingChange }))
+
+      // Hold the undo promise so we can assert onUndone does not fire before the server answers.
+      let resolveUndo: () => void = () => {}
+      sdk.undoDate.mockReturnValueOnce(
+        new Promise<void>((res) => {
+          resolveUndo = res
+        }),
+      )
+
+      const first = renderDialog()
+      fireEvent.click(await screen.findByRole('button', { name: 'Back to normal' }))
+      await waitFor(() => expect(sdk.undoDate).toHaveBeenCalledTimes(1))
+      expect(onUndone).not.toHaveBeenCalled()
+      expect(onOpenChange).not.toHaveBeenCalled()
+
+      await act(() => {
+        resolveUndo()
+        return Promise.resolve()
+      })
+      await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+      expect(onUndone).toHaveBeenCalledTimes(1)
+      // onUndone must run before the dialog closes so the parent can clear its opener ref before onCloseAutoFocus.
+      const undoneOrder = onUndone.mock.invocationCallOrder[0] as number
+      const closeOrder = onOpenChange.mock.invocationCallOrder[0] as number
+      expect(undoneOrder).toBeLessThan(closeOrder)
+      first.unmount()
+
+      // Save (not undo) closes without calling onUndone.
+      onUndone.mockClear()
+      onOpenChange.mockClear()
+      const second = renderDialog()
+      await screen.findByRole('button', { name: 'Back to normal' })
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+      await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+      expect(onUndone).not.toHaveBeenCalled()
+      second.unmount()
+
+      // Cancel closes without calling onUndone.
+      onUndone.mockClear()
+      onOpenChange.mockClear()
+      const third = renderDialog()
+      await screen.findByRole('button', { name: 'Back to normal' })
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+      expect(onUndone).not.toHaveBeenCalled()
+      third.unmount()
+
+      // A refused undo (409) does not call onUndone.
+      onUndone.mockClear()
+      onOpenChange.mockClear()
+      sdk.undoDate.mockRejectedValueOnce(
+        new ApiError('SHIFT_DATE_CHANGED' as never, 'This date just changed. Look again.', 409),
+      )
+      renderDialog()
+      fireEvent.click(await screen.findByRole('button', { name: 'Back to normal' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent('This date just changed. Look again.')
+      expect(onUndone).not.toHaveBeenCalled()
+      expect(onOpenChange).not.toHaveBeenCalled()
     })
 
     it('when reopenBlocked is true, hides Back to normal, disables reopening, and shows the reason', async () => {
