@@ -31,7 +31,8 @@ export const REFERENCE_MAX = 60
 // What went wrong, kept as facts rather than words, so the message is written in the language shown
 // now. A union type (`|`): either someone else billed or waived some of the lines (with their names, which may
 // be empty), or the server refused for another reason (its error, worded by errorText).
-type BillError = { kind: 'alreadyBilled' | 'waived'; names: string[] } | { kind: 'server'; error: unknown }
+type TakenError = { kind: 'alreadyBilled' | 'waived'; names: string[] }
+type BillError = TakenError | { kind: 'server'; error: unknown }
 
 // Spec 0036, AC-5, AC-6. Every unbilled line starts ticked; untick what this invoice does not cover.
 // One bill is written for the ticked lines, all or nothing. If another admin billed or waived one of them a
@@ -142,19 +143,7 @@ export function MarkBilledDialog({
           <DialogDescription>{t('charges.markBilled.description')}</DialogDescription>
         </DialogHeader>
 
-        {taken && !isReloading ? (
-          <Alert ref={billedFirst} variant={reloadFailed ? 'destructive' : 'warning'}>
-            <AlertDescription>
-              {reloadFailed
-                ? t('charges.markBilled.reloadFailed')
-                : taken.names.length > 0
-                ? t(`charges.markBilled.${taken.kind === 'waived' ? 'someoneWaived' : 'someoneBilled'}`, {
-                    names: taken.names.join(', '),
-                  })
-                : t(`charges.markBilled.${taken.kind === 'waived' ? 'someoneWaivedUnknown' : 'someoneBilledUnknown'}`)}
-            </AlertDescription>
-          </Alert>
-        ) : null}
+        {taken && !isReloading ? <TakenNotice boxRef={billedFirst} taken={taken} reloadFailed={reloadFailed} /> : null}
 
         {unbilled.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('charges.markBilled.noneLeft')}</p>
@@ -185,16 +174,7 @@ export function MarkBilledDialog({
           </ul>
         )}
 
-        {unbilled.length > 0 ? (
-          <p className="flex justify-between gap-4 border-t pt-3 text-sm font-semibold" aria-live="polite" aria-atomic="true">
-            <span>{t('charges.markBilled.total')}</span>{' '}
-            <span className="tabular-nums">
-              {ticked.length > 0
-                ? formatAmounts(amountsOf(ticked), f.language)
-                : f.money(0, unbilled[0]?.currencyCode ?? 'EUR')}
-            </span>
-          </p>
-        ) : null}
+        {unbilled.length > 0 ? <TickedTotal ticked={ticked} currencyCode={unbilled[0]?.currencyCode ?? 'EUR'} /> : null}
 
         <Field>
           <FieldLabel htmlFor="bill-reference">{t('charges.markBilled.reference')}</FieldLabel>
@@ -229,5 +209,43 @@ export function MarkBilledDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+// Nothing was billed because someone else took some of the lines: which ones, or that the new list could not be read.
+function TakenNotice({
+  boxRef,
+  taken,
+  reloadFailed,
+}: {
+  boxRef: React.RefObject<HTMLDivElement>
+  taken: TakenError
+  reloadFailed: boolean
+}) {
+  const { t } = useTranslation()
+  const sentence = () => {
+    if (reloadFailed) return t('charges.markBilled.reloadFailed')
+    const who = taken.kind === 'waived' ? 'someoneWaived' : 'someoneBilled'
+    if (taken.names.length === 0) return t(`charges.markBilled.${who}Unknown`)
+    return t(`charges.markBilled.${who}`, { names: taken.names.join(', ') })
+  }
+  return (
+    <Alert ref={boxRef} variant={reloadFailed ? 'destructive' : 'warning'}>
+      <AlertDescription>{sentence()}</AlertDescription>
+    </Alert>
+  )
+}
+
+// The sum of the ticked lines, read out whole when it changes. `currencyCode` words the zero when none is ticked.
+function TickedTotal({ ticked, currencyCode }: { ticked: PartnerChargeBilledLineDto[]; currencyCode: string }) {
+  const { t } = useTranslation()
+  const f = useFormat()
+  return (
+    <p className="flex justify-between gap-4 border-t pt-3 text-sm font-semibold" aria-live="polite" aria-atomic="true">
+      <span>{t('charges.markBilled.total')}</span>{' '}
+      <span className="tabular-nums">
+        {ticked.length > 0 ? formatAmounts(amountsOf(ticked), f.language) : f.money(0, currencyCode)}
+      </span>
+    </p>
   )
 }
