@@ -8,6 +8,8 @@ Everything below sits on top of upstream `main` on the branch
 `fix/accepted-event-courier-id` (139 commits, 26 July to 2 November 2026). Each entry names
 its commit, and the commit message has the full reasoning and verification notes.
 
+Scope row 414 (correct who cancelled, and waive a restaurant's charge or put it back, spec 0110, GA) was built on the branch `feat/correct-cancel-waive-charge` on 25 December, after its backend half. An order's page has a button to correct who cancelled, and shows what each choice does to the restaurant's charge before you confirm. A charge can be waived or put back with a written reason, unless it is on a bill, which the page names and links to. The restaurant's month shows a waived charge crossed out, with who waived it, when and why, and counts it apart. A dispatcher sees the result but no buttons. Tests by agy; reviewed by Fable and agy, small faults only, fixed.
+
 Scope row 413 (a delivery's page lists its complaints) was built on the branch `feat/complaints-on-delivery-page` on 25 December, after its backend half. A Complaints card shows what each one is about and its status, five to a page, with a link. A dispatcher sees no card, and the list is never asked for.
 
 The two server sentences of scope row 412 were copied on the branch `fix/webhook-inner-addresses` on 25 December.
