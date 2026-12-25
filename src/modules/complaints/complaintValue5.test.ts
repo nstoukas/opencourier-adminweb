@@ -16,7 +16,7 @@ describe('Value 5 guard — Complaints (spec 0052, AC-8; cross check 12, 13)', (
     expect(content).not.toMatch(/complaint/i)
   })
 
-  it('ensures ComplaintListAdminArgs takes exactly page, perPage, status, about and finding, never a courier or rider (cross check 13; spec 0075, AC-6)', () => {
+  it('ensures ComplaintListAdminArgs takes exactly page, perPage, status, about, finding and deliveryId, never a courier or rider (cross check 13; spec 0075, AC-6; row 413)', () => {
     // Read from the interface's source, not from a sample object: a new field must turn this red.
     const complaintApiSource = fs.readFileSync(
       path.resolve(__dirname, '../../backend-admin-sdk/src/apis/ComplaintApi.ts'),
@@ -31,17 +31,18 @@ describe('Value 5 guard — Complaints (spec 0052, AC-8; cross check 12, 13)', (
       .filter(Boolean)
       .join('\n')
     const fields = Array.from(code.matchAll(/(\w+)\??\s*:/g), (match) => match[1]).sort()
-    expect(fields).toEqual(['about', 'finding', 'page', 'perPage', 'status'])
+    expect(fields).toEqual(['about', 'deliveryId', 'finding', 'page', 'perPage', 'status'])
     expect(code).not.toMatch(/courier/i)
     expect(code).not.toMatch(/rider/i)
 
-    // The type agrees: a sample using all five compiles and has those keys.
+    // The type agrees: a sample using all six compiles and has those keys.
     const sampleArgs: Required<ComplaintListAdminArgs> = {
       page: 1,
       perPage: 20,
       status: 'DECIDED',
       about: 'RIDER',
       finding: 'UPHELD',
+      deliveryId: 'del-1',
     }
     expect(Object.keys(sampleArgs).sort()).toEqual(fields)
   })

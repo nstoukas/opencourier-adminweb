@@ -61,6 +61,7 @@ jest.mock('../../../api/removalRequestApi', () => ({
   useGetDeliveryRemovalRequestsQuery: () => ({ data: [], currentData: [] }),
 }))
 jest.mock('../../../api/complaintApi', () => ({
+  useGetComplaintsQuery: () => ({ currentData: { data: [], pagination: { totalItems: 0 } } }),
   useGetComplaintDeliveryRidersQuery: () => ({ data: [], currentData: [] }),
   useFileComplaintMutation: () => [jest.fn(), { isLoading: false }],
 }))
@@ -213,6 +214,7 @@ describe('the order of the cards (AC-3, AC-13)', () => {
       'Restaurant delay charges',
       'Why each offer went to its rider',
       'Product reports',
+      'Complaints',
       'Complaint about the rider',
       'Rider reports',
       'Removal requests',
