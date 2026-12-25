@@ -4,7 +4,7 @@ import { Provider } from 'react-redux'
 import { I18nextProvider } from 'react-i18next'
 import { createI18n } from '@/i18n/createI18n'
 import { makeStore } from '@/redux/store'
-import type { ShiftSlotAdminDto } from '@/backend-admin-sdk'
+import type { ComingShiftsAdminDto, ShiftSlotAdminDto } from '@/backend-admin-sdk'
 import { ShiftSlotDialog } from './ShiftSlotDialog'
 
 const mockCreateSlot = jest.fn()
@@ -583,6 +583,208 @@ describe('ShiftSlotDialog (spec 0026, AC-6)', () => {
         expect(screen.queryByRole('dialog')).toBeNull()
         expect(document.activeElement).toBe(opener)
       })
+    })
+  })
+
+  // Spec 0111 (AC-7): optional minimum riders on a weekly slot.
+  describe('minimum riders (spec 0111, AC-7)', () => {
+    const MIN_SENTENCE = 'The minimum must be a whole number from 1 to 50, or empty.'
+    const MIN_OVER_SENTENCE = "The minimum can't be above the rider limit."
+
+    it('sends minRiders as a number when set, including equal to the rider limit', async () => {
+      renderAdd()
+      fireEvent.change(screen.getByLabelText('Day'), { target: { value: '5' } })
+      type('shift-slot-start', '19:00')
+      type('shift-slot-end', '23:00')
+      type('shift-slot-cap', '6')
+      type('shift-slot-minimum', '6')
+      fireEvent.click(screen.getByRole('button', { name: 'Add slot' }))
+
+      await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+      expect(mockCreateSlot).toHaveBeenCalledWith({
+        weekday: 5,
+        startMinute: 1140,
+        endMinute: 1380,
+        riderCap: 6,
+        minRiders: 6,
+      })
+    })
+
+    it('prefills a stored minimum on Edit, and clearing it sends minRiders: null', async () => {
+      renderEdit({ ...fridaySlot, minRiders: 3 })
+      expect(box('shift-slot-minimum').value).toBe('3')
+
+      type('shift-slot-minimum', '')
+      fireEvent.click(screen.getByRole('button', { name: 'Save slot' }))
+
+      await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+      expect(mockUpdateSlot).toHaveBeenCalledWith({
+        id: 'slot-fri',
+        input: { weekday: 5, startMinute: 1140, endMinute: 1380, riderCap: 6, minRiders: null },
+      })
+    })
+
+    it('leaves the minimum box empty when editing a slot with no stored minimum', () => {
+      renderEdit({ ...fridaySlot, minRiders: null })
+      expect(box('shift-slot-minimum').value).toBe('')
+    })
+
+    it.each([
+      ['0', '0', '6', MIN_SENTENCE],
+      ['51', '51', '50', MIN_SENTENCE],
+      ['a negative number', '-2', '6', MIN_SENTENCE],
+      ['a fraction', '2.5', '6', MIN_SENTENCE],
+      ['text', 'three', '6', MIN_SENTENCE],
+      ['above the rider limit', '5', '4', MIN_OVER_SENTENCE],
+    ])('refuses minimum %s with its sentence and sends nothing', (_label, minimum, cap, sentence) => {
+      renderAdd()
+      type('shift-slot-start', '19:00')
+      type('shift-slot-end', '23:00')
+      type('shift-slot-cap', cap)
+      type('shift-slot-minimum', minimum)
+      fireEvent.click(screen.getByRole('button', { name: 'Add slot' }))
+
+      expect(problem('shift-slot-minimum')).toBe(sentence)
+      expect(box('shift-slot-minimum')).toHaveAttribute('aria-invalid', 'true')
+      expect(box('shift-slot-minimum')).toHaveAttribute('aria-describedby', 'shift-slot-minimum-problem')
+      expect(document.activeElement).toBe(box('shift-slot-minimum'))
+      expect(mockCreateSlot).not.toHaveBeenCalled()
+      expect(mockUpdateSlot).not.toHaveBeenCalled()
+    })
+
+    it('raising the rider limit clears the "minimum above limit" error', () => {
+      renderAdd()
+      type('shift-slot-start', '19:00')
+      type('shift-slot-end', '23:00')
+      type('shift-slot-cap', '4')
+      type('shift-slot-minimum', '5')
+      fireEvent.click(screen.getByRole('button', { name: 'Add slot' }))
+      expect(problem('shift-slot-minimum')).toBe(MIN_OVER_SENTENCE)
+
+      type('shift-slot-cap', '6')
+      expect(problem('shift-slot-minimum')).toBeNull()
+    })
+  })
+
+  // Spec 0111 (AC-24): moving a slot to another weekday names the changed dates that stop applying; times only does not.
+  describe('changed dates notice when moving weekday (spec 0111, AC-24)', () => {
+    const coming: ComingShiftsAdminDto = {
+      serverNow: '2026-12-23T10:00:00.000Z',
+      shifts: [
+        {
+          shiftSlotId: 'slot-fri',
+          date: '2026-12-25',
+          startsAt: '2026-12-25T17:00:00.000Z',
+          endsAt: '2026-12-25T21:00:00.000Z',
+          startTime: '19:00',
+          endTime: '23:00',
+          started: false,
+          onSchedule: true,
+          closed: true,
+          note: 'Christmas',
+          riderCap: 0,
+          usualRiderCap: 6,
+          minRiders: null,
+          placesTaken: 0,
+          placesFree: 0,
+          cover: null,
+          changeSeen: '2026-12-20T10:00:00.000Z',
+          riders: [],
+        },
+        // Unchanged date of this slot: must not appear.
+        {
+          shiftSlotId: 'slot-fri',
+          date: '2027-01-01',
+          startsAt: '2027-01-01T17:00:00.000Z',
+          endsAt: '2027-01-01T21:00:00.000Z',
+          startTime: '19:00',
+          endTime: '23:00',
+          started: false,
+          onSchedule: true,
+          closed: false,
+          note: null,
+          riderCap: 6,
+          usualRiderCap: 6,
+          minRiders: null,
+          placesTaken: 0,
+          placesFree: 6,
+          cover: 'EMPTY',
+          changeSeen: null,
+          riders: [],
+        },
+      ],
+      laterChanges: [
+        {
+          shiftSlotId: 'slot-fri',
+          date: '2027-01-29',
+          startTime: '19:00',
+          endTime: '23:00',
+          closed: true,
+          riderCap: 0,
+          usualRiderCap: 6,
+          note: 'Local holiday',
+          changeSeen: '2026-12-20T11:00:00.000Z',
+        },
+        // Another slot's later change: must not appear.
+        {
+          shiftSlotId: 'slot-sat',
+          date: '2027-01-30',
+          startTime: '19:00',
+          endTime: '23:00',
+          closed: true,
+          riderCap: 0,
+          usualRiderCap: 6,
+          note: null,
+          changeSeen: '2026-12-20T11:00:00.000Z',
+        },
+      ],
+    }
+
+    it('names changed dates from both coming shifts and later changes when moving weekday, not on time changes only', () => {
+      renderWithStore(
+        <ShiftSlotDialog open slot={fridaySlot} coming={coming} onOpenChange={onOpenChange} returnFocusTo={returnFocusTo} />,
+      )
+      // Changing times only: no notice.
+      type('shift-slot-start', '18:00')
+      type('shift-slot-end', '22:00')
+      expect(screen.queryByRole('note')).toBeNull()
+
+      // Moving to Saturday (weekday 6): names both the coming shift and the later change.
+      fireEvent.change(screen.getByLabelText('Day'), { target: { value: '6' } })
+      const note = screen.getByRole('note')
+      expect(note).toHaveTextContent('These changed dates stop applying:')
+      expect(note).toHaveTextContent('Friday, 25 December 2026')
+      expect(note).toHaveTextContent('Friday, 29 January 2027')
+      expect(note).not.toHaveTextContent('1 January 2027')
+      expect(note).not.toHaveTextContent('30 January 2027')
+
+      // Moving back to Friday (original weekday): notice goes away.
+      fireEvent.change(screen.getByLabelText('Day'), { target: { value: '5' } })
+      expect(screen.queryByRole('note')).toBeNull()
+    })
+
+    it('shows the unknown-list notice when moving weekday and coming shifts could not load', () => {
+      renderWithStore(
+        <ShiftSlotDialog open slot={fridaySlot} coming={undefined} onOpenChange={onOpenChange} returnFocusTo={returnFocusTo} />,
+      )
+      fireEvent.change(screen.getByLabelText('Day'), { target: { value: '6' } })
+      expect(screen.getByRole('note')).toHaveTextContent(
+        'Dates changed on this slot will stop applying. The list of them could not be loaded.',
+      )
+    })
+
+    it('shows no notice when moving a slot that has no changed dates', () => {
+      renderWithStore(
+        <ShiftSlotDialog
+          open
+          slot={fridaySlot}
+          coming={{ serverNow: '2026-12-23T10:00:00.000Z', shifts: [], laterChanges: [] }}
+          onOpenChange={onOpenChange}
+          returnFocusTo={returnFocusTo}
+        />,
+      )
+      fireEvent.change(screen.getByLabelText('Day'), { target: { value: '6' } })
+      expect(screen.queryByRole('note')).toBeNull()
     })
   })
 })

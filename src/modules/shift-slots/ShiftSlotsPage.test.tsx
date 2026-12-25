@@ -17,9 +17,11 @@ const mockUseGetComingShiftsQuery = jest.fn()
 
 // Spec 0111: the page opens on Coming shifts; these tests are about the weekly slots, one tab further.
 let mockTab: string | undefined = 'weekly'
+let mockRouterReady = true
+const mockRouterPush = jest.fn()
 jest.mock('next/router', () => ({
   ...jest.requireActual('next/router'),
-  useRouter: () => ({ isReady: true, query: mockTab ? { tab: mockTab } : {}, push: jest.fn() }),
+  useRouter: () => ({ isReady: mockRouterReady, query: mockTab ? { tab: mockTab } : {}, push: mockRouterPush }),
 }))
 
 jest.mock('../../api/shiftSlotApi', () => ({
@@ -92,6 +94,7 @@ describe('ShiftSlotsPage (spec 0026, AC-6)', () => {
     jest.clearAllMocks()
     store = makeStore()
     mockTab = 'weekly'
+    mockRouterReady = true
     mockUseGetComingShiftsQuery.mockReturnValue(
       answer({ serverNow: '2026-11-01T10:00:00.000Z', shifts: [], laterChanges: [] })
     )
@@ -620,6 +623,66 @@ describe('ShiftSlotsPage (spec 0026, AC-6)', () => {
       renderPage()
       expect(screen.queryByRole('heading', { level: 2, name: 'Monday' })).toBeNull()
       expect(screen.getByText('Loading…')).toBeInTheDocument()
+    })
+  })
+
+  // Spec 0111: weekly slot card minimum wording (AC-7), tab state in the URL, and Shifts off notice over both tabs (AC-25).
+  describe('spec 0111 page rules', () => {
+    it('AC-7: the weekly slot card shows the minimum only when set', () => {
+      mockUseGetShiftSlotsQuery.mockReturnValue(
+        slotsResult([
+          slot({ id: 'fri-with-min', weekday: 5, startMinute: 1140, endMinute: 1380, riderCap: 6, minRiders: 3 }),
+          slot({ id: 'fri-no-min', weekday: 5, startMinute: 1320, endMinute: 1440, riderCap: 2, minRiders: null }),
+        ]),
+      )
+      renderPage()
+      const [withMin, withoutMin] = slotsOf('Friday') as [HTMLElement, HTMLElement]
+      expect(within(withMin).getByText('6 riders, at least 3')).toBeInTheDocument()
+      expect(within(withoutMin).getByText('2 riders')).toBeInTheDocument()
+      expect(withoutMin).not.toHaveTextContent('at least')
+    })
+
+    it('opens Coming shifts by default, opens Weekly slots on ?tab=weekly, and writes the tab to the URL', () => {
+      mockTab = undefined
+      const first = renderPage()
+      expect(screen.getByRole('tab', { name: 'Coming shifts' })).toHaveAttribute('aria-selected', 'true')
+      expect(screen.getByRole('tab', { name: 'Weekly slots' })).toHaveAttribute('aria-selected', 'false')
+      expect(screen.getByRole('button', { name: 'Change a date' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Add slot' })).toBeNull()
+
+      // Radix Tabs activates on mouseDown in jsdom.
+      fireEvent.mouseDown(screen.getByRole('tab', { name: 'Weekly slots' }), { button: 0 })
+      expect(mockRouterPush).toHaveBeenCalledWith(
+        { pathname: '/shift-slots', query: { tab: 'weekly' } },
+        undefined,
+        { shallow: true },
+      )
+      first.unmount()
+
+      mockRouterPush.mockClear()
+      mockTab = 'weekly'
+      renderPage()
+      expect(screen.getByRole('tab', { name: 'Weekly slots' })).toHaveAttribute('aria-selected', 'true')
+      expect(screen.getByRole('button', { name: 'Add slot' })).toBeInTheDocument()
+
+      fireEvent.mouseDown(screen.getByRole('tab', { name: 'Coming shifts' }), { button: 0 })
+      expect(mockRouterPush).toHaveBeenCalledWith({ pathname: '/shift-slots', query: {} }, undefined, { shallow: true })
+    })
+
+    it('renders neither tab panel before router.isReady', () => {
+      mockRouterReady = false
+      mockTab = 'weekly'
+      renderPage()
+      expect(screen.queryByRole('button', { name: 'Add slot' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Change a date' })).toBeNull()
+    })
+
+    it('AC-25: shows the Shifts off notice above Coming shifts too, with Change a date enabled', () => {
+      mockTab = undefined
+      mockUseGetDispatchSettingsQuery.mockReturnValue({ data: { shiftsEnabled: false } })
+      renderPage()
+      expect(screen.getByRole('note')).toHaveTextContent(OFF_NOTICE)
+      expect(screen.getByRole('button', { name: 'Change a date' })).toBeEnabled()
     })
   })
 })

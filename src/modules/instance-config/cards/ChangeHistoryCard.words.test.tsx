@@ -196,3 +196,126 @@ describe('pay policy names in the change history (row 390)', () => {
     expect(row.textContent).not.toMatch(/[{}"]|RAIN|SUN\b|reassignmentPayoutPolicyNames/)
   })
 })
+
+// Spec 0111 (AC-17): shiftDate and shiftSlot.minRiders in Settings' Change history, in Greek and English.
+describe('shift date changes in the change history (spec 0111, AC-17)', () => {
+  const closedChristmas = {
+    date: '2026-12-25',
+    startMinute: 1080,
+    endMinute: 1380,
+    closed: true,
+    riderCap: null,
+    note: 'Christmas',
+  }
+  const smallerCrew = {
+    date: '2026-12-25',
+    startMinute: 1080,
+    endMinute: 1380,
+    closed: false,
+    riderCap: 2,
+    note: null,
+  }
+  const noteOnly = {
+    date: '2026-12-25',
+    startMinute: 1080,
+    endMinute: 1380,
+    closed: false,
+    riderCap: null,
+    note: 'Rain expected',
+  }
+
+  it('describeSettingValue words shiftDate null as "as usual", never "none", in both languages', () => {
+    expect(describeSettingValue(en, null, 'shiftDate', 'en')).toBe('as usual')
+    expect(describeSettingValue(el, null, 'shiftDate', 'el')).toBe('όπως συνήθως')
+    expect(describeSettingValue(en, closedChristmas, 'shiftDate', 'en')).toBe(
+      'Friday, 25 December 2026, 18:00 to 23:00: closed (Christmas)',
+    )
+    expect(describeSettingValue(el, closedChristmas, 'shiftDate', 'el')).toBe(
+      'Παρασκευή 25 Δεκεμβρίου 2026, 18:00 έως 23:00: κλειστή (Christmas)',
+    )
+    expect(describeSettingValue(en, smallerCrew, 'shiftDate', 'en')).toBe(
+      'Friday, 25 December 2026, 18:00 to 23:00: up to 2 riders',
+    )
+    expect(describeSettingValue(el, smallerCrew, 'shiftDate', 'el')).toBe(
+      'Παρασκευή 25 Δεκεμβρίου 2026, 18:00 έως 23:00: έως 2 διανομείς',
+    )
+    expect(describeSettingValue(en, noteOnly, 'shiftDate', 'en')).toBe(
+      'Friday, 25 December 2026, 18:00 to 23:00: as usual (Rain expected)',
+    )
+    expect(describeSettingValue(el, noteOnly, 'shiftDate', 'el')).toBe(
+      'Παρασκευή 25 Δεκεμβρίου 2026, 18:00 έως 23:00: όπως συνήθως (Rain expected)',
+    )
+  })
+
+  it('describeSettingValue words shiftSlot with minRiders in both languages', () => {
+    const slotWithMin = { weekday: 5, startMinute: 1140, endMinute: 1380, riderCap: 6, minRiders: 3 }
+    expect(describeSettingValue(en, slotWithMin, 'shiftSlot', 'en')).toBe('Friday 19:00 to 23:00, 6 riders, at least 3')
+    expect(describeSettingValue(el, slotWithMin, 'shiftSlot', 'el')).toBe(
+      'Παρασκευή 19:00 έως 23:00, 6 διανομείς, τουλάχιστον 3',
+    )
+  })
+
+  it.each([
+    [
+      'en' as const,
+      'Shift on one date',
+      'as usual',
+      'Friday, 25 December 2026, 18:00 to 23:00: closed (Christmas)',
+      'Friday, 25 December 2026, 18:00 to 23:00: up to 2 riders',
+    ],
+    [
+      'el' as const,
+      'Βάρδια σε μία ημερομηνία',
+      'όπως συνήθως',
+      'Παρασκευή 25 Δεκεμβρίου 2026, 18:00 έως 23:00: κλειστή (Christmas)',
+      'Παρασκευή 25 Δεκεμβρίου 2026, 18:00 έως 23:00: έως 2 διανομείς',
+    ],
+  ])('in %s: shows a date changed and a date restored in the table', (language, settingText, asUsual, closedText, capText) => {
+    mockUseGetSettingChangesQuery.mockReturnValue({
+      data: {
+        data: [
+          {
+            id: 'ch-restore',
+            key: 'shiftDate',
+            label: 'Shift on one date',
+            subject: 'slot-fri',
+            oldValue: smallerCrew,
+            newValue: null,
+            at: '2026-12-24T12:00:00Z',
+            changedBy: 'maria@coop.gr',
+          },
+          {
+            id: 'ch-create',
+            key: 'shiftDate',
+            label: 'Shift on one date',
+            subject: 'slot-fri',
+            oldValue: null,
+            newValue: closedChristmas,
+            at: '2026-12-23T10:00:00Z',
+            changedBy: 'maria@coop.gr',
+          },
+        ],
+        pagination: { currentPage: 1, totalPages: 1, totalItems: 2 },
+      },
+      isLoading: false,
+      isFetching: false,
+      isError: false,
+    })
+
+    render(
+      <I18nextProvider i18n={createI18n(language)}>
+        <ChangeHistoryCard />
+      </I18nextProvider>,
+    )
+
+    const rows = within(screen.getByRole('table'))
+      .getAllByRole('row')
+      .slice(1)
+      .map((row) => within(row).getAllByRole('cell').map((cell) => cell.querySelector('div')?.textContent))
+
+    // Restored: old change -> as usual
+    expect(rows[0]?.slice(1, 4)).toEqual([settingText, capText, asUsual])
+    // Created: as usual -> closed (Christmas)
+    expect(rows[1]?.slice(1, 4)).toEqual([settingText, asUsual, closedText])
+  })
+})

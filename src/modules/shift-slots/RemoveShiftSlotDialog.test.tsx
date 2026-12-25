@@ -2,7 +2,7 @@ import React from 'react'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { makeStore } from '@/redux/store'
-import type { ShiftSlotAdminDto } from '@/backend-admin-sdk'
+import type { ComingShiftsAdminDto, ShiftSlotAdminDto } from '@/backend-admin-sdk'
 import { RemoveShiftSlotDialog } from './RemoveShiftSlotDialog'
 
 const mockRemoveSlot = jest.fn()
@@ -159,6 +159,141 @@ describe('RemoveShiftSlotDialog (spec 0026, AC-6)', () => {
     await waitFor(() => {
       expect(screen.queryByRole('alertdialog')).toBeNull()
       expect(document.activeElement).toBe(opener)
+    })
+  })
+
+  // Spec 0111 (AC-24): removing a slot names its coming changed dates, from both coming shifts and later changes.
+  describe('changed dates notice (spec 0111, AC-24)', () => {
+    const comingWithChanges: ComingShiftsAdminDto = {
+      serverNow: '2026-12-23T10:00:00.000Z',
+      shifts: [
+        {
+          shiftSlotId: 'slot-fri',
+          date: '2026-12-25',
+          startsAt: '2026-12-25T17:00:00.000Z',
+          endsAt: '2026-12-25T21:00:00.000Z',
+          startTime: '19:00',
+          endTime: '23:00',
+          started: false,
+          onSchedule: true,
+          closed: true,
+          note: 'Christmas',
+          riderCap: 0,
+          usualRiderCap: 6,
+          minRiders: null,
+          placesTaken: 0,
+          placesFree: 0,
+          cover: null,
+          changeSeen: '2026-12-20T10:00:00.000Z',
+          riders: [],
+        },
+        // Same slot, unchanged: must not be named.
+        {
+          shiftSlotId: 'slot-fri',
+          date: '2027-01-01',
+          startsAt: '2027-01-01T17:00:00.000Z',
+          endsAt: '2027-01-01T21:00:00.000Z',
+          startTime: '19:00',
+          endTime: '23:00',
+          started: false,
+          onSchedule: true,
+          closed: false,
+          note: null,
+          riderCap: 6,
+          usualRiderCap: 6,
+          minRiders: null,
+          placesTaken: 0,
+          placesFree: 6,
+          cover: 'EMPTY',
+          changeSeen: null,
+          riders: [],
+        },
+        // Another slot's changed date: must not be named.
+        {
+          shiftSlotId: 'slot-sat',
+          date: '2026-12-26',
+          startsAt: '2026-12-26T17:00:00.000Z',
+          endsAt: '2026-12-26T21:00:00.000Z',
+          startTime: '19:00',
+          endTime: '23:00',
+          started: false,
+          onSchedule: true,
+          closed: true,
+          note: null,
+          riderCap: 0,
+          usualRiderCap: 6,
+          minRiders: null,
+          placesTaken: 0,
+          placesFree: 0,
+          cover: null,
+          changeSeen: '2026-12-20T10:00:00.000Z',
+          riders: [],
+        },
+      ],
+      laterChanges: [
+        {
+          shiftSlotId: 'slot-fri',
+          date: '2027-01-29',
+          startTime: '19:00',
+          endTime: '23:00',
+          closed: true,
+          riderCap: 0,
+          usualRiderCap: 6,
+          note: 'Local holiday',
+          changeSeen: '2026-12-20T11:00:00.000Z',
+        },
+        {
+          shiftSlotId: 'slot-sat',
+          date: '2027-01-30',
+          startTime: '19:00',
+          endTime: '23:00',
+          closed: true,
+          riderCap: 0,
+          usualRiderCap: 6,
+          note: null,
+          changeSeen: '2026-12-20T11:00:00.000Z',
+        },
+      ],
+    }
+
+    it('names the slot changed dates from both the coming shifts and the later changes', () => {
+      renderWithStore(
+        <RemoveShiftSlotDialog
+          slot={slot}
+          coming={comingWithChanges}
+          onClose={onClose}
+          onCloseAutoFocus={onCloseAutoFocus}
+        />,
+      )
+      const note = screen.getByRole('note')
+      expect(note).toHaveTextContent('These changed dates stop applying:')
+      expect(note).toHaveTextContent('Friday, 25 December 2026')
+      expect(note).toHaveTextContent('Friday, 29 January 2027')
+      // Unchanged dates and other slots' dates are left out.
+      expect(note).not.toHaveTextContent('1 January 2027')
+      expect(note).not.toHaveTextContent('26 December 2026')
+      expect(note).not.toHaveTextContent('30 January 2027')
+    })
+
+    it('shows no notice when this slot has no changed dates', () => {
+      renderWithStore(
+        <RemoveShiftSlotDialog
+          slot={slot}
+          coming={{ serverNow: '2026-12-23T10:00:00.000Z', shifts: [], laterChanges: [] }}
+          onClose={onClose}
+          onCloseAutoFocus={onCloseAutoFocus}
+        />,
+      )
+      expect(screen.queryByRole('note')).toBeNull()
+    })
+
+    it('says the list could not be loaded when coming shifts are missing', () => {
+      renderWithStore(
+        <RemoveShiftSlotDialog slot={slot} coming={undefined} onClose={onClose} onCloseAutoFocus={onCloseAutoFocus} />,
+      )
+      expect(screen.getByRole('note')).toHaveTextContent(
+        'Dates changed on this slot will stop applying. The list of them could not be loaded.',
+      )
     })
   })
 })

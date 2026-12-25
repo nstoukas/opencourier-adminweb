@@ -45,6 +45,10 @@ describe('shiftSlotApi (spec 0026)', () => {
     update: jest.fn(),
     remove: jest.fn(),
     changes: jest.fn(),
+    coming: jest.fn(),
+    onDate: jest.fn(),
+    changeDate: jest.fn(),
+    undoDate: jest.fn(),
   }
   const slot: ShiftSlotAdminDto = {
     id: 'slot-1',
@@ -72,6 +76,26 @@ describe('shiftSlotApi (spec 0026)', () => {
     sdk.create.mockResolvedValue(slot)
     sdk.update.mockResolvedValue(slot)
     sdk.remove.mockResolvedValue({ ...slot, removedAt: '2026-11-03T08:00:00.000Z' })
+    sdk.coming.mockResolvedValue({ serverNow: '2026-12-25T10:00:00.000Z', shifts: [], laterChanges: [] })
+    sdk.onDate.mockResolvedValue({
+      startsAt: '2026-12-25T16:00:00.000Z',
+      endsAt: '2026-12-25T21:00:00.000Z',
+      usualRiderCap: 6,
+      minRiders: null,
+      started: false,
+      reopenBlocked: false,
+      riders: [],
+      change: null,
+    })
+    sdk.changeDate.mockResolvedValue({
+      shiftSlotId: 'slot-1',
+      date: '2026-12-25',
+      closed: true,
+      riderCap: null,
+      note: 'Christmas',
+      updatedAt: '2026-12-24T12:00:00.000Z',
+    })
+    sdk.undoDate.mockResolvedValue(undefined)
     reviewSdk.settingChanges.mockResolvedValue({
       data: [],
       pagination: { currentPage: 1, totalPages: 1, totalItems: 0 },
@@ -187,5 +211,93 @@ describe('shiftSlotApi (spec 0026)', () => {
     for (const other of [{ statusCode: 400 }, { statusCode: 404 }, { statusCode: 500 }, { status: 409 }, {}, null, undefined, 'error']) {
       expect(isShiftSlotConflict(other)).toBe(false)
     }
+  })
+
+  // Spec 0111 (row 415): coming shifts, one date's read, save and undo.
+  describe('coming shifts and one date (spec 0111)', () => {
+    it('getComingShifts calls the SDK coming with the stored token', async () => {
+      const store = setupTestStore()
+      const result = await store.dispatch(shiftSlotApi.endpoints.getComingShifts.initiate())
+      expect(mockPrepareAdminSdk).toHaveBeenCalledWith('admin-token')
+      expect(sdk.coming).toHaveBeenCalledTimes(1)
+      expect(result.data).toEqual({ serverNow: '2026-12-25T10:00:00.000Z', shifts: [], laterChanges: [] })
+    })
+
+    it('getShiftOnDate passes id and date to the SDK onDate', async () => {
+      const store = setupTestStore()
+      await store.dispatch(shiftSlotApi.endpoints.getShiftOnDate.initiate({ id: 'slot-1', date: '2026-12-25' }))
+      expect(sdk.onDate).toHaveBeenCalledWith('slot-1', '2026-12-25')
+    })
+
+    it('changeShiftDate sends id, date and exact input to the SDK changeDate', async () => {
+      const store = setupTestStore()
+      const input = { closed: true, riderCap: null, note: 'Christmas', seen: null }
+      await store.dispatch(shiftSlotApi.endpoints.changeShiftDate.initiate({ id: 'slot-1', date: '2026-12-25', input }))
+      expect(sdk.changeDate).toHaveBeenCalledWith('slot-1', '2026-12-25', input)
+    })
+
+    it('undoShiftDate sends id, date and seen, and returns null for the 204', async () => {
+      const store = setupTestStore()
+      const result = await store.dispatch(
+        shiftSlotApi.endpoints.undoShiftDate.initiate({
+          id: 'slot-1',
+          date: '2026-12-25',
+          seen: '2026-12-24T12:00:00.000Z',
+        }),
+      )
+      expect(sdk.undoDate).toHaveBeenCalledWith('slot-1', '2026-12-25', '2026-12-24T12:00:00.000Z')
+      expect('data' in result && result.data).toBeNull()
+    })
+
+    it.each([
+      [
+        'changeShiftDate',
+        () =>
+          shiftSlotApi.endpoints.changeShiftDate.initiate({
+            id: 'slot-1',
+            date: '2026-12-25',
+            input: { closed: true, riderCap: null, note: 'Christmas', seen: null },
+          }),
+      ],
+      [
+        'undoShiftDate',
+        () =>
+          shiftSlotApi.endpoints.undoShiftDate.initiate({
+            id: 'slot-1',
+            date: '2026-12-25',
+            seen: '2026-12-24T12:00:00.000Z',
+          }),
+      ],
+    ] as const)('%s invalidates shiftSlots and settingChanges (coming shifts, history and settings refetch)', async (_name, initiate) => {
+      const actions: AnyAction[] = []
+      const store = setupTestStore((action) => actions.push(action))
+
+      void store.dispatch(shiftSlotApi.endpoints.getComingShifts.initiate())
+      void store.dispatch(shiftSlotApi.endpoints.getShiftSlotChanges.initiate({ id: 'slot-1' }))
+      void store.dispatch(reviewRequestApi.endpoints.getSettingChanges.initiate({ page: 1, perPage: 20 }))
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      actions.length = 0
+
+      await store.dispatch(initiate() as any)
+      await new Promise((resolve) => setTimeout(resolve, 0))
+
+      const refetched = actions
+        .filter((a) => a.type === 'api/executeQuery/pending')
+        .map((a) => a.meta?.arg?.endpointName)
+      expect(refetched).toContain('getComingShifts')
+      expect(refetched).toContain('getShiftSlotChanges')
+      expect(refetched).toContain('getSettingChanges')
+    })
+
+    it('refreshShiftSlots() refetches getComingShifts too', async () => {
+      const store = setupTestStore()
+      void store.dispatch(shiftSlotApi.endpoints.getComingShifts.initiate())
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      sdk.coming.mockClear()
+
+      store.dispatch(refreshShiftSlots())
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(sdk.coming).toHaveBeenCalledTimes(1)
+    })
   })
 })

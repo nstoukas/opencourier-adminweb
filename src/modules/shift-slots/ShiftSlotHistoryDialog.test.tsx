@@ -121,9 +121,9 @@ describe('ShiftSlotHistoryDialog (spec 0026, AC-3)', () => {
       </I18nextProvider>,
     )
     const items = within(screen.getByRole('list')).getAllByRole('listitem') as [HTMLElement, HTMLElement, HTMLElement]
-    expect(within(items[0]).getByText('Αφαιρέθηκε')).toBeInTheDocument()
-    expect(within(items[1]).getByText('Άλλαξε')).toBeInTheDocument()
-    expect(within(items[2]).getByText('Προστέθηκε')).toBeInTheDocument()
+    expect(within(items[0] as HTMLElement).getByText('Αφαιρέθηκε')).toBeInTheDocument()
+    expect(within(items[1] as HTMLElement).getByText('Άλλαξε')).toBeInTheDocument()
+    expect(within(items[2] as HTMLElement).getByText('Προστέθηκε')).toBeInTheDocument()
     expect(items[0]).toHaveTextContent('από abc123')
     expect(items[0].querySelector('time')).toHaveTextContent(formatDate('2026-11-03T08:00:00.000Z', 'el'))
     expect(items[0]).toHaveTextContent('Παρασκευή 19:00 έως 23:00, 8 διανομείς')
@@ -153,11 +153,11 @@ describe('ShiftSlotHistoryDialog (spec 0026, AC-3)', () => {
     renderIt()
     const items = within(screen.getByRole('list')).getAllByRole('listitem') as [HTMLElement, HTMLElement, HTMLElement]
 
-    const first = within(items[0]).getByTitle(ADMIN_ID)
+    const first = within(items[0] as HTMLElement).getByTitle(ADMIN_ID)
     expect(first).toHaveTextContent(/^abc123$/)
     expect(first).toHaveClass('font-mono')
 
-    const second = within(items[1]).getByTitle('cmotheradmin0000zyx987')
+    const second = within(items[1] as HTMLElement).getByTitle('cmotheradmin0000zyx987')
     expect(second).toHaveTextContent(/^zyx987$/)
   })
 
@@ -192,5 +192,116 @@ describe('ShiftSlotHistoryDialog (spec 0026, AC-3)', () => {
 
     renderIt()
     expect(screen.queryByText('No changes recorded.')).toBeNull()
+  })
+
+  // Spec 0111 (AC-7, AC-17): minimum riders on slot entries, plus DATE_CHANGED and DATE_RESTORED in English and Greek.
+  describe('date changes and minimum (spec 0111, AC-7, AC-17)', () => {
+    const dateChanges: ShiftSlotChangeAdminDto[] = [
+      {
+        id: 'd3',
+        action: 'DATE_RESTORED',
+        changedByUserId: ADMIN_ID,
+        before: {
+          date: '2026-12-25',
+          startMinute: 1080,
+          endMinute: 1380,
+          closed: false,
+          riderCap: 2,
+          note: 'Short crew',
+        },
+        after: null,
+        createdAt: '2026-12-24T12:00:00.000Z',
+      },
+      {
+        id: 'd2',
+        action: 'DATE_CHANGED',
+        changedByUserId: 'cmotheradmin0000zyx987',
+        before: {
+          date: '2026-12-25',
+          startMinute: 1080,
+          endMinute: 1380,
+          closed: true,
+          riderCap: null,
+          note: 'Christmas',
+        },
+        after: {
+          date: '2026-12-25',
+          startMinute: 1080,
+          endMinute: 1380,
+          closed: false,
+          riderCap: 2,
+          note: 'Short crew',
+        },
+        createdAt: '2026-12-24T10:00:00.000Z',
+      },
+      {
+        id: 'd1',
+        action: 'DATE_CHANGED',
+        changedByUserId: ADMIN_ID,
+        before: null,
+        after: {
+          date: '2026-12-25',
+          startMinute: 1080,
+          endMinute: 1380,
+          closed: true,
+          riderCap: null,
+          note: 'Christmas',
+        },
+        createdAt: '2026-12-23T09:00:00.000Z',
+      },
+      {
+        id: 's1',
+        action: 'UPDATED',
+        changedByUserId: ADMIN_ID,
+        before: { weekday: 5, startMinute: 1140, endMinute: 1380, riderCap: 8, minRiders: null },
+        after: { weekday: 5, startMinute: 1140, endMinute: 1380, riderCap: 8, minRiders: 3 },
+        createdAt: '2026-12-22T09:00:00.000Z',
+      },
+    ]
+
+    it('words DATE_CHANGED (new and edited), DATE_RESTORED and minRiders in English', () => {
+      mockUseChanges.mockReturnValue(answer(dateChanges))
+      renderIt()
+      const items = within(screen.getByRole('list')).getAllByRole('listitem') as HTMLElement[]
+      expect(items).toHaveLength(4)
+
+      expect(within(items[0] as HTMLElement).getByText('One date back to normal')).toBeInTheDocument()
+      expect(items[0]).toHaveTextContent(
+        'Friday, 25 December 2026, 18:00 to 23:00: up to 2 riders (Short crew) → as usual',
+      )
+
+      expect(within(items[1] as HTMLElement).getByText('One date changed')).toBeInTheDocument()
+      expect(items[1]).toHaveTextContent(
+        'Friday, 25 December 2026, 18:00 to 23:00: closed (Christmas) → Friday, 25 December 2026, 18:00 to 23:00: up to 2 riders (Short crew)',
+      )
+
+      expect(within(items[2] as HTMLElement).getByText('One date changed')).toBeInTheDocument()
+      expect(items[2]).toHaveTextContent('Friday, 25 December 2026, 18:00 to 23:00: closed (Christmas)')
+      expect(items[2]).not.toHaveTextContent('→')
+
+      expect(items[3]).toHaveTextContent('Friday 19:00 to 23:00, 8 riders → Friday 19:00 to 23:00, 8 riders, at least 3')
+    })
+
+    it('words DATE_CHANGED, DATE_RESTORED and minRiders in Greek, keeping the note as typed', () => {
+      mockUseChanges.mockReturnValue(answer(dateChanges))
+      render(
+        <I18nextProvider i18n={createI18n('el')}>
+          <ShiftSlotHistoryDialog slot={{ ...slot, minRiders: 3 }} onClose={onClose} onCloseAutoFocus={onCloseAutoFocus} />
+        </I18nextProvider>,
+      )
+      const items = within(screen.getByRole('list')).getAllByRole('listitem') as HTMLElement[]
+      expect(within(items[0] as HTMLElement).getByText('Επαναφορά μίας ημερομηνίας')).toBeInTheDocument()
+      expect(items[0]).toHaveTextContent(
+        'Παρασκευή 25 Δεκεμβρίου 2026, 18:00 έως 23:00: έως 2 διανομείς (Short crew) → όπως συνήθως',
+      )
+
+      expect(within(items[2] as HTMLElement).getByText('Άλλαξε μία ημερομηνία')).toBeInTheDocument()
+      expect(items[2]).toHaveTextContent('Παρασκευή 25 Δεκεμβρίου 2026, 18:00 έως 23:00: κλειστή (Christmas)')
+      expect(items[2]).not.toHaveTextContent('→')
+
+      expect(items[3]).toHaveTextContent(
+        'Παρασκευή 19:00 έως 23:00, 8 διανομείς → Παρασκευή 19:00 έως 23:00, 8 διανομείς, τουλάχιστον 3',
+      )
+    })
   })
 })
