@@ -41,8 +41,7 @@ import useAppSelector from '@/hooks/useAppSelector'
 import { useServerText } from '@/i18n/useServerText'
 import { saveBlob } from '@/modules/couriers/CourierStatementsCard'
 import { athensDay, athensDayTime } from '@/utils/athensMonth'
-import { shortId } from '@/utils/shortId'
-import { dueText, kindText, outcomeText, plainWord, subjectText } from './dataRequestDisplay'
+import { dueText, kindText, outcomeText, plainWord, subjectTextWithId } from './dataRequestDisplay'
 
 const OUTCOMES: DataRequestOutcome[] = ['DONE', 'PARTLY_DONE', 'NOTHING_FOUND', 'REFUSED', 'WITHDRAWN']
 const REFUSALS: DataRequestRefusalReason[] = ['IDENTITY_NOT_CONFIRMED', 'KEPT_BY_LAW', 'MEMBERSHIP_ACTIVE']
@@ -82,13 +81,14 @@ export function DataRequestDetails({ requestId }: { requestId: string }) {
       // Due stands in the head: on a phone the facts come last.
       line={
         isOpen
-          ? `${subjectText(t, request)} · ${t('privacy.requests.details.due')}: ${athensDayTime(request.dueAt)} (${
+          ? `${subjectTextWithId(t, request)} · ${t('privacy.requests.details.due')}: ${athensDayTime(request.dueAt)} (${
               due.text
             })`
-          : subjectText(t, request)
+          : subjectTextWithId(t, request)
       }
     >
-      <RequestBody details={details} />
+      {/* The key starts the forms afresh for another request: a choice made on one never carries to the next. */}
+      <RequestBody key={request.id} details={details} />
     </DetailPage>
   )
 }
@@ -189,7 +189,7 @@ function SubjectLink({ request }: { request: DataRequestDetailsAdminDto['request
     <p>
       {t(request.courierId ? 'privacy.requests.open.rider' : 'privacy.requests.open.restaurant')}:{' '}
       <Link href={href} className="underline underline-offset-2">
-        {subjectText(t, request)} · {shortId(id)}
+        {subjectTextWithId(t, request)}
       </Link>
     </p>
   )

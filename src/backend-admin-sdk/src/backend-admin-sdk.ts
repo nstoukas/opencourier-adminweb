@@ -48,7 +48,8 @@ export class BackendAdminSdk {
                   return ctx.response
                 }
                 // The backend sends either nothing or JSON. Words of any other kind with a success status are some
-                // other server's page, so the act may never have happened (row 408).
+                // other server's page, so the act may never have happened (row 408). An admin route must therefore never
+                // answer a bare word or number: Nest sends those as text/html.
                 if ((await ctx.response.text()).trim() !== '') {
                   throw new ResponseError(ctx.response, 'The answer is not from the co-op server')
                 }

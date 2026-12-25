@@ -14,7 +14,7 @@ import {
   NativeSelect,
   useToast,
 } from '@/admin-web-components'
-import type { DataRequestKind, DataRequestSubjectKind } from '@/backend-admin-sdk'
+import type { CourierAdminDto, DataRequestKind, DataRequestSubjectKind } from '@/backend-admin-sdk'
 import { useGetAllCouriersQuery } from '@/api/couriersApi'
 import { useOpenDataRequestMutation } from '@/api/dataRequestApi'
 import { useGetPartnersQuery } from '@/api/partnersApi'
@@ -52,6 +52,10 @@ export function OpenDataRequestButton() {
   )
 }
 
+function riderToPick(rider: CourierAdminDto) {
+  return { id: rider.id, name: `${rider.firstName} ${rider.lastName}`.trim(), phoneNumber: rider.phoneNumber }
+}
+
 function OpenDataRequestDialog({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation()
   const { toast } = useToast()
@@ -69,20 +73,10 @@ function OpenDataRequestDialog({ onClose }: { onClose: () => void }) {
   // A request may come from a rider who left, so riders are listed whatever their status. Fetched only when needed.
   const couriers = useGetAllCouriersQuery(undefined, { skip: subjectKind !== 'RIDER' })
   const partners = useGetPartnersQuery({ page: 1, perPage: 100 }, { skip: subjectKind !== 'RESTAURANT' })
-  const riderNames = namesToPick(
-    (couriers.data ?? []).map((courier) => ({
-      id: courier.id,
-      name: `${courier.firstName} ${courier.lastName}`.trim(),
-      phone: courier.phoneNumber,
-    })),
-  )
-  const restaurantNames = namesToPick(
-    (partners.data?.data ?? []).map((partner) => ({
-      id: partner.id,
-      name: partner.name.trim(),
-      phone: partner.phoneNumber,
-    })),
-  )
+  const riderList = couriers.data ?? []
+  const restaurantList = partners.data?.data ?? []
+  const riderNames = namesToPick(riderList.map(riderToPick))
+  const restaurantNames = namesToPick(restaurantList)
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
@@ -162,7 +156,7 @@ function OpenDataRequestDialog({ onClose }: { onClose: () => void }) {
               <Label htmlFor="data-request-rider">{t('privacy.requests.open.rider')}</Label>
               <NativeSelect id="data-request-rider" value={courierId} onChange={(e) => setCourierId(e.target.value)}>
                 <option value="">{t('privacy.requests.open.choose')}</option>
-                {(couriers.data ?? []).map((courier) => {
+                {riderList.map((courier) => {
                   const name = riderNames.get(courier.id)
                   return (
                     <option key={courier.id} value={courier.id}>
@@ -188,7 +182,7 @@ function OpenDataRequestDialog({ onClose }: { onClose: () => void }) {
                 onChange={(e) => setPartnerId(e.target.value)}
               >
                 <option value="">{t('privacy.requests.open.choose')}</option>
-                {(partners.data?.data ?? []).map((partner) => (
+                {restaurantList.map((partner) => (
                   <option key={partner.id} value={partner.id}>
                     {restaurantNames.get(partner.id)}
                   </option>

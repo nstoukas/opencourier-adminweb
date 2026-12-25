@@ -29,26 +29,34 @@ export function subjectText(t: TFunction, request: DataRequestAdminDto): string 
   return t(`privacy.requests.subject.${request.subjectKind}`, { defaultValue: request.subjectKind })
 }
 
-// Typed or stored text, in lower case and without accents: «ΔΙΑΓΡΑΦΗ» and «διαγραφη» both match «διαγραφή».
+// The same with the end of the rider's or restaurant's id, for the request's own page: a name can be shared (row 408).
+export function subjectTextWithId(t: TFunction, request: DataRequestAdminDto): string {
+  const id = request.courierId ?? request.partnerId
+  return id ? `${subjectText(t, request)} · ${shortId(id)}` : subjectText(t, request)
+}
+
+// Typed or stored text, in lower case, without accents and with single spaces: «ΔΙΑΓΡΑΦΗ» and «διαγραφη» both match «διαγραφή».
 // `normalize('NFD')` splits each accent off its letter, and the pattern then drops the accents.
 export function plainWord(text: string): string {
   return text
     .trim()
+    .replace(/\s+/g, ' ')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLocaleLowerCase()
 }
 
 // What tells people with the same name apart in a list to pick from (row 408): their phone, and the end of their id for
-// two that share a phone too. A name nobody shares stands alone. «ΝΙΚΟΣ» and
-// «Νίκος» count as the same name.
-export function namesToPick(people: { id: string; name: string; phone?: string | null }[]): Map<string, string> {
+// two that share a phone too. A name nobody shares stands alone. «ΝΙΚΟΣ» and «Νίκος» count as the same name.
+export function namesToPick(
+  people: { id: string; name: string; phoneNumber?: string | null }[],
+): Map<string, string> {
   const uses = new Map<string, number>()
   for (const { name } of people) uses.set(plainWord(name), (uses.get(plainWord(name)) ?? 0) + 1)
   return new Map(
-    people.map(({ id, name, phone }) => [
+    people.map(({ id, name, phoneNumber }) => [
       id,
-      (uses.get(plainWord(name)) ?? 0) > 1 ? [name, phone, shortId(id)].filter(Boolean).join(' · ') : name,
+      (uses.get(plainWord(name)) ?? 0) > 1 ? [name, phoneNumber, shortId(id)].filter(Boolean).join(' · ') : name,
     ]),
   )
 }
