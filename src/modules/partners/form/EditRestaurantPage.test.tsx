@@ -449,6 +449,29 @@ describe('while it saves, and after a refusal (AC-5)', () => {
     },
   )
 
+  // Row 412: an address inside the server's own network is refused, and the page says so in the reader's language.
+  it.each([
+    ['en', 'Restaurant name', 'Save Changes', "This webhook address is not on the public internet, so it can't be used."],
+    [
+      'el',
+      'Όνομα καταστήματος',
+      'Αποθήκευση αλλαγών',
+      'Αυτή η διεύθυνση webhook δεν είναι δημόσια στο διαδίκτυο και δεν μπορεί να χρησιμοποιηθεί.',
+    ],
+  ] as const)('%s: a webhook address that is not public is refused in plain words', async (language, label, saveName, sentence) => {
+    server.answers['partners.updatePartner'] = () => {
+      throw { statusCode: 422, code: 'WEBHOOK_ADDRESS_NOT_PUBLIC', message: 'raw server text' }
+    }
+    await open(language)
+    type(label, 'Nikos')
+    await press(saveName)
+
+    expect(screen.getByRole('alert')).toHaveTextContent(sentence)
+    expect(screen.getByRole('alert')).not.toHaveTextContent('raw server text')
+    expect(box(label)).toHaveValue('Nikos')
+    expect(router.push).not.toHaveBeenCalled()
+  })
+
   it.each([
     ['en', 'Restaurant name', 'Save Changes', 'An error occurred while updating the restaurant.'],
     ['el', 'Όνομα καταστήματος', 'Αποθήκευση αλλαγών', 'Κάτι πήγε στραβά κατά την ενημέρωση του καταστήματος.'],

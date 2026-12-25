@@ -202,6 +202,18 @@ describe('DeliveryWebhookMessagesCard: the last answer in the reader\'s language
     expect(rows()[0]).not.toHaveTextContent(stored)
   })
 
+  // Row 412: a message refused because its address leads into the server's own network.
+  it.each([
+    ['en', 'last answer address not public'],
+    ['el', 'η διεύθυνση δεν είναι δημόσια'],
+  ] as const)('%s: WEBHOOK_NOT_PUBLIC is said in the reader\'s language', (language, words) => {
+    // A stored text unlike the words, so that only the code can produce them.
+    given([fromServer({ lastAnswer: 'stored raw reason', lastAnswerCode: 'WEBHOOK_NOT_PUBLIC', lastAnswerParams: {} })])
+    renderCard(language)
+    expect(rows()[0]).toHaveTextContent(words)
+    expect(rows()[0]).not.toHaveTextContent('stored raw reason')
+  })
+
   it('HTTP 500 and an older server\'s answer stay as stored', () => {
     given([
       fromServer({ id: 'a', lastAnswer: 'HTTP 500', lastAnswerCode: null }),
