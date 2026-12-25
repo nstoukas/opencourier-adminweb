@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import {
   ChatCircle,
   CheckCircle,
+  Coins,
   HandPalm,
   HourglassMedium,
   Info,
@@ -138,6 +139,8 @@ const KIND_ICON: Record<string, Icon> = {
   RIDER_REPORT: Warning,
   REMOVAL_REQUEST: HandPalm,
   UNREAD_MESSAGE: ChatCircle,
+  // Spec 0109 (AC-9): pay or payment records still unfinished a day after they were earned.
+  MONEY_UNFINISHED: Coins,
 }
 
 // The sentence about two orders names the other one by its stored reference, which can hold a machine made id (row 397),
