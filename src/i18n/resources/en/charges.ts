@@ -77,6 +77,8 @@ export const charges = {
     by: 'Waived by {{name}}, {{when}}',
     byWithReason: 'Waived by {{name}}, {{when}}: {{reason}}',
     onBill: 'On bill {{bill}}',
+    // A bill saved with no invoice number is named by its time.
+    onBillOf: 'On the bill of {{when}}',
     WAIVE: {
       button: 'Waive',
       buttonLabel: 'Waive {{charge}}',
@@ -99,7 +101,7 @@ export const charges = {
   markBilled: {
     total: 'Total',
     description: 'Tick the lines your invoice covers. Lines you untick stay unbilled and can go in a later bill.',
-    allBilled: 'Every line of this month is billed.',
+    noneLeft: 'No line of this month is left to bill.',
     reference: 'Invoice number (optional)',
     referenceHint: 'The number of the invoice you sent, so the two can be matched.',
     someoneBilled:

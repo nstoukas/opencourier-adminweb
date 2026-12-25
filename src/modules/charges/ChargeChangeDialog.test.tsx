@@ -132,7 +132,7 @@ describe('ChargeChangeDialog (spec 0110, AC-6, AC-7)', () => {
     fireEvent.change(screen.getByLabelText('Λόγος (υποχρεωτικός)'), { target: { value: 'Λάθος χρέωση' } })
     fireEvent.click(waiveBtn)
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Η χρέωση είναι σε λογαριασμό. Ακυρώστε πρώτα τον λογαριασμό.'
+      'Η χρέωση είναι σε τιμολόγηση. Αναιρέστε πρώτα την τιμολόγηση.'
     )
     unmount()
 

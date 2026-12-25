@@ -145,7 +145,7 @@ export function MarkBilledDialog({
         ) : null}
 
         {unbilled.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t('charges.markBilled.allBilled')}</p>
+          <p className="text-sm text-muted-foreground">{t('charges.markBilled.noneLeft')}</p>
         ) : (
           <ul className="flex flex-col divide-y divide-border">
             {unbilled.map((line) => {

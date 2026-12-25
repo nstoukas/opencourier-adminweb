@@ -153,7 +153,7 @@ describe('WaitChargesCard component (spec 0033, AC-10, decision 23.20)', () => {
       </I18nextProvider>
     )
     expect(screen.getByText(/2,50\s€/)).toHaveClass('line-through')
-    const greekWaived = screen.getByText(/^Αναιρέθηκε από Maria P\., /)
+    const greekWaived = screen.getByText(/^Η χρέωση αναιρέθηκε από Maria P\., /)
     expect(greekWaived.textContent).not.toContain('(το κείμενο διαγράφηκε)')
     expect(greekWaived.textContent).not.toContain('(')
     expect(screen.queryByRole('button')).toBeNull()

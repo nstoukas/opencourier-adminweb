@@ -76,9 +76,10 @@ export const charges: Translations['charges'] = {
   },
   // Always "αναίρεση χρέωσης", never "αναίρεση" alone: that is what undoing a bill says on the same page.
   waived: {
-    by: 'Αναιρέθηκε από {{name}}, {{when}}',
-    byWithReason: 'Αναιρέθηκε από {{name}}, {{when}}: {{reason}}',
+    by: 'Η χρέωση αναιρέθηκε από {{name}}, {{when}}',
+    byWithReason: 'Η χρέωση αναιρέθηκε από {{name}}, {{when}}: {{reason}}',
     onBill: 'Στην τιμολόγηση {{bill}}',
+    onBillOf: 'Στην τιμολόγηση της {{when}}',
     WAIVE: {
       button: 'Αναίρεση χρέωσης',
       buttonLabel: 'Αναίρεση χρέωσης: {{charge}}',
@@ -102,7 +103,7 @@ export const charges: Translations['charges'] = {
     total: 'Σύνολο',
     description:
       'Επιλέξτε τις γραμμές που καλύπτει το τιμολόγιό σας. Όσες αποεπιλέξετε μένουν προς τιμολόγηση για αργότερα.',
-    allBilled: 'Όλες οι γραμμές του μήνα έχουν τιμολογηθεί.',
+    noneLeft: 'Δεν έμεινε γραμμή του μήνα προς τιμολόγηση.',
     reference: 'Αριθμός τιμολογίου (προαιρετικό)',
     referenceHint: 'Ο αριθμός του τιμολογίου που στείλατε, για να ταιριάζουν τα δύο.',
     someoneBilled:

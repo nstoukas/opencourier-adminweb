@@ -246,7 +246,7 @@ describe('waivedText (spec 0110, AC-11, AC-15)', () => {
     expect(enText).not.toContain('(text erased)')
 
     const elText = waivedText(tGreek, { waivedByLabel: 'Maria P.' }, when)
-    expect(elText).toBe('Αναιρέθηκε από Maria P., 21/12/2026 12:00')
+    expect(elText).toBe('Η χρέωση αναιρέθηκε από Maria P., 21/12/2026 12:00')
     expect(elText).not.toContain('(το κείμενο διαγράφηκε)')
   })
 
@@ -255,7 +255,7 @@ describe('waivedText (spec 0110, AC-11, AC-15)', () => {
       'Waived by Nikos K., 21/12/2026 12:00: (text erased)'
     )
     expect(waivedText(tGreek, { waivedByLabel: 'Nikos K.', waiveReason: null }, when)).toBe(
-      'Αναιρέθηκε από Nikos K., 21/12/2026 12:00: (το κείμενο διαγράφηκε)'
+      'Η χρέωση αναιρέθηκε από Nikos K., 21/12/2026 12:00: (το κείμενο διαγράφηκε)'
     )
   })
 
@@ -264,7 +264,7 @@ describe('waivedText (spec 0110, AC-11, AC-15)', () => {
       'Waived by Eleni D., 21/12/2026 12:00: Wrong charge'
     )
     expect(waivedText(tGreek, { waivedByLabel: null, waiveReason: 'Λάθος χρέωση' }, when)).toBe(
-      'Αναιρέθηκε από —, 21/12/2026 12:00: Λάθος χρέωση'
+      'Η χρέωση αναιρέθηκε από —, 21/12/2026 12:00: Λάθος χρέωση'
     )
     expect(waivedText(tEnglish, { waivedByLabel: null }, when)).toBe('Waived by —, 21/12/2026 12:00')
   })

@@ -265,7 +265,7 @@ describe('CancellationCard restaurant charges: waive, put back, bill link, and r
     // Same in Greek: shows who and when, never "(το κείμενο διαγράφηκε)".
     renderCard(dispatcherCharges, { isAdmin: false, language: 'el' })
     const cardEl = screen.getByRole('heading', { name: 'Ακύρωση' }).closest('.bg-card') as HTMLElement
-    const waivedLineEl = within(cardEl).getByText(/^Αναιρέθηκε από Maria P\., /)
+    const waivedLineEl = within(cardEl).getByText(/^Η χρέωση αναιρέθηκε από Maria P\., /)
     expect(waivedLineEl.textContent).not.toContain('(το κείμενο διαγράφηκε)')
     expect(within(cardEl).queryByRole('button')).toBeNull()
   })
@@ -330,6 +330,6 @@ describe('CancellationCard restaurant charges: waive, put back, bill link, and r
     unmount()
 
     renderCard(erasedCharge, { isAdmin: true, language: 'el' })
-    expect(screen.getByText(/Αναιρέθηκε από Nikos K\., .*: \(το κείμενο διαγράφηκε\)$/)).toBeInTheDocument()
+    expect(screen.getByText(/Η χρέωση αναιρέθηκε από Nikos K\., .*: \(το κείμενο διαγράφηκε\)$/)).toBeInTheDocument()
   })
 })
