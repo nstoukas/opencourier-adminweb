@@ -32,11 +32,13 @@ type Props = {
   // The server's today in Athens, YYYY-MM-DD.
   today: string
   onOpenChange: (open: boolean) => void
+  // The date was put back to the weekly slot; it comes before the dialog closes.
+  onUndone?: () => void
   onCloseAutoFocus: (event: Event) => void
 }
 
 // Spec 0111 (AC-10 to AC-18): close a shift on one date, change how many riders it takes, or add a note.
-export function ShiftDateDialog({ open, target, today, onOpenChange, onCloseAutoFocus }: Props) {
+export function ShiftDateDialog({ open, target, today, onOpenChange, onUndone, onCloseAutoFocus }: Props) {
   // useTranslation gives t, which looks a key up in the reader's language.
   const { t } = useTranslation()
   const { language } = useFormat()
@@ -66,7 +68,7 @@ export function ShiftDateDialog({ open, target, today, onOpenChange, onCloseAuto
           </DialogDescription>
         </DialogHeader>
         {shift ? (
-          <ShiftDateForm shift={shift} onSaving={setSaving} onClose={close} />
+          <ShiftDateForm shift={shift} onSaving={setSaving} onUndone={onUndone} onClose={close} />
         ) : (
           <PickShift today={today} onPick={setPicked} onClose={close} />
         )}

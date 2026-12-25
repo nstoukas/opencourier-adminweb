@@ -46,11 +46,14 @@ function typedFrom(answer: ShiftOnDateAdminDto): Typed {
 export function ShiftDateForm({
   shift,
   onSaving,
+  onUndone,
   onClose,
 }: {
   shift: ShiftDateTarget
   // The dialog does not close while a save is on its way.
   onSaving: (saving: boolean) => void
+  // Back to normal was saved; it comes just before onClose.
+  onUndone?: () => void
   onClose: () => void
 }) {
   // useTranslation gives t, which looks a key up in the reader's language.
@@ -152,7 +155,12 @@ export function ShiftDateForm({
             variant="outline"
             className="sm:mr-auto"
             disabled={waiting}
-            onClick={() => void send(() => undoDate({ ...args, seen: change.updatedAt }).unwrap())}
+            onClick={() =>
+              void send(async () => {
+                await undoDate({ ...args, seen: change.updatedAt }).unwrap()
+                onUndone?.()
+              })
+            }
           >
             {t('shiftSlots.date.backToNormal')}
           </Button>

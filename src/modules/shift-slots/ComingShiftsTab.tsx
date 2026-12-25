@@ -109,6 +109,14 @@ export function ComingShiftsTab({
           target={target}
           today={today}
           onOpenChange={setDialogOpen}
+          // A later date put back is still listed now and leaves with the next read, so its button must not get the
+          // focus: Change a date does. A shift of the coming 14 days stays listed, so its button may.
+          onUndone={() => {
+            const leaves = coming?.laterChanges.some(
+              (change) => change.shiftSlotId === target?.shiftSlotId && change.date === target.date,
+            )
+            if (leaves) openerRef.current = null
+          }}
           onCloseAutoFocus={(event) => {
             // Back to the button that opened it, or to Change a date when that one left the page (a date put back).
             const button = openerRef.current?.isConnected ? openerRef.current : changeRef.current
