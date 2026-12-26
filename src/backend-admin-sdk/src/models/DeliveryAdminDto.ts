@@ -13,6 +13,7 @@
  */
 
 import { exists, mapValues } from '../runtime';
+import type { ChargeWaivedCause } from '../apis/PartnerChargeApi';
 // Spec 0046 (AC-6): one leg of a multi leg order as the delivery page lists it. Hand edited (row 10).
 export interface OrderLegAdmin {
     id: string;
@@ -43,10 +44,12 @@ export interface DeliveryChargeAdmin {
     createdAt: string;
     // Spec 0110: when the co-op took the charge back, and who did. Null while it counts.
     waivedAt?: string | null;
+    // LEG_ENDED: the app did, so there is no name and no reason (row 420). An older server does not send it.
+    waivedCause?: ChargeWaivedCause | null;
     waivedByLabel?: string | null;
     // The rest is sent to admins only, so it is undefined for a dispatcher (AC-15).
     id?: string;
-    // Null on a waived charge: the text was erased.
+    // Null on a waived charge: the text was erased, or the app waived it (LEG_ENDED).
     waiveReason?: string | null;
     // The open bill the charge is on.
     bill?: { id: string; reference: string | null; createdAt: string; month: string } | null;
