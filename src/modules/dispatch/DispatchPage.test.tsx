@@ -288,6 +288,7 @@ describe('DispatchPage (spec 0034, AC-1, AC-2, AC-11, AC-15, AC-16)', () => {
       const { rerender } = render(<DispatchPage />)
 
       expect(mockUseGetDispatchBoardQuery).toHaveBeenCalledWith(undefined, {
+        refetchOnFocus: true,
         pollingInterval: 10_000,
         refetchOnMountOrArgChange: true,
       })
@@ -297,6 +298,7 @@ describe('DispatchPage (spec 0034, AC-1, AC-2, AC-11, AC-15, AC-16)', () => {
       rerender(<DispatchPage />)
 
       expect(mockUseGetDispatchBoardQuery).toHaveBeenCalledWith(undefined, {
+        refetchOnFocus: true,
         pollingInterval: 0,
         refetchOnMountOrArgChange: true,
       })

@@ -572,10 +572,10 @@ describe('Couriers list page (CouriersPage) (spec 0012, AC-1)', () => {
 
       expect(mockUseGetCouriersQuery).toHaveBeenCalledWith(
         expect.anything(),
-        { pollingInterval: 30000 }
+        { refetchOnFocus: true, pollingInterval: 30000 }
       )
       const calls = mockUseGetCouriersQuery.mock.calls
-      expect(calls[0]?.[1]).toEqual({ pollingInterval: 30000 })
+      expect(calls[0]?.[1]).toEqual({ refetchOnFocus: true, pollingInterval: 30000 })
     })
 
     it('disables polling (pollingInterval: 0) while page is hidden / in background (row 97 review)', () => {
@@ -585,10 +585,10 @@ describe('Couriers list page (CouriersPage) (spec 0012, AC-1)', () => {
 
       expect(mockUseGetCouriersQuery).toHaveBeenCalledWith(
         expect.anything(),
-        { pollingInterval: 0 }
+        { refetchOnFocus: true, pollingInterval: 0 }
       )
       const calls = mockUseGetCouriersQuery.mock.calls
-      expect(calls[0]?.[1]).toEqual({ pollingInterval: 0 })
+      expect(calls[0]?.[1]).toEqual({ refetchOnFocus: true, pollingInterval: 0 })
     })
 
     it('clicking the tab that is already pressed changes nothing and keeps current page (row 97 review)', () => {

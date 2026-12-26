@@ -226,11 +226,11 @@ describe('DataRequestsPage (spec 0078, AC-13)', () => {
 
   it('polls every minute only while the page is visible', () => {
     renderPage()
-    expect(mockUseGetDataRequestsQuery).toHaveBeenLastCalledWith(expect.anything(), { pollingInterval: 60_000 })
+    expect(mockUseGetDataRequestsQuery).toHaveBeenLastCalledWith(expect.anything(), { refetchOnFocus: true, pollingInterval: 60_000 })
     jest.clearAllMocks()
     mockPageVisible = false
     renderPage()
-    expect(mockUseGetDataRequestsQuery).toHaveBeenLastCalledWith(expect.anything(), { pollingInterval: 0 })
+    expect(mockUseGetDataRequestsQuery).toHaveBeenLastCalledWith(expect.anything(), { refetchOnFocus: true, pollingInterval: 0 })
   })
 
   it('offers a New Request button', () => {

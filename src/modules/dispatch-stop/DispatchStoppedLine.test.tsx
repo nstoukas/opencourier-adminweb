@@ -118,10 +118,10 @@ describe('DispatchStoppedLine (spec 0101, AC-3)', () => {
 
   it('asks every 30 s while the page is visible, and not while it is hidden', () => {
     const { rerender } = render(<DispatchStoppedLine />)
-    expect(mockUseGetDispatchStopsQuery).toHaveBeenLastCalledWith(undefined, { pollingInterval: 30_000 })
+    expect(mockUseGetDispatchStopsQuery).toHaveBeenLastCalledWith(undefined, { refetchOnFocus: true, pollingInterval: 30_000 })
 
     mockUsePageVisible.mockReturnValue(false)
     rerender(<DispatchStoppedLine />)
-    expect(mockUseGetDispatchStopsQuery).toHaveBeenLastCalledWith(undefined, { pollingInterval: 0 })
+    expect(mockUseGetDispatchStopsQuery).toHaveBeenLastCalledWith(undefined, { refetchOnFocus: true, pollingInterval: 0 })
   })
 })

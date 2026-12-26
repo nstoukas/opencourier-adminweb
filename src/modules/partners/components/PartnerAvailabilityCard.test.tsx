@@ -631,7 +631,7 @@ describe('PartnerAvailabilityCard (spec 0029, AC-9)', () => {
       // When tab is visible: polls every 30 s (30,000 ms)
       expect(mockUseGetPartnerAvailabilityChangesQuery).toHaveBeenCalledWith(
         { id: samplePartner.id },
-        { pollingInterval: 30_000 },
+        { refetchOnFocus: true, pollingInterval: 30_000 },
       )
 
       // When tab is hidden in background: polling interval drops to 0 (no polling)
@@ -640,7 +640,7 @@ describe('PartnerAvailabilityCard (spec 0029, AC-9)', () => {
 
       expect(mockUseGetPartnerAvailabilityChangesQuery).toHaveBeenCalledWith(
         { id: samplePartner.id },
-        { pollingInterval: 0 },
+        { refetchOnFocus: true, pollingInterval: 0 },
       )
     })
   })

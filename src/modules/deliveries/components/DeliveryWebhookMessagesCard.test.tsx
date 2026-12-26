@@ -89,12 +89,12 @@ beforeEach(() => {
 describe('DeliveryWebhookMessagesCard (spec 0079, AC-12)', () => {
   it('asks for this order\'s messages and polls every 30 s while the page is visible, not while hidden', () => {
     const { unmount } = renderCard()
-    expect(mockUseQuery).toHaveBeenCalledWith({ deliveryId: 'delivery-1' }, { pollingInterval: 30_000 })
+    expect(mockUseQuery).toHaveBeenCalledWith({ deliveryId: 'delivery-1' }, { refetchOnFocus: true, pollingInterval: 30_000 })
     unmount()
 
     mockPageVisible = false
     renderCard()
-    expect(mockUseQuery).toHaveBeenLastCalledWith({ deliveryId: 'delivery-1' }, { pollingInterval: 0 })
+    expect(mockUseQuery).toHaveBeenLastCalledWith({ deliveryId: 'delivery-1' }, { refetchOnFocus: true, pollingInterval: 0 })
   })
 
   it('lists the messages in sequence, each with its event and status', () => {

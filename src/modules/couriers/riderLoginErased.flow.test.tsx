@@ -583,14 +583,18 @@ describe('Polling and open Change password window (row 300 review fixes)', () =>
     expect(countGets('/api/admin/v1/courier/r-1/account')).toBe(1)
     expect(screen.getByRole('button', { name: WORDS.en.changePassword })).toBeEnabled()
 
-    // Returning to the tab turns the 30 s poll back on and picks up the erase.
+    // Returning to the tab asks once immediately (row 418), picks up the erase, and turns the 30 s poll back on.
     setTabVisible(true)
-    await advance30s()
+    await flush()
 
     expect(countGets('/api/admin/v1/courier/r-1')).toBe(2)
     expect(countGets('/api/admin/v1/courier/r-1/account')).toBe(2)
     expect(screen.queryByRole('button', { name: WORDS.en.changePassword })).toBeNull()
     expect(screen.getByRole('button', { name: WORDS.en.message })).toBeDisabled()
+
+    await advance30s()
+    expect(countGets('/api/admin/v1/courier/r-1')).toBe(3)
+    expect(countGets('/api/admin/v1/courier/r-1/account')).toBe(3)
   })
 
   it('closes an open Change password window when a loading account arrives with no email, and sends nothing', async () => {

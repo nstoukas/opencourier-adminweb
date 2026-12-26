@@ -268,7 +268,7 @@ describe('DeliveryIssues component (decision 66.11)', () => {
       // Visible: polling interval is 30,000 ms
       expect(mockUseGetDeliveryIssuesQuery).toHaveBeenCalledWith(
         { deliveryId: 'del-456' },
-        { skip: false, pollingInterval: 30_000 }
+        { skip: false, refetchOnFocus: true, pollingInterval: 30_000 }
       )
 
       // Tab hidden in background: polling interval drops to 0 (no polling)
@@ -277,7 +277,7 @@ describe('DeliveryIssues component (decision 66.11)', () => {
 
       expect(mockUseGetDeliveryIssuesQuery).toHaveBeenCalledWith(
         { deliveryId: 'del-456' },
-        { skip: false, pollingInterval: 0 }
+        { skip: false, refetchOnFocus: true, pollingInterval: 0 }
       )
     })
 
@@ -289,7 +289,7 @@ describe('DeliveryIssues component (decision 66.11)', () => {
 
       expect(mockUseGetDeliveryIssuesQuery).toHaveBeenCalledWith(
         { deliveryId: '' },
-        { skip: true, pollingInterval: 30_000 }
+        { skip: true, refetchOnFocus: true, pollingInterval: 30_000 }
       )
     })
   })

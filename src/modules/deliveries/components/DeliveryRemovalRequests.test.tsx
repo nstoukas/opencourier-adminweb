@@ -316,7 +316,7 @@ describe('DeliveryRemovalRequests (spec 0035, AC-24, AC-22)', () => {
 
       expect(mockUseGetDeliveryRemovalRequestsQuery).toHaveBeenCalledWith(
         { deliveryId: 'del-100' },
-        { skip: false, pollingInterval: 30_000 }
+        { skip: false, refetchOnFocus: true, pollingInterval: 30_000 }
       )
 
       // Tab hidden
@@ -325,7 +325,7 @@ describe('DeliveryRemovalRequests (spec 0035, AC-24, AC-22)', () => {
 
       expect(mockUseGetDeliveryRemovalRequestsQuery).toHaveBeenCalledWith(
         { deliveryId: 'del-100' },
-        { skip: false, pollingInterval: 0 }
+        { skip: false, refetchOnFocus: true, pollingInterval: 0 }
       )
     })
   })

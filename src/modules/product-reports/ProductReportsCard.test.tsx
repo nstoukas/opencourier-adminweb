@@ -156,7 +156,7 @@ describe('ProductReportsCard component (spec 0032, AC-6, AC-9)', () => {
 
       expect(mockUseGetDeliveryProductReportsQuery).toHaveBeenCalledWith(
         { deliveryId: 'del-1' },
-        { skip: false, pollingInterval: 30_000 }
+        { skip: false, refetchOnFocus: true, pollingInterval: 30_000 }
       )
 
       mockUsePageVisible.mockReturnValue(false)
@@ -164,7 +164,7 @@ describe('ProductReportsCard component (spec 0032, AC-6, AC-9)', () => {
 
       expect(mockUseGetDeliveryProductReportsQuery).toHaveBeenCalledWith(
         { deliveryId: 'del-1' },
-        { skip: false, pollingInterval: 0 }
+        { skip: false, refetchOnFocus: true, pollingInterval: 0 }
       )
     })
 
@@ -173,7 +173,7 @@ describe('ProductReportsCard component (spec 0032, AC-6, AC-9)', () => {
 
       expect(mockUseGetDeliveryProductReportsQuery).toHaveBeenCalledWith(
         { deliveryId: '' },
-        { skip: true, pollingInterval: 30_000 }
+        { skip: true, refetchOnFocus: true, pollingInterval: 30_000 }
       )
     })
   })

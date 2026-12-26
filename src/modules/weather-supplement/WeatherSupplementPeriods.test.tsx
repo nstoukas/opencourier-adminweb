@@ -118,15 +118,17 @@ describe('WeatherSupplementPeriods polling and visibility (spec 0112, row 416 re
     await flush(180_000)
     expect(server.count('GET /api/admin/v1/weather-supplement/periods')).toBe(2)
 
-    // Bring the tab back to front: resumes polling each minute.
+    // Bring the tab back to front: asks at once on return (row 418), then resumes polling each minute.
     act(() => setVisibility('visible'))
-    await flush(60_000)
+    await flush()
     expect(server.count('GET /api/admin/v1/weather-supplement/periods')).toBe(3)
+    await flush(60_000)
+    expect(server.count('GET /api/admin/v1/weather-supplement/periods')).toBe(4)
 
     // Fold the list closed while visible and wait 3 minutes: no polls while folded.
     togglePeriods(false)
     await flush(180_000)
-    expect(server.count('GET /api/admin/v1/weather-supplement/periods')).toBe(3)
+    expect(server.count('GET /api/admin/v1/weather-supplement/periods')).toBe(4)
   })
 
   it('shows the load error notice when initial load or a later poll fails', async () => {

@@ -655,7 +655,7 @@ describe('CourierTimeWorkedCard (spec 0040 AC-15; spec 0042 AC-1, AC-8, AC-15, A
       // Query called with older dates with no reach limit
       expect(mockUseGetCourierTimeWorkedQuery).toHaveBeenCalledWith(
         { courierId: 'courier-c1', from: '2026-05-01', to: '2026-05-15' },
-        { skip: false, pollingInterval: 0 }
+        { skip: false, refetchOnFocus: false, pollingInterval: 0 }
       )
 
       // Old figures and rows are rendered
@@ -842,7 +842,7 @@ describe('CourierTimeWorkedCard (spec 0040 AC-15; spec 0042 AC-1, AC-8, AC-15, A
           from: defaultFrom,
           to: today,
         },
-        { skip: false, pollingInterval: 0 }
+        { skip: false, refetchOnFocus: true, pollingInterval: 0 }
       )
     })
 
@@ -1171,7 +1171,7 @@ describe('CourierTimeWorkedCard (spec 0040 AC-15; spec 0042 AC-1, AC-8, AC-15, A
 
       expect(mockUseGetCourierTimeWorkedQuery).toHaveBeenCalledWith(
         { courierId: 'courier-c1', from: defaultFrom, to: today },
-        { skip: false, pollingInterval: 30000 }
+        { skip: false, refetchOnFocus: true, pollingInterval: 30000 }
       )
 
       mockUseGetCourierTimeWorkedQuery.mockClear()
@@ -1189,7 +1189,7 @@ describe('CourierTimeWorkedCard (spec 0040 AC-15; spec 0042 AC-1, AC-8, AC-15, A
 
       expect(mockUseGetCourierTimeWorkedQuery).toHaveBeenCalledWith(
         { courierId: 'courier-c1', from: pastFrom, to: yesterday },
-        { skip: false, pollingInterval: 0 }
+        { skip: false, refetchOnFocus: false, pollingInterval: 0 }
       )
     })
 

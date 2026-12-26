@@ -294,7 +294,7 @@ describe('Courier details page (CourierDetails) (spec 0012, AC-2 to AC-6)', () =
       // useGetCourierQuery was skipped because courierId is empty
       expect(mockUseGetCourierQuery).toHaveBeenCalledWith(
         { id: '' },
-        { skip: true, pollingInterval: 30000 }
+        { skip: true, refetchOnFocus: true, pollingInterval: 30000 }
       )
     })
 
@@ -342,7 +342,7 @@ describe('Courier details page (CourierDetails) (spec 0012, AC-2 to AC-6)', () =
       // Verified exact arguments passed to query
       expect(mockUseGetDeliveriesQuery).toHaveBeenCalledWith(
         { courierId: 'c1', state: 'active', page: 1, perPage: 10 },
-        { skip: false, pollingInterval: 30000 }
+        { skip: false, refetchOnFocus: true, pollingInterval: 30000 }
       )
 
       // Right now card content
@@ -521,7 +521,7 @@ describe('Courier details page (CourierDetails) (spec 0012, AC-2 to AC-6)', () =
         page: 1,
         perPage: 10,
       })
-      expect(recentCall?.[1]).toEqual({ skip: false, pollingInterval: 30000 })
+      expect(recentCall?.[1]).toEqual({ skip: false, refetchOnFocus: true, pollingInterval: 30000 })
 
       // Recent deliveries card content
       const recentCard = screen.getByText('Recent deliveries').closest('.bg-card') as HTMLElement
@@ -648,13 +648,13 @@ describe('Courier details page (CourierDetails) (spec 0012, AC-2 to AC-6)', () =
       // Courier query polls at 30 s (30000 ms)
       expect(mockUseGetCourierQuery).toHaveBeenCalledWith(
         { id: 'c1' },
-        { skip: false, pollingInterval: 30000 }
+        { skip: false, refetchOnFocus: true, pollingInterval: 30000 }
       )
 
       // Account query polls at 30 s (30000 ms) so an erase in another tab reaches this page
       expect(mockUseGetCourierAccountQuery).toHaveBeenCalledWith(
         { id: 'c1' },
-        { skip: false, pollingInterval: 30000 }
+        { skip: false, refetchOnFocus: true, pollingInterval: 30000 }
       )
 
       // Both delivery queries poll at 30 s (30000 ms)
@@ -663,10 +663,10 @@ describe('Courier details page (CourierDetails) (spec 0012, AC-2 to AC-6)', () =
       const recentCall = calls.find((c) => c?.[0]?.courierId === 'c1' && c?.[0]?.state === undefined)
 
       expect(activeCall).toBeDefined()
-      expect(activeCall?.[1]).toEqual({ skip: false, pollingInterval: 30000 })
+      expect(activeCall?.[1]).toEqual({ skip: false, refetchOnFocus: true, pollingInterval: 30000 })
 
       expect(recentCall).toBeDefined()
-      expect(recentCall?.[1]).toEqual({ skip: false, pollingInterval: 30000 })
+      expect(recentCall?.[1]).toEqual({ skip: false, refetchOnFocus: true, pollingInterval: 30000 })
     })
 
     it('disables polling (pollingInterval: 0) on courier, account and both delivery queries while tab is hidden', () => {
@@ -677,13 +677,13 @@ describe('Courier details page (CourierDetails) (spec 0012, AC-2 to AC-6)', () =
       // Courier query pollingInterval is 0 when tab is hidden
       expect(mockUseGetCourierQuery).toHaveBeenCalledWith(
         { id: 'c1' },
-        { skip: false, pollingInterval: 0 }
+        { skip: false, refetchOnFocus: true, pollingInterval: 0 }
       )
 
       // Account query pollingInterval is 0 when tab is hidden
       expect(mockUseGetCourierAccountQuery).toHaveBeenCalledWith(
         { id: 'c1' },
-        { skip: false, pollingInterval: 0 }
+        { skip: false, refetchOnFocus: true, pollingInterval: 0 }
       )
 
       // Both delivery queries have pollingInterval: 0 when tab is hidden
@@ -692,10 +692,10 @@ describe('Courier details page (CourierDetails) (spec 0012, AC-2 to AC-6)', () =
       const recentCall = calls.find((c) => c?.[0]?.courierId === 'c1' && c?.[0]?.state === undefined)
 
       expect(activeCall).toBeDefined()
-      expect(activeCall?.[1]).toEqual({ skip: false, pollingInterval: 0 })
+      expect(activeCall?.[1]).toEqual({ skip: false, refetchOnFocus: true, pollingInterval: 0 })
 
       expect(recentCall).toBeDefined()
-      expect(recentCall?.[1]).toEqual({ skip: false, pollingInterval: 0 })
+      expect(recentCall?.[1]).toEqual({ skip: false, refetchOnFocus: true, pollingInterval: 0 })
     })
 
     it('skips deliveries queries while courier has not yet loaded, preserving pollingInterval', () => {
@@ -712,7 +712,7 @@ describe('Courier details page (CourierDetails) (spec 0012, AC-2 to AC-6)', () =
       const calls = mockUseGetDeliveriesQuery.mock.calls
       expect(calls.length).toBe(2)
       for (const call of calls) {
-        expect(call?.[1]).toEqual({ skip: true, pollingInterval: 30000 })
+        expect(call?.[1]).toEqual({ skip: true, refetchOnFocus: true, pollingInterval: 30000 })
       }
     })
   })
@@ -780,7 +780,7 @@ describe('Courier details page (CourierDetails) (spec 0012, AC-2 to AC-6)', () =
       // The page calls the account hook with skip: true while there is no rider, so nothing is asked of the server.
       expect(mockUseGetCourierAccountQuery).toHaveBeenCalled()
       for (const call of mockUseGetCourierAccountQuery.mock.calls) {
-        expect(call[1]).toEqual({ skip: true, pollingInterval: 30000 })
+        expect(call[1]).toEqual({ skip: true, refetchOnFocus: true, pollingInterval: 30000 })
       }
       unmount()
 
@@ -792,7 +792,7 @@ describe('Courier details page (CourierDetails) (spec 0012, AC-2 to AC-6)', () =
       expect(screen.queryByRole('heading', { name: 'Account' })).not.toBeInTheDocument()
       expect(mockUseGetCourierAccountQuery).toHaveBeenCalled()
       for (const call of mockUseGetCourierAccountQuery.mock.calls) {
-        expect(call[1]).toEqual({ skip: true, pollingInterval: 30000 })
+        expect(call[1]).toEqual({ skip: true, refetchOnFocus: true, pollingInterval: 30000 })
       }
     })
   })
@@ -910,7 +910,7 @@ describe('Courier details page (CourierDetails) (spec 0012, AC-2 to AC-6)', () =
       // router.query.courierId is 'courier-router-id'
       expect(mockUseGetCourierQuery).toHaveBeenCalledWith(
         { id: 'courier-router-id' },
-        { skip: false, pollingInterval: 30000 }
+        { skip: false, refetchOnFocus: true, pollingInterval: 30000 }
       )
     })
   })

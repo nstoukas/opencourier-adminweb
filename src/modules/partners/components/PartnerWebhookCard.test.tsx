@@ -147,7 +147,7 @@ beforeEach(() => {
 describe('PartnerWebhookCard: signing wording (AC-9, AC-11)', () => {
   it('asks for this restaurant\'s messages by its id', () => {
     renderCard()
-    expect(mockUseMessages).toHaveBeenCalledWith({ id: 'partner-volos-1' }, { pollingInterval: 30_000 })
+    expect(mockUseMessages).toHaveBeenCalledWith({ id: 'partner-volos-1' }, { refetchOnFocus: true, pollingInterval: 30_000 })
     expect(screen.getByRole('heading', { name: 'Messages to its own system' })).toBeInTheDocument()
   })
 
@@ -580,12 +580,12 @@ describe('PartnerWebhookCard: New secret, shown once (AC-8, AC-9)', () => {
 describe('PartnerWebhookCard: row 291 review fixes', () => {
   it('reads its messages again every 30 s while the page is visible, and does not poll while it is hidden', () => {
     const { unmount } = renderCard()
-    expect(mockUseMessages).toHaveBeenLastCalledWith({ id: 'partner-volos-1' }, { pollingInterval: 30_000 })
+    expect(mockUseMessages).toHaveBeenLastCalledWith({ id: 'partner-volos-1' }, { refetchOnFocus: true, pollingInterval: 30_000 })
     unmount()
 
     mockPageVisible = false
     renderCard()
-    expect(mockUseMessages).toHaveBeenLastCalledWith({ id: 'partner-volos-1' }, { pollingInterval: 0 })
+    expect(mockUseMessages).toHaveBeenLastCalledWith({ id: 'partner-volos-1' }, { refetchOnFocus: true, pollingInterval: 0 })
   })
 
   it('gives each Send again a name with its sequence and order, so two given up messages have two names', () => {

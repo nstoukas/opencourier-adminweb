@@ -99,10 +99,12 @@ describe('Coming shifts polling and refresh failure (spec 0111, AC-6)', () => {
     await pass(60_000)
     expect(server.asked('shiftSlots.coming')).toHaveLength(2)
 
-    // Tab visible again: resumes polling on the next 30 s interval.
+    // Tab visible again: asks once immediately on return (row 418), then resumes polling on the next 30 s interval.
     setVisibility('visible')
-    await pass(30_000)
+    await pass()
     expect(server.asked('shiftSlots.coming')).toHaveLength(3)
+    await pass(30_000)
+    expect(server.asked('shiftSlots.coming')).toHaveLength(4)
   })
 
   it('when a refresh fails, keeps the last list visible and shows a refresh notice', async () => {

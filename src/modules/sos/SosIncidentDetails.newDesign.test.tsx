@@ -65,7 +65,7 @@ describe('the head (AC-20)', () => {
   it.each(['ACTIVE', 'AWAITING_CLOSE'] as const)('asks for the rider\'s record every 10 s while the SOS is %s', (state) => {
     show(incident({ state }))
 
-    expect(mockRider).toHaveBeenLastCalledWith({ id: 'c-1' }, { skip: false, pollingInterval: 10_000 })
+    expect(mockRider).toHaveBeenLastCalledWith({ id: 'c-1' }, { skip: false, refetchOnFocus: true, pollingInterval: 10_000 })
   })
 
   it('still offers Call while it waits to be closed', () => {
@@ -91,7 +91,7 @@ describe('the head (AC-20)', () => {
 
     expect(screen.queryByRole('link', { name: /^Call/ })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Close SOS' })).toBeNull()
-    expect(mockRider).toHaveBeenLastCalledWith(expect.anything(), { skip: true, pollingInterval: 0 })
+    expect(mockRider).toHaveBeenLastCalledWith(expect.anything(), { skip: true, refetchOnFocus: true, pollingInterval: 0 })
   })
 })
 
