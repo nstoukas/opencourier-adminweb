@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useGetWeatherSupplementPeriodsQuery } from '@/api/weatherSupplementApi'
 import { LoadNotice } from '@/components/LoadNotice'
+import { usePageVisible } from '@/hooks/usePageVisible'
 import { useFormat } from '@/i18n/useFormat'
 import { athensDateTime } from '@/modules/dispatch-stop/dispatchStopDisplay'
 import { WEATHER_KEYS, endChangeLine, periodEnd } from './weatherSupplementDisplay'
@@ -12,7 +13,13 @@ export function WeatherSupplementPeriods() {
   const { t } = useTranslation()
   const { language } = useFormat()
   const [open, setOpen] = useState(false)
-  const query = useGetWeatherSupplementPeriodsQuery(undefined, { skip: !open, refetchOnMountOrArgChange: true })
+  const pageVisible = usePageVisible()
+  // Asked again each minute while open, like the panel above it, so the two never disagree for long.
+  const query = useGetWeatherSupplementPeriodsQuery(undefined, {
+    skip: !open,
+    refetchOnMountOrArgChange: true,
+    pollingInterval: open && pageVisible ? 60_000 : 0,
+  })
   const periods = query.data
   return (
     // <details> is the browser's own fold: <summary> is always shown, the rest when it is open.

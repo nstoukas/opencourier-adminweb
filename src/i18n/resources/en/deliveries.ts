@@ -468,7 +468,7 @@ export const deliveries = {
     willBeAwarded: '{{name}} will be awarded',
     percentOfTotal: '({{percent}}% of the {{total}} piece-rate).',
     // Spec 0112: a rider the order is taken off is paid without the supplement.
-    withoutWeather: 'Without the harsh weather supplement ({{amount}}): the customer pays that to the rider who delivers the order.',
+    withoutWeather: 'Without the harsh weather supplement ({{amount}}): that goes to the rider who delivers the order.',
     reasonLabel: 'Reason — recorded on the DeliveryEvent',
     reasonPlaceholder: 'e.g. Moped flat tire mid-flight',
     done: 'Offered to the new rider. {{name}} is paid {{amount}}.',

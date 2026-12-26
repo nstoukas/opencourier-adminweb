@@ -1246,7 +1246,7 @@ describe('ReassignCourierDialog payout preview without harsh weather supplement 
     expect(within(dialog).getByText(/100% of the €4\.83 piece-rate/)).toBeInTheDocument()
     expect(
       within(dialog).getByText(
-        'Without the harsh weather supplement (€0.97): the customer pays that to the rider who delivers the order.',
+        'Without the harsh weather supplement (€0.97): that goes to the rider who delivers the order.',
       ),
     ).toBeInTheDocument()
 

@@ -447,7 +447,7 @@ export const deliveries: Translations['deliveries'] = {
     willBeAwarded: '{{name}}: αποζημίωση',
     percentOfTotal: '({{percent}}% της αμοιβής ανά παράδοση των {{total}}).',
     // Spec 0112: a rider the order is taken off is paid without the supplement.
-    withoutWeather: 'Χωρίς την προσαύξηση κακοκαιρίας ({{amount}}): την πληρώνει ο πελάτης στον διανομέα που παραδίδει την παραγγελία.',
+    withoutWeather: 'Χωρίς την προσαύξηση κακοκαιρίας ({{amount}}): πηγαίνει στον διανομέα που παραδίδει την παραγγελία.',
     reasonLabel: 'Λόγος — καταγράφεται στο συμβάν',
     reasonPlaceholder: 'π.χ. Σκασμένο λάστιχο στη μέση της διαδρομής',
     done: 'Προτάθηκε στον νέο διανομέα. Αποζημίωση για {{name}}: {{amount}}',

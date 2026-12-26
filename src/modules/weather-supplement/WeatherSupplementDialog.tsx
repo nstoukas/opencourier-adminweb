@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   Button,
@@ -25,6 +25,8 @@ import { stateRefusal } from './stateRefusal'
 import { WEATHER_KEYS } from './weatherSupplementDisplay'
 
 const DAY_MS = 24 * 60 * 60 * 1000
+// The second press of a double click comes sooner than this, so it can't answer a question nobody has read.
+const READ_FIRST_MS = 700
 
 type Props = {
   open: boolean
@@ -56,18 +58,29 @@ export function WeatherSupplementDialog(props: Props) {
   const [end, setEnd] = useState<TypedEnd>({ has: false, date: '', time: '' })
   // The far end the admin was asked about, as an ISO time. Another end asks again.
   const [askedAbout, setAskedAbout] = useState<string | null>(null)
+  const askedAt = useRef(0)
+  // Whether the admin has changed the end time boxes since the dialog opened.
+  const typed = useRef(false)
   const [error, setError] = useState<ShownMessage | null>(null)
 
-  // Starts clean at each opening, with the end time in force when there is one.
+  // Starts clean at each opening.
   useEffect(() => {
     if (!open) return
-    const [date, time] = period?.endsAt ? athensWallTime(new Date(period.endsAt)).split('T') : []
+    typed.current = false
     setWeather('RAIN')
-    setEnd({ has: period !== null, date: date ?? athensToday(), time: time ?? '' })
     setAskedAbout(null)
     setError(null)
-    // Only at opening: a new answer from the server must not undo what is being typed.
   }, [open])
+
+  // The end time in force. When another admin moves it meanwhile, untouched boxes follow, so Save can't put the old one
+  // back; boxes the admin has typed in stay as typed.
+  const endsAt = period?.endsAt ?? null
+  const isChange = period !== null
+  useEffect(() => {
+    if (!open || typed.current) return
+    const [date, time] = endsAt ? athensWallTime(new Date(endsAt)).split('T') : []
+    setEnd({ has: isChange, date: date ?? athensToday(), time: time ?? '' })
+  }, [open, endsAt, isChange])
 
   const isValid = !end.has || (end.date !== '' && end.time !== '')
   const endIso = end.has && isValid ? athensWallTimeToIso(`${end.date}T${end.time}`) : null
@@ -79,8 +92,10 @@ export function WeatherSupplementDialog(props: Props) {
     if (!isValid || busy) return
     if (endIso && !asking && new Date(endIso).getTime() - Date.now() > DAY_MS) {
       setAskedAbout(endIso)
+      askedAt.current = Date.now()
       return
     }
+    if (asking && Date.now() - askedAt.current < READ_FIRST_MS) return
     setError(null)
     const endsOn = end.has ? { date: end.date, time: end.time } : null
     try {
@@ -152,7 +167,13 @@ export function WeatherSupplementDialog(props: Props) {
                 </NativeSelect>
               </div>
             )}
-            <EndTimeFields end={end} onChange={setEnd} />
+            <EndTimeFields
+              end={end}
+              onChange={(next) => {
+                typed.current = true
+                setEnd(next)
+              }}
+            />
             {asking && endIso ? (
               <p role="alert" className="rounded-md border border-warning-foreground/20 bg-warning-soft p-3 text-sm">
                 {t('weatherSupplement.dialog.farEnd', { time: athensDateTime(endIso, language) })}

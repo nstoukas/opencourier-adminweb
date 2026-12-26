@@ -145,7 +145,8 @@ export function WeatherSupplementPanel() {
       <WeatherSupplementDialog
         open={dialogOpen}
         onOpenChange={setDialogOpen}
-        period={dialogPeriod}
+        // The newest answer about the same period: another admin may have moved its end since the press.
+        period={current && dialogPeriod?.id === current.id ? current : dialogPeriod}
         percentSetting={percentSetting ?? 0}
         onDone={toSentence}
         onRefused={(message) => {
