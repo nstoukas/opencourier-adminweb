@@ -289,6 +289,7 @@ export const deliveries: Translations['deliveries'] = {
     restaurantCharges: 'Χρεώσεις καταστήματος',
     paymentLine: '{{name}}: {{amount}} ({{reason}})',
     paymentSettled: 'μετρήθηκε μέσα στην αμοιβή της παραγγελίας',
+    paymentWithoutWeather: 'χωρίς κακοκαιρία',
     chargeLine: '{{amount}} ({{reason}})',
     paymentReason: {
       CANCELLATION: 'ακυρωμένη παραγγελία',

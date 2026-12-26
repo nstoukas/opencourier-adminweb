@@ -304,6 +304,7 @@ export const deliveries = {
     restaurantCharges: 'Charged to the restaurant',
     paymentLine: '{{name}}: {{amount}} ({{reason}})',
     paymentSettled: 'counted inside the delivery’s pay',
+    paymentWithoutWeather: 'without harsh weather',
     chargeLine: '{{amount}} ({{reason}})',
     paymentReason: {
       CANCELLATION: 'cancelled job',

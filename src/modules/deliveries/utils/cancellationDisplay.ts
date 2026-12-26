@@ -51,9 +51,11 @@ type MoneyFormat = { money: (cents: number, currencyCode: string) => string }
 
 // Row 253: one line per payment to a rider on the delivery: who, how much, and why. A payout later counted inside the
 // same rider's pay for the delivery (spec 0068) says so, since it adds nothing to what they earn.
+// Row 419: a cancelled job paid less than its offer, because harsh weather was left out, says that too.
 export function paymentLines(payments: DeliveryPaymentAdmin[], t: TFunction, f: MoneyFormat): string[] {
   return payments.map((payment) => {
-    const reason = t(`deliveries.cancellation.paymentReason.${payment.reason}`, { defaultValue: payment.reason })
+    const words = t(`deliveries.cancellation.paymentReason.${payment.reason}`, { defaultValue: payment.reason })
+    const reason = payment.withoutWeather ? `${words}, ${t('deliveries.cancellation.paymentWithoutWeather')}` : words
     const line = t('deliveries.cancellation.paymentLine', {
       name: payment.courierName || payment.courierId.slice(-6),
       amount: f.money(payment.amount, payment.currencyCode),

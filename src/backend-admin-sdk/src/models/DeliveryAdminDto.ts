@@ -32,6 +32,8 @@ export interface DeliveryPaymentAdmin {
     // Spec 0068: a payout for a job taken away that was later counted inside the same rider's pay for this delivery.
     settledAt: string | null;
     createdAt: string;
+    // Row 419: the offer had the harsh weather supplement and this pay left it out. Absent on an older server.
+    withoutWeather?: boolean;
 }
 // Row 253: one charge to the restaurant on the delivery (CANCELLATION, WAITING, REMOVAL, SPLIT_LEG), in cents. Hand edited.
 export interface DeliveryChargeAdmin {
