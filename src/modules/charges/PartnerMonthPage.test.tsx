@@ -874,4 +874,251 @@ describe('PartnerMonthPage (spec 0103, AC-10, AC-12 to AC-16, AC-18)', () => {
       expect(dialog().getByRole('button', { name: 'Confirm 1 line' })).toBeDisabled()
     })
   })
+
+  // Row 420 (spec 0110): a split leg charge that was on an undone bill is waived by the app (LEG_ENDED).
+  describe('split leg charge waived by the app (row 420, spec 0110)', () => {
+    const legEndedCanPutBack = {
+      id: 'charge-leg-ended-1',
+      createdAt: '2026-11-11T10:00:00Z',
+      happenedAt: '2026-11-11T09:00:00Z',
+      reason: 'SPLIT_LEG' as const,
+      waitMinutes: null,
+      removalLabel: null,
+      amount: 450,
+      currencyCode: 'EUR',
+      deliveryId: 'del-666666666666',
+      orderReference: 'ORD-SPLIT-1',
+      billId: null,
+      bill: null,
+      // 10:00 UTC in November is 12:00 Athens time.
+      waivedAt: '2026-11-12T10:00:00Z',
+      waivedCause: 'LEG_ENDED' as const,
+      waivedByLabel: null,
+      waiveReason: null,
+      putBackRefusal: null,
+    }
+
+    const legEndedRefused = {
+      ...legEndedCanPutBack,
+      id: 'charge-leg-ended-2',
+      happenedAt: '2026-11-11T11:00:00Z',
+      amount: 350,
+      deliveryId: 'del-777777777777',
+      orderReference: 'ORD-SPLIT-2',
+      waivedAt: '2026-11-13T10:00:00Z',
+      putBackRefusal: 'CHARGE_PUT_BACK_TOO_LATE',
+    }
+
+    it('shows the app-waived text in English and Greek for LEG_ENDED with null or undefined reason, never a dash or "text erased"', () => {
+      // Second line omits waiveReason to cover a reader not sent the reason.
+      const { waiveReason: _omitted, ...legEndedNoReason } = legEndedCanPutBack
+      const legEndedWithoutReasonField = {
+        ...legEndedNoReason,
+        id: 'charge-leg-ended-no-reason',
+        deliveryId: 'del-888888888888',
+        orderReference: 'ORD-SPLIT-3',
+      }
+
+      month({
+        charges: [legEndedCanPutBack, legEndedWithoutReasonField],
+        totals: [{ currencyCode: 'EUR', charged: 0, billed: 0, unbilled: 0, waived: 900 }],
+      })
+
+      const { unmount } = renderIn('en')
+      const enRows = within(screen.getByRole('table', { name: 'Lines' })).getAllByRole('row').slice(1)
+      expect(enRows).toHaveLength(2)
+      for (const row of enRows) {
+        expect(row).toHaveTextContent('Waived by the app, 12/11/2026 12:00: this leg ended with no rider to pay')
+        expect(row).not.toHaveTextContent('—')
+        expect(row).not.toHaveTextContent('(text erased)')
+      }
+      unmount()
+
+      renderIn('el')
+      const elRows = within(screen.getByRole('table', { name: 'Γραμμές' })).getAllByRole('row').slice(1)
+      expect(elRows).toHaveLength(2)
+      for (const row of elRows) {
+        expect(row).toHaveTextContent(
+          'Η χρέωση αναιρέθηκε από την εφαρμογή, 12/11/2026 12:00: δεν έμεινε διανομέας σε αυτό το σκέλος'
+        )
+        expect(row).not.toHaveTextContent('—')
+        expect(row).not.toHaveTextContent('(το κείμενο διαγράφηκε)')
+      }
+    })
+
+    it('keeps admin-waived, correction-waived, and older-server (no waivedCause) lines reading as before', () => {
+      const adminWaived = {
+        ...legEndedCanPutBack,
+        id: 'charge-admin-1',
+        deliveryId: 'del-a11111111111',
+        orderReference: 'ORD-ADM',
+        waivedCause: 'ADMIN' as const,
+        waivedByLabel: 'Maria P.',
+        waiveReason: 'Kitchen delay was ours',
+      }
+      const correctionErased = {
+        ...legEndedCanPutBack,
+        id: 'charge-corr-1',
+        reason: 'CANCELLATION' as const,
+        deliveryId: 'del-a22222222222',
+        orderReference: 'ORD-CORR',
+        waivedCause: 'CORRECTION' as const,
+        waivedByLabel: 'Nikos K.',
+        waiveReason: null,
+        putBackRefusal: 'CHARGE_FOLLOWS_CANCELLATION',
+      }
+      // Older server sends no waivedCause property at all.
+      const { waivedCause: _noCause, ...baseWithoutCause } = legEndedCanPutBack
+      const olderServerWithReason = {
+        ...baseWithoutCause,
+        id: 'charge-old-1',
+        deliveryId: 'del-a33333333333',
+        orderReference: 'ORD-OLD-1',
+        waivedByLabel: 'Eleni D.',
+        waiveReason: 'Before row 420',
+      }
+      const olderServerNullFields = {
+        ...baseWithoutCause,
+        id: 'charge-old-2',
+        deliveryId: 'del-a44444444444',
+        orderReference: 'ORD-OLD-2',
+        waivedCause: null,
+        waivedByLabel: null,
+        waiveReason: null,
+      }
+
+      month({
+        charges: [adminWaived, correctionErased, olderServerWithReason, olderServerNullFields],
+        totals: [{ currencyCode: 'EUR', charged: 0, billed: 0, unbilled: 0, waived: 1800 }],
+      })
+
+      renderIn('en')
+      const rows = within(screen.getByRole('table', { name: 'Lines' })).getAllByRole('row').slice(1)
+      expect(rows).toHaveLength(4)
+
+      expect(rows[0]).toHaveTextContent('Waived by Maria P., 12/11/2026 12:00: Kitchen delay was ours')
+      expect(rows[1]).toHaveTextContent('Waived by Nikos K., 12/11/2026 12:00: (text erased)')
+      expect(rows[2]).toHaveTextContent('Waived by Eleni D., 12/11/2026 12:00: Before row 420')
+      expect(rows[3]).toHaveTextContent('Waived by —, 12/11/2026 12:00: (text erased)')
+      for (const row of rows) {
+        expect(row).not.toHaveTextContent('Waived by the app')
+      }
+    })
+
+    it('crosses out LEG_ENDED lines, excludes them from counting totals, Mark as billed and CSV, and shows Put back only when allowed', async () => {
+      mockPutBackPartnerCharge.mockReturnValue({ unwrap: () => Promise.resolve({ id: legEndedCanPutBack.id }) })
+
+      month({
+        charges: [
+          present(sampleData.charges[0]),
+          legEndedCanPutBack,
+          legEndedRefused,
+          present(sampleData.charges[1]),
+        ],
+        totals: [{ currencyCode: 'EUR', charged: 2040, billed: 800, unbilled: 1240, waived: 800 }],
+      })
+
+      renderIn('en')
+
+      // Totals: LEG_ENDED lines count only in Waived, never in Charged, Billed, or Unbilled.
+      expect(totalText('Charged', 'Totals')).toEqual(['€20.40', '2 lines'])
+      expect(totalText('Billed', 'Totals')).toEqual(['€8.00', '1 line'])
+      expect(totalText('Unbilled', 'Totals')).toEqual(['€12.40', '1 line'])
+      expect(totalText('Waived', 'Totals')).toEqual(['€8.00', '2 lines'])
+
+      const rows = within(screen.getByRole('table', { name: 'Lines' })).getAllByRole('row').slice(1)
+      expect(rows).toHaveLength(4)
+
+      // Allowed LEG_ENDED line: time, reason, and amount are crossed out; Put back button is shown.
+      const allowedRow = present(rows[1])
+      expect(within(allowedRow).getByText('11/11/2026 11:00')).toHaveClass('line-through')
+      expect(within(allowedRow).getByText("Extra rider: the order didn't fit the size it was sent as")).toHaveClass(
+        'line-through'
+      )
+      expect(within(allowedRow).getByText('€4.50')).toHaveClass('line-through')
+      const putBackBtn = within(allowedRow).getByRole('button', { name: /^Put back €4\.50/ })
+      expect(putBackBtn).toBeInTheDocument()
+
+      // Refused LEG_ENDED line: also crossed out, and has NO Put back button.
+      const refusedRow = present(rows[2])
+      expect(within(refusedRow).getByText('11/11/2026 13:00')).toHaveClass('line-through')
+      expect(within(refusedRow).getByText("Extra rider: the order didn't fit the size it was sent as")).toHaveClass(
+        'line-through'
+      )
+      expect(within(refusedRow).getByText('€3.50')).toHaveClass('line-through')
+      expect(within(refusedRow).queryByRole('button')).toBeNull()
+
+      // Mark as billed dialog never offers LEG_ENDED lines.
+      fireEvent.click(screen.getByRole('button', { name: 'Mark as billed' }))
+      const billDialog = within(screen.getByRole('dialog'))
+      expect(billDialog.getAllByRole('checkbox')).toHaveLength(1)
+      expect(billDialog.getByText(/ORD-1/)).toBeInTheDocument()
+      expect(billDialog.queryByText(/ORD-SPLIT-1/)).toBeNull()
+      expect(billDialog.queryByText(/ORD-SPLIT-2/)).toBeNull()
+      fireEvent.click(billDialog.getByRole('button', { name: 'Cancel' }))
+
+      // Download CSV omits both LEG_ENDED lines.
+      fireEvent.click(screen.getByRole('button', { name: /Download CSV/i }))
+      const csv = mockDownloadCsv.mock.calls[0]?.[1] as string
+      expect(csv).toContain('del-111111111111')
+      expect(csv).not.toContain('del-666666666666')
+      expect(csv).not.toContain('del-777777777777')
+
+      // Putting back the allowed LEG_ENDED line submits its chargeId and trimmed reason.
+      fireEvent.click(putBackBtn)
+      const putBackDialog = within(screen.getByRole('dialog'))
+      fireEvent.change(putBackDialog.getByLabelText('Why (required)'), { target: { value: '  Restored after review  ' } })
+      fireEvent.click(putBackDialog.getByRole('button', { name: 'Put back' }))
+
+      await waitFor(() => {
+        expect(mockPutBackPartnerCharge).toHaveBeenCalledWith({
+          chargeId: 'charge-leg-ended-1',
+          reason: 'Restored after review',
+        })
+      })
+    })
+
+    it('keeps Put back dialog open with server sentence when putting back a LEG_ENDED charge is refused, and disables billing when a month has only LEG_ENDED lines', async () => {
+      mockPutBackPartnerCharge.mockReturnValue({
+        unwrap: () =>
+          Promise.reject({ code: 'CHARGE_PUT_BACK_TOO_LATE', statusCode: 409, message: '30 days have passed' }),
+      })
+      // Also verify an omitted putBackRefusal (older server) does not show a Put back button.
+      const { putBackRefusal: _noRefusal, ...legEndedUnknownRefusal } = legEndedCanPutBack
+      const secondLine = {
+        ...legEndedUnknownRefusal,
+        id: 'charge-leg-ended-unknown',
+        deliveryId: 'del-999999999999',
+        orderReference: 'ORD-SPLIT-4',
+      }
+
+      month({
+        charges: [legEndedCanPutBack, secondLine],
+        totals: [{ currencyCode: 'EUR', charged: 0, billed: 0, unbilled: 0, waived: 900 }],
+      })
+
+      renderIn('en')
+
+      expect(totalText('Charged', 'Totals')).toEqual(['€0.00', 'none'])
+      expect(totalText('Billed', 'Totals')).toEqual(['€0.00', 'none'])
+      expect(totalText('Unbilled', 'Totals')).toEqual(['€0.00', 'none'])
+      expect(totalText('Waived', 'Totals')).toEqual(['€9.00', '2 lines'])
+      expect(screen.getByRole('button', { name: 'Mark as billed' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: /Download CSV/i })).toBeDisabled()
+
+      const rows = within(screen.getByRole('table', { name: 'Lines' })).getAllByRole('row').slice(1)
+      expect(within(present(rows[1])).queryByRole('button')).toBeNull()
+
+      fireEvent.click(within(present(rows[0])).getByRole('button', { name: /^Put back €4\.50/ }))
+      const dialog = within(screen.getByRole('dialog'))
+      const reasonInput = dialog.getByLabelText('Why (required)')
+      fireEvent.change(reasonInput, { target: { value: 'Try to restore' } })
+      fireEvent.click(dialog.getByRole('button', { name: 'Put back' }))
+
+      expect(await dialog.findByRole('alert')).toHaveTextContent(
+        'A waived charge can be put back for 30 days. They have passed.'
+      )
+      expect(reasonInput).toHaveValue('Try to restore')
+    })
+  })
 })

@@ -285,3 +285,120 @@ describe('waivedText (spec 0110, AC-11, AC-15)', () => {
     )
   })
 })
+
+// Row 420 (spec 0110): a split leg charge from an undone bill is waived by the app (LEG_ENDED) with no admin and no reason.
+describe('waivedText for split leg ended (row 420, spec 0110)', () => {
+  const tGreek = createI18n('el').t
+  const when = '21/12/2026 12:00'
+
+  it('says the app waived it with time and leg-ended wording in English and Greek when waivedCause is LEG_ENDED (null name and reason)', () => {
+    const legEnded = { waivedCause: 'LEG_ENDED' as const, waivedByLabel: null, waiveReason: null }
+
+    const enText = waivedText(tEnglish, legEnded, when)
+    expect(enText).toBe('Waived by the app, 21/12/2026 12:00: this leg ended with no rider to pay')
+    expect(enText).not.toContain('—')
+    expect(enText).not.toContain('(text erased)')
+
+    const elText = waivedText(tGreek, legEnded, when)
+    expect(elText).toBe('Η χρέωση αναιρέθηκε από την εφαρμογή, 21/12/2026 12:00: δεν έμεινε διανομέας σε αυτό το σκέλος')
+    expect(elText).not.toContain('—')
+    expect(elText).not.toContain('(το κείμενο διαγράφηκε)')
+    // Must stay distinct from an undone bill sentence in Greek.
+    expect(elText).not.toBe(tGreek('charges.partnerMonth.undoneByNoReason', { name: '—', when }))
+  })
+
+  it('uses the same app-waived wording when waiveReason is undefined (reader not sent the reason)', () => {
+    // Both explicit undefined and omitted keys represent a reader who is not sent waiveReason.
+    const cases = [
+      { waivedCause: 'LEG_ENDED' as const, waivedByLabel: null, waiveReason: undefined },
+      { waivedCause: 'LEG_ENDED' as const, waivedByLabel: null },
+      { waivedCause: 'LEG_ENDED' as const },
+    ]
+
+    for (const charge of cases) {
+      const enText = waivedText(tEnglish, charge, when)
+      expect(enText).toBe('Waived by the app, 21/12/2026 12:00: this leg ended with no rider to pay')
+      expect(enText).not.toContain('—')
+      expect(enText).not.toContain('(text erased)')
+
+      const elText = waivedText(tGreek, charge, when)
+      expect(elText).toBe(
+        'Η χρέωση αναιρέθηκε από την εφαρμογή, 21/12/2026 12:00: δεν έμεινε διανομέας σε αυτό το σκέλος'
+      )
+      expect(elText).not.toContain('—')
+      expect(elText).not.toContain('(το κείμενο διαγράφηκε)')
+    }
+  })
+
+  it.each(['ADMIN', 'CORRECTION'] as const)(
+    'keeps admin/correction wording as before when waivedCause is %s (name, time, reason, and "text erased" when null)',
+    (waivedCause) => {
+      const enWithReason = waivedText(tEnglish, { waivedCause, waivedByLabel: 'Eleni D.', waiveReason: 'Wrong charge' }, when)
+      expect(enWithReason).toBe('Waived by Eleni D., 21/12/2026 12:00: Wrong charge')
+      expect(enWithReason).not.toContain('Waived by the app')
+
+      const elWithReason = waivedText(tGreek, { waivedCause, waivedByLabel: 'Eleni D.', waiveReason: 'Λάθος χρέωση' }, when)
+      expect(elWithReason).toBe('Η χρέωση αναιρέθηκε από Eleni D., 21/12/2026 12:00: Λάθος χρέωση')
+      expect(elWithReason).not.toContain('από την εφαρμογή')
+
+      expect(waivedText(tEnglish, { waivedCause, waivedByLabel: 'Nikos K.', waiveReason: null }, when)).toBe(
+        'Waived by Nikos K., 21/12/2026 12:00: (text erased)'
+      )
+      expect(waivedText(tGreek, { waivedCause, waivedByLabel: 'Nikos K.', waiveReason: null }, when)).toBe(
+        'Η χρέωση αναιρέθηκε από Nikos K., 21/12/2026 12:00: (το κείμενο διαγράφηκε)'
+      )
+
+      // When a reader is not sent the reason, ADMIN/CORRECTION still omits it without "(text erased)".
+      expect(waivedText(tEnglish, { waivedCause, waivedByLabel: 'Maria P.', waiveReason: undefined }, when)).toBe(
+        'Waived by Maria P., 21/12/2026 12:00'
+      )
+      expect(waivedText(tGreek, { waivedCause, waivedByLabel: 'Maria P.', waiveReason: undefined }, when)).toBe(
+        'Η χρέωση αναιρέθηκε από Maria P., 21/12/2026 12:00'
+      )
+
+      // Even if both name and reason are null, ADMIN/CORRECTION must never masquerade as LEG_ENDED.
+      expect(waivedText(tEnglish, { waivedCause, waivedByLabel: null, waiveReason: null }, when)).toBe(
+        'Waived by —, 21/12/2026 12:00: (text erased)'
+      )
+      expect(waivedText(tGreek, { waivedCause, waivedByLabel: null, waiveReason: null }, when)).toBe(
+        'Η χρέωση αναιρέθηκε από —, 21/12/2026 12:00: (το κείμενο διαγράφηκε)'
+      )
+    }
+  )
+
+  it.each([
+    ['omitted (undefined)', undefined],
+    ['null', null],
+  ] as const)(
+    'reads as before when the server sends no waivedCause (%s)',
+    (_label, waivedCause) => {
+      const base = waivedCause === undefined ? {} : { waivedCause }
+
+      expect(waivedText(tEnglish, { ...base, waivedByLabel: 'Maria P.', waiveReason: 'Old server' }, when)).toBe(
+        'Waived by Maria P., 21/12/2026 12:00: Old server'
+      )
+      expect(waivedText(tGreek, { ...base, waivedByLabel: 'Maria P.', waiveReason: 'Παλιός διακομιστής' }, when)).toBe(
+        'Η χρέωση αναιρέθηκε από Maria P., 21/12/2026 12:00: Παλιός διακομιστής'
+      )
+
+      expect(waivedText(tEnglish, { ...base, waivedByLabel: 'Nikos K.', waiveReason: null }, when)).toBe(
+        'Waived by Nikos K., 21/12/2026 12:00: (text erased)'
+      )
+      expect(waivedText(tGreek, { ...base, waivedByLabel: 'Nikos K.', waiveReason: null }, when)).toBe(
+        'Η χρέωση αναιρέθηκε από Nikos K., 21/12/2026 12:00: (το κείμενο διαγράφηκε)'
+      )
+
+      expect(waivedText(tEnglish, { ...base, waivedByLabel: 'Maria P.' }, when)).toBe(
+        'Waived by Maria P., 21/12/2026 12:00'
+      )
+
+      // Missing waivedCause with null name and null reason must not be mistaken for LEG_ENDED.
+      expect(waivedText(tEnglish, { ...base, waivedByLabel: null, waiveReason: null }, when)).toBe(
+        'Waived by —, 21/12/2026 12:00: (text erased)'
+      )
+      expect(waivedText(tGreek, { ...base, waivedByLabel: null, waiveReason: null }, when)).toBe(
+        'Η χρέωση αναιρέθηκε από —, 21/12/2026 12:00: (το κείμενο διαγράφηκε)'
+      )
+    }
+  )
+})
