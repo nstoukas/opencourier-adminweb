@@ -7,7 +7,7 @@ import { createI18n } from '@/i18n/createI18n'
 import { Toaster } from '@/admin-web-components'
 import { RoleContext } from '@/modules/auth/role'
 import { setAccessToken } from '@/modules/auth/slices/authSlice'
-import { fakeServer, ok, refused, type Sent } from '@/test-utils/fakeServer'
+import { fakeServer, ok, refused, type FakeResponse, type Sent } from '@/test-utils/fakeServer'
 import type { DashboardRole, WeatherSupplementAdminDto, WeatherSupplementPeriodAdminDto } from '@/backend-admin-sdk'
 import { WeatherSupplementPanel } from './WeatherSupplementPanel'
 
@@ -75,6 +75,15 @@ function renderPanel({ role = 'ADMIN' as DashboardRole, language = 'en' as 'en' 
       </I18nextProvider>
     </Provider>,
   )
+}
+
+// A promise the test can settle whenever it wants, to check what the UI does while a request is in flight.
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((res) => {
+    resolve = res
+  })
+  return { promise, resolve }
 }
 
 function setStateAnswer(state: WeatherSupplementAdminDto, periods: WeatherSupplementPeriodAdminDto[] = samplePeriods) {
@@ -479,9 +488,12 @@ describe('WeatherSupplementPanel, dialog and periods (spec 0112, AC-1 to AC-7, A
       renderPanel()
       fireEvent.click(await screen.findByRole('button', { name: 'Switch on' }))
       const dialog = await screen.findByRole('dialog')
+      const submitBtn = within(dialog).getByRole('button', { name: 'Switch on' })
+      // Opening Switch on asks the server again; let that answer settle before pressing submit.
+      await waitFor(() => expect(submitBtn).not.toBeDisabled())
       const getsBeforeSubmit = server.count('GET /api/admin/v1/weather-supplement')
 
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Switch on' }))
+      fireEvent.click(submitBtn)
 
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
       expect(await screen.findByText('The harsh weather supplement is already on.')).toBeInTheDocument()
@@ -503,9 +515,12 @@ describe('WeatherSupplementPanel, dialog and periods (spec 0112, AC-1 to AC-7, A
       renderPanel()
       fireEvent.click(await screen.findByRole('button', { name: 'Change end time' }))
       const dialog = await screen.findByRole('dialog')
+      const saveBtn = within(dialog).getByRole('button', { name: 'Save' })
+      // Opening Change end time asks the server again; let that answer settle before pressing Save.
+      await waitFor(() => expect(saveBtn).not.toBeDisabled())
       const getsBeforeSubmit = server.count('GET /api/admin/v1/weather-supplement')
 
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+      fireEvent.click(saveBtn)
 
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
       expect(await screen.findByText('The harsh weather supplement is already off.')).toBeInTheDocument()
@@ -595,7 +610,9 @@ describe('WeatherSupplementPanel, dialog and periods (spec 0112, AC-1 to AC-7, A
       renderPanel()
       fireEvent.click(await screen.findByRole('button', { name: 'Switch on' }))
       const dialog = await screen.findByRole('dialog')
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Switch on' }))
+      const submitBtn = within(dialog).getByRole('button', { name: 'Switch on' })
+      await waitFor(() => expect(submitBtn).not.toBeDisabled())
+      fireEvent.click(submitBtn)
 
       const onText = await screen.findByText('Harsh weather supplement: on (rain), +20%, until 17:00')
       await waitFor(() => {
@@ -715,6 +732,261 @@ describe('WeatherSupplementPanel, dialog and periods (spec 0112, AC-1 to AC-7, A
       renderPanel()
 
       expect(await screen.findByText('Could not load whether the harsh weather supplement is on.')).toBeInTheDocument()
+    })
+  })
+
+  describe('opening check, refusal/question cleanup, Switch off lock, and max end date (spec 0112 review follow-up)', () => {
+    it('Switch on asks again on open, disables submit and ignores Enter until it answers, then shows and uses the newest percentage', async () => {
+      let gets = 0
+      const pendingGet = deferred<FakeResponse>()
+      let state: WeatherSupplementAdminDto = { percentSetting: 20, current: null }
+      server.answer = (req) => {
+        if (req.method === 'GET' && req.path === '/api/admin/v1/weather-supplement') {
+          gets += 1
+          // First load returns 20%; the refetch triggered on open stays pending until we release it.
+          if (gets === 1) return ok(state)
+          if (gets === 2) return pendingGet.promise
+          return ok(state)
+        }
+        if (req.method === 'POST' && req.path === '/api/admin/v1/weather-supplement') {
+          const created = { ...activeRainPeriod, percent: 35, endsAt: null }
+          state = { percentSetting: 35, current: created }
+          return ok(created)
+        }
+        return ok([])
+      }
+
+      renderPanel()
+      fireEvent.click(await screen.findByRole('button', { name: 'Switch on' }))
+      const dialog = await screen.findByRole('dialog')
+      expect(server.count('GET /api/admin/v1/weather-supplement')).toBe(2)
+
+      // While the opening refetch is in flight, submit is disabled and pressing Enter (form submit) sends nothing.
+      const submitBtn = within(dialog).getByRole('button', { name: 'Switch on' })
+      expect(submitBtn).toBeDisabled()
+      fireEvent.submit(dialog.querySelector('form') as HTMLFormElement)
+      expect(server.count('POST /api/admin/v1/weather-supplement')).toBe(0)
+
+      // Another admin changed the setting to 35% before we opened the dialog.
+      state = { percentSetting: 35, current: null }
+      pendingGet.resolve(ok(state))
+
+      await waitFor(() => expect(submitBtn).not.toBeDisabled())
+      expect(within(dialog).getByText(/pays the rider 35% more/)).toBeInTheDocument()
+
+      fireEvent.click(submitBtn)
+      await waitFor(() => {
+        expect(server.count('POST /api/admin/v1/weather-supplement')).toBe(1)
+      })
+      expect(await screen.findByText('Harsh weather supplement: on (rain), +35%')).toBeInTheDocument()
+    })
+
+    it('Change end time asks again on open, disables Save and ignores Enter until it answers, then shows and sends the newest end time', async () => {
+      let gets = 0
+      const pendingGet = deferred<FakeResponse>()
+      let state: WeatherSupplementAdminDto = { percentSetting: 20, current: activeRainPeriod }
+      server.answer = (req) => {
+        if (req.method === 'GET' && req.path === '/api/admin/v1/weather-supplement') {
+          gets += 1
+          if (gets === 1) return ok(state)
+          if (gets === 2) return pendingGet.promise
+          return ok(state)
+        }
+        if (req.method === 'PUT' && req.path === '/api/admin/v1/weather-supplement/ws-active-1/end-time') {
+          return ok({ ...activeRainPeriod, endsAt: '2026-07-15T16:00:00.000Z' })
+        }
+        return ok([])
+      }
+
+      renderPanel()
+      fireEvent.click(await screen.findByRole('button', { name: 'Change end time' }))
+      const dialog = await screen.findByRole('dialog')
+      expect(server.count('GET /api/admin/v1/weather-supplement')).toBe(2)
+
+      // While the opening refetch is in flight, Save is disabled and submitting with Enter sends nothing.
+      const saveBtn = within(dialog).getByRole('button', { name: 'Save' })
+      expect(saveBtn).toBeDisabled()
+      fireEvent.submit(dialog.querySelector('form') as HTMLFormElement)
+      expect(server.count('PUT /api/admin/v1/weather-supplement/ws-active-1/end-time')).toBe(0)
+
+      // Another admin moved the end to 19:00 Athens (16:00 UTC) before this dialog opened.
+      state = { percentSetting: 20, current: { ...activeRainPeriod, endsAt: '2026-07-15T16:00:00.000Z' } }
+      pendingGet.resolve(ok(state))
+
+      await waitFor(() => expect(saveBtn).not.toBeDisabled())
+      expect(within(dialog).getByLabelText('At')).toHaveValue('19:00')
+
+      fireEvent.click(saveBtn)
+      await waitFor(() => {
+        const put = server.sent.find((r) => r.method === 'PUT')
+        expect(put?.body).toStrictEqual({ endsOn: { date: '2026-07-15', time: '19:00' } })
+      })
+    })
+
+    it('lets the admin save when the opening refetch fails (Switch on and Change end time)', async () => {
+      // 1. Switch on: opening refetch returns 500, then submit re-enables and POST works.
+      let getsOn = 0
+      const failedOnGet = deferred<FakeResponse>()
+      server.answer = (req) => {
+        if (req.method === 'GET' && req.path === '/api/admin/v1/weather-supplement') {
+          getsOn += 1
+          if (getsOn === 1) return ok({ percentSetting: 20, current: null })
+          if (getsOn === 2) return failedOnGet.promise
+          return ok({ percentSetting: 20, current: activeRainPeriod })
+        }
+        if (req.method === 'POST' && req.path === '/api/admin/v1/weather-supplement') {
+          return ok(activeRainPeriod)
+        }
+        return ok([])
+      }
+
+      const { unmount } = renderPanel()
+      fireEvent.click(await screen.findByRole('button', { name: 'Switch on' }))
+      const onDialog = await screen.findByRole('dialog')
+      const switchOnSubmit = within(onDialog).getByRole('button', { name: 'Switch on' })
+      expect(switchOnSubmit).toBeDisabled()
+
+      failedOnGet.resolve(refused(500, 'ERROR', 'Server down'))
+      await waitFor(() => expect(switchOnSubmit).not.toBeDisabled())
+      fireEvent.click(switchOnSubmit)
+      await waitFor(() => expect(server.count('POST /api/admin/v1/weather-supplement')).toBe(1))
+      unmount()
+
+      // 2. Change end time: opening refetch returns 500, then Save re-enables and PUT works.
+      let getsChange = 0
+      const failedChangeGet = deferred<FakeResponse>()
+      server.answer = (req) => {
+        if (req.method === 'GET' && req.path === '/api/admin/v1/weather-supplement') {
+          getsChange += 1
+          if (getsChange === 1) return ok({ percentSetting: 20, current: activeRainPeriod })
+          if (getsChange === 2) return failedChangeGet.promise
+          return ok({ percentSetting: 20, current: activeRainPeriod })
+        }
+        if (req.method === 'PUT' && req.path === '/api/admin/v1/weather-supplement/ws-active-1/end-time') {
+          return ok(activeRainPeriod)
+        }
+        return ok([])
+      }
+
+      renderPanel()
+      fireEvent.click(await screen.findByRole('button', { name: 'Change end time' }))
+      const changeDialog = await screen.findByRole('dialog')
+      const saveBtn = within(changeDialog).getByRole('button', { name: 'Save' })
+      expect(saveBtn).toBeDisabled()
+
+      failedChangeGet.resolve(refused(500, 'ERROR', 'Server down'))
+      await waitFor(() => expect(saveBtn).not.toBeDisabled())
+      fireEvent.click(saveBtn)
+      await waitFor(() => expect(server.count('PUT /api/admin/v1/weather-supplement/ws-active-1/end-time')).toBe(1))
+    })
+
+    it('after a refused end time, a far end shows only the question, and a refusal after Yes takes the question away and shows only the error', async () => {
+      let putCount = 0
+      server.answer = (req) => {
+        if (req.method === 'GET' && req.path === '/api/admin/v1/weather-supplement') {
+          return ok({ percentSetting: 20, current: activeRainPeriod })
+        }
+        if (req.method === 'PUT' && req.path === '/api/admin/v1/weather-supplement/ws-active-1/end-time') {
+          putCount += 1
+          if (putCount === 1) {
+            return refused(400, 'WEATHER_SUPPLEMENT_END_PAST', 'Pick an end time in the future.')
+          }
+          return refused(400, 'WEATHER_SUPPLEMENT_NO_SUCH_TIME', "This time doesn't exist. Pick another.")
+        }
+        return ok([])
+      }
+
+      renderPanel()
+      fireEvent.click(await screen.findByRole('button', { name: 'Change end time' }))
+      const dialog = await screen.findByRole('dialog')
+      const saveBtn = within(dialog).getByRole('button', { name: 'Save' })
+      await waitFor(() => expect(saveBtn).not.toBeDisabled())
+
+      // 1. Trigger a server refusal for a past time.
+      fireEvent.change(within(dialog).getByLabelText('At'), { target: { value: '14:00' } })
+      fireEvent.click(saveBtn)
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent('Pick an end time in the future.')
+
+      // 2. Fix it to a far end (> 24 h away) and submit: only the far-end question is shown, not the old error.
+      fireEvent.change(within(dialog).getByLabelText('Ends on'), { target: { value: '2026-07-17' } })
+      fireEvent.change(within(dialog).getByLabelText('At'), { target: { value: '16:00' } })
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+
+      const questionAlerts = within(dialog).getAllByRole('alert')
+      expect(questionAlerts).toHaveLength(1)
+      expect(questionAlerts[0]).toHaveTextContent('This is more than a day away: Fri 17 Jul, 16:00. Are you sure?')
+      expect(within(dialog).queryByText('Pick an end time in the future.')).toBeNull()
+      expect(within(dialog).getByRole('button', { name: "Yes, I'm sure" })).toBeInTheDocument()
+
+      // 3. Confirm after the 0.7 s read-first window; server refuses with NO_SUCH_TIME.
+      // Only the new error is shown — the far-end question and "Yes, I'm sure" are gone.
+      jest.setSystemTime(NOW.getTime() + 1_000)
+      fireEvent.click(within(dialog).getByRole('button', { name: "Yes, I'm sure" }))
+
+      await waitFor(() => {
+        const errorAlerts = within(dialog).getAllByRole('alert')
+        expect(errorAlerts).toHaveLength(1)
+        expect(errorAlerts[0]).toHaveTextContent("This time doesn't exist. Pick another.")
+      })
+      expect(within(dialog).queryByText(/more than a day away/)).toBeNull()
+      expect(within(dialog).queryByRole('button', { name: "Yes, I'm sure" })).toBeNull()
+      expect(within(dialog).getByRole('button', { name: 'Save' })).toBeInTheDocument()
+    })
+
+    it('disables Change end time while Switch off is in flight and re-enables it if Switch off fails', async () => {
+      let endCalls = 0
+      const firstEnd = deferred<FakeResponse>()
+      const secondEnd = deferred<FakeResponse>()
+      let state: WeatherSupplementAdminDto = { percentSetting: 20, current: activeRainPeriod }
+      server.answer = (req) => {
+        if (req.method === 'GET' && req.path === '/api/admin/v1/weather-supplement') return ok(state)
+        if (req.method === 'POST' && req.path === '/api/admin/v1/weather-supplement/ws-active-1/end') {
+          endCalls += 1
+          return endCalls === 1 ? firstEnd.promise : secondEnd.promise
+        }
+        return ok([])
+      }
+
+      renderPanel()
+      const changeEndBtn = await screen.findByRole('button', { name: 'Change end time' })
+      const switchOffBtn = screen.getByRole('button', { name: 'Switch off' })
+      expect(changeEndBtn).not.toBeDisabled()
+
+      // First Switch off stays in flight: Change end time must be disabled and clicking it opens nothing.
+      fireEvent.click(switchOffBtn)
+      await waitFor(() => expect(changeEndBtn).toBeDisabled())
+      expect(switchOffBtn).toHaveAttribute('aria-disabled', 'true')
+      fireEvent.click(changeEndBtn)
+      expect(screen.queryByRole('dialog')).toBeNull()
+
+      // If Switch off fails, Change end time becomes enabled again.
+      firstEnd.resolve(refused(500, 'ERROR', 'Server down'))
+      await waitFor(() => expect(changeEndBtn).not.toBeDisabled())
+
+      // Second Switch off succeeds: disabled while in flight, then switches panel to off.
+      fireEvent.click(switchOffBtn)
+      await waitFor(() => expect(changeEndBtn).toBeDisabled())
+      state = { percentSetting: 20, current: null }
+      secondEnd.resolve(ok({ ...activeRainPeriod, endedAt: NOW.toISOString(), endedBy: 'Eleni' }))
+      expect(await screen.findByText('Harsh weather supplement is off (20%)')).toBeInTheDocument()
+    })
+
+    it('sets max="9999-12-31" on the end date box in both Switch on and Change end time', async () => {
+      setStateAnswer({ percentSetting: 20, current: null })
+      const { unmount } = renderPanel()
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Switch on' }))
+      const onDialog = await screen.findByRole('dialog')
+      fireEvent.click(within(onDialog).getByLabelText(/Set an end time/))
+      expect(within(onDialog).getByLabelText('Ends on')).toHaveAttribute('max', '9999-12-31')
+      unmount()
+
+      setStateAnswer({ percentSetting: 20, current: activeRainPeriod })
+      renderPanel()
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Change end time' }))
+      const changeDialog = await screen.findByRole('dialog')
+      expect(within(changeDialog).getByLabelText('Ends on')).toHaveAttribute('max', '9999-12-31')
     })
   })
 
@@ -1040,11 +1312,12 @@ describe('Change end time dialog following live updates (spec 0112, row 416 revi
     await flush(60_000)
     expect(within(dialog).getByRole('alert')).toHaveTextContent('Pick an end time in the future.')
 
-    // 2. Now type a far end (> 24h away) and press Save to show the far end question.
+    // 2. Now type a far end (> 24h away) and press Save to show the far end question (old error must be gone).
     fireEvent.change(within(dialog).getByLabelText('Ends on'), { target: { value: '2026-07-17' } })
     fireEvent.change(within(dialog).getByLabelText('At'), { target: { value: '16:00' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
     await flush()
+    expect(within(dialog).queryByText('Pick an end time in the future.')).toBeNull()
     expect(within(dialog).getByText(/This is more than a day away: Fri 17 Jul, 16:00/)).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: "Yes, I'm sure" })).toBeInTheDocument()
 
@@ -1060,5 +1333,41 @@ describe('Change end time dialog following live updates (spec 0112, row 416 revi
     await flush(60_000)
     expect(within(dialog).getByText(/This is more than a day away: Fri 17 Jul, 16:00/)).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: "Yes, I'm sure" })).toBeInTheDocument()
+  })
+
+  it('refetches an open periods list as soon as the end time is reached so it never says "On now" under an off panel', async () => {
+    // End time is 15 seconds after NOW (12:00:15 UTC = 15:00:15 Athens), well short of the 60 s poll.
+    const endingSoon: WeatherSupplementPeriodAdminDto = {
+      ...activeRainPeriod,
+      endsAt: '2026-07-15T12:00:15.000Z',
+    }
+    server.answer = (req) => {
+      if (req.method === 'GET' && req.path === '/api/admin/v1/weather-supplement') {
+        return ok({ percentSetting: 20, current: endingSoon })
+      }
+      if (req.method === 'GET' && req.path === '/api/admin/v1/weather-supplement/periods') {
+        return ok([endingSoon])
+      }
+      return ok([])
+    }
+
+    renderPanel()
+    await flush()
+    expect(screen.getByText('Harsh weather supplement: on (rain), +20%, until 15:00')).toBeInTheDocument()
+
+    // Open the periods fold under the active panel.
+    const details = screen.getByText('Harsh weather periods').closest('details') as HTMLDetailsElement
+    details.open = true
+    fireEvent(details, new Event('toggle'))
+    await flush()
+    expect(server.count('GET /api/admin/v1/weather-supplement/periods')).toBe(1)
+    expect(screen.getByText('On now')).toBeInTheDocument()
+
+    // Advance 15 s to the exact end time: panel flips to off and open periods refetches immediately.
+    await flush(15_000)
+    expect(screen.getByText('Harsh weather supplement is off (20%)')).toBeInTheDocument()
+    expect(server.count('GET /api/admin/v1/weather-supplement/periods')).toBe(2)
+    expect(screen.queryByText('On now')).toBeNull()
+    expect(screen.getByText('Wed 15 Jul, 15:00, at its end time')).toBeInTheDocument()
   })
 })
