@@ -8,6 +8,8 @@ Everything below sits on top of upstream `main` on the branch
 `fix/accepted-event-courier-id` (139 commits, 26 July to 2 November 2026). Each entry names
 its commit, and the commit message has the full reasoning and verification notes.
 
+Scope row 419 (harsh weather pay reads clearly) was built on the branch `fix/weather-pay-words` on 26 December, after its backend half. On a cancelled order, a payment to a rider that left out the harsh weather supplement of its offer says "without harsh weather". Tests by agy; reviewed by Fable.
+
 Scope row 418 (pages ask again when you come back to the tab) was built on the branch `fix/fresh-on-return` on 26 December, on top of row 416. Pages stop asking the server while their tab is hidden, and used to show old data for up to a minute when you came back. Now each asks once at once, if you were away for 5 seconds or more. The branch also carries the new words of scope row 417: a split leg's charge is taken back because no rider is left on it. Tests by agy; reviewed by Fable.
 
 Scope row 416 (more pay per order in harsh weather, spec 0112, GA) was built on the branch `feat/harsh-weather-supplement` on 26 December, after its backend half. The percentage is on the Rider pay settings, and it only sets how much. The Dispatch page has the switch: the weather, an end time if there is one, and a question first when the end is more than a day away. Under it is the list of periods with who switched each. Every page shows a line while it is on, an order's page shows the amount, and reassigning says what the first rider is paid without it. A dispatcher reads all of it without the buttons.

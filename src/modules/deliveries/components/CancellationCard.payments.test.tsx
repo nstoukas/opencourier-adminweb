@@ -179,3 +179,132 @@ describe('CancellationCard: every payment and charge (row 253)', () => {
     })
   })
 })
+
+describe('CancellationCard: payment without harsh weather (row 419, spec 0112 AC-16)', () => {
+  // The order itself carried a harsh weather supplement; the rider payment API returned 500 cents
+  // without it. The card must display the exact payment amount unchanged, only adding the wording.
+  const cancelledWithWeather = {
+    ...cancelled,
+    weatherPercent: 20,
+    weatherFee: 100,
+  } as DeliveryAdminDto
+
+  const cancelledPayWithoutWeather: DeliveryPaymentAdmin = {
+    reason: 'CANCELLATION',
+    amount: 500,
+    currencyCode: 'EUR',
+    courierId: 'courier-bbbbbb222222',
+    courierName: 'Nikos K.',
+    settledAt: null,
+    createdAt: '2026-12-26T10:00:00.000Z',
+    withoutWeather: true,
+  }
+
+  it('shows "without harsh weather" inside the brackets in English and keeps the API amount exact', () => {
+    renderCard({ ...cancelledWithWeather, payments: [cancelledPayWithoutWeather], charges: [] }, 'en')
+
+    expect(linesOf('Paid to riders')).toEqual(['Nikos K.: €5.00 (cancelled job, without harsh weather)'])
+  })
+
+  it('shows "χωρίς κακοκαιρία" inside the brackets in Greek and keeps the API amount exact', () => {
+    renderCard({ ...cancelledWithWeather, payments: [cancelledPayWithoutWeather], charges: [] }, 'el')
+
+    expect(linesOf('Πληρωμές σε διανομείς')).toEqual([
+      `Nikos K.: ${money(500, 'el')} (ακυρωμένη παραγγελία, χωρίς κακοκαιρία)`,
+    ])
+  })
+
+  it('reads exactly as before when withoutWeather is false (e.g. paid with the supplement)', () => {
+    const paidWithWeather: DeliveryPaymentAdmin = {
+      ...cancelledPayWithoutWeather,
+      amount: 600,
+      withoutWeather: false,
+    }
+
+    const { unmount } = renderCard({ ...cancelledWithWeather, payments: [paidWithWeather], charges: [] }, 'en')
+    expect(linesOf('Paid to riders')).toEqual(['Nikos K.: €6.00 (cancelled job)'])
+    unmount()
+
+    renderCard({ ...cancelledWithWeather, payments: [paidWithWeather], charges: [] }, 'el')
+    expect(linesOf('Πληρωμές σε διανομείς')).toEqual([`Nikos K.: ${money(600, 'el')} (ακυρωμένη παραγγελία)`])
+  })
+
+  it('reads exactly as before when withoutWeather is missing (older server)', () => {
+    // Omitting withoutWeather simulates a server built before row 419.
+    const olderServerPayment: DeliveryPaymentAdmin = {
+      reason: 'CANCELLATION',
+      amount: 500,
+      currencyCode: 'EUR',
+      courierId: 'courier-bbbbbb222222',
+      courierName: 'Nikos K.',
+      settledAt: null,
+      createdAt: '2026-12-26T10:00:00.000Z',
+    }
+
+    const { unmount } = renderCard({ ...cancelledWithWeather, payments: [olderServerPayment], charges: [] }, 'en')
+    expect(linesOf('Paid to riders')).toEqual(['Nikos K.: €5.00 (cancelled job)'])
+    unmount()
+
+    renderCard({ ...cancelledWithWeather, payments: [olderServerPayment], charges: [] }, 'el')
+    expect(linesOf('Πληρωμές σε διανομείς')).toEqual([`Nikos K.: ${money(500, 'el')} (ακυρωμένη παραγγελία)`])
+  })
+
+  it('marks only the cancelled job on a list that also has a return trip, in English and Greek', () => {
+    const returnTrip: DeliveryPaymentAdmin = {
+      reason: 'RETURN_TRIP',
+      amount: 300,
+      currencyCode: 'EUR',
+      courierId: 'courier-bbbbbb222222',
+      courierName: 'Nikos K.',
+      settledAt: null,
+      createdAt: '2026-12-26T10:15:00.000Z',
+      withoutWeather: false,
+    }
+
+    const { unmount } = renderCard(
+      { ...cancelledWithWeather, payments: [cancelledPayWithoutWeather, returnTrip], charges: [] },
+      'en'
+    )
+    expect(linesOf('Paid to riders')).toEqual([
+      'Nikos K.: €5.00 (cancelled job, without harsh weather)',
+      'Nikos K.: €3.00 (trip back to the restaurant)',
+    ])
+    unmount()
+
+    renderCard(
+      { ...cancelledWithWeather, payments: [cancelledPayWithoutWeather, returnTrip], charges: [] },
+      'el'
+    )
+    expect(linesOf('Πληρωμές σε διανομείς')).toEqual([
+      `Nikos K.: ${money(500, 'el')} (ακυρωμένη παραγγελία, χωρίς κακοκαιρία)`,
+      `Nikos K.: ${money(300, 'el')} (διαδρομή επιστροφής στο κατάστημα)`,
+    ])
+  })
+
+  it('keeps the settled wording after the closing bracket when settledAt is also set', () => {
+    const settledWithoutWeather: DeliveryPaymentAdmin = {
+      ...cancelledPayWithoutWeather,
+      settledAt: '2026-12-26T10:05:00.000Z',
+    }
+
+    const { unmount } = renderCard({ ...cancelledWithWeather, payments: [settledWithoutWeather], charges: [] }, 'en')
+    expect(linesOf('Paid to riders')).toEqual([
+      'Nikos K.: €5.00 (cancelled job, without harsh weather), counted inside the delivery’s pay',
+    ])
+    unmount()
+
+    renderCard({ ...cancelledWithWeather, payments: [settledWithoutWeather], charges: [] }, 'el')
+    expect(linesOf('Πληρωμές σε διανομείς')).toEqual([
+      `Nikos K.: ${money(500, 'el')} (ακυρωμένη παραγγελία, χωρίς κακοκαιρία), μετρήθηκε μέσα στην αμοιβή της παραγγελίας`,
+    ])
+  })
+
+  it('does not say "without harsh weather" when no payment was recorded (paid nothing or still recording)', () => {
+    const { unmount } = renderCard({ ...cancelledWithWeather, payments: [], charges: [] }, 'en')
+    expect(linesOf('Paid to riders')).toEqual(['None'])
+    unmount()
+
+    renderCard({ ...cancelledWithWeather, payments: [], charges: [] }, 'el')
+    expect(linesOf('Πληρωμές σε διανομείς')).toEqual(['Καμία'])
+  })
+})

@@ -370,3 +370,59 @@ describe('DeliveryAdminDto harsh weather supplement fields (spec 0112, AC-20)', 
     expect(again.weatherFee).toBe(58)
   })
 })
+
+// Row 419 (spec 0112, AC-16): DeliveryPaymentAdmin carries optional withoutWeather from the backend.
+describe('DeliveryAdminDto payment withoutWeather flag (row 419, spec 0112 AC-16)', () => {
+  const baseJson = {
+    id: 'd-weather-pay-1',
+    pickupReadyAt: '2026-12-26T10:00:00.000Z',
+    pickupDeadlineAt: '2026-12-26T10:30:00.000Z',
+    dropoffReadyAt: '2026-12-26T10:15:00.000Z',
+    dropoffEta: null,
+    dropoffDeadlineAt: '2026-12-26T10:45:00.000Z',
+    createdAt: '2026-12-26T09:55:00.000Z',
+  }
+
+  it('preserves withoutWeather true, false, and absent (older server) across FromJSON and ToJSON', () => {
+    const payments = [
+      {
+        reason: 'CANCELLATION',
+        amount: 500,
+        currencyCode: 'EUR',
+        courierId: 'courier-1',
+        courierName: 'Nikos K.',
+        settledAt: null,
+        createdAt: '2026-12-26T10:00:00.000Z',
+        withoutWeather: true,
+      },
+      {
+        reason: 'RETURN_TRIP',
+        amount: 300,
+        currencyCode: 'EUR',
+        courierId: 'courier-1',
+        courierName: 'Nikos K.',
+        settledAt: null,
+        createdAt: '2026-12-26T10:10:00.000Z',
+        withoutWeather: false,
+      },
+      {
+        // Simulates an older server response that does not include withoutWeather.
+        reason: 'CANCELLATION',
+        amount: 400,
+        currencyCode: 'EUR',
+        courierId: 'courier-2',
+        courierName: 'Maria P.',
+        settledAt: null,
+        createdAt: '2026-12-26T10:20:00.000Z',
+      },
+    ]
+
+    const dto = DeliveryAdminDtoFromJSON({ ...baseJson, payments })
+    expect(dto.payments?.[0]?.withoutWeather).toBe(true)
+    expect(dto.payments?.[1]?.withoutWeather).toBe(false)
+    expect(dto.payments?.[2]?.withoutWeather).toBeUndefined()
+
+    const roundTripped = DeliveryAdminDtoFromJSON(DeliveryAdminDtoToJSON(dto))
+    expect(roundTripped.payments).toEqual(payments)
+  })
+})

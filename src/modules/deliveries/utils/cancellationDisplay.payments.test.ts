@@ -4,6 +4,7 @@
 // compared with the backend's Prisma enums, both ways (honours OPENCOURIER_BACKEND_DIR and REQUIRE_BACKEND=1).
 import { chargeLines, paymentLines } from './cancellationDisplay'
 import { createI18n } from '@/i18n/createI18n'
+import { formatMoney } from '@/i18n/format'
 import { deliveries as enDeliveries } from '@/i18n/resources/en/deliveries'
 import { deliveries as elDeliveries } from '@/i18n/resources/el/deliveries'
 import { compareSets, getBackendPaths, parsePrismaEnums, warnBackendAbsentOnce } from '@/test-utils/backendCopies'
@@ -67,6 +68,85 @@ describe('paymentLines (row 253)', () => {
 
   it('gives no lines for no payments', () => {
     expect(paymentLines([], tEn, f)).toEqual([])
+  })
+})
+
+describe('paymentLines without harsh weather (row 419, spec 0112 AC-16)', () => {
+  // Real money formatters matching what useFormat provides in English and Greek.
+  const fEn = { money: (cents: number, currency: string) => formatMoney(cents, currency, 'en') }
+  const fEl = { money: (cents: number, currency: string) => formatMoney(cents, currency, 'el') }
+
+  it('adds "without harsh weather" inside the brackets in English and Greek when withoutWeather is true', () => {
+    const marked = payment({ reason: 'CANCELLATION', amount: 500, withoutWeather: true })
+
+    expect(paymentLines([marked], tEn, fEn)).toEqual(['Nikos K.: €5.00 (cancelled job, without harsh weather)'])
+    expect(paymentLines([marked], tEl, fEl)).toEqual([
+      `Nikos K.: ${formatMoney(500, 'EUR', 'el')} (ακυρωμένη παραγγελία, χωρίς κακοκαιρία)`,
+    ])
+  })
+
+  it('reads as before when withoutWeather is false (e.g. paid with the supplement)', () => {
+    const withSupplement = payment({ reason: 'CANCELLATION', amount: 600, withoutWeather: false })
+
+    expect(paymentLines([withSupplement], tEn, fEn)).toEqual(['Nikos K.: €6.00 (cancelled job)'])
+    expect(paymentLines([withSupplement], tEl, fEl)).toEqual([
+      `Nikos K.: ${formatMoney(600, 'EUR', 'el')} (ακυρωμένη παραγγελία)`,
+    ])
+  })
+
+  it('reads as before when withoutWeather is missing (an older server)', () => {
+    // payment() omits withoutWeather by default, matching an older server response.
+    const older = payment({ reason: 'CANCELLATION', amount: 500 })
+
+    expect(paymentLines([older], tEn, fEn)).toEqual(['Nikos K.: €5.00 (cancelled job)'])
+    expect(paymentLines([older], tEl, fEl)).toEqual([
+      `Nikos K.: ${formatMoney(500, 'EUR', 'el')} (ακυρωμένη παραγγελία)`,
+    ])
+  })
+
+  it('adds the wording only to the marked line on a list with a cancelled job and a return trip', () => {
+    const list = [
+      payment({ reason: 'CANCELLATION', amount: 500, withoutWeather: true }),
+      payment({ reason: 'RETURN_TRIP', amount: 300, withoutWeather: false }),
+      payment({ reason: 'REASSIGNMENT', amount: 200 }),
+    ]
+
+    expect(paymentLines(list, tEn, fEn)).toEqual([
+      'Nikos K.: €5.00 (cancelled job, without harsh weather)',
+      'Nikos K.: €3.00 (trip back to the restaurant)',
+      'Nikos K.: €2.00 (job given to another rider)',
+    ])
+    expect(paymentLines(list, tEl, fEl)).toEqual([
+      `Nikos K.: ${formatMoney(500, 'EUR', 'el')} (ακυρωμένη παραγγελία, χωρίς κακοκαιρία)`,
+      `Nikos K.: ${formatMoney(300, 'EUR', 'el')} (διαδρομή επιστροφής στο κατάστημα)`,
+      `Nikos K.: ${formatMoney(200, 'EUR', 'el')} (η παραγγελία δόθηκε σε άλλον διανομέα)`,
+    ])
+  })
+
+  it('keeps the settled words after the closing bracket when settledAt is also set', () => {
+    const settled = payment({
+      reason: 'CANCELLATION',
+      amount: 500,
+      withoutWeather: true,
+      settledAt: '2026-12-26T10:05:00.000Z',
+    })
+
+    expect(paymentLines([settled], tEn, fEn)).toEqual([
+      'Nikos K.: €5.00 (cancelled job, without harsh weather), counted inside the delivery’s pay',
+    ])
+    expect(paymentLines([settled], tEl, fEl)).toEqual([
+      `Nikos K.: ${formatMoney(500, 'EUR', 'el')} (ακυρωμένη παραγγελία, χωρίς κακοκαιρία), μετρήθηκε μέσα στην αμοιβή της παραγγελίας`,
+    ])
+  })
+
+  it('still falls back to the last six characters of the rider id and handles an unknown reason when withoutWeather is true', () => {
+    const nameless = payment({ courierName: null, amount: 500, withoutWeather: true })
+    const unknownReason = payment({ reason: 'FUTURE_REASON', amount: 500, withoutWeather: true })
+
+    expect(paymentLines([nameless, unknownReason], tEn, fEn)).toEqual([
+      '123456: €5.00 (cancelled job, without harsh weather)',
+      'Nikos K.: €5.00 (FUTURE_REASON, without harsh weather)',
+    ])
   })
 })
 
