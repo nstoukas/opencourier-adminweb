@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import type { PartnerChargeLineDto } from '@/backend-admin-sdk'
+import type { ChargeWaivedCause, PartnerChargeLineDto } from '@/backend-admin-sdk'
 import { en } from '@/i18n/resources/en'
 import { athensDayTime } from '@/utils/athensMonth'
 import { orderName, shownReference } from '@/utils/orderReference'
@@ -95,12 +95,14 @@ export function greekBillLabel(tGreek: TFunction, bill: { reference: string | nu
 }
 
 // Spec 0110: who took a charge back, when, and why, in the reader's language. `when` is already words. The reason is
-// undefined for a reader who is not sent it (a dispatcher), and null once it was erased.
+// undefined for a reader who is not sent it (a dispatcher), and null once it was erased. Row 420: LEG_ENDED means the app
+// did it, so there is no name and no reason to show.
 export function waivedText(
   t: TFunction,
-  charge: { waivedByLabel?: string | null; waiveReason?: string | null },
+  charge: { waivedByLabel?: string | null; waiveReason?: string | null; waivedCause?: ChargeWaivedCause | null },
   when: string
 ): string {
+  if (charge.waivedCause === 'LEG_ENDED') return t('charges.waived.legEnded', { when })
   const name = charge.waivedByLabel ?? t('common.dash')
   if (charge.waiveReason === undefined) return t('charges.waived.by', { name, when })
   return t('charges.waived.byWithReason', { name, when, reason: charge.waiveReason ?? t('common.textErased') })

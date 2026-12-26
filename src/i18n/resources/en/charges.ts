@@ -76,6 +76,8 @@ export const charges = {
   waived: {
     by: 'Waived by {{name}}, {{when}}',
     byWithReason: 'Waived by {{name}}, {{when}}: {{reason}}',
+    // Row 420: the app took it back itself.
+    legEnded: 'Waived by the app, {{when}}: this leg ended with no rider to pay',
     onBill: 'On bill {{bill}}',
     // A bill saved with no invoice number is named by its time.
     onBillOf: 'On the bill of {{when}}',

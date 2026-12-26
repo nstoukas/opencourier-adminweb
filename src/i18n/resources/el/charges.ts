@@ -78,6 +78,7 @@ export const charges: Translations['charges'] = {
   waived: {
     by: 'Η χρέωση αναιρέθηκε από {{name}}, {{when}}',
     byWithReason: 'Η χρέωση αναιρέθηκε από {{name}}, {{when}}: {{reason}}',
+    legEnded: 'Η χρέωση αναιρέθηκε από την εφαρμογή, {{when}}: δεν έμεινε διανομέας σε αυτό το σκέλος',
     onBill: 'Στην τιμολόγηση {{bill}}',
     onBillOf: 'Στην τιμολόγηση της {{when}}',
     WAIVE: {

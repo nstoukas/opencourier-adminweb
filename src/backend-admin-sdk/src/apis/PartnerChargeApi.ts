@@ -14,7 +14,8 @@ import * as runtime from '../runtime';
 export type PartnerChargeReason = 'CANCELLATION' | 'WAITING' | 'REMOVAL' | 'SPLIT_LEG';
 
 // Spec 0110: an admin waived the charge itself, or correcting who cancelled took it back.
-export type ChargeWaivedCause = 'ADMIN' | 'CORRECTION';
+// LEG_ENDED (row 420): the app took it back, because a split leg ended with no rider to pay. No admin, no reason.
+export type ChargeWaivedCause = 'ADMIN' | 'CORRECTION' | 'LEG_ENDED';
 
 // One charge as the statement shows it. Nothing about the customer.
 export interface PartnerChargeLineDto {
@@ -46,7 +47,7 @@ export interface PartnerChargeBilledLineDto extends PartnerChargeLineDto {
     waivedAt?: string | null;
     waivedCause?: ChargeWaivedCause | null;
     waivedByLabel?: string | null;
-    // Null on a waived charge: the text was erased.
+    // Null on a waived charge: the text was erased, or the app waived it (LEG_ENDED).
     waiveReason?: string | null;
     // Null when a put back would be accepted now, else the code it would answer.
     putBackRefusal?: string | null;
