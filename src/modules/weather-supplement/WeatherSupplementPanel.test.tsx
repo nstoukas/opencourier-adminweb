@@ -1,5 +1,5 @@
 import React from 'react'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { I18nextProvider } from 'react-i18next'
 import { makeStore } from '@/redux/store'
@@ -341,11 +341,97 @@ describe('WeatherSupplementPanel, dialog and periods (spec 0112, AC-1 to AC-7, A
       )
       expect(server.count('POST /api/admin/v1/weather-supplement')).toBe(0)
 
-      // Confirming the second far end sends it.
+      // Confirming the second far end after reading the question (> 0.7 s) sends it.
+      jest.setSystemTime(NOW.getTime() + 1_000)
       fireEvent.click(within(dialog).getByRole('button', { name: "Yes, I'm sure" }))
       await waitFor(() => {
         const post = server.sent.find((r) => r.method === 'POST' && r.path === '/api/admin/v1/weather-supplement')
         expect(post?.body).toStrictEqual({ weather: 'RAIN', endsOn: { date: '2026-07-18', time: '16:00' } })
+      })
+    })
+
+    it('ignores a second press within 0.7 s of the far end question (double click), then sends after 0.7 s', async () => {
+      server.answer = (req) => {
+        if (req.method === 'GET' && req.path === '/api/admin/v1/weather-supplement') {
+          return ok({ percentSetting: 20, current: null })
+        }
+        if (req.method === 'POST' && req.path === '/api/admin/v1/weather-supplement') {
+          return ok(activeRainPeriod)
+        }
+        return ok([])
+      }
+
+      renderPanel()
+      fireEvent.click(await screen.findByRole('button', { name: 'Switch on' }))
+      const dialog = await screen.findByRole('dialog')
+
+      fireEvent.click(within(dialog).getByLabelText(/Set an end time/))
+      fireEvent.change(within(dialog).getByLabelText('Ends on'), { target: { value: '2026-07-17' } })
+      fireEvent.change(within(dialog).getByLabelText('At'), { target: { value: '16:00' } })
+
+      // First press shows the far end question.
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Switch on' }))
+      expect(within(dialog).getByRole('button', { name: "Yes, I'm sure" })).toBeInTheDocument()
+      expect(server.count('POST /api/admin/v1/weather-supplement')).toBe(0)
+
+      // Immediate second click (0 ms later, like a double click) sends nothing.
+      fireEvent.click(within(dialog).getByRole('button', { name: "Yes, I'm sure" }))
+      expect(server.count('POST /api/admin/v1/weather-supplement')).toBe(0)
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+
+      // Still inside 0.7 s (699 ms later): sends nothing.
+      jest.setSystemTime(NOW.getTime() + 699)
+      fireEvent.click(within(dialog).getByRole('button', { name: "Yes, I'm sure" }))
+      expect(server.count('POST /api/admin/v1/weather-supplement')).toBe(0)
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+
+      // At 0.7 s (700 ms later): sends the request.
+      jest.setSystemTime(NOW.getTime() + 700)
+      fireEvent.click(within(dialog).getByRole('button', { name: "Yes, I'm sure" }))
+      await waitFor(() => {
+        const post = server.sent.find((r) => r.method === 'POST' && r.path === '/api/admin/v1/weather-supplement')
+        expect(post?.body).toStrictEqual({ weather: 'RAIN', endsOn: { date: '2026-07-17', time: '16:00' } })
+      })
+    })
+
+    it('also applies the 0.7 s double-click guard on Change end time and resets it for a new far end', async () => {
+      server.answer = (req) => {
+        if (req.method === 'GET' && req.path === '/api/admin/v1/weather-supplement') {
+          return ok({ percentSetting: 20, current: activeRainPeriod })
+        }
+        if (req.method === 'PUT' && req.path === '/api/admin/v1/weather-supplement/ws-active-1/end-time') {
+          return ok({ ...activeRainPeriod, endsAt: '2026-07-18T13:00:00.000Z' })
+        }
+        return ok([])
+      }
+
+      renderPanel()
+      fireEvent.click(await screen.findByRole('button', { name: 'Change end time' }))
+      const dialog = await screen.findByRole('dialog')
+
+      // First far end at t = 0.
+      fireEvent.change(within(dialog).getByLabelText('Ends on'), { target: { value: '2026-07-17' } })
+      fireEvent.change(within(dialog).getByLabelText('At'), { target: { value: '16:00' } })
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+      expect(within(dialog).getByRole('button', { name: "Yes, I'm sure" })).toBeInTheDocument()
+
+      // Move past 0.7 s, then switch to a DIFFERENT far end at t = 2000 ms.
+      jest.setSystemTime(NOW.getTime() + 2_000)
+      fireEvent.change(within(dialog).getByLabelText('Ends on'), { target: { value: '2026-07-18' } })
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+      expect(within(dialog).getByRole('button', { name: "Yes, I'm sure" })).toBeInTheDocument()
+
+      // 300 ms after the second question (even though > 2 s after the first): still blocked.
+      jest.setSystemTime(NOW.getTime() + 2_300)
+      fireEvent.click(within(dialog).getByRole('button', { name: "Yes, I'm sure" }))
+      expect(server.count('PUT /api/admin/v1/weather-supplement/ws-active-1/end-time')).toBe(0)
+
+      // 700 ms after the second question: sends PUT.
+      jest.setSystemTime(NOW.getTime() + 2_700)
+      fireEvent.click(within(dialog).getByRole('button', { name: "Yes, I'm sure" }))
+      await waitFor(() => {
+        const put = server.sent.find((r) => r.method === 'PUT')
+        expect(put?.body).toStrictEqual({ endsOn: { date: '2026-07-18', time: '16:00' } })
       })
     })
 
@@ -642,5 +728,337 @@ describe('WeatherSupplementPanel, dialog and periods (spec 0112, AC-1 to AC-7, A
       expect(screen.getByRole('button', { name: 'Αλλαγή ώρας λήξης' })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Απενεργοποίηση' })).toBeInTheDocument()
     })
+  })
+})
+
+// Full fake timers so we can advance the real 60 s poll while the Change end time dialog is open.
+describe('Change end time dialog following live updates (spec 0112, row 416 review)', () => {
+  // Runs microtasks and advances fake timers inside act so RTK Query polls settle cleanly.
+  async function flush(ms = 0) {
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(ms)
+    })
+  }
+
+  beforeEach(() => {
+    jest.useFakeTimers()
+    jest.setSystemTime(NOW)
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
+  })
+
+  afterEach(() => {
+    cleanup()
+    jest.useRealTimers()
+  })
+
+  it('updates untouched boxes when another admin moves the same period end, and Save sends the new end', async () => {
+    let state: WeatherSupplementAdminDto = { percentSetting: 20, current: activeRainPeriod }
+    server.answer = (req) => {
+      if (req.method === 'GET' && req.path === '/api/admin/v1/weather-supplement') return ok(state)
+      if (req.method === 'PUT' && req.path === '/api/admin/v1/weather-supplement/ws-active-1/end-time') {
+        const body = req.body as { endsOn: { date: string; time: string } | null }
+        return ok({ ...activeRainPeriod, endsAt: body.endsOn ? '2026-07-15T16:00:00.000Z' : null })
+      }
+      return ok([])
+    }
+
+    renderPanel()
+    await flush()
+
+    // Another admin moves the end to 19:00 Athens (16:00 UTC) right before this admin presses Change end time.
+    // Opening triggers a refetch, which delivers the newer answer for the same period.
+    state = {
+      percentSetting: 20,
+      current: { ...activeRainPeriod, endsAt: '2026-07-15T16:00:00.000Z' },
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Change end time' }))
+    await flush()
+
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByLabelText('Ends on')).toHaveValue('2026-07-15')
+    expect(within(dialog).getByLabelText('At')).toHaveValue('19:00')
+
+    // A later 60 s poll moves the end again to tomorrow 10:00 Athens (07:00 UTC) while boxes are still untouched.
+    state = {
+      percentSetting: 20,
+      current: { ...activeRainPeriod, endsAt: '2026-07-16T07:00:00.000Z' },
+    }
+    await flush(60_000)
+
+    expect(within(dialog).getByLabelText('Ends on')).toHaveValue('2026-07-16')
+    expect(within(dialog).getByLabelText('At')).toHaveValue('10:00')
+
+    // Pressing Save sends the newer end, never the stale 17:00 the panel originally showed.
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await flush()
+
+    const put = server.sent.find((r) => r.method === 'PUT')
+    expect(put?.path).toBe('/api/admin/v1/weather-supplement/ws-active-1/end-time')
+    expect(put?.body).toStrictEqual({ endsOn: { date: '2026-07-16', time: '10:00' } })
+  })
+
+  it('clears untouched boxes and disables Save when another admin removes the end of the same period', async () => {
+    // Start with an end on tomorrow (2026-07-16 17:00 Athens) so both date and time visibly reset.
+    const tomorrowEndPeriod: WeatherSupplementPeriodAdminDto = {
+      ...activeRainPeriod,
+      endsAt: '2026-07-16T14:00:00.000Z',
+    }
+    let state: WeatherSupplementAdminDto = { percentSetting: 20, current: tomorrowEndPeriod }
+    server.answer = (req) => {
+      if (req.method === 'GET' && req.path === '/api/admin/v1/weather-supplement') return ok(state)
+      return ok([])
+    }
+
+    renderPanel()
+    await flush()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Change end time' }))
+    await flush()
+
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByLabelText('Ends on')).toHaveValue('2026-07-16')
+    expect(within(dialog).getByLabelText('At')).toHaveValue('17:00')
+    expect(within(dialog).getByRole('button', { name: 'Save' })).not.toBeDisabled()
+
+    // Another admin removes the end time; next poll arrives with endsAt: null for the same period.
+    state = { percentSetting: 20, current: { ...tomorrowEndPeriod, endsAt: null } }
+    await flush(60_000)
+
+    // Untouched boxes drop the removed end time (resetting to today with empty time) so Save can't put it back.
+    expect(within(dialog).getByLabelText('Ends on')).toHaveValue('2026-07-15')
+    expect(within(dialog).getByLabelText('At')).toHaveValue('')
+    expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await flush()
+    expect(server.count('PUT /api/admin/v1/weather-supplement/ws-active-1/end-time')).toBe(0)
+  })
+
+  it('fills untouched boxes when the period had no end and another admin adds one', async () => {
+    const noEndPeriod: WeatherSupplementPeriodAdminDto = { ...activeRainPeriod, endsAt: null }
+    let state: WeatherSupplementAdminDto = { percentSetting: 20, current: noEndPeriod }
+    server.answer = (req) => {
+      if (req.method === 'GET' && req.path === '/api/admin/v1/weather-supplement') return ok(state)
+      if (req.method === 'PUT') return ok({ ...noEndPeriod, endsAt: '2026-07-15T16:00:00.000Z' })
+      return ok([])
+    }
+
+    renderPanel()
+    await flush()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Change end time' }))
+    await flush()
+
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByLabelText('At')).toHaveValue('')
+    expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled()
+
+    // Another admin sets 19:00 Athens (16:00 UTC); poll delivers it.
+    state = { percentSetting: 20, current: { ...noEndPeriod, endsAt: '2026-07-15T16:00:00.000Z' } }
+    await flush(60_000)
+
+    expect(within(dialog).getByLabelText('Ends on')).toHaveValue('2026-07-15')
+    expect(within(dialog).getByLabelText('At')).toHaveValue('19:00')
+    expect(within(dialog).getByRole('button', { name: 'Save' })).not.toBeDisabled()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await flush()
+
+    const put = server.sent.find((r) => r.method === 'PUT')
+    expect(put?.body).toStrictEqual({ endsOn: { date: '2026-07-15', time: '19:00' } })
+  })
+
+  it('does not switch to a DIFFERENT period when another admin ends this one and starts a new one', async () => {
+    let state: WeatherSupplementAdminDto = { percentSetting: 20, current: activeRainPeriod }
+    server.answer = (req) => {
+      if (req.method === 'GET' && req.path === '/api/admin/v1/weather-supplement') return ok(state)
+      if (req.method === 'PUT') {
+        return refused(409, 'WEATHER_SUPPLEMENT_ALREADY_OFF', 'The harsh weather supplement is already off.')
+      }
+      return ok([])
+    }
+
+    renderPanel()
+    await flush()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Change end time' }))
+    await flush()
+
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByLabelText('At')).toHaveValue('17:00')
+
+    // Another admin switches off ws-active-1 and starts ws-active-2 ending at 21:00 Athens (18:00 UTC).
+    state = {
+      percentSetting: 20,
+      current: { ...activeRainPeriod, id: 'ws-active-2', endsAt: '2026-07-15T18:00:00.000Z' },
+    }
+    await flush(60_000)
+
+    // Dialog stays bound to ws-active-1 and does not copy ws-active-2's 21:00 end time.
+    expect(within(dialog).getByLabelText('At')).toHaveValue('17:00')
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await flush()
+
+    const put = server.sent.find((r) => r.method === 'PUT')
+    expect(put?.path).toBe('/api/admin/v1/weather-supplement/ws-active-1/end-time')
+  })
+
+  it('keeps boxes the admin has typed in even when another admin moves or removes the end', async () => {
+    let state: WeatherSupplementAdminDto = { percentSetting: 20, current: activeRainPeriod }
+    server.answer = (req) => {
+      if (req.method === 'GET' && req.path === '/api/admin/v1/weather-supplement') return ok(state)
+      if (req.method === 'PUT') return ok({ ...activeRainPeriod, endsAt: '2026-07-15T17:30:00.000Z' })
+      return ok([])
+    }
+
+    renderPanel()
+    await flush()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Change end time' }))
+    await flush()
+
+    const dialog = screen.getByRole('dialog')
+    // Admin types 20:30.
+    fireEvent.change(within(dialog).getByLabelText('At'), { target: { value: '20:30' } })
+    expect(within(dialog).getByLabelText('At')).toHaveValue('20:30')
+
+    // Another admin moves the end to 19:00 Athens (16:00 UTC).
+    state = { percentSetting: 20, current: { ...activeRainPeriod, endsAt: '2026-07-15T16:00:00.000Z' } }
+    await flush(60_000)
+    expect(within(dialog).getByLabelText('At')).toHaveValue('20:30')
+
+    // Another admin removes the end completely.
+    state = { percentSetting: 20, current: { ...activeRainPeriod, endsAt: null } }
+    await flush(60_000)
+    expect(within(dialog).getByLabelText(/Set an end time/)).toBeChecked()
+    expect(within(dialog).getByLabelText('At')).toHaveValue('20:30')
+
+    // Save sends exactly what the admin typed.
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await flush()
+
+    const put = server.sent.find((r) => r.method === 'PUT')
+    expect(put?.body).toStrictEqual({ endsOn: { date: '2026-07-15', time: '20:30' } })
+  })
+
+  it('keeps the checkbox unticked when the admin removed the end and another admin moves it', async () => {
+    let state: WeatherSupplementAdminDto = { percentSetting: 20, current: activeRainPeriod }
+    server.answer = (req) => {
+      if (req.method === 'GET' && req.path === '/api/admin/v1/weather-supplement') return ok(state)
+      if (req.method === 'PUT') return ok({ ...activeRainPeriod, endsAt: null })
+      return ok([])
+    }
+
+    renderPanel()
+    await flush()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Change end time' }))
+    await flush()
+
+    const dialog = screen.getByRole('dialog')
+    // Admin unticks "Set an end time" to remove the end.
+    fireEvent.click(within(dialog).getByLabelText(/Set an end time/))
+    expect(within(dialog).getByLabelText(/Set an end time/)).not.toBeChecked()
+
+    // Another admin moves the end to 19:00 Athens (16:00 UTC); checkbox stays unticked.
+    state = { percentSetting: 20, current: { ...activeRainPeriod, endsAt: '2026-07-15T16:00:00.000Z' } }
+    await flush(60_000)
+    expect(within(dialog).getByLabelText(/Set an end time/)).not.toBeChecked()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await flush()
+
+    const put = server.sent.find((r) => r.method === 'PUT')
+    expect(put?.body).toStrictEqual({ endsOn: null })
+  })
+
+  it('starts clean from the end in force when opened again after typing and cancelling', async () => {
+    let state: WeatherSupplementAdminDto = { percentSetting: 20, current: activeRainPeriod }
+    server.answer = (req) => {
+      if (req.method === 'GET' && req.path === '/api/admin/v1/weather-supplement') return ok(state)
+      return ok([])
+    }
+
+    renderPanel()
+    await flush()
+
+    // Open, type 20:30, then cancel.
+    fireEvent.click(screen.getByRole('button', { name: 'Change end time' }))
+    await flush()
+    const firstDialog = screen.getByRole('dialog')
+    fireEvent.change(within(firstDialog).getByLabelText('At'), { target: { value: '20:30' } })
+    fireEvent.click(within(firstDialog).getByRole('button', { name: 'Cancel' }))
+    await flush()
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    // Another admin moves the end to 18:30 Athens (15:30 UTC).
+    state = { percentSetting: 20, current: { ...activeRainPeriod, endsAt: '2026-07-15T15:30:00.000Z' } }
+
+    // Opening again starts clean from 18:30 (not the cancelled 20:30).
+    fireEvent.click(screen.getByRole('button', { name: 'Change end time' }))
+    await flush()
+    const secondDialog = screen.getByRole('dialog')
+    expect(within(secondDialog).getByLabelText('At')).toHaveValue('18:30')
+
+    // And because the admin has not typed in this opening, a further move to 19:45 Athens (16:45 UTC) is followed too.
+    state = { percentSetting: 20, current: { ...activeRainPeriod, endsAt: '2026-07-15T16:45:00.000Z' } }
+    await flush(60_000)
+    expect(within(secondDialog).getByLabelText('At')).toHaveValue('19:45')
+  })
+
+  it('keeps the far end question and an error on screen across polls (nothing new or another admin moving the end)', async () => {
+    let state: WeatherSupplementAdminDto = { percentSetting: 20, current: activeRainPeriod }
+    server.answer = (req) => {
+      if (req.method === 'GET' && req.path === '/api/admin/v1/weather-supplement') return ok(state)
+      if (req.method === 'PUT') {
+        return refused(400, 'WEATHER_SUPPLEMENT_END_PAST', 'Pick an end time in the future.')
+      }
+      return ok([])
+    }
+
+    renderPanel()
+    await flush()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Change end time' }))
+    await flush()
+    const dialog = screen.getByRole('dialog')
+
+    // 1. Trigger a server error (past end time) inside the dialog.
+    fireEvent.change(within(dialog).getByLabelText('At'), { target: { value: '14:00' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await flush()
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Pick an end time in the future.')
+
+    // A 60 s poll arrives with the exact same period (nothing new): the error stays on screen.
+    const getsBeforeErrorPoll = server.count('GET /api/admin/v1/weather-supplement')
+    await flush(60_000)
+    expect(server.count('GET /api/admin/v1/weather-supplement')).toBeGreaterThan(getsBeforeErrorPoll)
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Pick an end time in the future.')
+
+    // Even a poll where another admin moved the end does not wipe the error on screen.
+    state = { percentSetting: 20, current: { ...activeRainPeriod, endsAt: '2026-07-15T15:30:00.000Z' } }
+    await flush(60_000)
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Pick an end time in the future.')
+
+    // 2. Now type a far end (> 24h away) and press Save to show the far end question.
+    fireEvent.change(within(dialog).getByLabelText('Ends on'), { target: { value: '2026-07-17' } })
+    fireEvent.change(within(dialog).getByLabelText('At'), { target: { value: '16:00' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await flush()
+    expect(within(dialog).getByText(/This is more than a day away: Fri 17 Jul, 16:00/)).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: "Yes, I'm sure" })).toBeInTheDocument()
+
+    // A 60 s poll arrives with nothing new: the far end question and Yes button stay on screen.
+    const getsBeforeFarPoll = server.count('GET /api/admin/v1/weather-supplement')
+    await flush(60_000)
+    expect(server.count('GET /api/admin/v1/weather-supplement')).toBeGreaterThan(getsBeforeFarPoll)
+    expect(within(dialog).getByText(/This is more than a day away: Fri 17 Jul, 16:00/)).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: "Yes, I'm sure" })).toBeInTheDocument()
+
+    // Even a poll where another admin moved the end does not lose the far end question.
+    state = { percentSetting: 20, current: { ...activeRainPeriod, endsAt: '2026-07-15T16:30:00.000Z' } }
+    await flush(60_000)
+    expect(within(dialog).getByText(/This is more than a day away: Fri 17 Jul, 16:00/)).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: "Yes, I'm sure" })).toBeInTheDocument()
   })
 })
