@@ -1,6 +1,7 @@
 import { configureStore, type AnyAction } from '@reduxjs/toolkit'
 import { configApi, useGetInstanceConfigQuery, useGetInstanceConfigOptionsQuery, useSetInstanceConfigMutation } from './configApi'
 import { reviewRequestApi } from './reviewRequestApi'
+import './weatherSupplementApi'
 import { prepareAdminSdk } from '.'
 import { authSlice } from '@/modules/auth/slices/authSlice'
 import type { InstanceConfigSettingsDto, InstanceConfigSettingsOptionsDto } from '../backend-admin-sdk'
@@ -45,6 +46,10 @@ describe('configApi (spec 0038, AC-12, AC-13)', () => {
     settingChanges: jest.fn(),
   }
 
+  const mockWeatherSupplementSdk = {
+    current: jest.fn(),
+  }
+
   // Only the fields these tests read; the cast keeps the fixture short.
   const sampleConfig = {
     reviewAnswerDays: 14,
@@ -58,6 +63,7 @@ describe('configApi (spec 0038, AC-12, AC-13)', () => {
     mockPrepareAdminSdk.mockReturnValue({
       config: () => mockConfigSdk,
       reviewRequests: () => mockReviewRequestsSdk,
+      weatherSupplement: () => mockWeatherSupplementSdk,
     })
     mockConfigSdk.getInstanceConfig.mockResolvedValue(sampleConfig)
     mockConfigSdk.getInstanceConfigOptions.mockResolvedValue(sampleOptions)
@@ -66,6 +72,7 @@ describe('configApi (spec 0038, AC-12, AC-13)', () => {
       data: [],
       pagination: { currentPage: 1, totalPages: 1, totalItems: 0 },
     })
+    mockWeatherSupplementSdk.current.mockResolvedValue({ percentSetting: 20, current: null })
   })
 
   it('exports hook functions', () => {
@@ -117,5 +124,24 @@ describe('configApi (spec 0038, AC-12, AC-13)', () => {
       .map((a) => a.meta?.arg?.endpointName)
     expect(refetched).toContain('getInstanceConfig')
     expect(refetched).toContain('getSettingChanges')
+  })
+
+  // Spec 0112 (AC-1, AC-5): saving a setting invalidates Tags.weatherSupplement so the Dispatch panel reads the new percentage.
+  it('setInstanceConfig invalidates Tags.weatherSupplement so the harsh weather panel refetches', async () => {
+    const actions: AnyAction[] = []
+    const store = setupTestStore((action) => actions.push(action))
+
+    // Subscribe to the weather supplement query first so RTK Query refetches it on invalidation.
+    const endpoints = configApi.endpoints as unknown as { getWeatherSupplement: { initiate: () => any } }
+    void store.dispatch(endpoints.getWeatherSupplement.initiate())
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    actions.length = 0
+
+    await store.dispatch(configApi.endpoints.setInstanceConfig.initiate({ weatherSupplementPercent: 25 }))
+
+    const refetched = actions
+      .filter((a) => a.type === 'api/executeQuery/pending')
+      .map((a) => a.meta?.arg?.endpointName)
+    expect(refetched).toContain('getWeatherSupplement')
   })
 })

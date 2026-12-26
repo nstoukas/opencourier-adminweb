@@ -326,3 +326,47 @@ describe('DeliveryAdminDto names the customer by the drop off fields only (row 2
     }
   })
 })
+
+// Spec 0112 (AC-20): the delivery page reads weatherPercent and weatherFee from the get-by-id answer.
+describe('DeliveryAdminDto harsh weather supplement fields (spec 0112, AC-20)', () => {
+  const baseJson = {
+    id: 'd-weather-1',
+    pickupReadyAt: '2026-07-15T10:00:00.000Z',
+    pickupDeadlineAt: '2026-07-15T10:30:00.000Z',
+    dropoffReadyAt: '2026-07-15T10:15:00.000Z',
+    dropoffEta: null,
+    dropoffDeadlineAt: '2026-07-15T10:45:00.000Z',
+    createdAt: '2026-07-15T09:55:00.000Z',
+  }
+
+  it('reads weatherPercent and weatherFee when present, including 0', () => {
+    const withSupplement = DeliveryAdminDtoFromJSON({ ...baseJson, weatherPercent: 20, weatherFee: 100 })
+    expect(withSupplement.weatherPercent).toBe(20)
+    expect(withSupplement.weatherFee).toBe(100)
+
+    const withZero = DeliveryAdminDtoFromJSON({ ...baseJson, weatherPercent: 0, weatherFee: 0 })
+    expect(withZero.weatherPercent).toBe(0)
+    expect(withZero.weatherFee).toBe(0)
+  })
+
+  it('reads null when absent or null', () => {
+    const absent = DeliveryAdminDtoFromJSON(baseJson)
+    expect(absent.weatherPercent).toBeNull()
+    expect(absent.weatherFee).toBeNull()
+
+    const explicitNull = DeliveryAdminDtoFromJSON({ ...baseJson, weatherPercent: null, weatherFee: null })
+    expect(explicitNull.weatherPercent).toBeNull()
+    expect(explicitNull.weatherFee).toBeNull()
+  })
+
+  it('writes weatherPercent and weatherFee in ToJSON and round-trips them unchanged', () => {
+    const first = DeliveryAdminDtoFromJSON({ ...baseJson, weatherPercent: 15, weatherFee: 58 })
+    const json = DeliveryAdminDtoToJSON(first)
+    expect(json.weatherPercent).toBe(15)
+    expect(json.weatherFee).toBe(58)
+
+    const again = DeliveryAdminDtoFromJSON(json)
+    expect(again.weatherPercent).toBe(15)
+    expect(again.weatherFee).toBe(58)
+  })
+})

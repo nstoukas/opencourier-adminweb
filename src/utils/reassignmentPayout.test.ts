@@ -1,4 +1,4 @@
-import { listPayoutPolicies, previewReassignmentPayout } from './reassignmentPayout'
+import { listPayoutPolicies, payWithoutSupplement, previewReassignmentPayout } from './reassignmentPayout'
 import { createI18n } from '@/i18n/createI18n'
 import { showMessage } from '@/i18n/shownMessage'
 
@@ -136,6 +136,31 @@ describe('reassignmentPayout utilities', () => {
         percent: 0,
         amount: 0,
       })
+    })
+  })
+
+  // Spec 0112 (AC-11): the co-op never pays the harsh weather supplement on a reassigned order.
+  describe('payWithoutSupplement (spec 0112, AC-11)', () => {
+    it('subtracts weatherFee from totalCompensation and works with rounding at 100% and 50%', () => {
+      const base = payWithoutSupplement(580, 97)
+      expect(base).toBe(483)
+
+      const at100 = previewReassignmentPayout(fixtureMenu, 'FULL_COMPENSATION', undefined, base)
+      expect(at100).toEqual({ ok: true, policy: 'FULL_COMPENSATION', percent: 100, amount: 483 })
+
+      // 483 * 50 / 100 = 241.5 -> rounds half-up to 242 cents, matching the backend.
+      const at50 = previewReassignmentPayout(fixtureMenu, 'HALF_COMPENSATION', undefined, base)
+      expect(at50).toEqual({ ok: true, policy: 'HALF_COMPENSATION', percent: 50, amount: 242 })
+    })
+
+    it('keeps pay unchanged when weatherFee is 0 and clamps at 0 if weatherFee exceeds pay', () => {
+      expect(payWithoutSupplement(580, 0)).toBe(580)
+      expect(payWithoutSupplement(50, 97)).toBe(0)
+    })
+
+    it('preserves null and undefined so missing recorded pay stays missing', () => {
+      expect(payWithoutSupplement(null, 97)).toBeNull()
+      expect(payWithoutSupplement(undefined, 97)).toBeUndefined()
     })
   })
 })

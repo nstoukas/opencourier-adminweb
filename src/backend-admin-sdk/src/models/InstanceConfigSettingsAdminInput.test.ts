@@ -1974,5 +1974,29 @@ describe('InstanceConfigSettings SDK serialization guards', () => {
       expect(missingDto.addOnOffersEnabled).toBeNull()
       expect(missingDto.addOnMoment).toBeNull()
     })
+
+    // Spec 0112 (AC-1): without weatherSupplementPercent in both models, a save drops it or a read loses it.
+    it('preserves weatherSupplementPercent (0, 20, 50, missing) in both AdminInput and Dto (spec 0112, AC-1)', () => {
+      for (const value of [0, 20, 50]) {
+        const inputJson = InstanceConfigSettingsAdminInputToJSON({ weatherSupplementPercent: value })
+        expect(inputJson.weatherSupplementPercent).toBe(value)
+
+        const inputModel = InstanceConfigSettingsAdminInputFromJSON({ weatherSupplementPercent: value })
+        expect(inputModel.weatherSupplementPercent).toBe(value)
+        expect(InstanceConfigSettingsAdminInputToJSON(inputModel).weatherSupplementPercent).toBe(value)
+
+        const dto = InstanceConfigSettingsDtoFromJSON({ weatherSupplementPercent: value })
+        expect(dto.weatherSupplementPercent).toBe(value)
+        expect(InstanceConfigSettingsDtoToJSON(dto).weatherSupplementPercent).toBe(value)
+      }
+
+      const missingInput = InstanceConfigSettingsAdminInputFromJSON({})
+      expect(missingInput.weatherSupplementPercent).toBeUndefined()
+      expect(InstanceConfigSettingsAdminInputToJSON(missingInput).weatherSupplementPercent).toBeUndefined()
+
+      const missingDto = InstanceConfigSettingsDtoFromJSON({})
+      expect(missingDto.weatherSupplementPercent).toBeNull()
+      expect(InstanceConfigSettingsDtoToJSON(missingDto).weatherSupplementPercent).toBeNull()
+    })
   })
 })

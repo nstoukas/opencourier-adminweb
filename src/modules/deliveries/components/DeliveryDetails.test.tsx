@@ -771,6 +771,69 @@ describe('DeliveryDetails component (spec 0011, AC-2 & AC-3)', () => {
       expect(screen.getByText('Customer pays').nextElementSibling?.textContent).toBe('—')
       expect(screen.queryByText(/Rider pay recorded/i)).toBeNull()
     })
+
+    // Spec 0112 (AC-20, AC-21): harsh weather supplement row and longer "Rider gets" label appear only above 0.
+    it('shows the harsh weather supplement row and longer Rider gets label when weatherFee > 0 (EN and EL)', () => {
+      const withWeather: DeliveryAdminDto = {
+        ...sampleEurDelivery,
+        baseFee: 200,
+        distanceFee: 300,
+        weatherPercent: 20,
+        weatherFee: 100,
+        totalCompensation: 600,
+        fee: 50,
+        feePercentage: 10,
+        totalCost: 650,
+        currencyCode: 'EUR',
+      } as unknown as DeliveryAdminDto
+
+      mockUseGetDeliveryQuery.mockReturnValue({ data: withWeather, isLoading: false })
+
+      const { unmount } = render(<DeliveryDetails deliveryId="d100" />)
+      expect(screen.getByText('Harsh weather supplement (20%)').nextElementSibling?.textContent).toBe('€1.00')
+      expect(
+        screen.getByText('Rider gets (base fee + distance fee + harsh weather)').nextElementSibling?.textContent,
+      ).toBe('€6.00')
+      expect(screen.queryByText('Rider gets (base fee + distance fee)')).toBeNull()
+      unmount()
+
+      render(
+        <I18nextProvider i18n={createI18n('el')}>
+          <DeliveryDetails deliveryId="d100" />
+        </I18nextProvider>,
+      )
+      expect(screen.getByText('Προσαύξηση κακοκαιρίας (20%)').nextElementSibling?.textContent).toMatch(/1,00\s*€/)
+      expect(
+        screen.getByText('Ο διανομέας παίρνει (βασική χρέωση + χρέωση απόστασης + κακοκαιρία)').nextElementSibling
+          ?.textContent,
+      ).toMatch(/6,00\s*€/)
+      expect(screen.queryByText('Ο διανομέας παίρνει (βασική χρέωση + χρέωση απόστασης)')).toBeNull()
+    })
+
+    it.each([
+      ['zero', { weatherPercent: 0, weatherFee: 0 }],
+      ['null', { weatherPercent: null, weatherFee: null }],
+      ['missing', {}],
+    ])('omits the supplement row and uses the normal Rider gets label when weatherFee is %s', (_case, extra) => {
+      const withoutWeather: DeliveryAdminDto = {
+        ...sampleEurDelivery,
+        baseFee: 200,
+        distanceFee: 300,
+        totalCompensation: 500,
+        fee: 50,
+        feePercentage: 10,
+        totalCost: 550,
+        currencyCode: 'EUR',
+        ...extra,
+      } as unknown as DeliveryAdminDto
+
+      mockUseGetDeliveryQuery.mockReturnValue({ data: withoutWeather, isLoading: false })
+
+      render(<DeliveryDetails deliveryId="d100" />)
+      expect(screen.queryByText(/Harsh weather supplement/i)).toBeNull()
+      expect(screen.queryByText('Rider gets (base fee + distance fee + harsh weather)')).toBeNull()
+      expect(screen.getByText('Rider gets (base fee + distance fee)').nextElementSibling?.textContent).toBe('€5.00')
+    })
   })
 
   describe('Schedule date formatting & epoch trap guard', () => {

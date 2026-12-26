@@ -10,7 +10,10 @@ import type { DispatchBoardDto } from '@/backend-admin-sdk'
 import { DeliveryAdminDtoStatusEnum } from '@/backend-admin-sdk'
 
 // Spec 0112: the harsh weather panel has its own tests; it needs the store, which these leave out.
-jest.mock('../weather-supplement/WeatherSupplementPanel', () => ({ WeatherSupplementPanel: () => null }))
+// Render a testid placeholder so this file still pins that DispatchPage mounts WeatherSupplementPanel.
+jest.mock('../weather-supplement/WeatherSupplementPanel', () => ({
+  WeatherSupplementPanel: () => <div data-testid="weather-supplement-panel" />,
+}))
 jest.mock('next/dynamic', () => () => {
   return function MockDispatchMap({ map }: any) {
     return <div data-testid="dispatch-map" data-couriers-count={map?.couriers?.length} />
@@ -706,5 +709,11 @@ describe('DispatchPage (spec 0034, AC-1, AC-2, AC-11, AC-15, AC-16)', () => {
       expect(screen.getByText('Η παλαιότερη περιμένει 5 ώρ. 07 λεπ.')).toBeInTheDocument()
       expect(screen.getByText('Διάμεσος 45 λεπτά από πόρτα σε πόρτα')).toBeInTheDocument()
     })
+  })
+
+  // Spec 0112 (AC-20): the harsh weather supplement panel stands on the Dispatch page.
+  it('mounts WeatherSupplementPanel on the Dispatch page (spec 0112, AC-20)', () => {
+    render(<DispatchPage />)
+    expect(screen.getByTestId('weather-supplement-panel')).toBeInTheDocument()
   })
 })

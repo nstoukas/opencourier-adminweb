@@ -1218,3 +1218,84 @@ describe('ReassignCourierDialog shows the saved policy names (row 390)', () => {
     expect(dialog.textContent).not.toMatch(/RAIN|Rain\b/)
   })
 })
+
+// Spec 0112 (AC-11): the co-op pays a dropped rider without the harsh weather supplement.
+describe('ReassignCourierDialog payout preview without harsh weather supplement (spec 0112, AC-11)', () => {
+  beforeEach(() => {
+    jest.clearAllMocks()
+    mockUseReassignDeliveryMutation.mockReturnValue([mockReassignDeliveryMutation, { isLoading: false }])
+    mockUseGetAllCouriersQuery.mockReturnValue({ data: sampleCouriers, isLoading: false })
+    mockUseGetDispatchSettingsQuery.mockReturnValue({
+      data: {
+        reassignmentPayoutPolicies: { FULL_COMPENSATION: 100, HALF_COMPENSATION: 50 },
+        reassignmentPayoutDefaultPolicy: 'FULL_COMPENSATION',
+      },
+      isLoading: false,
+    })
+  })
+
+  it('pay 580 with 97 supplement shows €4.83 at 100%, €2.42 at 50%, and the without-weather note', async () => {
+    const withWeather = { ...sampleDelivery, totalCompensation: 580, weatherFee: 97 } as DeliveryAdminDto
+
+    render(<ReassignCourierDialog delivery={withWeather} />)
+    fireEvent.click(screen.getByRole('button', { name: /reassign rider/i }))
+    const dialog = await screen.findByRole('dialog')
+
+    // At 100%: 580 - 97 = 483 cents => €4.83.
+    expect(within(dialog).getByText('€4.83')).toBeInTheDocument()
+    expect(within(dialog).getByText(/100% of the €4\.83 piece-rate/)).toBeInTheDocument()
+    expect(
+      within(dialog).getByText(
+        'Without the harsh weather supplement (€0.97): the customer pays that to the rider who delivers the order.',
+      ),
+    ).toBeInTheDocument()
+
+    // Switch to 50%: 483 * 50% = 241.5 => rounds up to 242 cents => €2.42.
+    fireEvent.click(within(dialog).getByText(/^Half compensation — 50% of piece-rate/))
+    expect(within(dialog).getByText('€2.42')).toBeInTheDocument()
+    expect(within(dialog).getByText(/50% of the €4\.83 piece-rate/)).toBeInTheDocument()
+  })
+
+  it('shows the without-weather note in Greek as well (AC-21)', async () => {
+    const withWeather = { ...sampleDelivery, totalCompensation: 580, weatherFee: 97 } as DeliveryAdminDto
+    render(
+      <I18nextProvider i18n={createI18n('el')}>
+        <ReassignCourierDialog delivery={withWeather} />
+      </I18nextProvider>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Αλλαγή διανομέα' }))
+    const dialog = await screen.findByRole('dialog')
+
+    expect(within(dialog).getByText(/^4,83\s*€$/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/Χωρίς την προσαύξηση κακοκαιρίας \(0,97\s*€\)/)).toBeInTheDocument()
+  })
+
+  it.each([
+    ['0', { weatherFee: 0 }],
+    ['null', { weatherFee: null }],
+    ['missing', {}],
+  ])('with weatherFee %s, shows full piece-rate as before and no supplement note', async (_label, extra) => {
+    const plain = { ...sampleDelivery, totalCompensation: 580, ...extra } as DeliveryAdminDto
+    render(<ReassignCourierDialog delivery={plain} />)
+    fireEvent.click(screen.getByRole('button', { name: /reassign rider/i }))
+    const dialog = await screen.findByRole('dialog')
+
+    expect(within(dialog).getByText('€5.80')).toBeInTheDocument()
+    expect(within(dialog).queryByText(/Without the harsh weather supplement/i)).toBeNull()
+  })
+
+  it('with no recorded pay (null or undefined), still says "no recorded piece-rate" even if weatherFee is set', async () => {
+    for (const totalCompensation of [null, undefined]) {
+      const noPay = { ...sampleDelivery, totalCompensation, weatherFee: 97 } as unknown as DeliveryAdminDto
+      const { unmount } = render(<ReassignCourierDialog delivery={noPay} />)
+      fireEvent.click(screen.getByRole('button', { name: /reassign rider/i }))
+      const dialog = await screen.findByRole('dialog')
+
+      expect(
+        within(dialog).getByText('This Delivery has no recorded piece-rate, so the award is 0.'),
+      ).toBeInTheDocument()
+      expect(within(dialog).queryByText(/Without the harsh weather supplement/i)).toBeNull()
+      unmount()
+    }
+  })
+})

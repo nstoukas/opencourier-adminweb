@@ -509,4 +509,70 @@ describe('serverText helpers (spec 0054, AC-4, AC-6)', () => {
       )
     })
   })
+
+  // Spec 0112 (AC-14, AC-21): WEATHER_SUPPLEMENT_ADDED event words and the refusal codes in both languages.
+  describe('harsh weather supplement event and refusals (spec 0112, AC-14, AC-21)', () => {
+    it.each([
+      ['RAIN', 'rain', 'βροχή'],
+      ['WIND', 'wind', 'άνεμος'],
+      ['COLD_SNOW', 'cold or snow', 'κρύο ή χιόνι'],
+      ['HEAT', 'heat', 'ζέστη'],
+    ] as const)('renders WEATHER_SUPPLEMENT_ADDED for %s in English and Greek', (weather, enWord, elWord) => {
+      const event: StoredEventText = {
+        message: 'Stored English fallback that must be ignored',
+        messageCode: 'WEATHER_SUPPLEMENT_ADDED',
+        messageParams: { percent: 20, amount: 100, currency: 'EUR', weather },
+        eventSource: 'OPENCOURIER',
+      }
+
+      const resEn = eventMessageText(i18nEn, event)
+      expect(resEn.text).toBe(`Harsh weather supplement: 20%, €1.00 (${enWord})`)
+      expect(resEn.recordedInEnglish).toBe(false)
+
+      const resEl = eventMessageText(i18nEl, event)
+      // Greek money uses Intl el-GR ("1,00 €" with non-breaking space).
+      expect(resEl.text).toMatch(new RegExp(`^Προσαύξηση κακοκαιρίας: 20%, 1,00\\s*€ \\(${elWord}\\)$`))
+      expect(resEl.recordedInEnglish).toBe(false)
+    })
+
+    it('renders WEATHER_SUPPLEMENT_ADDED_OTHER without brackets in both languages', () => {
+      const event: StoredEventText = {
+        message: 'Stored English fallback',
+        messageCode: 'WEATHER_SUPPLEMENT_ADDED_OTHER',
+        messageParams: { percent: 20, amount: 100, currency: 'EUR' },
+        eventSource: 'OPENCOURIER',
+      }
+
+      expect(eventMessageText(i18nEn, event).text).toBe('Harsh weather supplement: 20%, €1.00')
+      expect(eventMessageText(i18nEl, event).text).toMatch(/^Προσαύξηση κακοκαιρίας: 20%, 1,00\s*€$/)
+    })
+
+    it.each([
+      [
+        'WEATHER_SUPPLEMENT_PERCENT_NOT_SET',
+        'Set the harsh weather percentage first.',
+        'Ορίστε πρώτα το ποσοστό κακοκαιρίας.',
+      ],
+      [
+        'WEATHER_SUPPLEMENT_ALREADY_ON',
+        'The harsh weather supplement is already on.',
+        'Η προσαύξηση κακοκαιρίας ισχύει ήδη.',
+      ],
+      [
+        'WEATHER_SUPPLEMENT_ALREADY_OFF',
+        'The harsh weather supplement is already off.',
+        'Η προσαύξηση κακοκαιρίας έχει ήδη σταματήσει.',
+      ],
+      ['WEATHER_SUPPLEMENT_END_PAST', 'Pick an end time in the future.', 'Διαλέξτε ώρα λήξης στο μέλλον.'],
+      [
+        'WEATHER_SUPPLEMENT_NO_SUCH_TIME',
+        "This time doesn't exist. Pick another.",
+        'Αυτή η ώρα δεν υπάρχει. Διαλέξτε άλλη.',
+      ],
+    ])('renders refusal %s word for word from the spec table in both languages', (code, enText, elText) => {
+      // serverErrorText requires a numeric statusCode (a dropped connection with no statusCode returns undefined).
+      expect(serverErrorText(i18nEn, { code, statusCode: 400 })).toBe(enText)
+      expect(serverErrorText(i18nEl, { code, statusCode: 400 })).toBe(elText)
+    })
+  })
 })

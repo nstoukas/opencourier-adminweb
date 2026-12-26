@@ -244,6 +244,14 @@ const MIRRORS: Mirror[] = [
     read: union('DispatchStopReason'),
     backend: { prismaEnum: 'EnumDispatchStopReason' },
   },
+  // Spec 0112: harsh weather supplement reasons.
+  {
+    name: 'HarshWeather (SDK)',
+    file: 'backend-admin-sdk/src/apis/WeatherSupplementApi.ts',
+    read: union('HarshWeather'),
+    backend: { prismaEnum: 'EnumHarshWeather' },
+    labels: 'weatherSupplement.weather',
+  },
   // Spec 0079: messages to a restaurant's own system.
   {
     name: 'PartnerWebhookStatus (SDK)',

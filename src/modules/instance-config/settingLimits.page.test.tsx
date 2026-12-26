@@ -354,3 +354,86 @@ describe('NumberField reads its limits by key (row 252)', () => {
     expect(within(box('reviewAnswerDays').closest('[data-slot="field"]') as HTMLElement).getByText('Ημέρες')).toBeInTheDocument()
   })
 })
+
+// Spec 0112 (AC-1, AC-5, AC-21): weatherSupplementPercent in Rider pay, 0 to 50 whole numbers, saved under its key.
+describe('weatherSupplementPercent on the settings page (spec 0112, AC-1, AC-5, AC-21)', () => {
+  const mockSave = jest.fn()
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    mockUseGetInstanceConfigOptionsQuery.mockReturnValue({ data: options, isLoading: false })
+    mockUseGetInstanceConfigQuery.mockReturnValue({
+      data: { ...saved, weatherSupplementPercent: 0 },
+      isLoading: false,
+      isFetching: false,
+    })
+    mockUseSetInstanceConfigMutation.mockReturnValue([mockSave, { isLoading: false }])
+    mockSave.mockReturnValue({ unwrap: () => Promise.resolve({ ...saved, weatherSupplementPercent: 20 }) })
+  })
+
+  it('lives in Rider pay with the spec label in English and Greek', () => {
+    const { unmount } = renderPage('en')
+    const riderPayEn = document.querySelector('[data-section="rider-pay"]') as HTMLElement
+    expect(within(riderPayEn).getByLabelText('Harsh weather supplement (%)')).toBe(box('weatherSupplementPercent'))
+    unmount()
+
+    renderPage('el')
+    const riderPayEl = document.querySelector('[data-section="rider-pay"]') as HTMLElement
+    expect(within(riderPayEl).getByLabelText('Προσαύξηση κακοκαιρίας (%)')).toBe(box('weatherSupplementPercent'))
+  })
+
+  it.each([
+    ['-1', 'Harsh weather supplement (%) cannot be negative'],
+    ['51', 'Harsh weather supplement (%) must be 50 or less'],
+    ['12.5', 'Harsh weather supplement (%) must be a whole number'],
+  ])('refuses %s in the save bar, disables Save, and sends nothing', (badValue, expectedBlocker) => {
+    renderPage('en')
+    fireEvent.change(box('weatherSupplementPercent'), { target: { value: badValue } })
+
+    expect(errorUnder('weatherSupplementPercent')).toBe(expectedBlocker)
+    expect(barBlockers()).toEqual([expectedBlocker])
+    const save = screen.getByRole('button', { name: SAVE.en })
+    expect(save).toBeDisabled()
+    fireEvent.click(save)
+    expect(mockSave).not.toHaveBeenCalled()
+  })
+
+  it('refuses an emptied weatherSupplementPercent box in the save bar and sends nothing', () => {
+    renderPage('en')
+    fireEvent.change(box('weatherSupplementPercent'), { target: { value: '' } })
+
+    expect(barBlockers()).toEqual(['Harsh weather supplement (%) is empty'])
+    const save = screen.getByRole('button', { name: SAVE.en })
+    expect(save).toBeDisabled()
+    fireEvent.click(save)
+    expect(mockSave).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['20', 20],
+    ['50', 50],
+  ])('saves valid whole number %s under weatherSupplementPercent', async (typed, numeric) => {
+    renderPage('en')
+    fireEvent.change(box('weatherSupplementPercent'), { target: { value: typed } })
+    expect(errorUnder('weatherSupplementPercent')).toBeNull()
+    expect(barBlockers()).toEqual([])
+
+    fireEvent.click(screen.getByRole('button', { name: SAVE.en }))
+    await waitFor(() => expect(mockSave).toHaveBeenCalledWith({ weatherSupplementPercent: numeric }))
+  })
+
+  it('saves 0 when changed back from 20 (AC-1, AC-5)', async () => {
+    mockUseGetInstanceConfigQuery.mockReturnValue({
+      data: { ...saved, weatherSupplementPercent: 20 },
+      isLoading: false,
+      isFetching: false,
+    })
+    renderPage('en')
+    fireEvent.change(box('weatherSupplementPercent'), { target: { value: '0' } })
+    expect(errorUnder('weatherSupplementPercent')).toBeNull()
+    expect(barBlockers()).toEqual([])
+
+    fireEvent.click(screen.getByRole('button', { name: SAVE.en }))
+    await waitFor(() => expect(mockSave).toHaveBeenCalledWith({ weatherSupplementPercent: 0 }))
+  })
+})
