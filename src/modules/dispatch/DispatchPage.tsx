@@ -12,6 +12,7 @@ import { usePageVisible } from '@/hooks/usePageVisible'
 import { minutesText } from '@/utils/durationText'
 import { LoadNotice } from '@/components/LoadNotice'
 import { DispatchPanel } from '@/modules/dispatch-stop/DispatchPanel'
+import { WeatherSupplementPanel } from '@/modules/weather-supplement/WeatherSupplementPanel'
 import { cn } from '@/ui-shared-utils'
 import { AttentionList } from './AttentionList'
 import { BUSY_COLOR, FREE_COLOR, STALE_AFTER_SECONDS, WAITING_COLOR } from './dispatchDisplay'
@@ -164,6 +165,7 @@ export function DispatchPage() {
         }
       />
       <DispatchPanel board={data?.dispatchStop} />
+      <WeatherSupplementPanel />
       {!data ? (
         isError ? (
           <LoadNotice query={boardQuery} failed={`${t('dispatch.unreachable')}. ${t('dispatch.retrying')}`} />

@@ -9,6 +9,8 @@ import { usePageVisible } from '../../hooks/usePageVisible'
 import type { DispatchBoardDto } from '@/backend-admin-sdk'
 import { DeliveryAdminDtoStatusEnum } from '@/backend-admin-sdk'
 
+// Spec 0112: the harsh weather panel has its own tests; it needs the store, which these leave out.
+jest.mock('../weather-supplement/WeatherSupplementPanel', () => ({ WeatherSupplementPanel: () => null }))
 jest.mock('next/dynamic', () => () => {
   return function MockDispatchMap({ map }: any) {
     return <div data-testid="dispatch-map" data-couriers-count={map?.couriers?.length} />

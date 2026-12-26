@@ -35,7 +35,7 @@ import { enumLabel } from '@/i18n/enumLabel'
 import { payoutPolicyName } from '@/utils/payoutPolicyName'
 import { canBeGivenWork, ridersForAssignment } from '../utils/ridersForAssignment'
 import { useGetDispatchSettingsQuery } from '@/api/configApi'
-import { listPayoutPolicies, previewReassignmentPayout } from '@/utils/reassignmentPayout'
+import { listPayoutPolicies, payWithoutSupplement, previewReassignmentPayout } from '@/utils/reassignmentPayout'
 import { useFormat } from '@/i18n/useFormat'
 import { useServerText } from '@/i18n/useServerText'
 import { showMessage } from '@/i18n/shownMessage'
@@ -127,7 +127,10 @@ export const ReassignCourierDialog: React.FC<ReassignCourierDialogProps> = ({ de
   // response that omits it leaves `undefined` here. This is the piece-rate a dropped rider is
   // paid from: both cases stay checked, and the `as` widening is what keeps TypeScript
   // agreeing the `=== undefined` test below is real.
-  const totalCompensation = delivery.totalCompensation as number | null | undefined
+  const recordedPay = delivery.totalCompensation as number | null | undefined
+  // Spec 0112: the dropped rider's share is worked out without the harsh weather supplement.
+  const weatherFee = delivery.weatherFee ?? 0
+  const totalCompensation = payWithoutSupplement(recordedPay, weatherFee)
 
   const preview = previewReassignmentPayout(
     config?.reassignmentPayoutPolicies,
@@ -261,6 +264,11 @@ export const ReassignCourierDialog: React.FC<ReassignCourierDialogProps> = ({ de
                   {t('deliveries.reassign.willBeAwarded', { name: currentCourierName })}{' '}
                   <span className="font-semibold">{formattedAmount}</span>{' '}
                   {t('deliveries.reassign.percentOfTotal', { percent: preview.percent, total: formattedTotal })}
+                  {weatherFee > 0 ? (
+                    <p className="mt-1 text-muted-foreground">
+                      {t('deliveries.reassign.withoutWeather', { amount: f.money(weatherFee, currencyCode) })}
+                    </p>
+                  ) : null}
                 </div>
               )}
             </div>

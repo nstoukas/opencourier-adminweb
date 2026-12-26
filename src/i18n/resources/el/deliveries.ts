@@ -47,6 +47,7 @@ export const deliveries: Translations['deliveries'] = {
     REVIEW_ANSWERED: 'Απάντηση σε αίτημα επανεξέτασης',
     COURIER_PAID_FOR_REVIEW: 'Αμοιβή διανομέα μετά από επανεξέταση',
     BOX_SIZE_ASSUMED: 'Μέγεθος κουτιού κατ’ εκτίμηση',
+    WEATHER_SUPPLEMENT_ADDED: 'Προσαύξηση κακοκαιρίας',
     BOX_SIZE_CHANGED: 'Αλλαγή μεγέθους κουτιού',
     BOX_SIZE_CONFIRMED: 'Επιβεβαίωση μεγέθους κουτιού',
     BOX_OVER_CAPACITY_CONFIRMED: 'Επιβεβαίωση γεμάτου κουτιού',
@@ -213,7 +214,10 @@ export const deliveries: Translations['deliveries'] = {
     title: 'Τιμή, από την προσφορά τιμής',
     baseFee: 'Βασική χρέωση',
     distanceFee: 'Χρέωση απόστασης',
+    // Spec 0112: only on an order priced while the supplement was on.
+    weatherFee: 'Προσαύξηση κακοκαιρίας ({{percent}}%)',
     riderGets: 'Ο διανομέας παίρνει (βασική χρέωση + χρέωση απόστασης)',
+    riderGetsWithWeather: 'Ο διανομέας παίρνει (βασική χρέωση + χρέωση απόστασης + κακοκαιρία)',
     coopFee: 'Προμήθεια συνεταιρισμού',
     coopFeePercent: 'Προμήθεια συνεταιρισμού ({{percent}}%)',
     customerPays: 'Πληρώνει ο πελάτης',
@@ -442,6 +446,8 @@ export const deliveries: Translations['deliveries'] = {
     noPieceRate: 'Η παραγγελία δεν έχει καταγεγραμμένη αμοιβή ανά παράδοση, οπότε η αποζημίωση είναι 0.',
     willBeAwarded: '{{name}}: αποζημίωση',
     percentOfTotal: '({{percent}}% της αμοιβής ανά παράδοση των {{total}}).',
+    // Spec 0112: a rider the order is taken off is paid without the supplement.
+    withoutWeather: 'Χωρίς την προσαύξηση κακοκαιρίας ({{amount}}): την πληρώνει ο πελάτης στον διανομέα που παραδίδει την παραγγελία.',
     reasonLabel: 'Λόγος — καταγράφεται στο συμβάν',
     reasonPlaceholder: 'π.χ. Σκασμένο λάστιχο στη μέση της διαδρομής',
     done: 'Προτάθηκε στον νέο διανομέα. Αποζημίωση για {{name}}: {{amount}}',

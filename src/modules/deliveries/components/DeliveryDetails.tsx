@@ -105,6 +105,8 @@ function PriceBreakdownCard({ delivery }: { delivery: DeliveryAdminDto }) {
       ? t('deliveries.price.coopFeePercent', { percent: f.number(delivery.feePercentage) })
       : t('deliveries.price.coopFee')
   const notOfferedYet = delivery.totalCompensation == null
+  // Spec 0112: 0 or null on an order priced without the harsh weather supplement.
+  const weatherFee = delivery.weatherFee ?? 0
 
   return (
     <DetailCard title={t('deliveries.price.title')}>
@@ -112,7 +114,18 @@ function PriceBreakdownCard({ delivery }: { delivery: DeliveryAdminDto }) {
         items={[
           { label: t('deliveries.price.baseFee'), value: money(delivery.baseFee) },
           { label: t('deliveries.price.distanceFee'), value: money(delivery.distanceFee) },
-          { label: t('deliveries.price.riderGets'), value: money(delivery.totalCompensation) },
+          ...(weatherFee > 0
+            ? [
+                {
+                  label: t('deliveries.price.weatherFee', { percent: f.number(delivery.weatherPercent) }),
+                  value: money(weatherFee),
+                },
+              ]
+            : []),
+          {
+            label: t(weatherFee > 0 ? 'deliveries.price.riderGetsWithWeather' : 'deliveries.price.riderGets'),
+            value: money(delivery.totalCompensation),
+          },
           { label: feeLabel, value: money(delivery.fee) },
           { label: t('deliveries.price.customerPays'), value: money(delivery.totalCost) },
           { label: t('deliveries.price.currency'), value: delivery.currencyCode },

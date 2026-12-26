@@ -13,6 +13,7 @@ import { addressNotes } from './addressNotes'
 import { productReports } from './productReports'
 import { settings } from './settings'
 import { dispatchStop } from './dispatchStop'
+import { weatherSupplement } from './weatherSupplement'
 import { couriers } from './couriers'
 import { timeWorked } from './timeWorked'
 import { shiftSlots } from './shiftSlots'
@@ -41,6 +42,7 @@ export const el: Translations = {
   productReports,
   settings,
   dispatchStop,
+  weatherSupplement,
   couriers,
   timeWorked,
   shiftSlots,

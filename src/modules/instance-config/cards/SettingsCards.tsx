@@ -1056,6 +1056,15 @@ export function RiderPayCard({
           </NativeSelect>
           <FieldDescription>{t('settings.riderPay.cancellationHelp')}</FieldDescription>
         </Field>
+        {/* Spec 0112: only the voted percentage is here. Switching it on and off is on the Dispatch page. */}
+        <NumberField
+          id="weatherSupplementPercent"
+          label={labelOf(t, 'weatherSupplementPercent')}
+          value={form.weatherSupplementPercent}
+          disabled={!loaded}
+          description={t('settings.riderPay.weatherSupplementHelp')}
+          onChange={(value) => set('weatherSupplementPercent', value)}
+        />
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <NumberField
             id="defaultCourierPayRate"

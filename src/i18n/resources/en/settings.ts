@@ -77,6 +77,7 @@ export const settings = {
     defaultMaxWorkingHours: 'Default max working hours',
     courierCompensationCalculationType: 'Courier compensation calculation',
     returnTripPayPercent: 'Return trip pay (%)',
+    weatherSupplementPercent: 'Harsh weather supplement (%)',
     waitPayEnabled: 'Delay pay',
     waitPayFreeMinutes: 'Free minutes after the promised time',
     waitPayCentsPerMinute: 'Delay pay per minute (cents)',
@@ -304,6 +305,8 @@ export const settings = {
     offMenu: '{{policy}} (no longer on the menu)',
     cancellationHelp:
       "A rider whose job is cancelled after they accepted it (by the restaurant, the customer or the co-op) is paid this share of the job's pay. Choose from the payout policies above; a policy added there can be chosen here once it is saved.",
+    weatherSupplementHelp:
+      "What a rider gets on top of the base and distance fee, on every order priced while the supplement is on. The assembly votes it. Whole percent, 0 to 50; at 0 it can't be switched on. The customer pays it, never the co-op. An admin switches it on and off on the Dispatch page.",
   },
   // The dropped rider pay editor inside the Rider pay card (ReassignmentPayoutPolicyEditor.tsx).
   // Row 255: the built in pay policy names in words (src/utils/payoutPolicyName.ts).
@@ -601,6 +604,7 @@ export const settings = {
     offerSkip: 'The new skip time applies from the next skip.',
     cancellation: 'Cancelled job pay applies to cancellations from now on.',
     returnTrip: 'Return trip pay applies to food recorded as returned from now on.',
+    weatherSupplement: 'The harsh weather percentage applies from the next time the supplement is switched on.',
     savedCustomers: 'The daily job uses the retention from its next run.',
     history: 'Restaurants see the new order history period at once.',
     sos: 'The daily job deletes SOS positions under the new period from its next run.',

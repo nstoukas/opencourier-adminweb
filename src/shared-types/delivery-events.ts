@@ -67,6 +67,8 @@ export enum EnumDeliveryEventType {
   // putting a rider past a full box. Recorded by the backend with no status change, never in
   // STATE_MACHINE or the admin menus.
   BOX_SIZE_ASSUMED = 'BOX_SIZE_ASSUMED',
+  // Spec 0112: the order was priced while the harsh weather supplement was on. Recorded by the backend with no status change.
+  WEATHER_SUPPLEMENT_ADDED = 'WEATHER_SUPPLEMENT_ADDED',
   BOX_SIZE_CHANGED = 'BOX_SIZE_CHANGED',
   // Spec 0057: the restaurant resent an assumed size, confirming it.
   BOX_SIZE_CONFIRMED = 'BOX_SIZE_CONFIRMED',

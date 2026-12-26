@@ -115,6 +115,7 @@ describe('settingsDiff unit tests (spec 0010)', () => {
     offerSkipMinutes: '20',
     cancellationPayoutPolicy: 'FULL_COMPENSATION',
     returnTripPayPercent: '100',
+    weatherSupplementPercent: '0',
     savedCustomerRetentionMonths: '12',
     restaurantHistoryDays: '30',
     sosLocationRetentionDays: '30',

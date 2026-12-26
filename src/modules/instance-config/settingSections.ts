@@ -72,6 +72,7 @@ export const sectionOf: Record<SettingKey, SectionId> = {
   addOnOffersEnabled: 'two-orders',
   addOnMoment: 'two-orders',
   cancellationPayoutPolicy: 'rider-pay',
+  weatherSupplementPercent: 'rider-pay',
   defaultCourierPayRate: 'rider-pay',
   defaultMaxWorkingHours: 'rider-pay',
   courierCompensationCalculationType: 'rider-pay',

@@ -1,5 +1,5 @@
 import { BaseAPI, Configuration, ConfigurationParameters, ResponseError } from './runtime'
-import { AddressSearchApi, AdminHistoryApi, AdminLabelsApi, AuthApi, ChatApi, ComplaintApi, ConfigApi, CourierApi, CourierSettingsApi, DashboardLoginApi, DeliveriesApi, DispatchBoardApi, DispatchStopApi, LocationsApi, PartnerApi, PartnerChargeApi, RemovalRequestApi, ReviewRequestApi, SavedCustomersApi, CourierAccountApi, ShiftOfflineEventApi, AddressNoteApi, StatementApi, SplitRequestApi, RetentionRunApi, DataRequestApi, PrivacyNoticeApi, ShiftSlotApi, SosApi, TimeWorkedApi } from "./apis";
+import { AddressSearchApi, AdminHistoryApi, AdminLabelsApi, AuthApi, ChatApi, ComplaintApi, ConfigApi, CourierApi, CourierSettingsApi, DashboardLoginApi, DeliveriesApi, DispatchBoardApi, DispatchStopApi, LocationsApi, PartnerApi, PartnerChargeApi, RemovalRequestApi, ReviewRequestApi, SavedCustomersApi, CourierAccountApi, ShiftOfflineEventApi, AddressNoteApi, StatementApi, SplitRequestApi, RetentionRunApi, DataRequestApi, PrivacyNoticeApi, ShiftSlotApi, SosApi, TimeWorkedApi, WeatherSupplementApi } from "./apis";
 import { ApiError } from './errors'
 
 // The answers that are files, not JSON: their bytes must reach the caller untouched.
@@ -111,6 +111,11 @@ export class BackendAdminSdk {
   // Stopping dispatch for heat or a storm (spec 0014).
   dispatchStops(): DispatchStopApi {
     return this.getOrCreateApi(DispatchStopApi)
+  }
+
+  // The harsh weather supplement (spec 0112).
+  weatherSupplement(): WeatherSupplementApi {
+    return this.getOrCreateApi(WeatherSupplementApi)
   }
 
   // The co-op's weekly shift slots (spec 0026).

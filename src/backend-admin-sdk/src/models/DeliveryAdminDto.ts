@@ -325,6 +325,12 @@ export interface DeliveryAdminDto {
      */
     distanceFee?: number | null;
     /**
+     * The harsh weather supplement in the rider's pay: its percentage and its cents, 0 when there was none (spec 0112).
+     * Hand edited. Only the get by id endpoint sends them; elsewhere they are null.
+     */
+    weatherPercent?: number | null;
+    weatherFee?: number | null;
+    /**
      * The co-op fee % this delivery was priced with. Hand edited.
      * @type {number}
      * @memberof DeliveryAdminDto
@@ -679,6 +685,8 @@ export function DeliveryAdminDtoFromJSONTyped(json: any, ignoreDiscriminator: bo
         'totalCompensation': json['totalCompensation'],
         'baseFee': !exists(json, 'baseFee') ? null : json['baseFee'],
         'distanceFee': !exists(json, 'distanceFee') ? null : json['distanceFee'],
+        'weatherPercent': !exists(json, 'weatherPercent') ? null : json['weatherPercent'],
+        'weatherFee': !exists(json, 'weatherFee') ? null : json['weatherFee'],
         'feePercentage': !exists(json, 'feePercentage') ? null : json['feePercentage'],
         'pickupTypes': json['pickupTypes'],
         'imageType': json['imageType'],
@@ -780,6 +788,8 @@ export function DeliveryAdminDtoToJSON(value?: DeliveryAdminDto | null): any {
         'totalCompensation': value.totalCompensation,
         'baseFee': value.baseFee,
         'distanceFee': value.distanceFee,
+        'weatherPercent': value.weatherPercent,
+        'weatherFee': value.weatherFee,
         'feePercentage': value.feePercentage,
         'pickupTypes': value.pickupTypes,
         'imageType': value.imageType,

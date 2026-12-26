@@ -99,6 +99,7 @@ export enum ConfigKey {
   WAIT_LIMIT_MINUTES = 'waitLimitMinutes',
   SPLIT_ANSWER_MINUTES = 'splitAnswerMinutes',
   RETURN_TRIP_PAY_PERCENT = 'returnTripPayPercent',
+  WEATHER_SUPPLEMENT_PERCENT = 'weatherSupplementPercent',
   BOX_UNITS_SMALL = 'boxUnitsSmall',
   BOX_UNITS_MEDIUM = 'boxUnitsMedium',
   BOX_UNITS_LARGE = 'boxUnitsLarge',

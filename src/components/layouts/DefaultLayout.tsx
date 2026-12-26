@@ -10,6 +10,7 @@ import { activeNavItem } from './navGroups'
 import { useRole } from '@/modules/auth/role'
 import { SosAlerts } from '@/modules/sos/SosAlerts'
 import { ChatLive } from '@/modules/chat/ChatLive'
+import { WeatherSupplementLine } from '@/modules/weather-supplement/WeatherSupplementLine'
 
 interface DefaultLayoutProps extends React.HTMLAttributes<HTMLDivElement> {
   // The page is exactly one screen tall and its own parts scroll (Messages, spec 0034), instead of the
@@ -48,6 +49,8 @@ export function DefaultLayout({ children, className, fillViewport = false }: Def
           <MobileBar onGoToPage={openGoToPage} pageScrolls={!fillViewport} />
           {/* The chat's live connection and message sound (spec 0034, chat). Draws nothing. */}
           <ChatLive />
+          {/* Spec 0112 (AC-20): on every page while the harsh weather supplement is on. */}
+          <WeatherSupplementLine />
           <div className={cn('flex-1 px-4 pb-12 pt-6 lg:px-8', fillViewport && 'min-h-0', className)}>{children}</div>
         </SidebarInset>
       </SidebarProvider>

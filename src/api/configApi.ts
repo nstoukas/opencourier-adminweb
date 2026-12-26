@@ -83,7 +83,8 @@ export const configApi = baseApi.injectEndpoints({
         }
       },
       // A save also adds rows to the settings record (spec 0038).
-      invalidatesTags: [Tags.config, Tags.settingChanges],
+      // The harsh weather panel shows the percentage set (spec 0112).
+      invalidatesTags: [Tags.config, Tags.settingChanges, Tags.weatherSupplement],
     }),
   }),
 });

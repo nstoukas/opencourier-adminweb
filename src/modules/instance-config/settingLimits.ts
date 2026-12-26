@@ -45,6 +45,7 @@ export const SETTING_LIMITS: Partial<Record<SettingKey, SettingLimit>> = {
   waitLimitMinutes: { zeroRefused: true, wholeNumber: true, min: 1, max: 60 }, // WAIT_LIMIT_MINUTES_*
   splitAnswerMinutes: { zeroRefused: true, wholeNumber: true, min: 1, max: 60 }, // SPLIT_ANSWER_MINUTES_*
   returnTripPayPercent: { wholeNumber: true, min: 0, max: 100 }, // RETURN_TRIP_PAY_PERCENT_*
+  weatherSupplementPercent: { wholeNumber: true, min: 0, max: 50 }, // WEATHER_SUPPLEMENT_PERCENT_*
   boxUnitsSmall: { zeroRefused: true, wholeNumber: true, min: 1, max: 100 }, // BOX_UNITS_*
   boxUnitsMedium: { zeroRefused: true, wholeNumber: true, min: 1, max: 100 }, // BOX_UNITS_*
   boxUnitsLarge: { zeroRefused: true, wholeNumber: true, min: 1, max: 100 }, // BOX_UNITS_*

@@ -10,6 +10,8 @@ import { AttentionList } from './AttentionList'
 import { DispatchPage } from './DispatchPage'
 import { BUSY_COLOR, FREE_COLOR, WAITING_COLOR } from './dispatchDisplay'
 
+// Spec 0112: the harsh weather panel has its own tests; it needs the store, which these leave out.
+jest.mock('../weather-supplement/WeatherSupplementPanel', () => ({ WeatherSupplementPanel: () => null }))
 jest.mock('next/dynamic', () => () => function MockDispatchMap() {
   return <div data-testid="dispatch-map" />
 })

@@ -4,6 +4,7 @@ export * from './AuthApi';
 export * from './ConfigApi';
 export * from './CourierApi';
 export * from './DispatchStopApi';
+export * from './WeatherSupplementApi';
 export * from './ShiftSlotApi';
 export * from './ShiftOfflineEventApi';
 export * from './AddressNoteApi';

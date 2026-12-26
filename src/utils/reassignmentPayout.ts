@@ -78,3 +78,12 @@ export function previewReassignmentPayout(
     amount,
   }
 }
+
+// Spec 0112 (AC-11): the pay a rider the order is taken off gets a share of. The co-op pays them and never pays the harsh
+// weather supplement, so it is left out, as the backend does (its payWithoutSupplement). No recorded pay stays none.
+export function payWithoutSupplement(
+  totalCompensation: number | null | undefined,
+  weatherFee: number,
+): number | null | undefined {
+  return typeof totalCompensation === 'number' ? Math.max(0, totalCompensation - weatherFee) : totalCompensation
+}

@@ -264,6 +264,12 @@ export interface InstanceConfigSettingsDto {
    */
   returnTripPayPercent?: number | null;
   /**
+   * What harsh weather adds to an order's pay, 0 to 50 percent; 0 means it can't be switched on (spec 0112). Hand edited.
+   * @type {number}
+   * @memberof InstanceConfigSettingsDto
+   */
+  weatherSupplementPercent?: number | null;
+  /**
    * Spec 0043: the box units a Small, Medium and Large order takes (1 to 100 of a rider's 100), and the
    * size an order sent with none counts as. Hand edited (row 9).
    */
@@ -569,6 +575,7 @@ export function InstanceConfigSettingsDtoFromJSONTyped(
     returnTripPayPercent: !exists(json, "returnTripPayPercent")
       ? null
       : json["returnTripPayPercent"],
+    weatherSupplementPercent: !exists(json, "weatherSupplementPercent") ? null : json["weatherSupplementPercent"],
     boxUnitsSmall: !exists(json, "boxUnitsSmall") ? null : json["boxUnitsSmall"],
     boxUnitsMedium: !exists(json, "boxUnitsMedium") ? null : json["boxUnitsMedium"],
     boxUnitsLarge: !exists(json, "boxUnitsLarge") ? null : json["boxUnitsLarge"],
@@ -679,6 +686,7 @@ export function InstanceConfigSettingsDtoToJSON(
     handBackSeconds: value.handBackSeconds,
     offerSkipMinutes: value.offerSkipMinutes,
     returnTripPayPercent: value.returnTripPayPercent,
+    weatherSupplementPercent: value.weatherSupplementPercent,
     // Spec 0043: without these a save would drop the box settings silently.
     boxUnitsSmall: value.boxUnitsSmall,
     boxUnitsMedium: value.boxUnitsMedium,

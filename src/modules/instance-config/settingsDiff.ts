@@ -64,6 +64,7 @@ export type SettingsForm = {
   offerSkipMinutes: string
   cancellationPayoutPolicy: string
   returnTripPayPercent: string
+  weatherSupplementPercent: string
   savedCustomerRetentionMonths: string
   restaurantHistoryDays: string
   sosLocationRetentionDays: string
@@ -173,6 +174,7 @@ export const SETTINGS: SettingDefinition[] = [
   { key: 'handBackSeconds', labelKey: 'settings.labels.handBackSeconds', kind: 'number' },
   { key: 'offerSkipMinutes', labelKey: 'settings.labels.offerSkipMinutes', kind: 'number' },
   { key: 'cancellationPayoutPolicy', labelKey: 'settings.labels.cancellationPayoutPolicy', kind: 'select' },
+  { key: 'weatherSupplementPercent', labelKey: 'settings.labels.weatherSupplementPercent', kind: 'number' },
   { key: 'defaultCourierPayRate', labelKey: 'settings.labels.defaultCourierPayRate', kind: 'number' },
   { key: 'defaultMaxWorkingHours', labelKey: 'settings.labels.defaultMaxWorkingHours', kind: 'number' },
   { key: 'courierCompensationCalculationType', labelKey: 'settings.labels.courierCompensationCalculationType', kind: 'select' },
@@ -744,6 +746,7 @@ export function formFromSettings(data: Record<string, any>): SettingsForm {
     // Before the settings load it is empty, like every other select.
     cancellationPayoutPolicy: data.cancellationPayoutPolicy ?? '',
     returnTripPayPercent: text(data.returnTripPayPercent),
+    weatherSupplementPercent: text(data.weatherSupplementPercent),
     savedCustomerRetentionMonths: text(data.savedCustomerRetentionMonths),
     restaurantHistoryDays: text(data.restaurantHistoryDays),
     sosLocationRetentionDays: text(data.sosLocationRetentionDays),
@@ -838,6 +841,9 @@ export function successMessage(t: TFunction, changes: PendingChange[]): string {
   }
   if (keys.has('returnTripPayPercent')) {
     parts.push(t('settings.success.returnTrip'))
+  }
+  if (keys.has('weatherSupplementPercent')) {
+    parts.push(t('settings.success.weatherSupplement'))
   }
   if (keys.has('savedCustomerRetentionMonths')) {
     parts.push(t('settings.success.savedCustomers'))

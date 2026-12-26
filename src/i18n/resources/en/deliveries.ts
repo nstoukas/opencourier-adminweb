@@ -47,6 +47,7 @@ export const deliveries = {
     REVIEW_ANSWERED: 'Review answered',
     COURIER_PAID_FOR_REVIEW: 'Courier paid for review',
     BOX_SIZE_ASSUMED: 'Box size assumed',
+    WEATHER_SUPPLEMENT_ADDED: 'Harsh weather supplement',
     BOX_SIZE_CHANGED: 'Box size changed',
     BOX_SIZE_CONFIRMED: 'Box size confirmed',
     BOX_OVER_CAPACITY_CONFIRMED: 'Box over capacity confirmed',
@@ -222,7 +223,10 @@ export const deliveries = {
     title: 'Price, from the quote',
     baseFee: 'Base fee',
     distanceFee: 'Distance fee',
+    // Spec 0112: only on an order priced while the supplement was on.
+    weatherFee: 'Harsh weather supplement ({{percent}}%)',
     riderGets: 'Rider gets (base fee + distance fee)',
+    riderGetsWithWeather: 'Rider gets (base fee + distance fee + harsh weather)',
     coopFee: 'Co-op fee',
     coopFeePercent: 'Co-op fee ({{percent}}%)',
     customerPays: 'Customer pays',
@@ -463,6 +467,8 @@ export const deliveries = {
     // The amount goes between these two.
     willBeAwarded: '{{name}} will be awarded',
     percentOfTotal: '({{percent}}% of the {{total}} piece-rate).',
+    // Spec 0112: a rider the order is taken off is paid without the supplement.
+    withoutWeather: 'Without the harsh weather supplement ({{amount}}): the customer pays that to the rider who delivers the order.',
     reasonLabel: 'Reason — recorded on the DeliveryEvent',
     reasonPlaceholder: 'e.g. Moped flat tire mid-flight',
     done: 'Offered to the new rider. {{name}} is paid {{amount}}.',
