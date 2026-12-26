@@ -24,7 +24,14 @@ export function EndTimeFields({ end, onChange }: { end: TypedEnd; onChange: (end
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1">
             <Label htmlFor="weather-end-date">{t('weatherSupplement.dialog.endsOn')}</Label>
-            <Input id="weather-end-date" type="date" value={end.date} onChange={(e) => onChange({ ...end, date: e.target.value })} />
+            {/* Without a last day, Chrome takes a year of six digits. */}
+            <Input
+              id="weather-end-date"
+              type="date"
+              max="9999-12-31"
+              value={end.date}
+              onChange={(e) => onChange({ ...end, date: e.target.value })}
+            />
           </div>
           <div className="space-y-1">
             <Label htmlFor="weather-end-time">{t('weatherSupplement.dialog.at')}</Label>

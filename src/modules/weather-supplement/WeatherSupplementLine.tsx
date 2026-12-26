@@ -15,7 +15,7 @@ export function WeatherSupplementLine() {
   const { current } = useWeatherSupplement()
   // `role="status"` reads out what is put in it, so the box itself is always there.
   return (
-    <div role="status" data-testid="weather-supplement-line">
+    <div role="status" className="shrink-0" data-testid="weather-supplement-line">
       {current ? (
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-warning-foreground/20 bg-warning-soft px-4 py-2 text-sm lg:px-8">
           <CloudRain aria-hidden="true" className="size-5 shrink-0" />

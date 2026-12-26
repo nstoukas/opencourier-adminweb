@@ -35,6 +35,8 @@ type Props = {
   period: WeatherSupplementPeriodAdminDto | null
   // What a new period would start with.
   percentSetting: number
+  // The newest answer is still on its way; saving waits for it.
+  checking: boolean
   // The change went in.
   onDone: () => void
   // Someone else changed the state first: the dialog closes and the panel says so.
@@ -45,7 +47,7 @@ type Props = {
 
 // Spec 0112 (AC-2, AC-4): switch the supplement on, or set, move or remove its end time. All times are Athens time.
 export function WeatherSupplementDialog(props: Props) {
-  const { open, onOpenChange, period, percentSetting, onDone, onRefused, onCloseAutoFocus } = props
+  const { open, onOpenChange, period, percentSetting, checking, onDone, onRefused, onCloseAutoFocus } = props
   const { toast } = useToast()
   // useTranslation gives t, which looks a key up in the reader's language.
   const { t } = useTranslation()
@@ -89,14 +91,14 @@ export function WeatherSupplementDialog(props: Props) {
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!isValid || busy) return
+    if (!isValid || busy || checking) return
+    setError(null)
     if (endIso && !asking && new Date(endIso).getTime() - Date.now() > DAY_MS) {
       setAskedAbout(endIso)
       askedAt.current = Date.now()
       return
     }
     if (asking && Date.now() - askedAt.current < READ_FIRST_MS) return
-    setError(null)
     const endsOn = end.has ? { date: end.date, time: end.time } : null
     try {
       if (period) await changeEnd({ id: period.id, endsOn }).unwrap()
@@ -111,6 +113,7 @@ export function WeatherSupplementDialog(props: Props) {
       // The server's own words when it sent some, else our sentence, kept as its key so it is translated when drawn.
       const fallback = 'weatherSupplement.saveFailed'
       const words = errorText(err, fallback)
+      setAskedAbout(null)
       setError(words === fallback ? keyMessage(fallback) : textMessage(words))
       return
     }
@@ -185,7 +188,7 @@ export function WeatherSupplementDialog(props: Props) {
             <Button type="button" variant="ghost" disabled={busy} onClick={() => onOpenChange(false)}>
               {t('common.cancel')}
             </Button>
-            <Button type="submit" disabled={!isValid || busy}>
+            <Button type="submit" disabled={!isValid || busy || checking}>
               {busy ? <Spinner className="mr-2" /> : null}
               {asking
                 ? t('weatherSupplement.dialog.farEndYes')

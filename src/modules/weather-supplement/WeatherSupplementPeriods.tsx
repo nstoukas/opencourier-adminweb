@@ -1,15 +1,16 @@
-import React, { useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useGetWeatherSupplementPeriodsQuery } from '@/api/weatherSupplementApi'
 import { LoadNotice } from '@/components/LoadNotice'
 import { usePageVisible } from '@/hooks/usePageVisible'
 import { useFormat } from '@/i18n/useFormat'
 import { athensDateTime } from '@/modules/dispatch-stop/dispatchStopDisplay'
+import type { WeatherSupplementPeriodAdminDto } from '@/backend-admin-sdk'
 import { WEATHER_KEYS, endChangeLine, periodEnd } from './weatherSupplementDisplay'
 
 // The record (spec 0112, AC-4 and AC-20): the latest 50 periods, who switched each, and every change of an end time. Folded
-// away under the panel, and read only when opened.
-export function WeatherSupplementPeriods() {
+// away under the panel, and read only when opened. `current` is the period the panel above shows as on, or null.
+export function WeatherSupplementPeriods({ current }: { current: WeatherSupplementPeriodAdminDto | null }) {
   const { t } = useTranslation()
   const { language } = useFormat()
   const [open, setOpen] = useState(false)
@@ -20,6 +21,16 @@ export function WeatherSupplementPeriods() {
     refetchOnMountOrArgChange: true,
     pollingInterval: open && pageVisible ? 60_000 : 0,
   })
+  // When the panel changes (switched off, a new end time, the end reached), ask at once, so the list never says "on now"
+  // under a panel that says "off".
+  const { refetch, isUninitialized } = query
+  const shown = current ? `${current.id} ${current.endsAt}` : 'off'
+  const lastShown = useRef(shown)
+  useEffect(() => {
+    if (lastShown.current === shown) return
+    lastShown.current = shown
+    if (!isUninitialized) void refetch()
+  }, [shown, isUninitialized, refetch])
   const periods = query.data
   return (
     // <details> is the browser's own fold: <summary> is always shown, the rest when it is open.

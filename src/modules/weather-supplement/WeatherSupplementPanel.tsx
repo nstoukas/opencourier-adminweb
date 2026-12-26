@@ -54,6 +54,8 @@ export function WeatherSupplementPanel() {
   // Open and what it is about are kept apart, so the dialog keeps its words while it closes.
   const [dialogOpen, setDialogOpen] = useState(false)
   const [dialogPeriod, setDialogPeriod] = useState<WeatherSupplementPeriodAdminDto | null>(null)
+  // True while the dialog, just opened, waits for the newest answer: nothing can be saved over a change not seen yet.
+  const [checking, setChecking] = useState(false)
   // What another admin did first, shown until the next press.
   const [refused, setRefused] = useState<ShownMessage | null>(null)
   // Where the keyboard goes when the dialog closes: the button that opened it, or the sentence when that button is about to
@@ -67,7 +69,8 @@ export function WeatherSupplementPanel() {
     setDialogPeriod(period)
     setDialogOpen(true)
     // The percentage and the end time it opens on may be up to a minute old.
-    void query.refetch()
+    setChecking(true)
+    void query.refetch().finally(() => setChecking(false))
   }
   const toSentence = () => {
     focusNext.current = sentenceRef.current
@@ -120,10 +123,20 @@ export function WeatherSupplementPanel() {
           <div className="flex shrink-0 flex-wrap gap-2 max-md:[&_button]:min-h-12">
             {current ? (
               <>
-                <Button type="button" variant="outline" onClick={(event) => openDialog(current, event.currentTarget)}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={switchingOff}
+                  onClick={(event) => openDialog(current, event.currentTarget)}
+                >
                   {t('weatherSupplement.changeEnd')}
                 </Button>
-                <Button type="button" aria-disabled={switchingOff} onClick={pressSwitchOff}>
+                <Button
+                  type="button"
+                  aria-disabled={switchingOff}
+                  className="aria-disabled:cursor-default aria-disabled:opacity-50"
+                  onClick={pressSwitchOff}
+                >
                   {switchingOff ? <Spinner className="mr-2" /> : null}
                   {t('weatherSupplement.switchOff')}
                 </Button>
@@ -141,13 +154,14 @@ export function WeatherSupplementPanel() {
           </div>
         ) : null}
       </div>
-      <WeatherSupplementPeriods />
+      <WeatherSupplementPeriods current={current} />
       <WeatherSupplementDialog
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         // The newest answer about the same period: another admin may have moved its end since the press.
         period={current && dialogPeriod?.id === current.id ? current : dialogPeriod}
         percentSetting={percentSetting ?? 0}
+        checking={checking}
         onDone={toSentence}
         onRefused={(message) => {
           setRefused(message)
