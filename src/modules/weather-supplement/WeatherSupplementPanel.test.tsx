@@ -87,7 +87,19 @@ function setStateAnswer(state: WeatherSupplementAdminDto, periods: WeatherSupple
 
 describe('WeatherSupplementPanel, dialog and periods (spec 0112, AC-1 to AC-7, AC-20, AC-21)', () => {
   beforeEach(() => {
-    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] })
+    // Freeze only Date so RTL waitFor and Radix timers work normally, even when an assertion fails.
+    jest.useFakeTimers({
+      doNotFake: [
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+        'setImmediate',
+        'clearImmediate',
+        'nextTick',
+        'queueMicrotask',
+      ],
+    })
     jest.setSystemTime(NOW)
   })
   afterEach(() => {
@@ -505,12 +517,94 @@ describe('WeatherSupplementPanel, dialog and periods (spec 0112, AC-1 to AC-7, A
         expect(document.activeElement).toBe(onText)
       })
 
-      // Switch off: the Switch off button disappears, so focus lands on the status sentence.
-      fireEvent.click(screen.getByRole('button', { name: 'Switch off' }))
+      // Focus the Switch off button first (jsdom fireEvent.click does not move focus on its own).
+      const switchOffBtn = screen.getByRole('button', { name: 'Switch off' })
+      switchOffBtn.focus()
+      expect(document.activeElement).toBe(switchOffBtn)
+      fireEvent.click(switchOffBtn)
+
       const offText = await screen.findByText('Harsh weather supplement is off (20%)')
       await waitFor(() => {
+        expect(screen.queryByRole('button', { name: 'Switch off' })).toBeNull()
         expect(document.activeElement).toBe(offText)
+        expect(document.activeElement).not.toBe(document.body)
       })
+    })
+
+    it('moves focus from the Switch off button to the off sentence when Switch off succeeds', async () => {
+      let state: WeatherSupplementAdminDto = { percentSetting: 20, current: activeRainPeriod }
+      server.answer = (req) => {
+        if (req.method === 'GET' && req.path === '/api/admin/v1/weather-supplement') return ok(state)
+        if (req.method === 'POST' && req.path === '/api/admin/v1/weather-supplement/ws-active-1/end') {
+          state = { percentSetting: 20, current: null }
+          return ok({ ...activeRainPeriod, endedAt: NOW.toISOString(), endedBy: 'Eleni' })
+        }
+        return ok([])
+      }
+
+      renderPanel()
+      const switchOffBtn = await screen.findByRole('button', { name: 'Switch off' })
+      // Put keyboard focus on the button the admin is pressing (jsdom fireEvent.click leaves activeElement unchanged).
+      switchOffBtn.focus()
+      expect(document.activeElement).toBe(switchOffBtn)
+
+      fireEvent.click(switchOffBtn)
+
+      const offSentence = await screen.findByText('Harsh weather supplement is off (20%)')
+      await waitFor(() => {
+        expect(screen.queryByRole('button', { name: 'Switch off' })).toBeNull()
+        expect(document.activeElement).toBe(offSentence)
+        expect(document.activeElement).not.toBe(document.body)
+      })
+    })
+
+    it('moves focus from the Switch off button to the off sentence on ALREADY_OFF refusal', async () => {
+      let state: WeatherSupplementAdminDto = { percentSetting: 20, current: activeRainPeriod }
+      server.answer = (req) => {
+        if (req.method === 'GET' && req.path === '/api/admin/v1/weather-supplement') return ok(state)
+        if (req.method === 'POST' && req.path === '/api/admin/v1/weather-supplement/ws-active-1/end') {
+          state = { percentSetting: 20, current: null }
+          return refused(409, 'WEATHER_SUPPLEMENT_ALREADY_OFF', 'The harsh weather supplement is already off.')
+        }
+        return ok([])
+      }
+
+      renderPanel()
+      const switchOffBtn = await screen.findByRole('button', { name: 'Switch off' })
+      switchOffBtn.focus()
+      expect(document.activeElement).toBe(switchOffBtn)
+
+      fireEvent.click(switchOffBtn)
+
+      const offSentence = await screen.findByText('Harsh weather supplement is off (20%)')
+      await waitFor(() => {
+        expect(screen.queryByRole('button', { name: 'Switch off' })).toBeNull()
+        expect(document.activeElement).toBe(offSentence)
+        expect(document.activeElement).not.toBe(document.body)
+      })
+    })
+
+    it('keeps focus on the Switch off button when switching off fails with a server error', async () => {
+      server.answer = (req) => {
+        if (req.method === 'GET' && req.path === '/api/admin/v1/weather-supplement') {
+          return ok({ percentSetting: 20, current: activeRainPeriod })
+        }
+        if (req.method === 'POST' && req.path === '/api/admin/v1/weather-supplement/ws-active-1/end') {
+          return refused(500, 'ERROR', 'Server error')
+        }
+        return ok([])
+      }
+
+      renderPanel()
+      const switchOffBtn = await screen.findByRole('button', { name: 'Switch off' })
+      switchOffBtn.focus()
+      expect(document.activeElement).toBe(switchOffBtn)
+
+      fireEvent.click(switchOffBtn)
+
+      expect(await screen.findByText('Server error')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Switch off' })).toBeInTheDocument()
+      expect(document.activeElement).toBe(switchOffBtn)
     })
   })
 
