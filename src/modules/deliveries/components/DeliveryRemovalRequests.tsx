@@ -42,7 +42,7 @@ export function DeliveryRemovalRequests({ deliveryId }: { deliveryId: string }) 
   // never shows the previous one's requests under this delivery.
   const requestsQuery = useGetDeliveryRemovalRequestsQuery(
     { deliveryId },
-    { skip: !deliveryId, pollingInterval: pageVisible ? 30_000 : 0 },
+    { skip: !deliveryId, refetchOnFocus: true, pollingInterval: pageVisible ? 30_000 : 0 },
   )
   const { currentData: requests, isError } = requestsQuery
 

@@ -82,7 +82,7 @@ const CouriersPage: NextPage = () => {
       page: list.page,
       perPage: list.perPage,
     },
-    { pollingInterval: pageVisible ? 30_000 : 0 },
+    { refetchOnFocus: true, pollingInterval: pageVisible ? 30_000 : 0 },
   )
   // `currentData`: only the answer to these very filters, never the rows of the ones before.
   const couriers = getCouriersResponse.currentData

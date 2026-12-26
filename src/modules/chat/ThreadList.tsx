@@ -58,7 +58,7 @@ export function ThreadList({ activeThreadId }: { activeThreadId: string | null }
 
   const query = useGetChatThreadsQuery(
     { tab, search: search || undefined, page },
-    { pollingInterval: !live && pageVisible ? THREAD_LIST_POLL_MS : 0 }
+    { refetchOnFocus: true, pollingInterval: !live && pageVisible ? THREAD_LIST_POLL_MS : 0 }
   )
   const { data: unread } = useGetChatUnreadCountQuery()
   const unreadCount = unread?.count ?? 0

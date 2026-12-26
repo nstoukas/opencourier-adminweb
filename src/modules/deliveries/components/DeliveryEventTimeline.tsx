@@ -54,7 +54,7 @@ export function DeliveryEventTimeline({ deliveryId, courierNameById, restaurant 
   const pageVisible = usePageVisible()
   const eventsQuery = useGetDeliveryEventsQuery(
     { deliveryId },
-    { skip: !deliveryId, pollingInterval: pageVisible ? 30_000 : 0 },
+    { skip: !deliveryId, refetchOnFocus: true, pollingInterval: pageVisible ? 30_000 : 0 },
   )
   // `currentData`: never another delivery's events. A failed refresh keeps them, with LoadNotice's line above.
   const events = eventsQuery.currentData

@@ -63,7 +63,7 @@ export function RestaurantDetails({ partnerId }: { partnerId: string }) {
   // 0 while the tab is in the background: RTK Query does not poll at 0.
   const pageVisible = usePageVisible()
   const pollingInterval = pageVisible ? REFRESH_MS : 0
-  const partnerQuery = useGetPartnerQuery({ id: partnerId }, { skip: !partnerId, pollingInterval })
+  const partnerQuery = useGetPartnerQuery({ id: partnerId }, { skip: !partnerId, refetchOnFocus: true, pollingInterval })
   // `currentData` is the answer for THIS id only, so going back between two restaurants never
   // shows the previous one's name while the next loads.
   const partner = partnerQuery.currentData
@@ -78,11 +78,11 @@ export function RestaurantDetails({ partnerId }: { partnerId: string }) {
   // Both delivery queries wait for the restaurant, so a wrong id asks for nothing more.
   const liveQuery = useGetDeliveriesQuery(
     { partnerId, state: ACTIVE, page: 1, perPage: 1 },
-    { skip: !partner, pollingInterval },
+    { skip: !partner, refetchOnFocus: true, pollingInterval },
   )
   const recentQuery = useGetDeliveriesQuery(
     { partnerId, page: 1, perPage: RECENT_DELIVERIES },
-    { skip: !partner, pollingInterval },
+    { skip: !partner, refetchOnFocus: true, pollingInterval },
   )
 
   const frame = {

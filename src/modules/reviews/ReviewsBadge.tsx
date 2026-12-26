@@ -12,6 +12,7 @@ export function ReviewsBadge() {
   // useTranslation gives t, which looks a key up in the reader's language.
   const { t } = useTranslation()
   const { data, isError } = useGetReviewRequestCountQuery(undefined, {
+    refetchOnFocus: true,
     pollingInterval: pageVisible ? REVIEW_COUNT_POLL_MS : 0,
   })
   const open = data?.open ?? 0

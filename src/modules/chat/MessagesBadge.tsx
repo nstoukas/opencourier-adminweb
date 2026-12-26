@@ -17,6 +17,7 @@ export function MessagesBadge() {
   const pageVisible = usePageVisible()
   const live = useChatLive()
   const { data } = useGetChatUnreadCountQuery(undefined, {
+    refetchOnFocus: true,
     pollingInterval: pageVisible ? UNREAD_COUNT_POLL_MS : 0,
   })
   const count = data?.count ?? 0

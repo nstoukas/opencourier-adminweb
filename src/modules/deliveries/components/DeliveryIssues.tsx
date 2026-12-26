@@ -24,7 +24,7 @@ export function DeliveryIssues({ deliveryId }: DeliveryIssuesProps) {
   const pageVisible = usePageVisible()
   const issuesQuery = useGetDeliveryIssuesQuery(
     { deliveryId },
-    { skip: !deliveryId, pollingInterval: pageVisible ? 30_000 : 0 },
+    { skip: !deliveryId, refetchOnFocus: true, pollingInterval: pageVisible ? 30_000 : 0 },
   )
   const { data: issues, isLoading, isError } = issuesQuery
   // Typed `unknown` for the same reason as in DeliveryEventTimeline: the base query's

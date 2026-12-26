@@ -104,7 +104,7 @@ const OrdersPage: NextPage = () => {
       perPage: list.perPage,
     },
     // 0 while the tab is in the background: RTK Query does not poll at 0. `skip` until the URL is read.
-    { pollingInterval: pageVisible ? OFFER_REFRESH_MS : 0, skip: !router.isReady },
+    { refetchOnFocus: true, pollingInterval: pageVisible ? OFFER_REFRESH_MS : 0, skip: !router.isReady },
   )
   // `currentData`: only the answer to these very filters, never the rows of the ones before.
   const orders = getOrdersResponse.currentData

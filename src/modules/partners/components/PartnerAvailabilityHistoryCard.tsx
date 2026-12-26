@@ -44,7 +44,7 @@ export function PartnerAvailabilityHistoryCard({ partnerId }: { partnerId: strin
   const pageVisible = usePageVisible()
   const changesQuery = useGetPartnerAvailabilityChangesQuery(
     { id: partnerId },
-    { pollingInterval: pageVisible ? REFRESH_MS : 0 },
+    { refetchOnFocus: true, pollingInterval: pageVisible ? REFRESH_MS : 0 },
   )
   // A failed refresh keeps the lines on screen.
   const changes = changesQuery.currentData

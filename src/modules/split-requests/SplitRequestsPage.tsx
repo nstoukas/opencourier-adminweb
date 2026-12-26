@@ -59,6 +59,7 @@ export function SplitRequestsPage() {
   const { t } = useTranslation()
   const pageVisible = usePageVisible()
   const query = useGetSplitRequestsQuery(undefined, {
+    refetchOnFocus: true,
     pollingInterval: pageVisible ? SPLIT_COUNT_POLL_MS : 0,
   })
   const rows = query.currentData ?? []

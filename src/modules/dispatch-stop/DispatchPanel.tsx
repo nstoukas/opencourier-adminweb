@@ -43,6 +43,7 @@ export function DispatchPanel({ board }: { board?: { active: boolean; until: str
   // while the tab is visible, as the deliveries list does.
   const pageVisible = usePageVisible()
   const overview = useGetDispatchStopsQuery(undefined, {
+    refetchOnFocus: true,
     pollingInterval: pageVisible ? 30_000 : 0,
     // Always asked again on arrival: the answer Deliveries left behind may be older than a stop that began meanwhile.
     refetchOnMountOrArgChange: true,

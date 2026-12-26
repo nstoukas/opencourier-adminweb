@@ -29,7 +29,7 @@ export function ShiftSlotsPage() {
   const visible = usePageVisible()
   // Riders book from their phones, which refreshes nothing here (AC-6). Asked for on both tabs: the slot dialogs name
   // the changed dates in it.
-  const comingQuery = useGetComingShiftsQuery(undefined, { pollingInterval: visible ? COMING_POLL_MS : 0 })
+  const comingQuery = useGetComingShiftsQuery(undefined, { refetchOnFocus: true, pollingInterval: visible ? COMING_POLL_MS : 0 })
   // The open tab stands in the address, so a link and the Back button work.
   const tab = router.query.tab === 'weekly' ? 'weekly' : 'coming'
   const shiftsOff = settings !== undefined && settings.shiftsEnabled !== true

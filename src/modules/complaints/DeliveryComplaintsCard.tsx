@@ -25,7 +25,7 @@ export function DeliveryComplaintsCard({ deliveryId }: { deliveryId: string }) {
   const query = useGetComplaintsQuery(
     { deliveryId, page: list.page, perPage: list.perPage },
     // Riders and restaurants file from their own apps, which invalidates nothing here.
-    { pollingInterval: pageVisible ? 30_000 : 0 },
+    { refetchOnFocus: true, pollingInterval: pageVisible ? 30_000 : 0 },
   )
   // `currentData`: never another order's complaints. A failed refresh keeps them, with LoadNotice's line above.
   const answer = query.currentData

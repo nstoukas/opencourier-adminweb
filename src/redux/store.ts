@@ -6,9 +6,9 @@ import { newerTokenFromAnotherTab } from '@/api/utils/otherTab'
 import { tokenIsBeingReplaced } from '@/api/utils/replacedToken'
 import { authSlice, setAccessToken } from '@/modules/auth/slices/authSlice'
 import { sheetsSlice } from '@/modules/shared/slices/sheetManagerSlice'
-import { setupListeners } from '@reduxjs/toolkit/query'
 import { storage } from '../ui-shared-utils'
 import { PERSIST_KEY } from './persistKey'
+import { refreshOnReturn } from './refreshOnReturn'
 
 const rootReducer = combineReducers({
   [authSlice.name]: authSlice.reducer,
@@ -63,7 +63,7 @@ export const makeStore = () => {
       }).concat(api.middleware) as any,
     devTools: process.env.NODE_ENV !== 'production',
   })
-  setupListeners(store.dispatch)
+  refreshOnReturn(store.dispatch)
   // The browser says `storage` in every other tab when one tab saves. You changed your password there: go on with the new token.
   window.addEventListener('storage', () => {
     const mine = store.getState().auth.accessToken

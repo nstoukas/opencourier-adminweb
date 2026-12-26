@@ -72,7 +72,7 @@ export function PartnerWebhookCard({ partner }: { partner: PartnerAdminDto }) {
   const pageVisible = usePageVisible()
   const messagesQuery = useGetPartnerWebhookMessagesQuery(
     { id: partner.id },
-    { pollingInterval: pageVisible ? 30_000 : 0 },
+    { refetchOnFocus: true, pollingInterval: pageVisible ? 30_000 : 0 },
   )
   const messages = messagesQuery.currentData
   const [createSecret, createState] = useCreatePartnerWebhookSecretMutation()

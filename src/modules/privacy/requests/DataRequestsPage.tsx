@@ -28,7 +28,7 @@ export function DataRequestsPage() {
   // `currentData`, not `data`: after a tab or page change the last tab's rows must not stay under the new header.
   const query = useGetDataRequestsQuery(
     { status, page: list.page, perPage: list.perPage },
-    { pollingInterval: pageVisible ? DATA_REQUESTS_POLL_MS : 0 }
+    { refetchOnFocus: true, pollingInterval: pageVisible ? DATA_REQUESTS_POLL_MS : 0 }
   )
   const data = query.currentData
   const pager = useListPager(list, data?.total)

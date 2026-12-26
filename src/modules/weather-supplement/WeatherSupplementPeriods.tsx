@@ -19,6 +19,7 @@ export function WeatherSupplementPeriods({ current }: { current: WeatherSuppleme
   const query = useGetWeatherSupplementPeriodsQuery(undefined, {
     skip: !open,
     refetchOnMountOrArgChange: true,
+    refetchOnFocus: true,
     pollingInterval: open && pageVisible ? 60_000 : 0,
   })
   // When the panel changes (switched off, a new end time, the end reached), ask at once, so the list never says "on now"

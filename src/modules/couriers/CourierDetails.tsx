@@ -79,14 +79,14 @@ export function CourierDetails({ courierId }: { courierId: string }) {
   // 0 while the tab is in the background: RTK Query does not poll at 0.
   const pageVisible = usePageVisible()
   const pollingInterval = pageVisible ? REFRESH_MS : 0
-  const courierQuery = useGetCourierQuery({ id: courierId }, { skip: !courierId, pollingInterval })
+  const courierQuery = useGetCourierQuery({ id: courierId }, { skip: !courierId, refetchOnFocus: true, pollingInterval })
   // `currentData` is the answer for THIS id only (`data` would keep the previous rider's record
   // while the next one loads, so going back between two riders would flash the wrong name).
   const courier = courierQuery.currentData
   // The account card below reads the same answer (RTK Query asks the server once for both). `currentData` again, so one
   // rider's erased login never hides the next rider's buttons. Asked again like the rider, since an erase made by another
   // admin, or in another tab, tells this page nothing.
-  const accountQuery = useGetCourierAccountQuery({ id: courierId }, { skip: !courier || !isAdmin, pollingInterval })
+  const accountQuery = useGetCourierAccountQuery({ id: courierId }, { skip: !courier || !isAdmin, refetchOnFocus: true, pollingInterval })
   // Spec 0078 (AC-11): years after they left, the name, phone and login are gone: nobody to call, write to or sign in.
   const erased = isErasedRider(courier)
   // Row 300: their login was erased at their request, so nobody can sign in until Reactivate gives them a new email.
@@ -99,11 +99,11 @@ export function CourierDetails({ courierId }: { courierId: string }) {
   // The two delivery lists wait for the courier, so a wrong id asks for nothing more.
   const nowQuery = useGetDeliveriesQuery(
     { courierId, state: 'active', page: 1, perPage: DELIVERIES_PER_CARD },
-    { skip: !courier, pollingInterval },
+    { skip: !courier, refetchOnFocus: true, pollingInterval },
   )
   const recentQuery = useGetDeliveriesQuery(
     { courierId, page: 1, perPage: DELIVERIES_PER_CARD },
-    { skip: !courier, pollingInterval },
+    { skip: !courier, refetchOnFocus: true, pollingInterval },
   )
 
   const frame = {

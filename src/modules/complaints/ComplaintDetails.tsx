@@ -255,7 +255,7 @@ export function ComplaintDetails({ complaintId }: { complaintId: string }) {
   // replies from the phone, which invalidates nothing here, so the page polls while visible.
   const query = useGetComplaintQuery(
     { id: complaintId },
-    { skip: !complaintId, pollingInterval: pageVisible ? 30_000 : 0 },
+    { skip: !complaintId, refetchOnFocus: true, pollingInterval: pageVisible ? 30_000 : 0 },
   )
   const complaint = query.currentData
   const [decide, decideState] = useDecideComplaintMutation()

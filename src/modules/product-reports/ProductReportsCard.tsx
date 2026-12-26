@@ -23,7 +23,7 @@ export function ProductReportsCard({ deliveryId, canAdd = true }: { deliveryId: 
   const pageVisible = usePageVisible()
   const reportsQuery = useGetDeliveryProductReportsQuery(
     { deliveryId },
-    { skip: !deliveryId, pollingInterval: pageVisible ? 30_000 : 0 },
+    { skip: !deliveryId, refetchOnFocus: true, pollingInterval: pageVisible ? 30_000 : 0 },
   )
   const [createReport, createState] = useCreateDeliveryProductReportMutation()
   const [adding, setAdding] = useState(false)

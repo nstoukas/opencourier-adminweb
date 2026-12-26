@@ -20,7 +20,7 @@ export function DeliveryWebhookMessagesCard({ deliveryId }: { deliveryId: string
   const pageVisible = usePageVisible()
   // The same 30 s poll as the rest of the page, while it is visible (adminweb AGENTS.md). `currentData`: never
   // another order's messages while this one's load.
-  const query = useGetDeliveryWebhookMessagesQuery({ deliveryId }, { pollingInterval: pageVisible ? 30_000 : 0 })
+  const query = useGetDeliveryWebhookMessagesQuery({ deliveryId }, { refetchOnFocus: true, pollingInterval: pageVisible ? 30_000 : 0 })
   const messages = query.currentData
 
   if (query.isError) {

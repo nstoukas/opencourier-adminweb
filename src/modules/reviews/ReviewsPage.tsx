@@ -35,7 +35,7 @@ export function ReviewsPage() {
   const query = useGetReviewRequestsQuery(
     { status, page: list.page, perPage: list.perPage },
     // Riders send requests from their phones, which invalidates nothing here.
-    { pollingInterval: pageVisible ? REVIEWS_POLL_MS : 0 }
+    { refetchOnFocus: true, pollingInterval: pageVisible ? REVIEWS_POLL_MS : 0 }
   )
   const { data: settings } = useGetInstanceConfigQuery({})
   const correctionMaxCents = settings?.reviewCorrectionMaxCents ?? null

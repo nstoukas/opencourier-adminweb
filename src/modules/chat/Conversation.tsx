@@ -39,8 +39,8 @@ export function Conversation({ threadId }: { threadId: string }) {
   const poll = !live && pageVisible ? CONVERSATION_POLL_MS : 0
 
   // currentData: going from one thread to another never shows the previous one's data.
-  const threadQuery = useGetChatThreadQuery(threadId, { pollingInterval: poll })
-  const messagesQuery = useGetChatMessagesQuery({ threadId }, { pollingInterval: poll, refetchOnMountOrArgChange: true })
+  const threadQuery = useGetChatThreadQuery(threadId, { refetchOnFocus: true, pollingInterval: poll })
+  const messagesQuery = useGetChatMessagesQuery({ threadId }, { refetchOnFocus: true, pollingInterval: poll, refetchOnMountOrArgChange: true })
   const thread = threadQuery.currentData
   const threadShown = thread !== undefined
   const newest = messagesQuery.currentData

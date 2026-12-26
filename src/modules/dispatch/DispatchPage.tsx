@@ -121,6 +121,7 @@ export function DispatchPage() {
   // cached board until the next poll. `fulfilledTimeStamp` is when the last good answer arrived,
   // so a cached board can never read as just updated (review of row 90).
   const boardQuery = useGetDispatchBoardQuery(undefined, {
+    refetchOnFocus: true,
     pollingInterval: pageVisible ? POLL_MS : 0,
     refetchOnMountOrArgChange: true,
   })

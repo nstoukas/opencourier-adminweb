@@ -14,7 +14,7 @@ export function DispatchStoppedLine() {
   const { t } = useTranslation()
   const { language } = useFormat()
   const pageVisible = usePageVisible()
-  const { data } = useGetDispatchStopsQuery(undefined, { pollingInterval: pageVisible ? 30_000 : 0 })
+  const { data } = useGetDispatchStopsQuery(undefined, { refetchOnFocus: true, pollingInterval: pageVisible ? 30_000 : 0 })
   // `role="status"` reads out what is put in it, so the box itself is always there.
   return (
     <div role="status">

@@ -249,6 +249,8 @@ export function CourierTimeWorkedCard({
     { courierId, ...range },
     {
       skip: !courierId,
+      // A range that ended before today no longer changes.
+      refetchOnFocus: range.to >= today,
       pollingInterval: range.to >= today ? pollingInterval : 0,
     },
   )

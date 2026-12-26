@@ -20,7 +20,7 @@ export function ShiftOfflineEventsCard() {
   const { t } = useTranslation()
   const { language } = useFormat()
   const visible = usePageVisible()
-  const query = useGetShiftOfflineEventsQuery(undefined, { pollingInterval: visible ? 60_000 : 0 })
+  const query = useGetShiftOfflineEventsQuery(undefined, { refetchOnFocus: true, pollingInterval: visible ? 60_000 : 0 })
   const [followUp] = useFollowUpShiftOfflineEventMutation()
   const [busyId, setBusyId] = useState<string | null>(null)
   // A translation key, not words, so a language switch reaches a message already on screen.

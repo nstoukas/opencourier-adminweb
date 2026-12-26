@@ -62,7 +62,7 @@ export function ComplaintsPage() {
       perPage: list.perPage,
     },
     // Riders and restaurants file from their own apps, which invalidates nothing here.
-    { pollingInterval: pageVisible ? COMPLAINTS_POLL_MS : 0 }
+    { refetchOnFocus: true, pollingInterval: pageVisible ? COMPLAINTS_POLL_MS : 0 }
   )
 
   const data = query.currentData

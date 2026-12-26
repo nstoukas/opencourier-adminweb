@@ -174,7 +174,7 @@ export function DeliveryDetails(props: DeliveryDetailsProps) {
   const pageVisible = usePageVisible()
   const getDeliveryResponse = useGetDeliveryQuery(
     { id: props.deliveryId },
-    { pollingInterval: pageVisible ? 30_000 : 0 },
+    { refetchOnFocus: true, pollingInterval: pageVisible ? 30_000 : 0 },
   )
   // `currentData` is the answer for THIS id only. `data` keeps the previous delivery while the next
   // one loads, so after a click on another leg its Assign, Reassign, Cancel and status buttons would
@@ -186,7 +186,7 @@ export function DeliveryDetails(props: DeliveryDetailsProps) {
   // `isError` too: if the read fails, the times are shown under neutral labels instead of hidden.
   const { currentData: events, isError } = useGetDeliveryEventsQuery(
     { deliveryId: props.deliveryId },
-    { pollingInterval: pageVisible ? 30_000 : 0 },
+    { refetchOnFocus: true, pollingInterval: pageVisible ? 30_000 : 0 },
   )
   // Only when there never was an answer: a failed refresh leaves the events on screen, and they still say it.
   const eventsFailed = isError && events === undefined

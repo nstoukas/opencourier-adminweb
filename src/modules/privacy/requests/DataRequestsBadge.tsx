@@ -12,6 +12,7 @@ export function DataRequestsBadge() {
   // useTranslation gives t, which looks a key up in the reader's language.
   const { t } = useTranslation()
   const { data, isError } = useGetDataRequestsDueQuery(undefined, {
+    refetchOnFocus: true,
     pollingInterval: pageVisible ? DATA_REQUEST_COUNT_POLL_MS : 0,
   })
 

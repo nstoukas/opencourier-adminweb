@@ -54,7 +54,7 @@ export function SosIncidentDetails({ incidentId }: { incidentId: string }) {
   const pageVisible = usePageVisible()
   const riderQuery = useGetCourierQuery(
     { id: incident?.courier.id ?? '' },
-    { skip: !polling, pollingInterval: polling && pageVisible ? ACTIVE_POLL_MS : 0 },
+    { skip: !polling, refetchOnFocus: true, pollingInterval: polling && pageVisible ? ACTIVE_POLL_MS : 0 },
   )
   const riderPhone = polling ? riderQuery.currentData?.phoneNumber : null
 
