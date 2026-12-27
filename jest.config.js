@@ -17,9 +17,12 @@ const config = {
   // Keep Next's build output and deps out of test discovery.
   testPathIgnorePatterns: ['<rootDir>/.next/', '<rootDir>/node_modules/'],
   // Row 393: the same one copy in tests (see radixOneCopy.js). `^...$` = the exact package name.
-  moduleNameMapper: Object.fromEntries(
-    Object.entries(radixOneCopy).map(([name, folder]) => [`^${name}$`, folder]),
-  ),
+  moduleNameMapper: {
+    // The short name `@/` from tsconfig.json. The tests ran without it, but `--findRelatedTests` could not follow it and
+    // left out most of the tests a change reaches.
+    '^@/(.*)$': '<rootDir>/src/$1',
+    ...Object.fromEntries(Object.entries(radixOneCopy).map(([name, folder]) => [`^${name}$`, folder])),
+  },
 }
 
 module.exports = createJestConfig(config)
