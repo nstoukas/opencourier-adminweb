@@ -8,6 +8,11 @@ const createJestConfig = nextJest({ dir: './' })
 /** @type {import('jest').Config} */
 const config = {
   testEnvironment: 'jest-environment-jsdom',
+  // Two test processes, not Jest's default of 15 on a 16 thread machine: measured 2026-12-27 in adminweb, the default
+  // used over twice the CPU and three times the memory. `--maxWorkers=N` still overrides it.
+  maxWorkers: 2,
+  // On disk: Jest's own choice is /tmp, which is emptied at every restart, so everything was compiled again.
+  cacheDirectory: '<rootDir>/node_modules/.cache/jest',
   setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
   // Keep Next's build output and deps out of test discovery.
   testPathIgnorePatterns: ['<rootDir>/.next/', '<rootDir>/node_modules/'],
