@@ -8,6 +8,8 @@ Everything below sits on top of upstream `main` on the branch
 `fix/accepted-event-courier-id` (139 commits, 26 July to 2 November 2026). Each entry names
 its commit, and the commit message has the full reasoning and verification notes.
 
+The two server sentences of scope row 428 (the phones signed in to a rider's account) were copied on the branch `feat/signed-in-phones` on 27 December. No page changes.
+
 Scope row 420 (a split charge from an undone bill can be taken back, GA) was built on the branch `fix/split-charge-undone-bill` on 26 December, after its backend half. When the app itself waived a split leg's charge, the restaurant's month and the order's page say so, with the time and that the leg ended with no rider to pay, in Greek and English. No name or reason is shown, because no admin did it. Tests by agy; reviewed by Fable and agy (one major, fixed).
 
 Scope row 419 (harsh weather pay reads clearly) was built on the branch `fix/weather-pay-words` on 26 December, after its backend half. On a cancelled order, a payment to a rider that left out the harsh weather supplement of its offer says "without harsh weather". Tests by agy; reviewed by Fable.
