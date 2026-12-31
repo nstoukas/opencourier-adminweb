@@ -24,7 +24,8 @@ import { DeliveryAdminDto } from '../../backend-admin-sdk'
 import { shownReference } from '@/utils/orderReference'
 import { shortId } from '@/utils/shortId'
 import { useFormat } from '@/i18n/useFormat'
-import type { NextPage } from 'next'
+import type { ReactElement } from 'react'
+import type { NextPageWithLayout } from '@/pages/_app'
 import { useMemo, useState } from 'react'
 import { useRouter } from 'next/router'
 import { useTranslation } from 'react-i18next'
@@ -52,7 +53,7 @@ const MORE_COLUMNS = ['boxSize', 'deliverTo', 'price']
 // How often the Offer column is refreshed, in milliseconds.
 const OFFER_REFRESH_MS = 30_000
 
-const OrdersPage: NextPage = () => {
+const OrdersPage: NextPageWithLayout = () => {
   const { goToDeliveryDetails } = useAdminPageNavigator()
   // useTranslation gives t, which looks a key up in the reader's language.
   const { t } = useTranslation()
@@ -249,7 +250,7 @@ const OrdersPage: NextPage = () => {
   }
 
   return (
-    <DefaultLayout>
+    <>
       {/* "Deliveries", not "Orders": the co-op's word for the thing a courier moves. */}
       <PageHeader title={t('deliveries.list.title')} />
 
@@ -297,8 +298,10 @@ const OrdersPage: NextPage = () => {
         />
       </ListBody>
       <ListPager pager={pager} />
-    </DefaultLayout>
+    </>
   )
 }
+
+OrdersPage.getLayout = (page: ReactElement) => <DefaultLayout>{page}</DefaultLayout>
 
 export default OrdersPage

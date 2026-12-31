@@ -33,8 +33,8 @@ export function ChatLive() {
         dispatch(chatApi.util.invalidateTags([Tags.chatThreads, Tags.chatMessages]))
       },
     })
-    // A new token replaces the connection. Every page draws its own DefaultLayout, so this unmounts on
-    // each page change too: the close waits a moment, and the next page's ChatLive cancels it.
+    // A new token replaces the connection. The frame stays between pages, but it is made anew around a
+    // refused page: the close waits a moment, and the new frame's ChatLive cancels it.
   }, [accessToken, dispatch])
 
   // Unmounted for good (signed out, or a 401: the sign in guard draws nothing): close the connection, so

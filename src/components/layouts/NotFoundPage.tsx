@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react'
 import Link from 'next/link'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/admin-web-components'
@@ -10,12 +11,15 @@ export function NotFoundPage() {
   // useTranslation gives t, which looks a key up in the reader's language.
   const { t } = useTranslation()
   return (
-    <DefaultLayout>
+    <>
       <PageHeader title={t('layout.notFound.title')} description={t('layout.notFound.line')} />
       {/* asChild: the Button's look on the Link itself, so it stays one real link. */}
       <Button asChild className="max-md:min-h-12">
         <Link href={EAdminRoutes.HOME}>{t('auth.toDispatch')}</Link>
       </Button>
-    </DefaultLayout>
+    </>
   )
 }
+
+// Here and not in pages/404.tsx, which only hands this component on.
+NotFoundPage.getLayout = (page: ReactElement) => <DefaultLayout>{page}</DefaultLayout>

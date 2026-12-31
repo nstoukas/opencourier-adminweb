@@ -112,6 +112,8 @@ Yarn 1.22, **not Corepack**: run `node node_modules/.bin/next dev -p 3080` and
   makes that a failure), and it compares with whatever that folder has checked out, uncommitted edits included, so a green run
   is evidence only against that tree. A new event type also
   needs the enum copy in `src/shared-types/delivery-events.ts` and its `eventType` label in both `deliveries.ts` (row 146).
+- A page never draws `DefaultLayout` itself: it sets `Page.getLayout`, so the menu and the SOS check stay in place between pages
+  (row 438). Only `charges/statement/[billId]` has none, on purpose: it prints alone.
 - The frame (spec 0098): `navGroups.ts` is the one list of pages for the menu, "Go to page" and the phone's bar, so a new page
   goes there. `AlertArea` in `DefaultLayout` measures the SOS strips into `--alerts-height` on the document; anything sticky or
   one screen tall subtracts it (`calc(100svh_-_var(--alerts-height,0px))`, with the underscores). A menu count is a `NavBadge`, never red.

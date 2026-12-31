@@ -59,7 +59,8 @@ import {
   type SettingKey,
   type SettingsForm,
 } from "@/modules/instance-config/settingsDiff";
-import type { NextPage } from "next";
+import type { ReactElement } from "react";
+import type { NextPageWithLayout } from "@/pages/_app";
 import dynamic from "next/dynamic";
 import { ArrowLeft } from "@phosphor-icons/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -95,7 +96,7 @@ const pageOf = (view: PublicPage) => {
 // Co-op settings (specs 0010, 0102): a menu, one section at a time, and one save bar that lists every
 // section's changes as "old → new" and sends only those. The dropped rider pay policies and the public
 // pages keep their own Save.
-const InstanceConfigurationPage: NextPage = () => {
+const InstanceConfigurationPage: NextPageWithLayout = () => {
   const instanceConfigOptionsResponse = useGetInstanceConfigOptionsQuery({});
   const instanceConfigResponse = useGetInstanceConfigQuery({});
   const [setInstanceConfigMutation] = useSetInstanceConfigMutation();
@@ -354,8 +355,8 @@ const InstanceConfigurationPage: NextPage = () => {
   const section = useMemo(() => ({ open }), [open]);
 
   return (
-    // A flex column, so the save bar reaches the window's foot under a short section.
-    <DefaultLayout className="flex flex-col">
+    // <> and not a <div>: these stay direct children of the flex column below.
+    <>
       <PageHeader title={t("settings.page.title")} />
 
       <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-10">
@@ -463,8 +464,11 @@ const InstanceConfigurationPage: NextPage = () => {
 
       {/* Row 399: leaving with something not saved asks first. */}
       <LeaveGuard when={(changes.length > 0 && !justSaved) || policiesDirty || pageDirty} open={open} />
-    </DefaultLayout>
+    </>
   );
 };
+
+// A flex column, so the save bar reaches the window's foot under a short section.
+InstanceConfigurationPage.getLayout = (page: ReactElement) => <DefaultLayout className="flex flex-col">{page}</DefaultLayout>;
 
 export default InstanceConfigurationPage;

@@ -17,7 +17,7 @@ export function useWeatherSupplement() {
   const query = useGetWeatherSupplementQuery(undefined, {
     skip: !signedIn,
     pollingInterval: pageVisible ? ASK_EVERY_SECONDS * 1000 : 0,
-    // Each page draws its own frame and starts the minute again, so on arrival an answer older than a minute is asked anew.
+    // A new frame starts the minute again, so on arrival an answer older than a minute is asked anew.
     refetchOnMountOrArgChange: ASK_EVERY_SECONDS,
   })
   const { refetch, isUninitialized } = query

@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
-import type { NextPage } from 'next'
+import type { ReactElement } from 'react'
+import type { NextPageWithLayout } from '@/pages/_app'
 import { useGetProductReportsQuery } from '@/api/deliveriesApi'
 import { DefaultLayout } from '@/components/layouts/DefaultLayout'
 import { ListBody } from '@/components/lists/ListBody'
@@ -20,7 +21,7 @@ const STATES: { value: State; labelKey: string }[] = [
 ]
 
 // Spec 0032 (AC-6): the co-op's product reports, newest first.
-const ProductReportsPage: NextPage = () => {
+const ProductReportsPage: NextPageWithLayout = () => {
   // useTranslation gives t, which looks a key up in the reader's language.
   const { t } = useTranslation()
   const [state, setState] = useState<State>('open')
@@ -31,7 +32,7 @@ const ProductReportsPage: NextPage = () => {
   const pager = useListPager(list, reports?.pagination?.totalItems)
 
   return (
-    <DefaultLayout>
+    <>
       <PageHeader title={t('productReports.page.title')} description={t('productReports.page.description')} />
       <ListFilters>
         <ListFilterButtons label={t('productReports.page.show')} value={state} options={STATES} onChange={setState} />
@@ -51,8 +52,10 @@ const ProductReportsPage: NextPage = () => {
         </div>
       </ListBody>
       <ListPager pager={pager} />
-    </DefaultLayout>
+    </>
   )
 }
+
+ProductReportsPage.getLayout = (page: ReactElement) => <DefaultLayout>{page}</DefaultLayout>
 
 export default ProductReportsPage

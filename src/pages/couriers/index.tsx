@@ -14,12 +14,13 @@ import { RiderStatusBadge } from '@/modules/couriers/RiderStatusBadge'
 import { useFormat } from '@/i18n/useFormat'
 import { CouriersListFilters, type CourierListStatus } from '@/modules/couriers/CouriersListFilters'
 import { UserPlus } from '@phosphor-icons/react'
-import type { NextPage } from 'next'
+import type { ReactElement } from 'react'
+import type { NextPageWithLayout } from '@/pages/_app'
 import Link from 'next/link'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-const CouriersPage: NextPage = () => {
+const CouriersPage: NextPageWithLayout = () => {
   // useTranslation gives t, which looks a key up in the reader's language; useFormat formats the month.
   const { t } = useTranslation()
   const f = useFormat()
@@ -95,7 +96,7 @@ const CouriersPage: NextPage = () => {
   }
 
   return (
-    <DefaultLayout>
+    <>
       <PageHeader
         title={t('couriers.list.title')}
         action={
@@ -129,8 +130,10 @@ const CouriersPage: NextPage = () => {
         />
       </ListBody>
       <ListPager pager={pager} />
-    </DefaultLayout>
+    </>
   )
 }
+
+CouriersPage.getLayout = (page: ReactElement) => <DefaultLayout>{page}</DefaultLayout>
 
 export default CouriersPage

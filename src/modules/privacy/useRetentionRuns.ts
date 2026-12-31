@@ -16,8 +16,8 @@ export function useRetentionRuns({ alwaysFresh = false } = {}) {
     refetchOnMountOrArgChange: alwaysFresh,
   })
 
-  // The timer starts again from zero on every page change and every time the tab comes back, so on its own an admin
-  // who keeps moving would never ask again. At both moments the age of the answer decides (review of slice 1, M1).
+  // The timer starts again from zero in a new frame and every time the tab comes back, so on its own an admin who
+  // keeps switching tabs would never ask again. At both moments the age of the answer decides (review of slice 1, M1).
   const { fulfilledTimeStamp: answeredAt, refetch } = runs
   // `void` says on purpose that nothing waits for the answer here: the hook draws it when it comes.
   useEffect(() => {

@@ -1,7 +1,6 @@
 import { ChatCircle } from '@phosphor-icons/react'
 // useTranslation gives t, which looks a key up in the reader's language.
 import { useTranslation } from 'react-i18next'
-import { DefaultLayout } from '@/components/layouts/DefaultLayout'
 import { PageHeader } from '@/components/layouts/PageHeader'
 import { cn } from '../../ui-shared-utils'
 import { Conversation } from './Conversation'
@@ -13,7 +12,7 @@ import { ThreadList } from './ThreadList'
 export function ChatPage({ threadId }: { threadId: string | null }) {
   const { t } = useTranslation()
   return (
-    <DefaultLayout className="p-0 lg:p-0" fillViewport>
+    <>
       {/* Below 1024 px an open thread hides the inbox, and with it the inbox's h1 (display: none takes it
           out of what a screen reader can reach). This visually hidden h1 stands in there, and is itself
           hidden from 1024 px, where the inbox and its h1 show: one reachable h1 at every width (AC-2). */}
@@ -44,6 +43,6 @@ export function ChatPage({ threadId }: { threadId: string | null }) {
           )}
         </section>
       </div>
-    </DefaultLayout>
+    </>
   )
 }

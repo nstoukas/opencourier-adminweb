@@ -62,7 +62,7 @@ export function DefaultLayout({ children, className, fillViewport = false }: Def
 /**
  * Riders' SOS on every page, over menu and page and always in sight (specs 0022 AC-8, 0098 AC-14 to AC-17). Its height is
  * written into one CSS variable that the menu, the phone's bar and a page of one screen's height subtract. The variable is
- * on the document, because each page draws its own frame: it outlives the change of page, so nothing jumps.
+ * on the document: it outlives a frame that is made anew (after sign in, or around a refused page), so nothing jumps.
  */
 function AlertArea() {
   const area = useRef<HTMLDivElement>(null)

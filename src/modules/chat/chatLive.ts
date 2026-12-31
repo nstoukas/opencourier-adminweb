@@ -89,7 +89,7 @@ export function connectChatLive(token: string | null, handlers: ChatLiveHandlers
   })
 }
 
-// ChatLive unmounted. On a page change the next page's ChatLive mounts in the same render and cancels
+// ChatLive unmounted. When the frame is only made anew, its ChatLive mounts in the same render and cancels
 // this, so the connection survives; when nothing mounts it again (signed out), it closes.
 export function closeChatLiveSoon(): void {
   cancelPendingClose()

@@ -110,7 +110,7 @@ function PageList({ onChosen }: { onChosen: (isOtherPage: boolean) => void }) {
     const isOtherPage = href !== pathname
     onChosen(isOtherPage)
     if (!isOtherPage) return
-    // Each page draws its own frame, so the page's `main` is there only after the change.
+    // Only after the change: the keyboard should land in the new page, not in the one being left.
     void Router.push(href).then(() => document.getElementById('main')?.focus({ preventScroll: true }))
   }
 

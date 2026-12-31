@@ -58,7 +58,7 @@ function NavLink({ item, active }: { item: NavItem; active: boolean }) {
   const { t } = useTranslation()
   const { setOpenMobile } = useSidebar()
   const link = useRef<HTMLAnchorElement>(null)
-  // Every page draws its own menu, scrolled to its top: bring the page's own link into sight (spec 0098, AC-3).
+  // A new menu starts scrolled to its top, and a page can be opened from elsewhere: bring its link into sight (spec 0098, AC-3).
   // Again when the menu's height changes: on a first load the SOS strips come a moment later and take some of it.
   useEffect(() => {
     const element = link.current

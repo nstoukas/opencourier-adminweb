@@ -1,5 +1,6 @@
 import React, { useRef, useState } from "react";
-import type { NextPage } from "next";
+import type { ReactElement } from "react";
+import type { NextPageWithLayout } from "@/pages/_app";
 import { Button, Input } from "@/admin-web-components";
 import {
   useGetFlaggedAddressNotesQuery,
@@ -18,7 +19,7 @@ const PER_PAGE = 20;
 // Spec 0053 (AC-7): riders' notes about places. Flagged notes first, then the notes found by street
 // (or coordinates). No filter, count or list by author (value 5). Row 82 review: nothing is listed
 // until a street is typed, so the page never pages through every note in town with its author.
-const AddressNotesPage: NextPage = () => {
+const AddressNotesPage: NextPageWithLayout = () => {
   const { t } = useTranslation();
   const [typed, setTyped] = useState("");
   const searchInput = useRef<HTMLInputElement>(null);
@@ -52,7 +53,7 @@ const AddressNotesPage: NextPage = () => {
   };
 
   return (
-    <DefaultLayout>
+    <>
       <PageHeader
         title={t("addressNotes.page.title")}
         description={t("addressNotes.page.description")}
@@ -145,8 +146,10 @@ const AddressNotesPage: NextPage = () => {
           {search === "" ? null : <ListPager pager={pager} />}
         </section>
       </div>
-    </DefaultLayout>
+    </>
   );
 };
+
+AddressNotesPage.getLayout = (page: ReactElement) => <DefaultLayout>{page}</DefaultLayout>;
 
 export default AddressNotesPage;

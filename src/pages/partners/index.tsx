@@ -1,5 +1,6 @@
 import Link from 'next/link'
-import type { NextPage } from 'next'
+import type { ReactElement } from 'react'
+import type { NextPageWithLayout } from '@/pages/_app'
 import { useGetPartnersQuery } from '@/api/partnersApi'
 import { useIsAdmin } from '@/modules/auth/role'
 import { DefaultLayout } from '@/components/layouts/DefaultLayout'
@@ -18,7 +19,7 @@ import { useTranslation } from 'react-i18next'
 
 // The restaurants list (spec 0024, AC-1), with the board's search (row 106). Only what the backend
 // sends today: no live or today figures (they need the backend first, see the deferred list).
-const PartnersPage: NextPage = () => {
+const PartnersPage: NextPageWithLayout = () => {
   const { goToPartnerDetails } = useAdminPageNavigator()
   // useTranslation gives t, which looks a key up in the reader's language (src/i18n/resources).
   const { t } = useTranslation()
@@ -91,7 +92,7 @@ const PartnersPage: NextPage = () => {
   const pager = useListPager(list, partners?.pagination?.totalItems)
 
   return (
-    <DefaultLayout>
+    <>
       <PageHeader
         title={t('partners.list.title')}
         action={
@@ -133,8 +134,10 @@ const PartnersPage: NextPage = () => {
       </ListBody>
       <ListPager pager={pager} />
 
-    </DefaultLayout>
+    </>
   )
 }
+
+PartnersPage.getLayout = (page: ReactElement) => <DefaultLayout>{page}</DefaultLayout>
 
 export default PartnersPage
