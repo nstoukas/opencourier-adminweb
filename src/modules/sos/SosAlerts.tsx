@@ -40,7 +40,12 @@ export function SosAlerts() {
   const f = useFormat()
   // Only while signed in: after Sign Out nothing asks the backend again.
   const signedIn = !!useSelector(selectAccessToken)
-  const { data, refetch, isError, fulfilledTimeStamp } = useGetCurrentSosQuery(undefined, { skip: !signedIn })
+  const { data, refetch, isError, fulfilledTimeStamp } = useGetCurrentSosQuery(undefined, {
+    skip: !signedIn,
+    // A new frame starts the 10 s below from zero, so it asks at once. `true` and not 10: an answer 9 s old would
+    // count as fresh enough, and the next ask would come at 19 s (row 438).
+    refetchOnMountOrArgChange: true,
+  })
   const incidents = data ?? []
   // The last ask failed (backend down, network gone): the list above may be old, and a new SOS
   // would not show. Said in words, so a blind page never looks like a quiet one (row 73 review).
@@ -61,8 +66,8 @@ export function SosAlerts() {
 
   // Whether the admin turned alerts on here, and whether the browser lets this page play sound
   // right now (it locks it again after every reload, until the next click).
-  // Read at the first draw and not in an effect: each page draws its own frame, and "alerts off" would flash on every
-  // change of page. The frame is never drawn on the server, so the two draws cannot differ.
+  // Read at the first draw and not in an effect, or "alerts off" would flash whenever the frame is made anew (after sign
+  // in, or around a refused page). The frame is never drawn on the server, so the two draws cannot differ.
   const [chosen, setChosen] = useState(sosAlertsChosen)
   const [audible, setAudible] = useState(soundUnlocked)
 
