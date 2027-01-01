@@ -9,9 +9,10 @@ import { LANGUAGES, LANGUAGE_NAMES, toLanguage, type Language } from './language
 
 /**
  * The language switch (spec 0054, AC-2): "ΕΛ" and "EN" side by side, the current one pressed. A click
- * switches this page at once with no reload, saves the choice in the `oc_lang` cookie (so the next page
- * load renders in it on the server) and, when signed in, on the admin's own account (`User.language`),
- * so the next sign in on any computer starts in it. The same look as request-web's switch.
+ * switches this page with no reload (the first time, as soon as the other language's texts have arrived),
+ * saves the choice in the `oc_lang` cookie (so the next page load renders in it on the server) and, when
+ * signed in, on the admin's own account (`User.language`), so the next sign in on any computer starts in
+ * it. The same look as request-web's switch.
  */
 export function LanguageSwitch({ className }: { className?: string }) {
   // useTranslation gives the page's i18next instance; `i18n.language` is the language on show.
@@ -23,13 +24,15 @@ export function LanguageSwitch({ className }: { className?: string }) {
 
   const choose = (language: Language) => {
     if (language === current) return
-    applyLanguage(i18n, language)
+    void applyLanguage(i18n, language).then((shown) => {
+      if (!shown) toast({ title: t('auth.noAnswer'), variant: 'destructive' })
+    })
     if (!accessToken) {
       // On the sign in card: sign in will save this choice to the account (decision 47.32).
       markChosenBeforeSignIn()
       return
     }
-    // The page has already switched; a failed save only means the next sign in starts in the old one.
+    // The page switches on its own; a failed save only means the next sign in starts in the old one.
     saveLanguage(language)
       .unwrap()
       .catch(() => toast({ title: t('language.saveFailed'), variant: 'destructive' }))

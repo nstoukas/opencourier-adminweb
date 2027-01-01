@@ -20,12 +20,12 @@ import { NextPage } from 'next'
 import NextApp, { type AppContext, type AppProps } from 'next/app'
 import Head from 'next/head'
 import { IconContext } from '@phosphor-icons/react'
-import { ReactElement, ReactNode, useEffect, useState } from 'react'
-// I18nextProvider hands one i18next instance to every component below it (spec 0054, AC-2).
-import { I18nextProvider, useTranslation } from 'react-i18next'
+import { ReactElement, ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import { PersistGate } from 'redux-persist/integration/react'
-import { createI18n } from '@/i18n/createI18n'
+import { AppLanguage } from '@/i18n/AppLanguage'
 import { DEFAULT_LANGUAGE, languageFromCookies, type Language } from '@/i18n/language'
+import { loadTexts } from '@/i18n/loadTexts'
 
 dayjs.extend(utc)
 dayjs.extend(timezone)
@@ -69,21 +69,9 @@ const ICON_DEFAULTS = {
 function App({ Component, language = DEFAULT_LANGUAGE, ...rest }: AppPropsWithExtras) {
   const { store, props } = wrapper.useWrappedStore(rest)
   const getLayout = Component.getLayout ?? ((page) => page)
-  // One i18next instance for this page load, made once in the language the server read (spec 0054,
-  // cross check 2). useState with a function runs it on the first render only.
-  const [i18n] = useState(() => createI18n(language))
-
-  // The cookie changed under us (another tab switched language) and a page change read it again: follow
-  // it, so the page and the cookie never disagree.
-  useEffect(() => {
-    if (i18n.language === language) return
-    void i18n.changeLanguage(language)
-    // <html lang> too, as the switch does: screen readers and Greek upper case rules read it.
-    document.documentElement.lang = language
-  }, [i18n, language])
 
   return (
-    <I18nextProvider i18n={i18n}>
+    <AppLanguage language={language}>
     {/* A React context Provider hands a value to every component below it without passing props. */}
     <IconContext.Provider value={ICON_DEFAULTS}>
       <TooltipProvider>
@@ -106,12 +94,12 @@ function App({ Component, language = DEFAULT_LANGUAGE, ...rest }: AppPropsWithEx
         <ModalManager />
       </TooltipProvider>
     </IconContext.Provider>
-    </I18nextProvider>
+    </AppLanguage>
   )
 }
 
 // The browser tab's title, in the reader's language. Its own component because useTranslation must run
-// inside the I18nextProvider above.
+// inside AppLanguage above.
 function AppTitle() {
   const { t } = useTranslation()
   return (
@@ -133,7 +121,11 @@ App.getInitialProps = async (context: AppContext) => {
     : typeof document !== 'undefined'
       ? document.cookie
       : undefined
-  return { ...appProps, language: languageFromCookies(cookies) }
+  const language = languageFromCookies(cookies)
+  // In the browser only: another tab may have switched language, so its texts are here before the next page is drawn.
+  // A failed fetch is ignored: the page then stays in the language it has (row 442).
+  if (!context.ctx.req) await loadTexts(language).catch(() => undefined)
+  return { ...appProps, language }
 }
 
 export default wrapper.withRedux(App)

@@ -99,7 +99,8 @@ export function SignInScreen() {
           .unwrap()
           .catch(() => toast({ title: t('language.saveFailed'), variant: 'destructive' }))
       } else if (userInfo.language) {
-        applyLanguage(i18n, toLanguage(userInfo.language))
+        // `await`: the texts may have to be fetched, and Dispatch must not open in the other language first (row 442).
+        await applyLanguage(i18n, toLanguage(userInfo.language))
       }
       forgetChosenBeforeSignIn()
       await goHome()
