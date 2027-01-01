@@ -466,6 +466,8 @@ describe('DefaultLayout and Admin shell (row 86)', () => {
       'src/components/layouts/DefaultLayout.tsx',
       'src/components/layouts/AdminSidebar.tsx',
       'src/components/layouts/GoToPage.tsx',
+      'src/components/layouts/GoToPageLater.tsx',
+      'src/components/layouts/goToPageKeys.ts',
       'src/components/layouts/NavBadge.tsx',
       'src/components/layouts/navGroups.ts',
       'src/components/layouts/PageHeader.tsx',

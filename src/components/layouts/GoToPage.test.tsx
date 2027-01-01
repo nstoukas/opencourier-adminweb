@@ -39,6 +39,16 @@ const marked = () => options().filter((option) => option.getAttribute('aria-sele
 const type = (text: string) => fireEvent.change(field(), { target: { value: text } })
 const desktopButton = () => document.querySelector<HTMLElement>('[aria-keyshortcuts]') as HTMLElement
 
+// GoToPage is loaded lazily through next/dynamic (spec 0120, AC-11). Wait for its code once before
+// all tests so every test sees the list immediately in any order, including single-test `-t` runs.
+beforeAll(async () => {
+  resetFrame()
+  const view = renderFrame()
+  keys()
+  await waitFor(() => expect(palette()).not.toBeNull())
+  view.unmount()
+})
+
 describe('typing a name (AC-9, AC-10)', () => {
   const open = (language: 'en' | 'el') => {
     renderFrame(undefined, { language })
