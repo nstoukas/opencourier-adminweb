@@ -5,7 +5,6 @@ import { api } from '@/api'
 import { newerTokenFromAnotherTab } from '@/api/utils/otherTab'
 import { tokenIsBeingReplaced } from '@/api/utils/replacedToken'
 import { authSlice, setAccessToken } from '@/modules/auth/slices/authSlice'
-import { sheetsSlice } from '@/modules/shared/slices/sheetManagerSlice'
 import { storage } from '../ui-shared-utils'
 import { PERSIST_KEY } from './persistKey'
 import { refreshOnReturn } from './refreshOnReturn'
@@ -13,7 +12,6 @@ import { refreshOnReturn } from './refreshOnReturn'
 const rootReducer = combineReducers({
   [authSlice.name]: authSlice.reducer,
   [api.reducerPath]: api.reducer,
-  [sheetsSlice.name]: sheetsSlice.reducer,
 })
 
 // Options for redux-toolkit's dev-only state checks. Exported so they can be unit-tested.

@@ -1,20 +1,10 @@
 import AuthGuard from '@/modules/auth/components/auth-guard'
 import { RoleGuard } from '@/modules/auth/components/RoleGuard'
-import { SheetsManager } from '@/modules/shared/components/SheetManager'
 import { wrapper } from '@/redux/store'
-import {
-	ModalManager,
-	Toaster,
-	TooltipProvider,
-} from '../admin-web-components';
+import { Toaster, TooltipProvider } from '../admin-web-components'
 // The design's colours and radius: a generated copy, never edited here (spec 0082).
 import '../admin-web-components/styles/theme.css';
 import '../admin-web-components/styles/globals.css';
-import dayjs from 'dayjs'
-import enLocale from 'dayjs/locale/en'
-import timezone from 'dayjs/plugin/timezone'
-import utc from 'dayjs/plugin/utc'
-import weekday from 'dayjs/plugin/weekday'
 import { NextPage } from 'next'
 // NextApp is Next's own App component; its getInitialProps runs each page's own getInitialProps.
 import NextApp, { type AppContext, type AppProps } from 'next/app'
@@ -26,14 +16,6 @@ import { PersistGate } from 'redux-persist/integration/react'
 import { AppLanguage } from '@/i18n/AppLanguage'
 import { DEFAULT_LANGUAGE, languageFromCookies, type Language } from '@/i18n/language'
 import { loadTexts } from '@/i18n/loadTexts'
-
-dayjs.extend(utc)
-dayjs.extend(timezone)
-dayjs.extend(weekday)
-dayjs.locale({
-  ...enLocale,
-  weekStart: 1,
-})
 
 export type NextPageWithLayout<P = object, IP = P> = NextPage<P, IP> & {
   getLayout?: (page: ReactElement) => ReactNode
@@ -90,8 +72,6 @@ function App({ Component, language = DEFAULT_LANGUAGE, ...rest }: AppPropsWithEx
           )}
         </PersistGate>
         <Toaster />
-        <SheetsManager />
-        <ModalManager />
       </TooltipProvider>
     </IconContext.Provider>
     </AppLanguage>

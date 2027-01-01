@@ -1,7 +1,6 @@
 import { api } from '@/api'
 import { useGetDispatchSettingsQuery } from '@/api/configApi'
 import { setAccessToken } from '@/modules/auth/slices/authSlice'
-import { closeAllSheets } from '@/modules/shared/slices/sheetManagerSlice'
 import {
   Button,
   Sidebar,
@@ -106,13 +105,12 @@ export function AdminSidebar({ onGoToPage }: { onGoToPage: () => void }) {
   // Sign Out leaves nothing of this session behind for the next person at the same screen.
   // Forgetting the token first unmounts the pages (the sign in guard draws nothing without one),
   // so emptying the cache next does not make them fetch again. The same two steps as the
-  // automatic sign out on a 401 (src/api/utils/api.ts), plus closing any open sheet.
+  // automatic sign out on a 401 (src/api/utils/api.ts).
   const signOut = () => {
     dispatch(setAccessToken(null))
     // `resetApiState` empties RTK Query's cache: every delivery, courier, restaurant and setting
     // fetched so far is dropped from memory.
     dispatch(api.util.resetApiState())
-    dispatch(closeAllSheets())
     // The chat's live connection would keep receiving messages on the sign in page (spec 0034).
     disconnectChatLive()
     // A language picked on the sign in card belongs to the admin who signed in with it, not the next one.
