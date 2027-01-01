@@ -426,7 +426,7 @@ function EraseCard({ details }: { details: DataRequestDetailsAdminDto }) {
           ) : null}
           <AlertDialogFooter>
             <AlertDialogCancel disabled={busy}>{t('common.cancel')}</AlertDialogCancel>
-            {/* A plain button, not AlertDialogAction: the dialog stays open until the server answers. */}
+            {/* A plain button, not Radix's AlertDialogAction: the dialog stays open until the server answers. */}
             <Button
               type="button"
               variant="destructive"

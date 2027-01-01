@@ -66,7 +66,7 @@ export const DeleteSavedCustomerDialog: React.FC<DeleteSavedCustomerDialogProps>
         ) : null}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isLoading}>{t('common.cancel')}</AlertDialogCancel>
-          {/* A plain Button, not AlertDialogAction, so the dialog stays open until the delete is done. */}
+          {/* A plain Button, not Radix's AlertDialogAction, so the dialog stays open until the delete is done. */}
           <Button variant="destructive" onClick={confirm} disabled={isLoading}>
             {isLoading ? <Spinner className="mr-2 h-4 w-4" /> : null}
             {t('common.delete')}

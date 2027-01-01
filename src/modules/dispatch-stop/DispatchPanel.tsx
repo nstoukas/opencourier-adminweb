@@ -292,7 +292,7 @@ export function DispatchPanel({ board }: { board?: { active: boolean; until: str
           ) : null}
           <AlertDialogFooter>
             <AlertDialogCancel disabled={ending}>{t('dispatchStop.panel.keepStopped')}</AlertDialogCancel>
-            {/* A plain Button, not AlertDialogAction, so the dialog stays open until the restart is done. */}
+            {/* A plain Button, not Radix's AlertDialogAction, so the dialog stays open until the restart is done. */}
             <Button type="button" onClick={confirmRestart} disabled={ending}>
               {ending ? <Spinner className="mr-2" /> : null}
               {t('dispatchStop.panel.restartNow')}
@@ -319,7 +319,7 @@ export function DispatchPanel({ board }: { board?: { active: boolean; until: str
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={ending}>{t('dispatchStop.panel.keepStop')}</AlertDialogCancel>
-            {/* A plain Button, not AlertDialogAction, so the dialog stays open until the answer is in. */}
+            {/* A plain Button, not Radix's AlertDialogAction, so the dialog stays open until the answer is in. */}
             <Button type="button" variant="destructive" onClick={confirmCancel} disabled={ending}>
               {ending ? <Spinner className="mr-2" /> : null}
               {t('dispatchStop.panel.cancelConfirm')}
