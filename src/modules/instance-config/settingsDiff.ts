@@ -1,4 +1,3 @@
-import { featureCollection } from '@turf/turf'
 import type { TFunction } from 'i18next'
 import type { ChatPreset } from '@/backend-admin-sdk/src/models/InstanceConfigSettingsDto'
 import { formatMoney } from '@/i18n/format'
@@ -375,9 +374,9 @@ export const isValidURL = (url: string): boolean => {
 // of drawn features; a seeded instance may hold a bare geometry, kept as it is.
 export function normalizeRegion(region: unknown): unknown {
   if (region == null) return null
-  if (Array.isArray(region)) return featureCollection(region as any)
+  if (Array.isArray(region)) return { type: 'FeatureCollection', features: region }
   const typed = region as { type?: string }
-  if (typed.type === 'Feature') return featureCollection([region as any])
+  if (typed.type === 'Feature') return { type: 'FeatureCollection', features: [region] }
   return region
 }
 
