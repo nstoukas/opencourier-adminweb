@@ -124,9 +124,12 @@ function render(i18n: I18n, language: Language, key: string, params: EventMessag
   return fill(nested)
 }
 
-/** Whether the language files have a text for this server key (`server.event.X`, `server.error.Y`). */
+/**
+ * Whether the language files have a text for this server key (`server.event.X`, `server.error.Y`). It looks in the
+ * reader's language first, as `render` does: a Greek reader has no English texts loaded (row 442).
+ */
 export function hasServerText(i18n: I18n, key: string): boolean {
-  return lookup(i18n, 'en', key) !== null
+  return (lookup(i18n, toLanguage(i18n.language), key) ?? lookup(i18n, 'en', key)) !== null
 }
 
 /** The text of a server key in the reader's language, with its values filled in. */
