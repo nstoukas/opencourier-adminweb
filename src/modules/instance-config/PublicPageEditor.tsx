@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import ReactMarkdown from 'react-markdown'
+import dynamic from 'next/dynamic'
 import { useTranslation } from 'react-i18next'
 import {
   AlertDialog,
@@ -11,28 +11,16 @@ import {
   AlertDialogTitle,
   Button,
   Label,
+  Skeleton,
   Textarea,
 } from '@/admin-web-components'
 import { focusSection, useSection } from './openSection'
 import { sectionInHash } from './settingSections'
 
-// `node` is pulled out so react-markdown's AST node is never spread onto the DOM element.
-// Also used by the privacy notice preview (spec 0078), so both look the same.
-export const MARKDOWN_COMPONENTS = {
-  ul: ({ node: _node, ...props }: any) => <ul className="ml-4 list-inside list-disc" {...props} />,
-  ol: ({ node: _node, ...props }: any) => <ol className="ml-4 list-inside list-decimal" {...props} />,
-  li: ({ node: _node, ...props }: any) => <li className="mb-1" {...props} />,
-  // A `#` heading in the text becomes an h2: the page's one h1 is its PageHeader title.
-  h1: ({ children }: any) => <h2 className="mb-3 mt-6 text-2xl font-bold">{children}</h2>,
-  h2: ({ children }: any) => <h2 className="mb-3 mt-5 text-xl font-semibold">{children}</h2>,
-  h3: ({ children }: any) => <h3 className="mb-2 mt-4 text-lg font-semibold">{children}</h3>,
-  h4: ({ children }: any) => <h4 className="mb-2 mt-3 text-base font-medium text-muted-foreground">{children}</h4>,
-  a: ({ href, children }: any) => (
-    <a href={href} className="text-info underline underline-offset-2" target="_blank" rel="noopener noreferrer">
-      {children}
-    </a>
-  ),
-}
+// Loaded when a preview is first drawn, so the settings page opens without the markdown library (row 442).
+const MarkdownPreview = dynamic(() => import('@/components/MarkdownPreview'), {
+  loading: () => <Skeleton className="h-40 w-full" />,
+})
 
 type Props = {
   title: string
@@ -83,7 +71,7 @@ export function PublicPageEditor({ title, value, dirty, placeholder, isSaving, o
           <h4 className="mb-2 text-sm font-medium">{t('settings.publicPageEditor.preview')}</h4>
           <div className="prose prose-sm h-96 max-w-none overflow-y-auto rounded-md border border-border bg-background p-4">
             {value ? (
-              <ReactMarkdown components={MARKDOWN_COMPONENTS}>{value}</ReactMarkdown>
+              <MarkdownPreview text={value} />
             ) : (
               <p className="text-muted-foreground">{t('settings.publicPageEditor.empty')}</p>
             )}

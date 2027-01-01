@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
+import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import type { TFunction } from 'i18next'
-import ReactMarkdown from 'react-markdown'
 import { useTranslation } from 'react-i18next'
 import { Info, Warning } from '@phosphor-icons/react'
 import {
@@ -16,6 +16,7 @@ import {
   DialogHeader,
   DialogTitle,
   Label,
+  Skeleton,
   Tabs,
   TabsContent,
   TabsList,
@@ -37,9 +38,13 @@ import { Timeline } from '@/components/details/Timeline'
 import { EAdminRoutes } from '@/hooks/useAdminPageNavigator'
 import { usePageVisible } from '@/hooks/usePageVisible'
 import { useServerText } from '@/i18n/useServerText'
-import { MARKDOWN_COMPONENTS } from '@/modules/instance-config/PublicPageEditor'
 import { noticeLine } from './PrivacyNoticesCard'
 import { audienceOfPath, fillNoticeMarkers, markerProblems } from './noticeText'
+
+// Loaded after the editor is on screen, so the boxes do not wait for the markdown library (row 442).
+const MarkdownPreview = dynamic(() => import('@/components/MarkdownPreview'), {
+  loading: () => <Skeleton className="h-40 w-full" />,
+})
 
 type Language = 'el' | 'en'
 type Texts = { contentEl: string; contentEn: string }
@@ -474,7 +479,7 @@ function Preview({ text, language }: { text: string; language: Language }) {
         className="prose prose-sm [&>:first-child]:mt-0 max-h-[40rem] max-w-none overflow-y-auto break-words"
       >
         {text.trim() ? (
-          <ReactMarkdown components={MARKDOWN_COMPONENTS}>{text}</ReactMarkdown>
+          <MarkdownPreview text={text} />
         ) : (
           <p className="text-muted-foreground">{t('settings.publicPageEditor.empty')}</p>
         )}
