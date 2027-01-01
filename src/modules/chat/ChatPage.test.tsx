@@ -1,5 +1,6 @@
 import React from 'react'
 import { render, screen } from '@testing-library/react'
+import ChatRoutePage from '@/pages/chat/[[...threadId]]'
 import { ChatPage } from './ChatPage'
 
 // Mock DefaultLayout to verify fillViewport and avoid layout dependencies
@@ -29,17 +30,24 @@ jest.mock('./Conversation', () => ({
 }))
 
 describe('ChatPage (spec 0034, AC-2, decisions 111.7, 111.10)', () => {
-  it('renders one h1 "Messages" and passes fillViewport to DefaultLayout', () => {
-    render(<ChatPage threadId={null} />)
+  it('renders one h1 "Messages" without drawing DefaultLayout itself; the route getLayout passes fillViewport and zero padding to DefaultLayout', () => {
+    const { unmount } = render(<ChatPage threadId={null} />)
 
     const headings = screen.getAllByRole('heading', { level: 1 })
     expect(headings).toHaveLength(1)
     expect(headings[0]).toHaveTextContent('Messages')
+    // Row 438: the frame comes from the route's getLayout, never from ChatPage itself.
+    expect(screen.queryByTestId('default-layout')).toBeNull()
+    unmount()
+
+    expect(ChatRoutePage.getLayout).toBeDefined()
+    render(<>{ChatRoutePage.getLayout?.(<ChatPage threadId={null} />)}</>)
 
     const layout = screen.getByTestId('default-layout')
     expect(layout).toHaveAttribute('data-fill-viewport', 'true')
     // Spec 0098 (AC-18): Messages keeps no padding, at any width (the frame pads 32 px at the sides from 1024 px).
     expect(layout).toHaveClass('p-0', 'lg:p-0')
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
   })
 
   it('when threadId is null: shows inbox section and displays conversation prompt on large screens', () => {

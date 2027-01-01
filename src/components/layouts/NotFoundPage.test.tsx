@@ -31,8 +31,10 @@ describe('the page for a wrong address (row 391)', () => {
   it.each([
     ['en', 'There is no such page', 'The link may be old or mistyped.', 'Go to Dispatch'],
     ['el', 'Δεν υπάρχει τέτοια σελίδα', 'Ο σύνδεσμος ίσως είναι παλιός ή λάθος.', 'Στον Συντονισμό'],
-  ] as const)('%s: a heading, a line and one way back, inside the admin frame', (language, title, line, back) => {
-    show(<Page />, language)
+  ] as const)('%s: a heading, a line and one way back, inside the admin frame via Page.getLayout', (language, title, line, back) => {
+    // Row 438: _app.tsx wraps the page through Page.getLayout so the frame stays in place.
+    expect(Page.getLayout).toBeDefined()
+    show(<>{Page.getLayout?.(<Page />)}</>, language)
     expect(screen.getByRole('heading', { level: 1, name: title })).toBeInTheDocument()
     expect(screen.getByText(line)).toBeInTheDocument()
     const main = within(screen.getByRole('main'))
@@ -54,7 +56,7 @@ describe('the page for a wrong address (row 391)', () => {
     frame.me = { data: { id: 'me', role: ['DISPATCHER'], email: 'd@coop.gr', displayName: 'Eleni' } }
     show(
       <RoleGuard>
-        <NotFoundPage />
+        {NotFoundPage.getLayout?.(<NotFoundPage />)}
       </RoleGuard>,
     )
     expect(screen.getByRole('heading', { level: 1, name: 'There is no such page' })).toBeInTheDocument()

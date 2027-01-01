@@ -170,7 +170,7 @@ describe('SosAlerts component (spec 0022, AC-8)', () => {
     expect(screen.queryByText(/Giorgos D marked false alarm/)).not.toBeInTheDocument()
   })
 
-  it('with no access token the query is skipped (skip: true)', () => {
+  it('with no access token the query is skipped (skip: true) while keeping refetchOnMountOrArgChange: true', () => {
     const store = createTestStore(null) // Signed out
     mockUseGetCurrentSosQuery.mockReturnValue({
       data: undefined,
@@ -183,8 +183,11 @@ describe('SosAlerts component (spec 0022, AC-8)', () => {
       </Provider>,
     )
 
-    // Hook called with skip: true
-    expect(mockUseGetCurrentSosQuery).toHaveBeenCalledWith(undefined, { skip: true })
+    // Hook called with skip: true and refetchOnMountOrArgChange: true (row 438)
+    expect(mockUseGetCurrentSosQuery).toHaveBeenCalledWith(undefined, {
+      skip: true,
+      refetchOnMountOrArgChange: true,
+    })
     expect(screen.queryByTestId('sos-banners')).not.toBeInTheDocument()
   })
 
