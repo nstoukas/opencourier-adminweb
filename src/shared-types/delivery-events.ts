@@ -110,20 +110,6 @@ export enum EnumDeliveryEventSource {
   PARTNER_APP = 'PARTNER_APP'
 }
 
-// The words the event timeline shows for who caused an event and where it came from, so the
-// page never prints the raw enum ("SYSTEM · OPENCOURIER").
-export const EVENT_ACTOR_TO_HUMAN: Record<EnumEventActor, string> = {
-  COURIER: 'Courier',
-  ADMIN: 'Admin',
-  PARTNER: 'Partner',
-  SYSTEM: 'System',
-}
-
-export const EVENT_SOURCE_TO_HUMAN: Record<EnumDeliveryEventSource, string> = {
-  OPENCOURIER: 'OpenCourier',
-  PARTNER_APP: 'Partner app',
-}
-
 export enum EnumDeliveryStatus {
   CREATED = 'CREATED',
   ASSIGNING_COURIER = 'ASSIGNING_COURIER',
@@ -241,13 +227,3 @@ export interface DeliveryStatusUpdateEvent {
   event: DeliveryEvent
   courierId?: string
 }
-
-export const ACTIVE_STATUSES: EnumDeliveryStatus[] = [
-  EnumDeliveryStatus.CREATED,
-  EnumDeliveryStatus.DISPATCHED,
-  EnumDeliveryStatus.PICKED_UP,
-  EnumDeliveryStatus.ON_THE_WAY,
-  EnumDeliveryStatus.DROPPED_OFF,
-  EnumDeliveryStatus.CANCELED,
-]
-export const NOT_ACTIVE_STATUSES: EnumDeliveryStatus[] = [EnumDeliveryStatus.CANCELED, EnumDeliveryStatus.DROPPED_OFF]
