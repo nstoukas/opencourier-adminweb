@@ -9,11 +9,6 @@ export function deliverySettingLabel(value: CourierAdminDto['deliverySetting'], 
   return t(`couriers.deliverySetting.${value}`, { defaultValue: value })
 }
 
-// "March 2026": moved to src/utils so the restaurants pages share it (spec 0024); kept here too,
-// so the couriers pages and their tests read it where they always did. The couriers pages now show
-// the month through useFormat().monthYear, in the reader's language.
-export { memberSince } from '@/utils/memberSince'
-
 // Whether a rider who left has had their personal data erased (spec 0078, AC-11). Only the server's date says so, never
 // the name «Πρώην διανομέας» that replaces theirs: anyone could type that one (decision 46.54).
 export function isErasedRider(courier: Pick<CourierAdminDto, 'personalErasedAt'> | undefined): boolean {

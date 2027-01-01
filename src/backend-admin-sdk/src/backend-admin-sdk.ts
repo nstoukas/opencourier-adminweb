@@ -1,5 +1,5 @@
 import { BaseAPI, Configuration, ConfigurationParameters, ResponseError } from './runtime'
-import { AddressSearchApi, AdminHistoryApi, AdminLabelsApi, AuthApi, ChatApi, ComplaintApi, ConfigApi, CourierApi, CourierSettingsApi, DashboardLoginApi, DeliveriesApi, DispatchBoardApi, DispatchStopApi, LocationsApi, PartnerApi, PartnerChargeApi, RemovalRequestApi, ReviewRequestApi, SavedCustomersApi, CourierAccountApi, ShiftOfflineEventApi, AddressNoteApi, StatementApi, SplitRequestApi, RetentionRunApi, DataRequestApi, PrivacyNoticeApi, ShiftSlotApi, SosApi, TimeWorkedApi, WeatherSupplementApi } from "./apis";
+import { AddressSearchApi, AdminHistoryApi, AdminLabelsApi, AuthApi, ChatApi, ComplaintApi, ConfigApi, CourierApi, DashboardLoginApi, DeliveriesApi, DispatchBoardApi, DispatchStopApi, PartnerApi, PartnerChargeApi, RemovalRequestApi, ReviewRequestApi, SavedCustomersApi, CourierAccountApi, ShiftOfflineEventApi, AddressNoteApi, StatementApi, SplitRequestApi, RetentionRunApi, DataRequestApi, PrivacyNoticeApi, ShiftSlotApi, SosApi, TimeWorkedApi, WeatherSupplementApi } from "./apis";
 import { ApiError } from './errors'
 
 // The answers that are files, not JSON: their bytes must reach the caller untouched.
@@ -209,14 +209,6 @@ export class BackendAdminSdk {
 
   savedCustomers(): SavedCustomersApi {
     return this.getOrCreateApi(SavedCustomersApi)
-  }
-
-  courierSettings(): CourierSettingsApi {
-    return this.getOrCreateApi(CourierSettingsApi)
-  }
-
-  locations(): LocationsApi {
-    return this.getOrCreateApi(LocationsApi)
   }
 
   addressSearch(): AddressSearchApi {

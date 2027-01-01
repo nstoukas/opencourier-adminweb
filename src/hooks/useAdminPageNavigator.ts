@@ -53,8 +53,6 @@ export enum EAdminRoutes {
   LOGIN_DETAILS = '/logins/[loginId]',
 }
 
-export const Routes = Object.values(EAdminRoutes)
-
 type NavigationArgs = {
   query?: Record<string, string>
   search?: string | null | undefined
