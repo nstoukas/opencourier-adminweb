@@ -1,6 +1,6 @@
 import { useLoginMutation, useSetLanguageMutation } from '@/api/authApi'
 import { LanguageSwitch } from '@/i18n/LanguageSwitch'
-import { applyLanguage, forgetChosenBeforeSignIn, wasChosenBeforeSignIn } from '@/i18n/languageChoice'
+import { applyLanguage, forgetChosenBeforeSignIn, languageSettled, wasChosenBeforeSignIn } from '@/i18n/languageChoice'
 import { toLanguage } from '@/i18n/language'
 import { errorCode } from '@/api/utils/errorCode'
 import { useAdminPageNavigator } from '@/hooks/useAdminPageNavigator'
@@ -92,6 +92,8 @@ export function SignInScreen() {
       dispatch(setAccessToken(userInfo.session.accessToken))
       // The language (spec 0054, cross check 2): the one stored on the account wins at sign in, unless the
       // admin picked one on this card just now, which is then saved to the account (decision 47.32).
+      // A press on the switch may still be loading its texts (row 442); when they don't come, nothing was chosen.
+      await languageSettled()
       if (wasChosenBeforeSignIn()) {
         // `unwrap()` makes a failed save reject, so the admin is told; the page keeps the chosen language
         // either way (it is in the cookie), only the account keeps its old one.
@@ -100,7 +102,8 @@ export function SignInScreen() {
           .catch(() => toast({ title: t('language.saveFailed'), variant: 'destructive' }))
       } else if (userInfo.language) {
         // `await`: the texts may have to be fetched, and Dispatch must not open in the other language first (row 442).
-        await applyLanguage(i18n, toLanguage(userInfo.language))
+        const result = await applyLanguage(i18n, toLanguage(userInfo.language))
+        if (result === 'failed') toast({ title: t('auth.noAnswer'), variant: 'destructive' })
       }
       forgetChosenBeforeSignIn()
       await goHome()

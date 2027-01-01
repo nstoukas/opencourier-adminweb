@@ -4,7 +4,7 @@ import { useSetLanguageMutation } from '@/api/authApi'
 import { selectAccessToken } from '@/modules/auth/slices/authSlice'
 import { toast } from '../admin-web-components'
 import { cn } from '../ui-shared-utils'
-import { applyLanguage, markChosenBeforeSignIn } from './languageChoice'
+import { applyLanguage, loadingLanguage, markChosenBeforeSignIn } from './languageChoice'
 import { LANGUAGES, LANGUAGE_NAMES, toLanguage, type Language } from './language'
 
 /**
@@ -23,19 +23,19 @@ export function LanguageSwitch({ className }: { className?: string }) {
   const [saveLanguage] = useSetLanguageMutation()
 
   const choose = (language: Language) => {
-    if (language === current) return
-    void applyLanguage(i18n, language).then((shown) => {
-      if (!shown) toast({ title: t('auth.noAnswer'), variant: 'destructive' })
+    // A press still loading counts as the current choice, so pressing the old language again takes it back.
+    if (language === (loadingLanguage() ?? current)) return
+    // On the sign in card: sign in will save this choice to the account (decision 47.32).
+    if (!accessToken) markChosenBeforeSignIn()
+    void applyLanguage(i18n, language).then((result) => {
+      if (result === 'failed') toast({ title: t('auth.noAnswer'), variant: 'destructive' })
+      // The account keeps only a language that reached the page (row 442).
+      if (result !== 'shown' || !accessToken) return
+      // A failed save only means the next sign in starts in the old one.
+      saveLanguage(language)
+        .unwrap()
+        .catch(() => toast({ title: t('language.saveFailed'), variant: 'destructive' }))
     })
-    if (!accessToken) {
-      // On the sign in card: sign in will save this choice to the account (decision 47.32).
-      markChosenBeforeSignIn()
-      return
-    }
-    // The page switches on its own; a failed save only means the next sign in starts in the old one.
-    saveLanguage(language)
-      .unwrap()
-      .catch(() => toast({ title: t('language.saveFailed'), variant: 'destructive' }))
   }
 
   return (
