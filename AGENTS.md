@@ -2,7 +2,7 @@
 
 ## Overview
 
-The co-op admin dashboard: Next.js 13, React 18, Redux, Radix UI, Tailwind, TanStack Table,
+The co-op admin dashboard: Next.js 16 (built with webpack), React 18, Redux, Radix UI, Tailwind, TanStack Table,
 maps. Dev server on port 3080, talking to the backend's `admin` API.
 
 **Read the workspace rulebook first: [`../AGENTS.md`](../AGENTS.md).** This repo sits inside the co-op workspace, and that file binds it: co-op values, locked decisions, domain language, boundaries, and the skill workflow every change goes through ("How work gets done here"). Tools that stop at this repo's git root will not find it on their own. This file only adds what is specific to this component.
@@ -17,7 +17,7 @@ maps. Dev server on port 3080, talking to the backend's `admin` API.
 
 ## Commands
 
-Yarn 1.22, **not Corepack**: run `node node_modules/.bin/next dev -p 3080` and
+Yarn 1.22, **not Corepack**: run `node node_modules/.bin/next dev --webpack -p 3080` and
 `node node_modules/.bin/jest`. Full list in the workspace rulebook.
 
 ## Gotchas
@@ -119,6 +119,11 @@ Yarn 1.22, **not Corepack**: run `node node_modules/.bin/next dev -p 3080` and
   only a one language instance (`startI18n`) or a browser shows a mistake here.
 - `"sideEffects": ["*.css"]` in `package.json` lets the build leave out every part a page does not use. It promises that only
   stylesheets do something by being imported: a new `import './x'` whose file must run gets its name added there, or it is dropped.
+- Next 16 on React 18 and webpack (row 444, spec 0120). `next dev` and `next build` need `--webpack`: without it they stop, because of
+  the `webpack` setting in `next.config.js`. Never add a `turbopack` setting, which would silence that. `next` is an exact version and its
+  own security reminder is off, so somebody has to look: `npx yarn@1.22.22 audit --groups dependencies`.
+- The oldest browsers are the `browserslist` in `package.json` (Chrome 109, Safari 15.6): older than Next's own list, on purpose. It
+  changes syntax only, so a browser function newer than those needs its own answer, and no regular expression may look behind (`(?<=`).
 - `MarkdownPreview` is imported with `next/dynamic` only. `../websizes.js` prints what each page of a production build loads.
 - A page never draws `DefaultLayout` itself: it sets `Page.getLayout`, so the menu and the SOS check stay in place between pages
   (row 438). Only `charges/statement/[billId]` has none, on purpose: it prints alone.

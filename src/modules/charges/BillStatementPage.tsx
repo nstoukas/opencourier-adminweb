@@ -87,7 +87,7 @@ function BillStatement({ statement }: { statement: PartnerBillStatementDto }) {
 
         <header>
           <div className="mb-8 flex items-start justify-between gap-6">
-            {/* A plain <img>, as in the menu: next/image on Next 13.5 hands React 18.2 a prop it warns about. */}
+            {/* A plain <img>, as in the menu: the picture resizer behind next/image is off (next.config.js). */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/opencourier-sign.png" alt="" width={56} height={64} className="h-16 w-auto shrink-0 grayscale" />
             <p className="min-w-0 break-words text-right font-semibold">{coopName}</p>

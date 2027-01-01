@@ -123,7 +123,7 @@ export function AdminSidebar({ onGoToPage }: { onGoToPage: () => void }) {
       <SidebarHeader className="gap-3 px-2 pb-3 pt-4">
         <div className="flex items-center gap-3 pl-2 pr-10 lg:pr-2">
           {/* The design system's mark: black ink, for white or muted grounds, 48px tall or more. */}
-          {/* A plain <img>: next/image on Next 13.5 hands React 18.2 a `fetchPriority` prop it warns about. */}
+          {/* A plain <img>: the picture resizer behind next/image is off (next.config.js). */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/opencourier-sign.png" alt="OpenCourier" width={42} height={48} className="h-12 w-auto shrink-0" />
           <p className="min-w-0 break-words text-sm font-semibold leading-snug">{coopName}</p>

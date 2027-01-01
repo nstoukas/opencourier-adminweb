@@ -121,7 +121,7 @@ export function SignInScreen() {
         <Card className="w-full max-w-md border-0 p-6 shadow-none sm:p-8">
           <div className="flex items-start justify-between gap-4">
             {/* The design system's mark: black ink, for white or muted grounds, 48px tall or more. */}
-            {/* A plain <img>: next/image on Next 13.5 hands React 18.2 a `fetchPriority` prop it warns about. */}
+            {/* A plain <img>: the picture resizer behind next/image is off (next.config.js). */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/opencourier-sign.png" alt="OpenCourier" width={56} height={64} className="h-16 w-auto" />
             {/* The language switch, so an admin can read the sign in in English (as request-web's card). */}
