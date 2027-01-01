@@ -6,7 +6,6 @@ import { Button, buttonVariants } from './Button'
 import { Badge, badgeVariants } from './Badge'
 import { Alert, AlertTitle, AlertDescription } from './Alert'
 import { Spinner } from './Spinner'
-import { Icons } from './Icons'
 import {
   StatusBadge as BarrelStatusBadge,
   DetailList as BarrelDetailList,
@@ -133,13 +132,6 @@ describe('Design system atoms: variants, compositions, icons, and guards', () =>
       expect(spinner.getAttribute('class')).toContain('custom-spin-class')
       expect(spinner).toHaveClass('animate-spin')
       expect(spinner).toHaveClass('custom-spin-class')
-    })
-  })
-
-  describe('Icons (atoms/Icons.tsx)', () => {
-    it('has no spinner key any more', () => {
-      expect('spinner' in Icons).toBe(false)
-      expect((Icons as any).spinner).toBeUndefined()
     })
   })
 

@@ -5,8 +5,10 @@ import { createI18n } from '@/i18n/createI18n'
 import { ChargesOverviewPage } from './ChargesOverviewPage'
 import { useGetPartnerChargeMonthQuery } from '@/api/partnerChargeApi'
 import { FIRST_MONTH } from '@/utils/athensMonth'
-import { DELIVERY_FEE_NOTE } from './chargeWording'
+import { en } from '@/i18n/resources/en'
 import type { PartnerChargeMonthDto } from '@/backend-admin-sdk'
+
+const DELIVERY_FEE_NOTE = en.charges.deliveryFeeNote
 
 const mockDownloadCsv = jest.fn()
 jest.mock('./chargesCsv', () => ({

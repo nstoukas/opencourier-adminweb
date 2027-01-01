@@ -8,7 +8,7 @@ import {
 } from "@testing-library/react";
 import { CourierStatementsCard, saveBlob } from "./CourierStatementsCard";
 import type { CourierStatementsAdminDto } from "@/backend-admin-sdk";
-import { formatDate } from "@/ui-shared-utils";
+import { formatDateTime } from "@/i18n/format";
 
 // Spec 0050 (row 76, AC-9, cross check 14): Statements on a rider's page. The month picker (the same months
 // the rider is offered), the language, PDF and CSV, and the list of past admin downloads: who and when.
@@ -363,10 +363,10 @@ describe("CourierStatementsCard (spec 0050, AC-9)", () => {
       expect(screen.getByText("Downloaded by admins")).toBeInTheDocument();
       const rows = screen.getAllByRole("listitem");
       expect(rows).toHaveLength(2);
-      expect(rows[0]).toHaveTextContent(formatDate("2026-11-20T09:15:00.000Z"));
+      expect(rows[0]).toHaveTextContent(formatDateTime("2026-11-20T09:15:00.000Z", "en"));
       expect(rows[0]).toHaveTextContent("2026-10 PDF");
       expect(rows[0]).toHaveTextContent("by anna.admin@coop.gr");
-      expect(rows[1]).toHaveTextContent(formatDate("2026-11-02T18:40:00.000Z"));
+      expect(rows[1]).toHaveTextContent(formatDateTime("2026-11-02T18:40:00.000Z", "en"));
       expect(rows[1]).toHaveTextContent("2026-09 CSV");
       expect(rows[1]).toHaveTextContent("by kostas.admin@coop.gr");
       // Day first and the 24 hour clock, as dates read across admin.

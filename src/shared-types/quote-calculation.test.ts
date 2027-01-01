@@ -4,7 +4,7 @@
 // two remaining choices, and no surge setting, label or control may remain anywhere on an admin page.
 import fs from 'fs'
 import path from 'path'
-import { EnumQuoteCalculationType, QUOTE_CALCULATION_TYPE_TO_HUMAN } from './quote-calculation'
+import { EnumQuoteCalculationType } from './quote-calculation'
 import {
   InstanceConfigSettingsAdminInputQuoteCalculationTypeEnum,
   InstanceConfigSettingsDtoQuoteCalculationTypeEnum,
@@ -23,16 +23,10 @@ const CUSTOM_EL = '⚠ Τυχαίες τιμές, ΜΟΝΟ ΓΙΑ ΔΟΚΙΜΕΣ
 const SURGE_WORDS = [/surge/i, /dynamic\s+pric/i, /δυναμικ\S*\s+τιμολ/iu]
 
 describe('Row 259 (spec 0074, AC-4): the pricing choices are BY_DISTANCE and CUSTOM only', () => {
-  describe('point 1: the enum copy and its label map', () => {
+  describe('point 1: the enum copy', () => {
     it('EnumQuoteCalculationType holds exactly BY_DISTANCE and CUSTOM', () => {
       expect(Object.keys(EnumQuoteCalculationType).sort()).toEqual(TWO_CHOICES)
       expect(Object.values(EnumQuoteCalculationType).sort()).toEqual(TWO_CHOICES)
-    })
-
-    it('QUOTE_CALCULATION_TYPE_TO_HUMAN labels exactly the two choices, CUSTOM keeping its warning', () => {
-      expect(Object.keys(QUOTE_CALCULATION_TYPE_TO_HUMAN).sort()).toEqual(TWO_CHOICES)
-      expect(QUOTE_CALCULATION_TYPE_TO_HUMAN.BY_DISTANCE).toBe('By distance')
-      expect(QUOTE_CALCULATION_TYPE_TO_HUMAN.CUSTOM).toBe(CUSTOM_EN)
     })
   })
 

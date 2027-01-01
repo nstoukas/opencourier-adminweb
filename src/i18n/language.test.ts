@@ -117,11 +117,11 @@ describe('language and cookie helpers (spec 0054, cross check 2)', () => {
       expect(wasChosenBeforeSignIn()).toBe(false)
     })
 
-    it('applyLanguage updates i18n instance, document lang, and cookie', () => {
+    it('applyLanguage updates i18n instance, document lang, and cookie', async () => {
       const i18n = createI18n('el')
       expect(i18n.language).toBe('el')
 
-      applyLanguage(i18n, 'en')
+      await applyLanguage(i18n, 'en')
 
       expect(i18n.language).toBe('en')
       expect(document.documentElement.lang).toBe('en')

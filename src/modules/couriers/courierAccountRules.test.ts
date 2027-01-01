@@ -1,7 +1,6 @@
 import {
   PASSWORD_MAX,
   PASSWORD_MIN,
-  backendMessage,
   compactEmergencyPhone,
   isValidEmail,
   isValidPasswordPair,
@@ -168,44 +167,6 @@ describe('courierAccountRules (spec 0013, AC-3)', () => {
       expect(passwordProblem('validPassword123', 'validPassword123', t)).toBeNull()
       // Password valid length, confirm not typed yet: no error yet
       expect(passwordProblem('validPassword123', '', t)).toBeNull()
-    })
-  })
-
-  describe('backendMessage (extracts message or returns fallback)', () => {
-    const fallback = 'Something went wrong. Please try again.'
-
-    it('returns the error string message when present', () => {
-      const err = { message: 'That phone is already used by another rider.' }
-      expect(backendMessage(err, fallback)).toBe('That phone is already used by another rider.')
-    })
-
-    it('returns the fallback for null or undefined', () => {
-      expect(backendMessage(null, fallback)).toBe(fallback)
-      expect(backendMessage(undefined, fallback)).toBe(fallback)
-    })
-
-    it('returns the fallback for a plain string error', () => {
-      expect(backendMessage('Network Error', fallback)).toBe(fallback)
-    })
-
-    it('returns the fallback for an object without message or with non-string/empty message', () => {
-      expect(backendMessage({}, fallback)).toBe(fallback)
-      expect(backendMessage({ status: 500 }, fallback)).toBe(fallback)
-      expect(backendMessage({ message: '' }, fallback)).toBe(fallback)
-      expect(backendMessage({ message: 404 }, fallback)).toBe(fallback)
-      expect(backendMessage({ message: null }, fallback)).toBe(fallback)
-    })
-
-    it('joins a message array of strings with spaces (spec 0013, review fixes)', () => {
-      const err = { message: ['email must be an email', 'phone must be a valid phone number'] }
-      expect(backendMessage(err, fallback)).toBe('email must be an email phone must be a valid phone number')
-      expect(backendMessage({ message: ['single error'] }, fallback)).toBe('single error')
-    })
-
-    it('returns the fallback for an empty array or an array of non-strings or empty strings', () => {
-      expect(backendMessage({ message: [] }, fallback)).toBe(fallback)
-      expect(backendMessage({ message: [123, null, undefined, {}] }, fallback)).toBe(fallback)
-      expect(backendMessage({ message: ['', ''] }, fallback)).toBe(fallback)
     })
   })
 })

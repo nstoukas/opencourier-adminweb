@@ -4,7 +4,7 @@ import { Input } from './Input'
 import { Textarea } from './Teaxtarea'
 import { NativeSelect } from './NativeSelect'
 import { Checkbox } from './Checkbox'
-import { RadioGroup, RadioGroupItem, RadioCard } from './RadioGroup'
+import { RadioGroup, RadioGroupItem } from './RadioGroup'
 import { Select, SelectTrigger, SelectValue } from '../molecules/Select'
 
 // Row 308 / spec 0082: fields, native selects, custom selects, ticks and radios use `border-input`
@@ -128,18 +128,11 @@ describe('Fields, NativeSelect, Select, Checkbox and RadioGroup design foundatio
     expect(checkbox).not.toHaveClass('border-primary')
   })
 
-  it('RadioGroupItem and RadioCard use border-input (never border-border-strong) and the shared ink focus ring', () => {
+  it('RadioGroupItem uses border-input (never border-border-strong) and the shared ink focus ring', () => {
     render(
-      <div>
-        <RadioGroup aria-label="Choice">
-          <RadioGroupItem value="a" aria-label="Option A" />
-        </RadioGroup>
-        <RadioGroup aria-label="Card choice">
-          <RadioCard value="card-a" aria-label="Card A">
-            Card A
-          </RadioCard>
-        </RadioGroup>
-      </div>
+      <RadioGroup aria-label="Choice">
+        <RadioGroupItem value="a" aria-label="Option A" />
+      </RadioGroup>
     )
 
     const radio = screen.getByRole('radio', { name: 'Option A' })
@@ -153,16 +146,5 @@ describe('Fields, NativeSelect, Select, Checkbox and RadioGroup design foundatio
     )
     expect(radio).not.toHaveClass('border-border-strong')
     expect(radio).not.toHaveClass('border-primary')
-
-    const radioCard = screen.getByRole('radio', { name: 'Card A' })
-    expect(radioCard).toHaveClass(
-      'rounded-xl',
-      'border',
-      'border-input',
-      'data-[state=checked]:border-primary',
-      ...SHARED_FOCUS_RING
-    )
-    expect(radioCard).not.toHaveClass('border-border-strong')
-    expect(radioCard).not.toHaveClass('border-gray-100')
   })
 })

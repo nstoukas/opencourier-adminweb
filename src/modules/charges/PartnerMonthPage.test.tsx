@@ -6,8 +6,10 @@ import { I18nextProvider } from 'react-i18next'
 import { createI18n } from '@/i18n/createI18n'
 import { PartnerMonthPage } from './PartnerMonthPage'
 import { useGetPartnerChargePartnerMonthQuery } from '@/api/partnerChargeApi'
-import { DELIVERY_FEE_NOTE } from './chargeWording'
+import { en } from '@/i18n/resources/en'
 import type { PartnerChargePartnerMonthDto } from '@/backend-admin-sdk'
+
+const DELIVERY_FEE_NOTE = en.charges.deliveryFeeNote
 
 const mockDownloadCsv = jest.fn()
 jest.mock('./chargesCsv', () => ({

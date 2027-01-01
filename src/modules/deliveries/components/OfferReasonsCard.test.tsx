@@ -9,7 +9,6 @@ import {
   addOnLines as rawAddOnLines,
 } from "./OfferReasonsCard";
 import type { OfferReasonAdmin } from "../../../backend-admin-sdk/src/models/DeliveryAdminDto";
-import { formatOptionalDate } from "../../../ui-shared-utils";
 import { createI18n } from "../../../i18n/createI18n";
 import {
   formatDate,
@@ -728,8 +727,8 @@ describe("OfferReasonsCard and formatting helpers (spec 0044, AC-6, AC-8)", () =
         />
       );
 
-      const firstTime = formatOptionalDate(firstOffer.createdAt);
-      const secondTime = formatOptionalDate(secondOffer.createdAt);
+      const firstTime = formatDateTime(firstOffer.createdAt, "en");
+      const secondTime = formatDateTime(secondOffer.createdAt, "en");
       expect(firstTime).not.toBe(secondTime);
 
       const firstSection = screen.getByRole("region", {

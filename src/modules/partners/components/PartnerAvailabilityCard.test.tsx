@@ -8,8 +8,7 @@ import {
 } from '../../../api/partnersApi'
 import type { PartnerAdminDto, PartnerAvailabilityChangeAdminDto } from '../../../backend-admin-sdk'
 import { PartnerAvailabilityHistoryCard } from './PartnerAvailabilityHistoryCard'
-import { formatDate, formatTime } from '../../../i18n/format'
-import { formatDate as formatPause } from '../../../ui-shared-utils'
+import { formatDate, formatDateTime, formatTime } from '../../../i18n/format'
 import { usePageVisible } from '../../../hooks/usePageVisible'
 
 const mockToast = jest.fn()
@@ -544,7 +543,7 @@ describe('PartnerAvailabilityCard (spec 0029, AC-9)', () => {
 
       // Each item: day and time, what happened, who.
       const expectedDate = `${formatDate(now, 'en')} ${formatTime(now, 'en')}`
-      const expectedPauseDate = formatPause(pauseEnd)
+      const expectedPauseDate = formatDateTime(pauseEnd, 'en')
 
       expect(items.map((item) => item.textContent)).toEqual([
         `${expectedDate}Busy mode on, +20 minPARTNER · chef@souvlaki.gr`,

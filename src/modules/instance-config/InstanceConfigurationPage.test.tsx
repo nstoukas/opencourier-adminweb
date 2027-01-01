@@ -54,8 +54,11 @@ jest.mock('next/router', () => {
   return { useRouter: () => router }
 })
 
-// Mock dynamic map component to avoid loading Leaflet in Jest environment
-jest.mock('next/dynamic', () => () => () => <div data-testid="mock-map">Map</div>)
+// Mock the Leaflet map component directly so next/dynamic still loads MarkdownPreview in tests
+jest.mock('@/components/Map', () => ({
+  __esModule: true,
+  default: () => <div data-testid="mock-map">Map</div>,
+}))
 
 // Mock toast system to inspect success and error feedback
 const mockToast = jest.fn()
@@ -675,7 +678,7 @@ describe('InstanceConfigurationPage (Co-op settings redesign, spec 0010, row 87)
       const editButton = screen.getByRole('button', { name: /Edit Courier rules/i })
       fireEvent.click(editButton)
 
-      expect(screen.getByRole('heading', { level: 2, name: 'Courier rules' })).toBeInTheDocument()
+      expect(await screen.findByRole('heading', { level: 2, name: 'Courier rules' })).toBeInTheDocument()
       expect(screen.queryByTestId('save-bar')).toBeNull()
 
       const savePageButton = screen.getByRole('button', { name: /^Save$/i })
@@ -697,7 +700,7 @@ describe('InstanceConfigurationPage (Co-op settings redesign, spec 0010, row 87)
   // Markdown heading rendering & single h1 invariant (row 86 review fix 4df8ba6)
   // ---------------------------------------------------------------------------
   describe('Markdown heading rendering and single h1 invariant (row 86 review fix 4df8ba6)', () => {
-    it('renders a markdown "# Title" as an h2, preserving exactly one h1 on the page', () => {
+    it('renders a markdown "# Title" as an h2, preserving exactly one h1 on the page', async () => {
       render(<InstanceConfigurationPage />)
 
       // Initial view shows exactly one <h1> rendered by PageHeader
@@ -715,8 +718,8 @@ describe('InstanceConfigurationPage (Co-op settings redesign, spec 0010, row 87)
         target: { value: '# Volos Delivery Rules\n## Subheading' },
       })
 
-      // The markdown heading "# Volos Delivery Rules" must render as an <h2>
-      const rulesHeading = screen.getByRole('heading', {
+      // The markdown heading "# Volos Delivery Rules" must render as an <h2> (preview loads dynamically)
+      const rulesHeading = await screen.findByRole('heading', {
         level: 2,
         name: 'Volos Delivery Rules',
       })

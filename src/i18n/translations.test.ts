@@ -12,7 +12,6 @@ import {
 } from '@/test-utils/backendCopies'
 import { EVENT_MESSAGE_CODES, EVENT_PART_CODES } from '@/shared-types/event-messages'
 import { EnumDeliveryStatus } from '@/shared-types/delivery-events'
-import { NotificationEventType } from '@/shared-types/notification'
 import { en } from './resources/en'
 import { el } from './resources/el'
 
@@ -934,11 +933,10 @@ describe('Row 296: RESTAURANT_ERASED is copied word for word', () => {
 
 // Spec 0081 (row 324): every adminweb text from the spec's Words table, the two event codes, the five refusals,
 // and FOOD_OUTCOME_BY_DISPATCH, in both English and Greek.
-describe('Spec 0081 (row 324): cancelled food words, event codes, refusals, and notification copy', () => {
-  it('pins the two event codes and their params, and FOOD_OUTCOME_BY_DISPATCH', () => {
+describe('Spec 0081 (row 324): cancelled food words, event codes, and refusals', () => {
+  it('pins the two event codes and their params', () => {
     expect(EVENT_MESSAGE_CODES.FOOD_RETURNED_BY_ADMIN).toEqual(['admin', 'note'])
     expect(EVENT_MESSAGE_CODES.FOOD_NOT_RETURNED_BY_ADMIN).toEqual(['admin', 'note'])
-    expect(NotificationEventType.FOOD_OUTCOME_BY_DISPATCH).toBe('FOOD_OUTCOME_BY_DISPATCH')
   })
 
   it('pins every event and refusal sentence from the spec Words table in English and Greek', () => {

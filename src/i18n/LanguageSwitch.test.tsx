@@ -48,24 +48,28 @@ describe('LanguageSwitch (spec 0054, AC-2)', () => {
     }
   }
 
-  it('saves User.language through API when signed in and switching to English', () => {
+  it('saves User.language through API when signed in and switching to English', async () => {
     renderSwitch('el', 'admin-token')
 
     const enButton = screen.getByRole('button', { name: 'English' })
     fireEvent.click(enButton)
 
-    expect(mockSaveLanguage).toHaveBeenCalledTimes(1)
-    expect(mockSaveLanguage).toHaveBeenCalledWith('en')
+    await waitFor(() => {
+      expect(mockSaveLanguage).toHaveBeenCalledTimes(1)
+      expect(mockSaveLanguage).toHaveBeenCalledWith('en')
+    })
   })
 
-  it('saves User.language through API when signed in and switching to Greek', () => {
+  it('saves User.language through API when signed in and switching to Greek', async () => {
     renderSwitch('en', 'admin-token')
 
     const elButton = screen.getByRole('button', { name: 'Ελληνικά' })
     fireEvent.click(elButton)
 
-    expect(mockSaveLanguage).toHaveBeenCalledTimes(1)
-    expect(mockSaveLanguage).toHaveBeenCalledWith('el')
+    await waitFor(() => {
+      expect(mockSaveLanguage).toHaveBeenCalledTimes(1)
+      expect(mockSaveLanguage).toHaveBeenCalledWith('el')
+    })
   })
 
   it('does not call saveLanguage when clicking the currently active language', () => {

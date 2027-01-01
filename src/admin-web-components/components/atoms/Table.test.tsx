@@ -1,6 +1,6 @@
 import React from 'react'
 import { render, screen } from '@testing-library/react'
-import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from './Table'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './Table'
 
 describe('Table primitives design foundation (row 308)', () => {
   it('renders plain TableRow without any hover background change so only clickable rows react to the mouse', () => {
@@ -16,15 +16,10 @@ describe('Table primitives design foundation (row 308)', () => {
             <TableCell>ORD-1</TableCell>
           </TableRow>
         </TableBody>
-        <TableFooter data-testid="table-footer">
-          <TableRow data-testid="footer-row">
-            <TableCell>Total</TableCell>
-          </TableRow>
-        </TableFooter>
       </Table>
     )
 
-    for (const id of ['header-row', 'plain-row', 'footer-row']) {
+    for (const id of ['header-row', 'plain-row']) {
       const row = screen.getByTestId(id)
       expect(row).toHaveClass('border-b', 'transition-colors')
       expect(row.className).not.toMatch(/hover:bg-/)
@@ -36,9 +31,6 @@ describe('Table primitives design foundation (row 308)', () => {
 
     const cell = screen.getByRole('cell', { name: 'ORD-1' })
     expect(cell).toHaveClass('p-2', 'align-middle')
-
-    const footer = screen.getByTestId('table-footer')
-    expect(footer).toHaveClass('border-t', 'bg-muted/50', 'font-medium')
   })
 })
 

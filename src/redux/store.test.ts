@@ -131,7 +131,6 @@ describe('redux store state check configuration', () => {
 
     expect(state).toHaveProperty('auth')
     expect(state).toHaveProperty('api')
-    expect(state).toHaveProperty('sheets')
 
     expect(() => store.dispatch({ type: 'test/noop' })).not.toThrow()
   })

@@ -6,7 +6,7 @@ import PartnerDetailsPage from '../../pages/partners/[partnerId]'
 import { useGetPartnerQuery } from '../../api/partnersApi'
 import { EnumDeliveryStatus } from '@/shared-types'
 import type { DeliveryAdminDto, PartnerAdminDto } from '@/backend-admin-sdk'
-import { formatDate } from '@/ui-shared-utils'
+import { formatDateTime } from '@/i18n/format'
 
 // Mock DefaultLayout to avoid requiring full layout & nav providers
 jest.mock('../../components/layouts/DefaultLayout', () => ({
@@ -564,7 +564,7 @@ describe('Restaurant page (spec 0024, AC-2 to AC-6)', () => {
       // The restaurant's own name is not repeated in the row.
       expect(within(first).queryByText(/Souvlaki Bar/)).toBeNull()
       expect(within(first).queryByText(/→/)).toBeNull()
-      expect(within(first).getByText(formatDate(withRef.createdAt))).toBeInTheDocument()
+      expect(within(first).getByText(formatDateTime(withRef.createdAt, 'en'))).toBeInTheDocument()
       expect(within(first).getByText(/^\d{2}\/\d{2}\/\d{4}, \d{2}:\d{2}$/)).toBeInTheDocument()
       expect(within(first).getByText('Accepted')).toBeInTheDocument()
 

@@ -6,7 +6,6 @@ import path from 'path'
 import { makeStore } from '../../redux/store'
 import { api } from '../../api'
 import { selectAccessToken, setAccessToken } from '../../modules/auth/slices/authSlice'
-import { openSheet, selectSheets } from '../../modules/shared/slices/sheetManagerSlice'
 import { DefaultLayout } from './DefaultLayout'
 import { isActivePath } from './navGroups'
 import { PageHeader } from './PageHeader'
@@ -364,15 +363,9 @@ describe('DefaultLayout and Admin shell (row 86)', () => {
       expect(dispatchLink).not.toHaveAttribute('aria-current')
     })
 
-    it('Sign Out button in footer resets token, clears API cache, and closes all sheets', async () => {
-      // Pre-seed an access token, an open sheet, and a cached API query
+    it('Sign Out button in footer resets token, clears API cache, disconnects chat, and forgets chosen language', async () => {
+      // Pre-seed an access token and a cached API query
       store.dispatch(setAccessToken('test-admin-token'))
-      store.dispatch(
-        openSheet({
-          id: 'test-open-sheet',
-          children: 'Open Sheet Content',
-        })
-      )
       // Inject and initiate a lightweight query to populate store.getState().api.queries
       const testApi = api.injectEndpoints({
         endpoints: (build) => ({
@@ -384,10 +377,9 @@ describe('DefaultLayout and Admin shell (row 86)', () => {
       })
       await store.dispatch(testApi.endpoints.getSignOutTestQuery.initiate())
 
-      // Verify pre-conditions: store has token, cached queries, and open sheets
+      // Verify pre-conditions: store has token and cached queries
       expect(selectAccessToken(store.getState())).toBe('test-admin-token')
       expect(Object.keys(store.getState().api.queries).length).toBeGreaterThan(0)
-      expect(selectSheets(store.getState()).length).toBeGreaterThan(0)
 
       const dispatchSpy = jest.spyOn(store, 'dispatch')
       // The fifth step (spec 0098, AC-6): a language picked before sign in is forgotten.
@@ -399,13 +391,10 @@ describe('DefaultLayout and Admin shell (row 86)', () => {
 
       fireEvent.click(signOutButton)
 
-      // Dispatches setAccessToken(null), api.util.resetApiState(), and closeAllSheets()
+      // Dispatches setAccessToken(null) and api.util.resetApiState()
       expect(dispatchSpy).toHaveBeenCalledWith(setAccessToken(null))
       expect(dispatchSpy).toHaveBeenCalledWith(
         expect.objectContaining({ type: 'api/resetApiState' })
-      )
-      expect(dispatchSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ type: 'sheets/closeAllSheets' })
       )
       expect(mockDisconnectChatLive).toHaveBeenCalledTimes(1)
       expect(wasChosenBeforeSignIn()).toBe(false)
@@ -413,10 +402,9 @@ describe('DefaultLayout and Admin shell (row 86)', () => {
       const types = dispatchSpy.mock.calls.map(([action]) => (action as { type: string }).type)
       expect(types.indexOf(setAccessToken(null).type)).toBeLessThan(types.indexOf('api/resetApiState'))
 
-      // Post-conditions: after Sign Out the store has no token, no cached queries and no open sheets
+      // Post-conditions: after Sign Out the store has no token and no cached queries
       expect(selectAccessToken(store.getState())).toBeNull()
       expect(Object.keys(store.getState().api.queries)).toHaveLength(0)
-      expect(selectSheets(store.getState())).toHaveLength(0)
     })
   })
 

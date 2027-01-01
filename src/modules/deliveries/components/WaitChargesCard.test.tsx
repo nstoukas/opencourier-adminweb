@@ -4,7 +4,7 @@ import { I18nextProvider } from 'react-i18next'
 import { createI18n } from '@/i18n/createI18n'
 import { WaitChargesCard } from './WaitChargesCard'
 import type { DeliveryAdminDto } from '@/backend-admin-sdk'
-import { formatOptionalDate } from '../../../ui-shared-utils'
+import { formatDateTime } from '../../../i18n/format'
 
 // Base delivery object matching DeliveryAdminDto minimal structure
 const baseDelivery = {
@@ -46,7 +46,7 @@ describe('WaitChargesCard component (spec 0033, AC-10, decision 23.20)', () => {
 
     expect(screen.getByRole('heading', { name: 'Restaurant delay charges' })).toBeInTheDocument()
     expect(screen.getByText('€1.50')).toBeInTheDocument()
-    expect(screen.getByText(formatOptionalDate(chargeTime))).toBeInTheDocument()
+    expect(screen.getByText(formatDateTime(chargeTime, 'en'))).toBeInTheDocument()
   })
 
   it('shows each charge amount and timestamp when there are multiple wait charges', () => {
@@ -72,9 +72,9 @@ describe('WaitChargesCard component (spec 0033, AC-10, decision 23.20)', () => {
 
     expect(screen.getByRole('heading', { name: 'Restaurant delay charges' })).toBeInTheDocument()
     expect(screen.getByText('€2.00')).toBeInTheDocument()
-    expect(screen.getByText(formatOptionalDate(time1))).toBeInTheDocument()
+    expect(screen.getByText(formatDateTime(time1, 'en'))).toBeInTheDocument()
     expect(screen.getByText('€0.80')).toBeInTheDocument()
-    expect(screen.getByText(formatOptionalDate(time2))).toBeInTheDocument()
+    expect(screen.getByText(formatDateTime(time2, 'en'))).toBeInTheDocument()
   })
 
   it('formats amount using plain decimals when currencyCode is empty', () => {
@@ -93,7 +93,7 @@ describe('WaitChargesCard component (spec 0033, AC-10, decision 23.20)', () => {
     render(<WaitChargesCard delivery={delivery} />)
 
     expect(screen.getByText('3.50')).toBeInTheDocument()
-    expect(screen.getByText(formatOptionalDate(chargeTime))).toBeInTheDocument()
+    expect(screen.getByText(formatDateTime(chargeTime, 'en'))).toBeInTheDocument()
   })
 
   it('renders em-dash when formatMoney encounters non-finite amount', () => {
@@ -112,7 +112,7 @@ describe('WaitChargesCard component (spec 0033, AC-10, decision 23.20)', () => {
     render(<WaitChargesCard delivery={delivery} />)
 
     expect(screen.getByText('—')).toBeInTheDocument()
-    expect(screen.getByText(formatOptionalDate(chargeTime))).toBeInTheDocument()
+    expect(screen.getByText(formatDateTime(chargeTime, 'en'))).toBeInTheDocument()
   })
 
   it('renders a waived wait charge crossed out with who and when, and no button (spec 0110, AC-6, AC-15)', () => {
@@ -141,7 +141,7 @@ describe('WaitChargesCard component (spec 0033, AC-10, decision 23.20)', () => {
     const { unmount } = render(<WaitChargesCard delivery={delivery} />)
 
     expect(screen.getByText('€2.50')).toHaveClass('line-through')
-    expect(screen.getByText(`Waived by Maria P., ${formatOptionalDate(waivedTime)}`)).toBeInTheDocument()
+    expect(screen.getByText(`Waived by Maria P., ${formatDateTime(waivedTime, 'en')}`)).toBeInTheDocument()
     expect(screen.queryByText(/text erased/i)).toBeNull()
     expect(screen.getByText('€1.00')).not.toHaveClass('line-through')
     expect(screen.queryByRole('button')).toBeNull()

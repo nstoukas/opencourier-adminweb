@@ -1,32 +1,19 @@
 import React from 'react'
 import { render, screen } from '@testing-library/react'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './Card'
+import { Card } from './Card'
 import { Alert, AlertDescription, AlertTitle } from '../atoms/Alert'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '../atoms/Sheet'
 import { Toast, ToastClose, ToastProvider, ToastTitle, ToastViewport } from './toast/Toast'
 
 // Row 308 "Done when": flat cards, alerts, sheets and toasts carry the new design foundation look.
 describe('Card, Alert, Sheet and Toast design foundation (row 308)', () => {
-  it('Card is flat (no shadow-sm), uses rounded-xl, and CardTitle is text-base font-semibold', () => {
-    render(
-      <Card data-testid="card">
-        <CardHeader data-testid="card-header">
-          <CardTitle>Order summary</CardTitle>
-          <CardDescription>Details</CardDescription>
-        </CardHeader>
-        <CardContent>Body</CardContent>
-      </Card>
-    )
+  it('Card is flat (no shadow-sm) and uses rounded-xl', () => {
+    render(<Card data-testid="card">Body</Card>)
 
     const card = screen.getByTestId('card')
     expect(card).toHaveClass('rounded-xl', 'border', 'bg-card', 'text-card-foreground')
     expect(card).not.toHaveClass('shadow-sm')
     expect(card).not.toHaveClass('rounded-lg')
-    expect(screen.getByTestId('card-header')).toHaveClass('space-y-2')
-
-    const title = screen.getByRole('heading', { name: 'Order summary' })
-    expect(title).toHaveClass('text-base', 'font-semibold')
-    expect(title).not.toHaveClass('text-2xl')
   })
 
   it('Alert uses bg-card with muted description by default, destructive description in destructive, and ink in soft tones', () => {

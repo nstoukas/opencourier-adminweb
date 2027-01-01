@@ -5,7 +5,7 @@ import {
   useDeleteAddressNoteMutation,
   useDismissAddressNoteFlagsMutation,
 } from '../../api/addressNoteApi'
-import { formatDate } from '../../ui-shared-utils'
+import { formatDateTime } from '../../i18n/format'
 import type { AddressNoteAdminDto } from '../../backend-admin-sdk'
 
 const mockToast = jest.fn()
@@ -89,8 +89,8 @@ describe('AddressNoteRow component (spec 0053, AC-7)', () => {
       expect(authorLink).toBeInTheDocument()
       expect(authorLink).toHaveAttribute('href', '/couriers/c-10')
 
-      expect(screen.getByText(`· ${formatDate(sampleNote.createdAt)}`)).toBeInTheDocument()
-      expect(screen.getByText(new RegExp(`Last confirmed ${formatDate(sampleNote.lastConfirmedAt)}`))).toBeInTheDocument()
+      expect(screen.getByText(`· ${formatDateTime(sampleNote.createdAt, 'en')}`)).toBeInTheDocument()
+      expect(screen.getByText(new RegExp(`Last confirmed ${formatDateTime(sampleNote.lastConfirmedAt, 'en')}`))).toBeInTheDocument()
       expect(screen.getByText(/4 upvotes from other riders/)).toBeInTheDocument()
     })
 
@@ -133,7 +133,7 @@ describe('AddressNoteRow component (spec 0053, AC-7)', () => {
         updatedAt: '2026-11-12T15:00:00Z',
       }
       render(<AddressNoteRow note={editedNote} />)
-      expect(screen.getByText(`· edited ${formatDate(editedNote.updatedAt)}`)).toBeInTheDocument()
+      expect(screen.getByText(`· edited ${formatDateTime(editedNote.updatedAt, 'en')}`)).toBeInTheDocument()
     })
 
     it('does not show edited date when updatedAt matches createdAt', () => {
@@ -152,7 +152,7 @@ describe('AddressNoteRow component (spec 0053, AC-7)', () => {
 
       const flagsList = screen.getByRole('list', { name: 'Flags' })
       expect(flagsList).toBeInTheDocument()
-      expect(flagsList.textContent).toContain(`Flagged ${formatDate('2026-11-20T10:00:00Z')}: Incorrect code`)
+      expect(flagsList.textContent).toContain(`Flagged ${formatDateTime('2026-11-20T10:00:00Z', 'en')}: Incorrect code`)
     })
 
     it('renders flag without reason suffix when reason is null', () => {
@@ -163,7 +163,7 @@ describe('AddressNoteRow component (spec 0053, AC-7)', () => {
       render(<AddressNoteRow note={noteWithEmptyFlagReason} />)
 
       const flagsList = screen.getByRole('list', { name: 'Flags' })
-      expect(flagsList.textContent?.trim()).toBe(`Flagged ${formatDate('2026-11-20T10:00:00Z')}`)
+      expect(flagsList.textContent?.trim()).toBe(`Flagged ${formatDateTime('2026-11-20T10:00:00Z', 'en')}`)
     })
 
     it('does not render flags list when flags array is empty', () => {

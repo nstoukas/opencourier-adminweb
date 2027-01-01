@@ -3,7 +3,7 @@ import { render, screen, within } from '@testing-library/react'
 import { DeliveryIssues } from './DeliveryIssues'
 import { useGetDeliveryIssuesQuery } from '../../../api/deliveriesApi'
 import { usePageVisible } from '../../../hooks/usePageVisible'
-import { formatDate } from '../../../ui-shared-utils'
+import { formatDateTime } from '../../../i18n/format'
 import type { DeliveryIssueAdminDto } from '../../../backend-admin-sdk'
 
 jest.mock('../../../api/deliveriesApi', () => ({
@@ -179,24 +179,24 @@ describe('DeliveryIssues component (decision 66.11)', () => {
       expect(within(rows[2] as HTMLElement).getByText('From')).toBeInTheDocument()
     })
 
-    it('renders the formatted time using formatDate', () => {
+    it('renders the formatted time using formatDateTime', () => {
       render(<DeliveryIssues deliveryId="d100" />)
 
       const rows = screen.getAllByTestId('delivery-issue-row')
 
       expect(
         within(rows[0] as HTMLElement).getByText(
-          formatDate((mockReports[0] as DeliveryIssueAdminDto).createdAt)
+          formatDateTime((mockReports[0] as DeliveryIssueAdminDto).createdAt, 'en')
         )
       ).toBeInTheDocument()
       expect(
         within(rows[1] as HTMLElement).getByText(
-          formatDate((mockReports[1] as DeliveryIssueAdminDto).createdAt)
+          formatDateTime((mockReports[1] as DeliveryIssueAdminDto).createdAt, 'en')
         )
       ).toBeInTheDocument()
       expect(
         within(rows[2] as HTMLElement).getByText(
-          formatDate((mockReports[2] as DeliveryIssueAdminDto).createdAt)
+          formatDateTime((mockReports[2] as DeliveryIssueAdminDto).createdAt, 'en')
         )
       ).toBeInTheDocument()
     })

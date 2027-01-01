@@ -4,7 +4,7 @@ import { I18nextProvider } from 'react-i18next'
 import { createI18n } from '@/i18n/createI18n'
 import { ProductReportRow } from './ProductReportRow'
 import { useResolveProductReportMutation } from '../../api/deliveriesApi'
-import { formatDate } from '../../ui-shared-utils'
+import { formatDateTime } from '../../i18n/format'
 import type { ProductReportAdminDto } from '../../backend-admin-sdk'
 
 const mockToast = jest.fn()
@@ -58,7 +58,7 @@ describe('ProductReportRow component (spec 0032, AC-6, AC-7)', () => {
       const deliveryLink = screen.getByRole('link', { name: 'Order #el-555' })
       expect(deliveryLink).toHaveAttribute('href', '/deliveries/del-555')
       expect(deliveryLink).toHaveAttribute('title', 'del-555')
-      expect(screen.getByText(formatDate(openReport.createdAt))).toBeInTheDocument()
+      expect(screen.getByText(formatDateTime(openReport.createdAt, 'en'))).toBeInTheDocument()
       expect(screen.getByText('Rider · rider@example.com')).toBeInTheDocument()
       expect(
         screen.getByText('Customer ordered cheeseburger, got vegan burger')
@@ -139,7 +139,7 @@ describe('ProductReportRow component (spec 0032, AC-6, AC-7)', () => {
       render(<ProductReportRow report={resolvedReport} />)
 
       expect(
-        screen.getByText(`Resolved ${formatDate(resolvedReport.resolvedAt!)}: Sent replacement dish to customer`)
+        screen.getByText(`Resolved ${formatDateTime(resolvedReport.resolvedAt!, 'en')}: Sent replacement dish to customer`)
       ).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Resolve' })).not.toBeInTheDocument()
     })
@@ -154,7 +154,7 @@ describe('ProductReportRow component (spec 0032, AC-6, AC-7)', () => {
       render(<ProductReportRow report={resolvedWithoutResolution} />)
 
       expect(
-        screen.getByText(`Resolved ${formatDate(resolvedWithoutResolution.resolvedAt!)}`)
+        screen.getByText(`Resolved ${formatDateTime(resolvedWithoutResolution.resolvedAt!, 'en')}`)
       ).toBeInTheDocument()
     })
   })

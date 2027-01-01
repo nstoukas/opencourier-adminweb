@@ -10,7 +10,6 @@ import path from 'path'
 import ts from 'typescript'
 
 // Adminweb shared types under test
-import * as cartTypes from './cart'
 import * as configTypes from './config'
 import * as courierCompensationTypes from './courier-compensation-calculation'
 import * as courierMatchingTypes from './courier-matching'
@@ -20,15 +19,10 @@ import * as deliveryDurationTypes from './delivery-duration'
 import * as deliveryEventsTypes from './delivery-events'
 import * as deliveryIssuesTypes from './delivery-issues'
 import * as deliveryTypes from './delivery'
-import * as dispatchTypes from './dispatch'
-import * as distanceUnitTypes from './distance-unit'
 import * as geoCalculationTypes from './geo-calculation'
-import * as notificationTypes from './notification'
 import * as quoteCalculationTypes from './quote-calculation'
-import * as quoteToDeliveryConversionTypes from './quote-to-delivery-conversion'
 import * as removalRequestsTypes from './removal-requests'
 import * as stateMachineTypes from './state-machine'
-import * as stripeTypes from './stripe'
 
 // The skip rules, the backend loader and the Prisma reader are shared by every copy check (row 181).
 import {
@@ -135,49 +129,6 @@ describe('Shared types parity (row 170: adminweb copies checked against backend)
     }
 
     // -----------------------------------------------------------------------------------------
-    // cart.ts
-    // -----------------------------------------------------------------------------------------
-    describe('cart.ts', () => {
-      itRow170('cart.ts: EnumRewardStatus matches backend EnumRewardStatus both ways', () => {
-        const backendMod = loadBackendType<{ EnumRewardStatus: Record<string, string> }>('cart.ts')
-        const diff = compareDictionaries(cartTypes.EnumRewardStatus, backendMod.EnumRewardStatus)
-        expect(diff.missingInApp).toEqual([])
-        expect(diff.extraInApp).toEqual([])
-        expect(diff.valueMismatches).toEqual([])
-        expect(cartTypes.EnumRewardStatus).toEqual(backendMod.EnumRewardStatus)
-      })
-
-      itRow170('cart.ts: CartValidationErrorCode matches backend CartValidationErrorCode both ways', () => {
-        const backendMod = loadBackendType<{ CartValidationErrorCode: Record<string, string> }>('cart.ts')
-        const diff = compareDictionaries(cartTypes.CartValidationErrorCode, backendMod.CartValidationErrorCode)
-        expect(diff.missingInApp).toEqual([])
-        expect(diff.extraInApp).toEqual([])
-        expect(diff.valueMismatches).toEqual([])
-        expect(cartTypes.CartValidationErrorCode).toEqual(backendMod.CartValidationErrorCode)
-      })
-
-      itRow170('cart.ts: Cart interfaces match backend field names and optionality', () => {
-        const adminIfaces = getInterfaceDetails(path.resolve(__dirname, 'cart.ts'))
-        const backendIfaces = getInterfaceDetails(path.join(backendPaths.backendSharedTypesDir, 'cart.ts'))
-        const checkedInterfaces = [
-          'CartItemModifierValue',
-          'CartModifierGroupValue',
-          'SerializeableCartValidationError',
-          'CartItemModifierNested',
-        ]
-        for (const name of checkedInterfaces) {
-          expect(backendIfaces).toHaveProperty(name)
-          const adminFields = adminIfaces[name] ?? {}
-          const backendFields = backendIfaces[name] ?? {}
-          expect(Object.keys(adminFields).sort()).toEqual(Object.keys(backendFields).sort())
-          for (const fname of Object.keys(adminFields)) {
-            expect(adminFields[fname]?.optional).toBe(backendFields[fname]?.optional)
-          }
-        }
-      })
-    })
-
-    // -----------------------------------------------------------------------------------------
     // courier-compensation-calculation.ts
     // -----------------------------------------------------------------------------------------
     describe('courier-compensation-calculation.ts', () => {
@@ -186,7 +137,6 @@ describe('Shared types parity (row 170: adminweb copies checked against backend)
         () => {
           const backendMod = loadBackendType<{
             EnumCourierCompensationCalculationType: Record<string, string>
-            COURIER_DELIVERY_COMPENSATION_TYPE_TO_HUMAN: Record<string, string>
           }>('courier-compensation-calculation.ts')
 
           const diffEnum = compareDictionaries(
@@ -196,14 +146,6 @@ describe('Shared types parity (row 170: adminweb copies checked against backend)
           expect(diffEnum.missingInApp).toEqual([])
           expect(diffEnum.extraInApp).toEqual([])
           expect(diffEnum.valueMismatches).toEqual([])
-
-          const diffHuman = compareDictionaries(
-            courierCompensationTypes.COURIER_DELIVERY_COMPENSATION_TYPE_TO_HUMAN,
-            backendMod.COURIER_DELIVERY_COMPENSATION_TYPE_TO_HUMAN
-          )
-          expect(diffHuman.missingInApp).toEqual([])
-          expect(diffHuman.extraInApp).toEqual([])
-          expect(diffHuman.valueMismatches).toEqual([])
         }
       )
     })
@@ -212,10 +154,9 @@ describe('Shared types parity (row 170: adminweb copies checked against backend)
     // courier-matching.ts
     // -----------------------------------------------------------------------------------------
     describe('courier-matching.ts', () => {
-      itRow170('courier-matching.ts: EnumCourierMatcherType and human map match backend both ways', () => {
+      itRow170('courier-matching.ts: EnumCourierMatcherType matches backend both ways', () => {
         const backendMod = loadBackendType<{
           EnumCourierMatcherType: Record<string, string>
-          COURIER_MATCHER_TYPE_TO_HUMAN: Record<string, string>
         }>('courier-matching.ts')
 
         const diffEnum = compareDictionaries(
@@ -225,14 +166,6 @@ describe('Shared types parity (row 170: adminweb copies checked against backend)
         expect(diffEnum.missingInApp).toEqual([])
         expect(diffEnum.extraInApp).toEqual([])
         expect(diffEnum.valueMismatches).toEqual([])
-
-        const diffHuman = compareDictionaries(
-          courierMatchingTypes.COURIER_MATCHER_TYPE_TO_HUMAN,
-          backendMod.COURIER_MATCHER_TYPE_TO_HUMAN
-        )
-        expect(diffHuman.missingInApp).toEqual([])
-        expect(diffHuman.extraInApp).toEqual([])
-        expect(diffHuman.valueMismatches).toEqual([])
       })
     })
 
@@ -240,10 +173,9 @@ describe('Shared types parity (row 170: adminweb copies checked against backend)
     // courier.ts
     // -----------------------------------------------------------------------------------------
     describe('courier.ts', () => {
-      itRow170('courier.ts: EnumCourierDietaryRestrictions and human map match backend both ways', () => {
+      itRow170('courier.ts: EnumCourierDietaryRestrictions matches backend both ways', () => {
         const backendMod = loadBackendType<{
           EnumCourierDietaryRestrictions: Record<string, string>
-          COURIER_DIETARY_RESTRICTIONS_TO_HUMAN: Record<string, string>
         }>('courier.ts')
 
         const diffEnum = compareDictionaries(
@@ -253,14 +185,6 @@ describe('Shared types parity (row 170: adminweb copies checked against backend)
         expect(diffEnum.missingInApp).toEqual([])
         expect(diffEnum.extraInApp).toEqual([])
         expect(diffEnum.valueMismatches).toEqual([])
-
-        const diffHuman = compareDictionaries(
-          courierTypes.COURIER_DIETARY_RESTRICTIONS_TO_HUMAN,
-          backendMod.COURIER_DIETARY_RESTRICTIONS_TO_HUMAN
-        )
-        expect(diffHuman.missingInApp).toEqual([])
-        expect(diffHuman.extraInApp).toEqual([])
-        expect(diffHuman.valueMismatches).toEqual([])
       })
     })
 
@@ -268,21 +192,15 @@ describe('Shared types parity (row 170: adminweb copies checked against backend)
     // currency.ts
     // -----------------------------------------------------------------------------------------
     describe('currency.ts', () => {
-      itRow170('currency.ts: EnumCurrency and CURRENCY_TO_HUMAN match backend both ways', () => {
+      itRow170('currency.ts: EnumCurrency matches backend both ways', () => {
         const backendMod = loadBackendType<{
           EnumCurrency: Record<string, string>
-          CURRENCY_TO_HUMAN: Record<string, string>
         }>('currency.ts')
 
         const diffEnum = compareDictionaries(currencyTypes.EnumCurrency, backendMod.EnumCurrency)
         expect(diffEnum.missingInApp).toEqual([])
         expect(diffEnum.extraInApp).toEqual([])
         expect(diffEnum.valueMismatches).toEqual([])
-
-        const diffHuman = compareDictionaries(currencyTypes.CURRENCY_TO_HUMAN, backendMod.CURRENCY_TO_HUMAN)
-        expect(diffHuman.missingInApp).toEqual([])
-        expect(diffHuman.extraInApp).toEqual([])
-        expect(diffHuman.valueMismatches).toEqual([])
       })
     })
 
@@ -291,11 +209,10 @@ describe('Shared types parity (row 170: adminweb copies checked against backend)
     // -----------------------------------------------------------------------------------------
     describe('delivery-duration.ts', () => {
       itRow170(
-        'delivery-duration.ts: EnumDeliveryDurationCalculationType and human map match backend both ways',
+        'delivery-duration.ts: EnumDeliveryDurationCalculationType matches backend both ways',
         () => {
           const backendMod = loadBackendType<{
             EnumDeliveryDurationCalculationType: Record<string, string>
-            DELIVERY_DURATION_CALCULATION_TYPE_TO_HUMAN: Record<string, string>
           }>('delivery-duration.ts')
 
           const diffEnum = compareDictionaries(
@@ -305,14 +222,6 @@ describe('Shared types parity (row 170: adminweb copies checked against backend)
           expect(diffEnum.missingInApp).toEqual([])
           expect(diffEnum.extraInApp).toEqual([])
           expect(diffEnum.valueMismatches).toEqual([])
-
-          const diffHuman = compareDictionaries(
-            deliveryDurationTypes.DELIVERY_DURATION_CALCULATION_TYPE_TO_HUMAN,
-            backendMod.DELIVERY_DURATION_CALCULATION_TYPE_TO_HUMAN
-          )
-          expect(diffHuman.missingInApp).toEqual([])
-          expect(diffHuman.extraInApp).toEqual([])
-          expect(diffHuman.valueMismatches).toEqual([])
         }
       )
     })
@@ -365,31 +274,6 @@ describe('Shared types parity (row 170: adminweb copies checked against backend)
         expect(diff.extraInApp).toEqual([])
         expect(diff.valueMismatches).toEqual([])
         expect(deliveryEventsTypes.EnumDeliveryStatus).toEqual(backendStatus)
-      })
-
-      itRow170('delivery-events.ts: ACTIVE_STATUSES and NOT_ACTIVE_STATUSES match backend both ways', () => {
-        const backendMod = loadBackendType<{
-          ACTIVE_STATUSES: string[]
-          NOT_ACTIVE_STATUSES: string[]
-        }>('delivery-events.ts')
-        expect([...deliveryEventsTypes.ACTIVE_STATUSES].sort()).toEqual([...backendMod.ACTIVE_STATUSES].sort())
-        expect([...deliveryEventsTypes.NOT_ACTIVE_STATUSES].sort()).toEqual(
-          [...backendMod.NOT_ACTIVE_STATUSES].sort()
-        )
-      })
-
-      itRow170('delivery-events.ts: EVENT_ACTOR_TO_HUMAN covers all EnumEventActor members', () => {
-        for (const actor of Object.values(deliveryEventsTypes.EnumEventActor)) {
-          expect(deliveryEventsTypes.EVENT_ACTOR_TO_HUMAN).toHaveProperty(actor)
-          expect(typeof deliveryEventsTypes.EVENT_ACTOR_TO_HUMAN[actor]).toBe('string')
-        }
-      })
-
-      itRow170('delivery-events.ts: EVENT_SOURCE_TO_HUMAN covers all EnumDeliveryEventSource members', () => {
-        for (const source of Object.values(deliveryEventsTypes.EnumDeliveryEventSource)) {
-          expect(deliveryEventsTypes.EVENT_SOURCE_TO_HUMAN).toHaveProperty(source)
-          expect(typeof deliveryEventsTypes.EVENT_SOURCE_TO_HUMAN[source]).toBe('string')
-        }
       })
     })
 
@@ -528,70 +412,12 @@ describe('Shared types parity (row 170: adminweb copies checked against backend)
     })
 
     // -----------------------------------------------------------------------------------------
-    // dispatch.ts
-    // -----------------------------------------------------------------------------------------
-    describe('dispatch.ts', () => {
-      itRow170('dispatch.ts: alerts, constants and ALERT_TO_HUMAN match backend both ways', () => {
-        const backendMod = loadBackendType<{
-          UNCONFIRMED_TOO_LONG_TIME: number
-          UNASSIGNED_TOO_LONG_TIME: number
-          UNACCEPTED_TOO_LONG_TIME: number
-          EnumOrderAlertType: Record<string, string>
-          RED_ALERTS: string[]
-          ALERT_TO_HUMAN: Record<string, string>
-        }>('dispatch.ts')
-
-        expect(dispatchTypes.UNCONFIRMED_TOO_LONG_TIME).toBe(backendMod.UNCONFIRMED_TOO_LONG_TIME)
-        expect(dispatchTypes.UNASSIGNED_TOO_LONG_TIME).toBe(backendMod.UNASSIGNED_TOO_LONG_TIME)
-        expect(dispatchTypes.UNACCEPTED_TOO_LONG_TIME).toBe(backendMod.UNACCEPTED_TOO_LONG_TIME)
-
-        const diffAlert = compareDictionaries(
-          dispatchTypes.EnumOrderAlertType,
-          backendMod.EnumOrderAlertType
-        )
-        expect(diffAlert.missingInApp).toEqual([])
-        expect(diffAlert.extraInApp).toEqual([])
-        expect(diffAlert.valueMismatches).toEqual([])
-
-        expect([...dispatchTypes.RED_ALERTS].sort()).toEqual([...backendMod.RED_ALERTS].sort())
-
-        const diffHuman = compareDictionaries(
-          dispatchTypes.ALERT_TO_HUMAN,
-          backendMod.ALERT_TO_HUMAN
-        )
-        expect(diffHuman.missingInApp).toEqual([])
-        expect(diffHuman.extraInApp).toEqual([])
-        expect(diffHuman.valueMismatches).toEqual([])
-      })
-    })
-
-    // -----------------------------------------------------------------------------------------
-    // distance-unit.ts
-    // -----------------------------------------------------------------------------------------
-    describe('distance-unit.ts', () => {
-      itRow170('distance-unit.ts: DISTANCE_UNIT_TO_HUMAN matches backend both ways', () => {
-        const backendMod = loadBackendType<{
-          DISTANCE_UNIT_TO_HUMAN: Record<string, string>
-        }>('distance-unit.ts')
-        const diff = compareDictionaries(
-          distanceUnitTypes.DISTANCE_UNIT_TO_HUMAN,
-          backendMod.DISTANCE_UNIT_TO_HUMAN
-        )
-        expect(diff.missingInApp).toEqual([])
-        expect(diff.extraInApp).toEqual([])
-        expect(diff.valueMismatches).toEqual([])
-        expect(distanceUnitTypes.DISTANCE_UNIT_TO_HUMAN).toEqual(backendMod.DISTANCE_UNIT_TO_HUMAN)
-      })
-    })
-
-    // -----------------------------------------------------------------------------------------
     // geo-calculation.ts
     // -----------------------------------------------------------------------------------------
     describe('geo-calculation.ts', () => {
-      itRow170('geo-calculation.ts: EnumGeoCalculationType and human map match backend both ways', () => {
+      itRow170('geo-calculation.ts: EnumGeoCalculationType matches backend both ways', () => {
         const backendMod = loadBackendType<{
           EnumGeoCalculationType: Record<string, string>
-          GEO_CALCULATION_TYPE_TO_HUMAN: Record<string, string>
         }>('geo-calculation.ts')
 
         const diffEnum = compareDictionaries(
@@ -601,58 +427,7 @@ describe('Shared types parity (row 170: adminweb copies checked against backend)
         expect(diffEnum.missingInApp).toEqual([])
         expect(diffEnum.extraInApp).toEqual([])
         expect(diffEnum.valueMismatches).toEqual([])
-
-        const diffHuman = compareDictionaries(
-          geoCalculationTypes.GEO_CALCULATION_TYPE_TO_HUMAN,
-          backendMod.GEO_CALCULATION_TYPE_TO_HUMAN
-        )
-        expect(diffHuman.missingInApp).toEqual([])
-        expect(diffHuman.extraInApp).toEqual([])
-        expect(diffHuman.valueMismatches).toEqual([])
       })
-    })
-
-    // -----------------------------------------------------------------------------------------
-    // notification.ts
-    // -----------------------------------------------------------------------------------------
-    describe('notification.ts', () => {
-      itRow170('notification.ts: NotificationEventType matches backend NotificationEventType both ways', () => {
-        const backendMod = loadBackendType<{
-          NotificationEventType: Record<string, string>
-        }>('notification.ts')
-        const diff = compareDictionaries(
-          notificationTypes.NotificationEventType,
-          backendMod.NotificationEventType
-        )
-        expect(diff.missingInApp).toEqual([])
-        expect(diff.extraInApp).toEqual([])
-        expect(diff.valueMismatches).toEqual([])
-        expect(notificationTypes.NotificationEventType).toEqual(backendMod.NotificationEventType)
-      })
-
-      itRow170(
-        'notification.ts: notification channel name builders match backend output for sample id(s)',
-        () => {
-          const backendMod = loadBackendType<{
-            courierNotificationChannel: (userId: string) => string
-            adminBroadcastNotificationChannel: () => string
-            merchantGroupAdminNotificationChannel: (merchantGroupId: string) => string
-          }>('notification.ts')
-
-          const sampleUserId = 'sample-courier-user-123'
-          const sampleMerchantGroupId = 'sample-merchant-group-456'
-
-          expect(notificationTypes.courierNotificationChannel(sampleUserId)).toBe(
-            backendMod.courierNotificationChannel(sampleUserId)
-          )
-          expect(notificationTypes.adminBroadcastNotificationChannel()).toBe(
-            backendMod.adminBroadcastNotificationChannel()
-          )
-          expect(
-            notificationTypes.merchantGroupAdminNotificationChannel(sampleMerchantGroupId)
-          ).toBe(backendMod.merchantGroupAdminNotificationChannel(sampleMerchantGroupId))
-        }
-      )
     })
 
     // -----------------------------------------------------------------------------------------
@@ -672,56 +447,6 @@ describe('Shared types parity (row 170: adminweb copies checked against backend)
         expect(diffEnum.valueMismatches).toEqual([])
         expect(quoteCalculationTypes.EnumQuoteCalculationType).toEqual(backendMod.EnumQuoteCalculationType)
       })
-
-      itRow170(
-        'quote-calculation.ts: QUOTE_CALCULATION_TYPE_TO_HUMAN matches backend QUOTE_CALCULATION_TYPE_TO_HUMAN',
-        () => {
-          const backendMod = loadBackendType<{
-            QUOTE_CALCULATION_TYPE_TO_HUMAN: Record<string, string>
-          }>('quote-calculation.ts')
-          const diffHuman = compareDictionaries(
-            quoteCalculationTypes.QUOTE_CALCULATION_TYPE_TO_HUMAN,
-            backendMod.QUOTE_CALCULATION_TYPE_TO_HUMAN
-          )
-          expect(diffHuman.missingInApp).toEqual([])
-          expect(diffHuman.extraInApp).toEqual([])
-          expect(diffHuman.valueMismatches).toEqual([])
-          expect(quoteCalculationTypes.QUOTE_CALCULATION_TYPE_TO_HUMAN).toEqual(
-            backendMod.QUOTE_CALCULATION_TYPE_TO_HUMAN
-          )
-        }
-      )
-    })
-
-    // -----------------------------------------------------------------------------------------
-    // quote-to-delivery-conversion.ts
-    // -----------------------------------------------------------------------------------------
-    describe('quote-to-delivery-conversion.ts', () => {
-      itRow170(
-        'quote-to-delivery-conversion.ts: EnumQuoteToDeliveryConversionServiceType and human map match backend both ways',
-        () => {
-          const backendMod = loadBackendType<{
-            EnumQuoteToDeliveryConversionServiceType: Record<string, string>
-            QUOTE_TO_DELIVERY_CONVERSION_TYPE_TO_HUMAN: Record<string, string>
-          }>('quote-to-delivery-conversion.ts')
-
-          const diffEnum = compareDictionaries(
-            quoteToDeliveryConversionTypes.EnumQuoteToDeliveryConversionServiceType,
-            backendMod.EnumQuoteToDeliveryConversionServiceType
-          )
-          expect(diffEnum.missingInApp).toEqual([])
-          expect(diffEnum.extraInApp).toEqual([])
-          expect(diffEnum.valueMismatches).toEqual([])
-
-          const diffHuman = compareDictionaries(
-            quoteToDeliveryConversionTypes.QUOTE_TO_DELIVERY_CONVERSION_TYPE_TO_HUMAN,
-            backendMod.QUOTE_TO_DELIVERY_CONVERSION_TYPE_TO_HUMAN
-          )
-          expect(diffHuman.missingInApp).toEqual([])
-          expect(diffHuman.extraInApp).toEqual([])
-          expect(diffHuman.valueMismatches).toEqual([])
-        }
-      )
     })
 
     // -----------------------------------------------------------------------------------------
@@ -751,32 +476,6 @@ describe('Shared types parity (row 170: adminweb copies checked against backend)
           }
         }
       )
-    })
-
-    // -----------------------------------------------------------------------------------------
-    // stripe.ts
-    // -----------------------------------------------------------------------------------------
-    describe('stripe.ts', () => {
-      itRow170('stripe.ts: EnumPaymentStatus and PAYMENT_STATUS_TO_HUMAN match backend both ways', () => {
-        const backendStatus = prismaEnums.EnumPaymentStatus ?? {}
-        const diffEnum = compareDictionaries(stripeTypes.EnumPaymentStatus, backendStatus)
-        expect(diffEnum.missingInApp).toEqual([])
-        expect(diffEnum.extraInApp).toEqual([])
-        expect(diffEnum.valueMismatches).toEqual([])
-        expect(stripeTypes.EnumPaymentStatus).toEqual(backendStatus)
-
-        const backendMod = loadBackendType<{
-          PAYMENT_STATUS_TO_HUMAN: Record<string, string>
-        }>('stripe.ts')
-        const diffHuman = compareDictionaries(
-          stripeTypes.PAYMENT_STATUS_TO_HUMAN,
-          backendMod.PAYMENT_STATUS_TO_HUMAN
-        )
-        expect(diffHuman.missingInApp).toEqual([])
-        expect(diffHuman.extraInApp).toEqual([])
-        expect(diffHuman.valueMismatches).toEqual([])
-        expect(stripeTypes.PAYMENT_STATUS_TO_HUMAN).toEqual(backendMod.PAYMENT_STATUS_TO_HUMAN)
-      })
     })
 
     // -----------------------------------------------------------------------------------------
@@ -1015,9 +714,9 @@ describe('Shared types parity (row 170: adminweb copies checked against backend)
     })
 
     // -----------------------------------------------------------------------------------------
-    // address.ts, catalog.ts, types.ts interfaces
+    // address.ts, types.ts interfaces
     // -----------------------------------------------------------------------------------------
-    describe('pure interface files (address.ts, catalog.ts, types.ts)', () => {
+    describe('pure interface files (address.ts, types.ts)', () => {
       itRow170('address.ts: Address interface matches backend Address interface', () => {
         const adminIfaces = getInterfaceDetails(path.resolve(__dirname, 'address.ts'))
         const backendIfaces = getInterfaceDetails(path.join(backendPaths.backendSharedTypesDir, 'address.ts'))
@@ -1027,28 +726,6 @@ describe('Shared types parity (row 170: adminweb copies checked against backend)
         expect(Object.keys(adminFields).sort()).toEqual(Object.keys(backendFields).sort())
         for (const fname of Object.keys(adminFields)) {
           expect(adminFields[fname]?.optional).toBe(backendFields[fname]?.optional)
-        }
-      })
-
-      itRow170('catalog.ts: Unnested catalog interfaces match backend interfaces', () => {
-        const adminIfaces = getInterfaceDetails(path.resolve(__dirname, 'catalog.ts'))
-        const backendIfaces = getInterfaceDetails(path.join(backendPaths.backendSharedTypesDir, 'catalog.ts'))
-        const checked = [
-          'UnnestedCatalog',
-          'UnnestedCategory',
-          'UnnestedItem',
-          'UnnestedModifierGroup',
-          'UnnestedModifier',
-          'CompleteUnnestedCatalog',
-        ]
-        for (const name of checked) {
-          expect(backendIfaces).toHaveProperty(name)
-          const adminFields = adminIfaces[name] ?? {}
-          const backendFields = backendIfaces[name] ?? {}
-          expect(Object.keys(adminFields).sort()).toEqual(Object.keys(backendFields).sort())
-          for (const fname of Object.keys(adminFields)) {
-            expect(adminFields[fname]?.optional).toBe(backendFields[fname]?.optional)
-          }
         }
       })
 
@@ -1079,26 +756,17 @@ describe('Shared types parity (row 170: adminweb copies checked against backend)
       // Both COMPARED_EXPORTS and NOT_COMPARED match by bare name for both folders at once
       // (a stated limit, per the ruling).
       const COMPARED_EXPORTS = new Set([
-        'EnumRewardStatus',
-        'CartValidationErrorCode',
         'EnumDistanceUnit',
         'ConfigKey',
         'EnumCourierCompensationCalculationType',
-        'COURIER_DELIVERY_COMPENSATION_TYPE_TO_HUMAN',
         'EnumCourierMatcherType',
-        'COURIER_MATCHER_TYPE_TO_HUMAN',
         'EnumCourierDietaryRestrictions',
-        'COURIER_DIETARY_RESTRICTIONS_TO_HUMAN',
         'EnumCurrency',
-        'CURRENCY_TO_HUMAN',
         'EnumDeliveryDurationCalculationType',
-        'DELIVERY_DURATION_CALCULATION_TYPE_TO_HUMAN',
         'EnumDeliveryEventType',
         'EnumEventActor',
         'EnumDeliveryEventSource',
         'EnumDeliveryStatus',
-        'ACTIVE_STATUSES',
-        'NOT_ACTIVE_STATUSES',
         'EnumDeliveryIssueReason',
         'DELIVERY_ISSUE_REASON_TO_HUMAN',
         'EnumUndeliverableAction',
@@ -1106,61 +774,70 @@ describe('Shared types parity (row 170: adminweb copies checked against backend)
         'EnumCourierStatus',
         'EnumCountryCode',
         'COURIER_STATUS_TO_HUMAN',
-        'UNCONFIRMED_TOO_LONG_TIME',
-        'UNASSIGNED_TOO_LONG_TIME',
-        'UNACCEPTED_TOO_LONG_TIME',
-        'EnumOrderAlertType',
-        'RED_ALERTS',
-        'ALERT_TO_HUMAN',
-        'DISTANCE_UNIT_TO_HUMAN',
         'EnumGeoCalculationType',
-        'GEO_CALCULATION_TYPE_TO_HUMAN',
-        'NotificationEventType',
-        'courierNotificationChannel',
-        'adminBroadcastNotificationChannel',
-        'merchantGroupAdminNotificationChannel',
         'EnumQuoteCalculationType',
-        'QUOTE_CALCULATION_TYPE_TO_HUMAN',
-        'EnumQuoteToDeliveryConversionServiceType',
-        'QUOTE_TO_DELIVERY_CONVERSION_TYPE_TO_HUMAN',
         'EnumRemovalRequestStatus',
         'STATUS_TO_HUMAN',
         'STATE_MACHINE',
-        'EnumPaymentStatus',
-        'PAYMENT_STATUS_TO_HUMAN',
       ])
 
       // Exports not compared directly in this test file, each with a one-line reason.
       // Both COMPARED_EXPORTS and NOT_COMPARED match by bare name for both folders at once
       // (a stated limit, per the ruling).
       const NOT_COMPARED: Record<string, string> = {
-        // Functions: cart item and modifier validators in cart.ts
-        validateItem: 'Cart item validator function; has no unit tests in either repo',
-        validateModifierGroup: 'Cart modifier group validator function; has no unit tests in either repo',
-        extendErrorMap: 'Cart error map extension function; has no unit tests in either repo',
-        canAddGroupToItemModifier: 'Cart modifier hierarchy helper function; has no unit tests in either repo',
-        canAddItemModifierToGroup: 'Cart group hierarchy helper function; has no unit tests in either repo',
-        CartValidationError: 'Cart validation error class',
-        CatalogItemNotFound: 'Catalog item not found error class',
+        // Functions: cart item and modifier validators in cart.ts (cart.ts deleted in adminweb, row 442)
+        validateItem: 'Cart item validator function; backend-only, no adminweb copy',
+        validateModifierGroup: 'Cart modifier group validator function; backend-only, no adminweb copy',
+        extendErrorMap: 'Cart error map extension function; backend-only, no adminweb copy',
+        canAddGroupToItemModifier: 'Cart modifier hierarchy helper function; backend-only, no adminweb copy',
+        canAddItemModifierToGroup: 'Cart group hierarchy helper function; backend-only, no adminweb copy',
+        CartValidationError: 'Cart validation error class; backend-only, no adminweb copy',
+        CatalogItemNotFound: 'Catalog item not found error class; backend-only, no adminweb copy',
 
-        // Functions: distance converter in distance-unit.ts
-        convertToKM: 'Distance conversion helper function converting units to kilometers',
+        // Functions: distance converter in distance-unit.ts (deleted in adminweb, row 442)
+        convertToKM: 'Distance conversion helper function converting units to kilometers; backend-only',
 
-        // Functions: price converters in price.ts
-        floatPriceToPennies: 'Price conversion utility function converting float price to integer pennies',
-        penniesToFloat: 'Price conversion utility function converting integer pennies to float price',
+        // Functions: price converters in price.ts (deleted in adminweb, row 442)
+        floatPriceToPennies: 'Price conversion utility function converting float price to integer pennies; backend-only',
+        penniesToFloat: 'Price conversion utility function converting integer pennies to float price; backend-only',
 
         // Functions: state machine helper in state-machine.ts
         transitionsForStatus: 'Adminweb state machine lookup helper function returning transitions for a status',
 
-        // Adminweb-only label maps (backend has none; verified to cover all enum members)
-        EVENT_ACTOR_TO_HUMAN: 'Adminweb-only label map for EnumEventActor; verified to cover all enum members',
-        EVENT_SOURCE_TO_HUMAN: 'Adminweb-only label map for EnumDeliveryEventSource; verified to cover all enum members',
+        // Adminweb-only label map (backend has none; verified to cover all enum members)
         REMOVAL_REQUEST_STATUS_TO_HUMAN: 'Adminweb-only label map for EnumRemovalRequestStatus; verified to cover all enum members',
 
         // event-messages.ts: covered word-for-word by row 163 in src/i18n/translations.test.ts
         EVENT_MESSAGE_CODES: 'Event message template codes compared word-for-word by row 163 in translations.test.ts',
         EVENT_PART_CODES: 'Event part template codes compared word-for-word by row 163 in translations.test.ts',
+
+        // Backend exports whose unused adminweb copies were removed in row 442 (i18n resources hold UI labels now)
+        EnumRewardStatus: 'Backend-only cart reward status enum; unused adminweb copy removed in row 442',
+        CartValidationErrorCode: 'Backend-only cart validation error enum; unused adminweb copy removed in row 442',
+        COURIER_DELIVERY_COMPENSATION_TYPE_TO_HUMAN: 'Backend-only English label map; adminweb uses i18n resources (row 442)',
+        COURIER_MATCHER_TYPE_TO_HUMAN: 'Backend-only English label map; adminweb uses i18n resources (row 442)',
+        COURIER_DIETARY_RESTRICTIONS_TO_HUMAN: 'Backend-only English label map; unused adminweb copy removed in row 442',
+        CURRENCY_TO_HUMAN: 'Backend-only English label map; unused adminweb copy removed in row 442',
+        DELIVERY_DURATION_CALCULATION_TYPE_TO_HUMAN: 'Backend-only English label map; adminweb uses i18n resources (row 442)',
+        ACTIVE_STATUSES: 'Backend-only active delivery statuses list; unused adminweb copy removed in row 442',
+        NOT_ACTIVE_STATUSES: 'Backend-only inactive delivery statuses list; unused adminweb copy removed in row 442',
+        UNCONFIRMED_TOO_LONG_TIME: 'Backend-only dispatch alert threshold; unused adminweb copy removed in row 442',
+        UNASSIGNED_TOO_LONG_TIME: 'Backend-only dispatch alert threshold; unused adminweb copy removed in row 442',
+        UNACCEPTED_TOO_LONG_TIME: 'Backend-only dispatch alert threshold; unused adminweb copy removed in row 442',
+        EnumOrderAlertType: 'Backend-only dispatch alert enum; unused adminweb copy removed in row 442',
+        RED_ALERTS: 'Backend-only red dispatch alerts list; unused adminweb copy removed in row 442',
+        ALERT_TO_HUMAN: 'Backend-only English dispatch alert label map; unused adminweb copy removed in row 442',
+        DISTANCE_UNIT_TO_HUMAN: 'Backend-only English distance unit label map; adminweb uses i18n resources (row 442)',
+        GEO_CALCULATION_TYPE_TO_HUMAN: 'Backend-only English geo calculation label map; adminweb uses i18n resources (row 442)',
+        NotificationEventType: 'Backend-only notification event enum; unused adminweb copy removed in row 442',
+        courierNotificationChannel: 'Backend-only notification channel builder; unused adminweb copy removed in row 442',
+        adminBroadcastNotificationChannel: 'Backend-only broadcast channel builder; unused adminweb copy removed in row 442',
+        merchantGroupAdminNotificationChannel: 'Backend-only merchant group channel builder; unused adminweb copy removed in row 442',
+        QUOTE_CALCULATION_TYPE_TO_HUMAN: 'Backend-only English quote calculation label map; adminweb uses i18n resources (row 442)',
+        EnumQuoteToDeliveryConversionServiceType: 'Backend-only conversion service enum; unused adminweb copy removed in row 442',
+        QUOTE_TO_DELIVERY_CONVERSION_TYPE_TO_HUMAN: 'Backend-only conversion service label map; unused adminweb copy removed in row 442',
+        EnumPaymentStatus: 'Backend-only Stripe payment status enum; unused adminweb copy removed in row 442',
+        PAYMENT_STATUS_TO_HUMAN: 'Backend-only Stripe payment status label map; unused adminweb copy removed in row 442',
 
         // Backend-only exports with no adminweb copy in src/shared-types/
         ORDER_ITEM_KINDS: 'Backend-only order item kinds list with no adminweb copy',
@@ -1210,8 +887,6 @@ describe('Shared types parity (row 170: adminweb copies checked against backend)
       // Expected non-test TypeScript files in shared-types folders
       const KNOWN_ADMINWEB_FILES = new Set([
         'address.ts',
-        'cart.ts',
-        'catalog.ts',
         'config.ts',
         'courier-compensation-calculation.ts',
         'courier-matching.ts',
@@ -1221,18 +896,12 @@ describe('Shared types parity (row 170: adminweb copies checked against backend)
         'delivery-events.ts',
         'delivery-issues.ts',
         'delivery.ts',
-        'dispatch.ts',
-        'distance-unit.ts',
         'event-messages.ts',
         'geo-calculation.ts',
         'index.ts',
-        'notification.ts',
-        'price.ts',
         'quote-calculation.ts',
-        'quote-to-delivery-conversion.ts',
         'removal-requests.ts',
         'state-machine.ts',
-        'stripe.ts',
         'types.ts',
       ])
 

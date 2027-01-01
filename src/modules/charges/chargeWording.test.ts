@@ -2,7 +2,7 @@ import { LEG_ID, BARE_ID, QUOTE_ID, SPLIT_REFERENCE } from '../../test-utils/mac
 import fs from 'fs'
 import path from 'path'
 import {
-  DELIVERY_FEE_NOTE,
+  DELIVERY_FEE_NOTE_KEY,
   reasonText,
   greekReason,
   orderLabel,
@@ -12,13 +12,15 @@ import {
 } from './chargeWording'
 import type { PartnerChargeLineDto } from '@/backend-admin-sdk'
 import { createI18n } from '@/i18n/createI18n'
+import { en } from '@/i18n/resources/en'
 
 const tEnglish = createI18n('en').t
 
 describe('chargeWording (spec 0036, AC-3)', () => {
-  describe('DELIVERY_FEE_NOTE', () => {
+  describe('DELIVERY_FEE_NOTE_KEY and en.charges.deliveryFeeNote', () => {
     it('matches the exact required wording from spec 0036', () => {
-      expect(DELIVERY_FEE_NOTE).toBe('Delivery fees are paid by customers and never appear here.')
+      expect(DELIVERY_FEE_NOTE_KEY).toBe('charges.deliveryFeeNote')
+      expect(en.charges.deliveryFeeNote).toBe('Delivery fees are paid by customers and never appear here.')
     })
   })
 
@@ -119,7 +121,7 @@ describe('chargeWording (spec 0036, AC-3)', () => {
       }
     })
 
-    it('scans chargeWording.ts source file for "fee" and "delivery price", allowing only DELIVERY_FEE_NOTE', () => {
+    it('scans chargeWording.ts source file for "fee" and "delivery price", allowing only DELIVERY_FEE_NOTE_KEY', () => {
       const filePath = path.resolve(__dirname, 'chargeWording.ts')
       const source = fs.readFileSync(filePath, 'utf-8')
 
@@ -130,7 +132,7 @@ describe('chargeWording (spec 0036, AC-3)', () => {
         if (trimmed.startsWith('//') || trimmed.startsWith('/*') || trimmed.startsWith('*')) {
           continue
         }
-        if (trimmed.includes('DELIVERY_FEE_NOTE =')) {
+        if (trimmed.includes('DELIVERY_FEE_NOTE_KEY =')) {
           continue
         }
         // No other code line may mention "fee" or "delivery price"
@@ -141,7 +143,7 @@ describe('chargeWording (spec 0036, AC-3)', () => {
   })
 
   describe('no "fee" in charges UI strings (spec 0036, AC-3 constraint)', () => {
-    it('ensures no charges component or wording file mentions "fee" outside DELIVERY_FEE_NOTE', () => {
+    it('ensures no charges component or wording file mentions "fee" outside DELIVERY_FEE_NOTE_KEY', () => {
       const chargesDir = path.resolve(__dirname)
       const files = fs.readdirSync(chargesDir)
 
@@ -157,8 +159,8 @@ describe('chargeWording (spec 0036, AC-3)', () => {
 
         let content = fs.readFileSync(filePath, 'utf-8')
 
-        // Remove the exact allowed DELIVERY_FEE_NOTE constant definition and comments
-        content = content.replace(/DELIVERY_FEE_NOTE\s*=\s*['"`].*?['"`]/g, '')
+        // Remove the exact allowed DELIVERY_FEE_NOTE_KEY constant definition and comments
+        content = content.replace(/DELIVERY_FEE_NOTE_KEY\s*=\s*['"`].*?['"`]/g, '')
         // Strip block and line comments to avoid false alarms in documentation comments
         content = content.replace(/\/\*[\s\S]*?\*\//g, '')
         content = content.replace(/\/\/.*/g, '')
