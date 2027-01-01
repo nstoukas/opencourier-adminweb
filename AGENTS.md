@@ -80,7 +80,7 @@ Yarn 1.22, **not Corepack**: run `node node_modules/.bin/next dev -p 3080` and
 
 - Chat (`src/modules/chat/`, spec 0034) is one optional catch all page, `src/pages/chat/[[...threadId]].tsx`, so opening a thread keeps the inbox's tab and search. The live socket (`chatLive.ts`) outlives a page change, because its close waits one tick for the next page's `ChatLive`; sign out and a 401 must call `disconnectChatLive` straight away. A page that fills the screen uses `DefaultLayout`'s `fillViewport` (every width) and scrolls inside its own box. Read `error`, not `isError`, for a load notice: `isError` drops while the next try runs, and the words blink.
 
-- Charges (`src/modules/charges/`, spec 0036): a month is the Athens calendar month (`src/utils/athensMonth.ts`, `Intl`, never dayjs's timezone plugin, which only `_app.tsx` loads), read from `router.query` and skipped until `router.isReady`, never before `FIRST_MONTH` (1970-01). Totals in more than one currency are shown side by side (`chargeTotals.ts`), never summed. No figure there may read as the customer's delivery fee: only `DELIVERY_FEE_NOTE` may say "fee" (a text scan test fails otherwise). The Greek statement page is `lang="el"` with its one admin control marked `lang="en"`. A 409 on Mark as billed carries `alreadyBilled` ids, which the hand edited SDK keeps (`src/backend-admin-sdk/src/errors.ts`).
+- Charges (`src/modules/charges/`, spec 0036): a month is the Athens calendar month (`src/utils/athensMonth.ts`, `Intl`), read from `router.query` and skipped until `router.isReady`, never before `FIRST_MONTH` (1970-01). Totals in more than one currency are shown side by side (`chargeTotals.ts`), never summed. No figure there may read as the customer's delivery fee: only `charges.deliveryFeeNote` (`DELIVERY_FEE_NOTE_KEY`) may say "fee" (a text scan test fails otherwise). The Greek statement page is `lang="el"` with its one admin control marked `lang="en"`. A 409 on Mark as billed carries `alreadyBilled` ids, which the hand edited SDK keeps (`src/backend-admin-sdk/src/errors.ts`).
 
 - An assignment past a full box (spec 0043) answers 409 `BOX_OVER_CAPACITY` with `heldUnits` and `deliveryUnits` (kept on `ApiError`).
   `BoxOverCapacityWarning` ties the warning to the rider it was about, the rider select is locked while a request runs, and the
@@ -112,6 +112,12 @@ Yarn 1.22, **not Corepack**: run `node node_modules/.bin/next dev -p 3080` and
   makes that a failure), and it compares with whatever that folder has checked out, uncommitted edits included, so a green run
   is evidence only against that tree. A new event type also
   needs the enum copy in `src/shared-types/delivery-events.ts` and its `eventType` label in both `deliveries.ts` (row 146).
+- A page loads one language (row 442): `AppLanguage` draws the reader's, and the switch fetches the other with `loadTexts`. So no file
+  the app runs imports `createI18n` (for tests: it holds both), `resources/en` or `resources/el` whole, except `GreekTexts` and
+  `EnglishTexts`; a type import is fine. Words needed in a fixed language live in a small file of their own (`policyNames.ts`,
+  `el/chargeStatement.ts`), never through `getFixedT` or `{ lng }`, which would find nothing. Jest has both languages loaded, so
+  only a one language instance (`startI18n`) or a browser shows a mistake here.
+- `MarkdownPreview` is imported with `next/dynamic` only. `../websizes.js` prints what each page of a production build loads.
 - A page never draws `DefaultLayout` itself: it sets `Page.getLayout`, so the menu and the SOS check stay in place between pages
   (row 438). Only `charges/statement/[billId]` has none, on purpose: it prints alone.
 - The frame (spec 0098): `navGroups.ts` is the one list of pages for the menu, "Go to page" and the phone's bar, so a new page
