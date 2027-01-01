@@ -1,6 +1,5 @@
 import type { TFunction } from 'i18next'
 import type { ChargeWaivedCause, PartnerChargeLineDto } from '@/backend-admin-sdk'
-import { en } from '@/i18n/resources/en'
 import { athensDayTime } from '@/utils/athensMonth'
 import { orderName, shownReference } from '@/utils/orderReference'
 import { shortId } from '@/utils/shortId'
@@ -11,8 +10,6 @@ import { shortId } from '@/utils/shortId'
 
 // The note's translation key: pages show t(DELIVERY_FEE_NOTE_KEY), in the reader's language.
 export const DELIVERY_FEE_NOTE_KEY = 'charges.deliveryFeeNote'
-// The note's English words, which the text scan tests remove before looking for "fee".
-export const DELIVERY_FEE_NOTE = en.charges.deliveryFeeNote
 
 // The line's reason in the fields a reason's wording reads.
 type ReasonLine = Pick<PartnerChargeLineDto, 'reason' | 'waitMinutes' | 'removalLabel' | 'removalLabelEl' | 'splitWait'>
@@ -45,8 +42,8 @@ export function reasonText(t: TFunction, line: ReasonLine): string {
   }
 }
 
-// The restaurant statement's and the CSV's wording, always Greek (spec 0054, cross check 11): pass a
-// Greek translator, `i18n.getFixedT('el')`. Covers every reason reasonText covers.
+// The restaurant statement's and the CSV's wording, always Greek (spec 0054, cross check 11): pass
+// `tGreek` from ./greekStatement. Covers every reason reasonText covers.
 export function greekReason(tGreek: TFunction, line: ReasonLine): string {
   switch (line.reason) {
     case 'CANCELLATION':

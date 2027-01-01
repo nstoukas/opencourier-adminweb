@@ -1,8 +1,7 @@
 // charges: Greek texts, key for key with ../en/charges.ts. Drafted by Claude; a Greek speaking member checks
 // them before go live (docs/translations/greek-review.md at the workspace root).
-// `statement.*` is not a draft: it is spec 0036's Greek statement and CSV, moved here word for word from
-// the old src/modules/charges/greek.ts.
 import type { Translations } from '../en'
+import { chargeStatement } from './chargeStatement'
 
 // `: Translations['charges']` makes TypeScript refuse a key missing here or added only here.
 export const charges: Translations['charges'] = {
@@ -143,42 +142,6 @@ export const charges: Translations['charges'] = {
     notFound: 'Η τιμολόγηση δεν βρέθηκε.',
     loadFailed: 'Δεν φορτώθηκε η κατάσταση.',
   },
-  // Spec 0036's Greek, word for word as greek.ts had it.
-  statement: {
-    title: 'Κατάσταση χρεώσεων',
-    columns: {
-      when: 'Ημερομηνία και ώρα',
-      order: 'Παραγγελία',
-      reason: 'Αιτία',
-      amount: 'Ποσό',
-    },
-    total: 'Σύνολο',
-    notATaxDocument: 'Αυτό δεν είναι φορολογικό παραστατικό.',
-    customerPaysDelivery: 'Τα έξοδα αποστολής τα πληρώνει ο πελάτης και δεν εμφανίζονται εδώ.',
-    undoneBanner: 'Ακυρώθηκε',
-    billedAt: 'Χρέωση {{when}}',
-    csv: {
-      restaurant: 'Κατάστημα',
-      when: 'Ημερομηνία και ώρα',
-      order: 'Παραγγελία',
-      reason: 'Αιτία',
-      minutesLate: 'Λεπτά μετά τη συμφωνημένη ώρα',
-      amount: 'Ποσό',
-      currency: 'Νόμισμα',
-      billed: 'Τιμολογήθηκε',
-      bill: 'Χρέωση',
-      deliveryId: 'Κωδικός διανομής',
-    },
-    yes: 'ναι',
-    no: 'όχι',
-    reason: {
-      cancellation: 'Ακύρωση αφού διανομέας είχε αποδεχτεί την παραγγελία',
-      waitingSplit: 'Αναμονή όσο η διανομή χώριζε την παραγγελία',
-      waitingMinutes_one: 'Αναμονή διανομέα, {{count}} λεπτό μετά την ώρα που είχε συμφωνηθεί',
-      waitingMinutes_other: 'Αναμονή διανομέα, {{count}} λεπτά μετά την ώρα που είχε συμφωνηθεί',
-      waiting: 'Αναμονή διανομέα μετά την ώρα που είχε συμφωνηθεί',
-      removal: 'Απομάκρυνση διανομέα από την παραγγελία: {{labelEl}}',
-      splitLeg: 'Επιπλέον διανομέας: η παραγγελία δεν χωρούσε στο μέγεθος που δηλώθηκε',
-    },
-  },
+  // Spec 0036's Greek. In its own file: the statement and the CSV read it whatever the reader's language.
+  statement: chargeStatement,
 }

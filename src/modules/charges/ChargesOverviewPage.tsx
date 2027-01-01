@@ -14,6 +14,7 @@ import { currentAthensMonth, isMonth, monthTitle } from '@/utils/athensMonth'
 import { buildChargesCsv, downloadCsv } from './chargesCsv'
 import { countingLines, formatTotals } from './chargeTotals'
 import { DELIVERY_FEE_NOTE_KEY } from './chargeWording'
+import { tGreek } from './greekStatement'
 import { MonthNav } from './MonthNav'
 
 type RestaurantRow = PartnerChargeMonthDto['restaurants'][number]
@@ -34,8 +35,6 @@ export function ChargesOverviewPage() {
   // language that is (month names and money follow it).
   const { t, i18n } = useTranslation()
   const language = toLanguage(i18n.language)
-  // The CSV is a Greek document whatever the reader's language (spec 0054, cross check 11).
-  const tGreek = i18n.getFixedT('el')
   const { month, ready } = useChargesMonth()
   const query = useGetPartnerChargeMonthQuery({ month }, { skip: !ready })
   // currentData: switching months never shows the previous month's rows (adminweb AGENTS.md).

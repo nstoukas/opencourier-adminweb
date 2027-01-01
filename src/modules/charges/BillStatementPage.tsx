@@ -14,6 +14,7 @@ import { toLanguage } from '@/i18n/language'
 import { athensDayTime, monthTitle } from '@/utils/athensMonth'
 import { formatAmounts } from './chargeTotals'
 import { greekBillLabel, greekReason, orderLabel } from './chargeWording'
+import { tGreek } from './greekStatement'
 
 // The statement's four column headings, in order (keys under charges.statement.columns).
 const COLUMNS = ['when', 'order', 'reason', 'amount'] as const
@@ -61,10 +62,8 @@ export function BillStatementPage() {
 
 // The sheet itself.
 function BillStatement({ statement }: { statement: PartnerBillStatementDto }) {
-  // useTranslation gives t (the reader's language) and i18n, whose getFixedT('el') always answers in
-  // Greek: the statement's words come from that one.
+  // useTranslation gives t (the reader's language); the statement's own words come from tGreek, always Greek.
   const { t, i18n } = useTranslation()
-  const tGreek = i18n.getFixedT('el')
   const readerLanguage = toLanguage(i18n.language)
   const coopName = useCoopName()
   const { bill, partner, lines } = statement

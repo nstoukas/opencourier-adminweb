@@ -14,6 +14,7 @@ import { toLanguage } from '@/i18n/language'
 import { buildChargesCsv, downloadCsv } from './chargesCsv'
 import { formatAmounts, formatTotals, lineCounts, unbilledLines } from './chargeTotals'
 import { billLabel } from './chargeWording'
+import { tGreek } from './greekStatement'
 import { ChargeLines } from './ChargeLines'
 import { MonthNav } from './MonthNav'
 import { MarkBilledDialog } from './MarkBilledDialog'
@@ -27,8 +28,6 @@ export function PartnerMonthPage() {
   // useTranslation gives t (a key in the reader's language) and i18n (which language that is).
   const { t, i18n } = useTranslation()
   const language = toLanguage(i18n.language)
-  // The CSV is a Greek document whatever the reader's language (spec 0054, cross check 11).
-  const tGreek = i18n.getFixedT('el')
   const month = typeof router.query.month === 'string' ? router.query.month : ''
   const partnerId = typeof router.query.partnerId === 'string' ? router.query.partnerId : ''
   const validMonth = isMonth(month)

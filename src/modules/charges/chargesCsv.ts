@@ -45,7 +45,7 @@ export interface CsvChargeLine extends PartnerChargeBilledLineDto {
   partnerName: string
 }
 
-// `tGreek` is a Greek translator: `i18n.getFixedT('el')` from useTranslation's i18n.
+// `tGreek` is the Greek translator of ./greekStatement.
 export function buildChargesCsv(tGreek: TFunction, lines: CsvChargeLine[]): string {
   const header = CSV_COLUMNS.map((column) => tGreek(`charges.statement.csv.${column}`)).join(';')
   // Spec 0110 (AC-14): a waived charge is left out, so the amounts add up to what the restaurant owes.
