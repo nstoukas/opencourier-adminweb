@@ -32,43 +32,4 @@ const RadioGroupItem = React.forwardRef<
 })
 RadioGroupItem.displayName = RadioGroupPrimitive.Item.displayName
 
-const RadioCardList = React.forwardRef<React.ElementRef<'ul'>, React.ComponentPropsWithoutRef<'ul'>>(
-  ({ className, ...props }, ref) => (
-    <ul ref={ref} className={cn('flex flex-col gap-2', className)}>
-      {props.children}
-    </ul>
-  )
-)
-RadioCardList.displayName = 'RadioCardList'
-
-const RadioCardItem = React.forwardRef<React.ElementRef<'li'>, React.ComponentPropsWithoutRef<'li'>>(
-  ({ className, ...props }, ref) => (
-    <li ref={ref} className={cn('', className)}>
-      {props.children}
-    </li>
-  )
-)
-RadioCardItem.displayName = 'RadioCardItem'
-
-const RadioCard = React.forwardRef<
-  React.ElementRef<typeof RadioGroupPrimitive.Item>,
-  React.ComponentPropsWithoutRef<typeof RadioGroupPrimitive.Item>
->(({ className, disabled, ...props }, ref) => {
-  return (
-    <RadioGroupPrimitive.Item
-      ref={ref}
-      disabled={disabled}
-      className={cn(
-        'w-full py-8 px-6 flex justify-between gap-8 active:scale-95 transition-transform duration-150 ease-[cubic-bezier(0.2, 0, 0, 1)] cursor-pointer rounded-xl border border-input data-[state=checked]:border-primary focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
-        { 'cursor-not-allowed': disabled },
-        className
-      )}
-      {...props}
-    >
-      {props.children}
-    </RadioGroupPrimitive.Item>
-  )
-})
-RadioCard.displayName = 'RadioCard'
-
-export { RadioGroup, RadioGroupItem, RadioCardList, RadioCardItem, RadioCard }
+export { RadioGroup, RadioGroupItem }

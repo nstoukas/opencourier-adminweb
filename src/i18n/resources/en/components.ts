@@ -31,7 +31,6 @@ export const components = {
     next: 'Next',
     firstLabel: 'Go to the first page',
     lastLabel: 'Go to the last page, page {{page}}',
-    morePages: 'More pages',
     pageOf: 'Page {{page}} of {{total}}',
     // Which rows of the whole list show.
     range: '{{from}} to {{to}} of {{total}}',

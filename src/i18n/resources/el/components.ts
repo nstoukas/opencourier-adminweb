@@ -33,7 +33,6 @@ export const components: Translations['components'] = {
     next: 'Επόμενη',
     firstLabel: 'Μετάβαση στην πρώτη σελίδα',
     lastLabel: 'Μετάβαση στην τελευταία σελίδα, σελίδα {{page}}',
-    morePages: 'Περισσότερες σελίδες',
     pageOf: 'Σελίδα {{page}} από {{total}}',
     // Which rows of the whole list show.
     range: '{{from}} έως {{to}} από {{total}}',

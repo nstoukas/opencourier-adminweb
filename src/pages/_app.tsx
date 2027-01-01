@@ -1,7 +1,7 @@
 import AuthGuard from '@/modules/auth/components/auth-guard'
 import { RoleGuard } from '@/modules/auth/components/RoleGuard'
 import { wrapper } from '@/redux/store'
-import { Toaster, TooltipProvider } from '../admin-web-components'
+import { Toaster } from '../admin-web-components'
 // The design's colours and radius: a generated copy, never edited here (spec 0082).
 import '../admin-web-components/styles/theme.css';
 import '../admin-web-components/styles/globals.css';
@@ -54,9 +54,8 @@ function App({ Component, language = DEFAULT_LANGUAGE, ...rest }: AppPropsWithEx
 
   return (
     <AppLanguage language={language}>
-    {/* A React context Provider hands a value to every component below it without passing props. */}
-    <IconContext.Provider value={ICON_DEFAULTS}>
-      <TooltipProvider>
+      {/* A React context Provider hands a value to every component below it without passing props. */}
+      <IconContext.Provider value={ICON_DEFAULTS}>
         <AppTitle />
         <PersistGate persistor={store.__persistor} loading={null}>
           {Component.public ? (
@@ -72,8 +71,7 @@ function App({ Component, language = DEFAULT_LANGUAGE, ...rest }: AppPropsWithEx
           )}
         </PersistGate>
         <Toaster />
-      </TooltipProvider>
-    </IconContext.Provider>
+      </IconContext.Provider>
     </AppLanguage>
   )
 }

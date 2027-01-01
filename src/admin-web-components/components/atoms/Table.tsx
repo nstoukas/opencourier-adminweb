@@ -1,7 +1,5 @@
 import { cn } from '../../../ui-shared-utils'
-import Image from 'next/image'
 import * as React from 'react'
-import { Icons } from './Icons'
 
 // True inside a table that turns into blocks on a phone (spec 0099, AC-2). A context hands a value to every component
 // below without passing it through each one, so a row and a cell know which kind of table they stand in.
@@ -67,11 +65,6 @@ const TableBody = React.forwardRef<HTMLTableSectionElement, React.HTMLAttributes
   }
 )
 TableBody.displayName = 'TableBody'
-
-const TableFooter = React.forwardRef<HTMLTableSectionElement, React.HTMLAttributes<HTMLTableSectionElement>>(
-  ({ className, ...props }, ref) => <tfoot ref={ref} className={cn('border-t bg-muted/50 font-medium', className)} {...props} />
-)
-TableFooter.displayName = 'TableFooter'
 
 const TableRow = React.forwardRef<HTMLTableRowElement, React.HTMLAttributes<HTMLTableRowElement>>(
   ({ className, children, ...props }, ref) => {
@@ -147,51 +140,11 @@ const TableCell = React.forwardRef<HTMLTableCellElement, TableCellProps>(
 )
 TableCell.displayName = 'TableCell'
 
-type TableLabeledImageCellProps = React.TdHTMLAttributes<HTMLTableCellElement> & {
-  src?: string | null
-  label: string
-}
-const TableLabeledImageCell = React.forwardRef<HTMLTableCellElement, TableLabeledImageCellProps>(
-  ({ className, src, label }, ref) => {
-    const [displayFallback, setDisplayFallback] = React.useState(false)
-    return (
-      <div className={cn('flex items-center gap-1', className)} ref={ref}>
-        <div className="h-10 w-10 relative flex items-center justify-center">
-          {displayFallback || !src ? (
-            <Icons.image />
-          ) : (
-            <Image
-              src={src}
-              fill
-              sizes="100vw"
-              alt={`${label}`}
-              onError={() => setDisplayFallback(true)}
-              className="object-cover"
-            />
-          )}
-        </div>
-        <span>{label}</span>
-      </div>
-    )
-  }
-)
-TableLabeledImageCell.displayName = 'TableLabeledImageCell'
-
-const TableCaption = React.forwardRef<HTMLTableCaptionElement, React.HTMLAttributes<HTMLTableCaptionElement>>(
-  ({ className, ...props }, ref) => (
-    <caption ref={ref} className={cn('mt-4 text-sm text-muted-foreground', className)} {...props} />
-  )
-)
-TableCaption.displayName = 'TableCaption'
-
 export {
   Table,
   TableBody,
-  TableCaption,
   TableCell,
-  TableFooter,
   TableHead,
   TableHeader,
-  TableLabeledImageCell,
   TableRow,
 }
