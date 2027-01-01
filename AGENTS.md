@@ -117,6 +117,8 @@ Yarn 1.22, **not Corepack**: run `node node_modules/.bin/next dev -p 3080` and
   `EnglishTexts`; a type import is fine. Words needed in a fixed language live in a small file of their own (`policyNames.ts`,
   `el/chargeStatement.ts`), never through `getFixedT` or `{ lng }`, which would find nothing. Jest has both languages loaded, so
   only a one language instance (`startI18n`) or a browser shows a mistake here.
+- `"sideEffects": ["*.css"]` in `package.json` lets the build leave out every part a page does not use. It promises that only
+  stylesheets do something by being imported: a new `import './x'` whose file must run gets its name added there, or it is dropped.
 - `MarkdownPreview` is imported with `next/dynamic` only. `../websizes.js` prints what each page of a production build loads.
 - A page never draws `DefaultLayout` itself: it sets `Page.getLayout`, so the menu and the SOS check stay in place between pages
   (row 438). Only `charges/statement/[billId]` has none, on purpose: it prints alone.
