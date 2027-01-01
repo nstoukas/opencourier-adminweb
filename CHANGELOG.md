@@ -8,6 +8,10 @@ Everything below sits on top of upstream `main` on the branch
 `fix/accepted-event-courier-id` (139 commits, 26 July to 2 November 2026). Each entry names
 its commit, and the commit message has the full reasoning and verification notes.
 
+Scope row 442 (the pages load less) was built on the branch `chore/pages-load-less` on 1 January 2027. Each page loads only the language on show, and no longer the other one, an unused calendar's styles or parts nothing opened. Every page is 13 to 27 % lighter. A language counts as chosen only once its words are on the page: if its file can't be fetched, the page, the cookie and the account stay as they were and a message says so. Tests by agy; reviewed by Fable (fixed).
+
+Scope row 438 (the SOS alert's check rhythm) was built on the branch `fix/sos-check-rhythm` on 1 January 2027. Tests by agy; reviewed by Fable.
+
 The two server sentences of scope row 428 (the phones signed in to a rider's account) were copied on the branch `feat/signed-in-phones` on 27 December. No page changes.
 
 Scope row 420 (a split charge from an undone bill can be taken back, GA) was built on the branch `fix/split-charge-undone-bill` on 26 December, after its backend half. When the app itself waived a split leg's charge, the restaurant's month and the order's page say so, with the time and that the leg ended with no rider to pay, in Greek and English. No name or reason is shown, because no admin did it. Tests by agy; reviewed by Fable and agy (one major, fixed).

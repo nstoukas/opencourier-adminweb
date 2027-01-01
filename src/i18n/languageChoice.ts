@@ -24,7 +24,7 @@ export function forgetChosenBeforeSignIn(): void {
 
 // What came of asking for a language. `|` lists the only words this value can hold. 'replaced': another one was asked for
 // while this one's texts were still on their way.
-export type LanguageResult = 'shown' | 'failed' | 'replaced'
+type LanguageResult = 'shown' | 'failed' | 'replaced'
 
 // The language whose texts are on their way, or null; and the last request, so sign in can wait for it. Module state, like
 // the flag above: there is one page, and one language on it.
