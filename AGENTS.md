@@ -123,9 +123,11 @@ Yarn 1.22, **not Corepack**: run `node node_modules/.bin/next dev --webpack -p 3
   the `webpack` setting in `next.config.js`. Never add a `turbopack` setting, which would silence that. `next` is an exact version and its
   own security reminder is off, so somebody has to look: `npx yarn@1.22.22 audit --groups dependencies`.
 - The oldest browsers are the `browserslist` in `package.json` (Chrome 109, Safari 15.6): older than Next's own list, on purpose. It
-  changes syntax only, so a browser function newer than those needs its own answer, and no regular expression may look behind (`(?<=`).
+  changes syntax only, so a browser function newer than those needs its own answer, and no regular expression may look behind (`(?<=`). Packages are
+  not rewritten for it: after adding or upgrading one, search the built browser files for `static{` and `(?<=`.
 - `GoToPage` is drawn through `GoToPageLater` only, which fetches it after the page; its keys (`goToPageKeys.ts`) load at once and may not
-  import it. `SosAlerts` is never loaded this way.
+  import it. `SosAlerts` is never loaded this way. A press that waits for the list is forgotten at the next
+  click or key, and after 8 s, so the list never opens over something the person has started since.
 - `MarkdownPreview` is imported with `next/dynamic` only. `../websizes.js` prints what each page of a production build loads.
 - A page never draws `DefaultLayout` itself: it sets `Page.getLayout`, so the menu and the SOS check stay in place between pages
   (row 438). Only `charges/statement/[billId]` has none, on purpose: it prints alone.

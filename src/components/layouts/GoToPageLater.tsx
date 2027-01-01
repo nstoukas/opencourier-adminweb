@@ -10,7 +10,7 @@ const GoToPage = dynamic(() => import('./GoToPage').then((file) => file.GoToPage
 // Next gives NotHereYet only the state of the download. Through this context it also learns whether someone asked for the list.
 const Asked = createContext<GoToPageProps>({ open: false, onOpenChange: () => undefined })
 
-/** "Go to page", whose code may still be on its way. Asked for before that, it opens as soon as it is here. */
+/** "Go to page", whose code may still be on its way. Asked for before that, it opens when it comes, unless the person moved on. */
 export function GoToPageLater(props: GoToPageProps) {
   return (
     <Asked.Provider value={props}>
@@ -34,6 +34,21 @@ function NotHereYet({ error, retry }: DynamicOptionsLoadingProps) {
   useEffect(() => {
     if (open && isLost) onOpenChange(false)
   }, [isLost])
+
+  // A press still waiting is also forgotten at the next click or key, and after 8 s: a list that came late would open over
+  // a dialog or a form and take the typing. `true` hears the key before the page does, so pressing Ctrl K again still counts.
+  useEffect(() => {
+    if (!open) return
+    const forget = () => onOpenChange(false)
+    const timer = setTimeout(forget, 8_000)
+    addEventListener('pointerdown', forget, true)
+    addEventListener('keydown', forget, true)
+    return () => {
+      clearTimeout(timer)
+      removeEventListener('pointerdown', forget, true)
+      removeEventListener('keydown', forget, true)
+    }
+  }, [open])
 
   return null
 }
