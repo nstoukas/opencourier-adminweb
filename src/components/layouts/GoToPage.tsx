@@ -15,45 +15,20 @@ import { X } from '@phosphor-icons/react'
 import { usePathname } from 'next/navigation'
 // The router singleton, not the hook: it is only needed when a page is chosen.
 import Router from 'next/router'
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useRole } from '@/modules/auth/role'
 import { navGroupsFor } from './navGroups'
 
-// Something that already holds the keyboard: a dialog, the phone's menu, an open list or menu.
-const OPEN_LAYER = ['dialog', 'alertdialog', 'menu', 'listbox'].map((role) => `[role="${role}"][data-state="open"]`).join(',')
-
-export function isMac(): boolean {
-  return /mac|iphone|ipad/i.test(navigator.platform)
-}
-
-/** Opens "Go to page" with Ctrl K, or ⌘K on a Mac (spec 0098, AC-7). */
-export function useGoToPageKeys(open: () => void) {
-  // A ref keeps the newest function without adding the listener again on each render.
-  const openRef = useRef(open)
-  openRef.current = open
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      const withModifier = isMac() ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey
-      // With the Greek keyboard on, the same key writes "κ".
-      if (!withModifier || event.altKey || event.shiftKey || !['k', 'κ'].includes(event.key.toLowerCase())) return
-      // Inside the open list the keys do nothing, and the browser's own search bar must not take the focus either.
-      if (document.querySelector('[data-go-to-page]')) return event.preventDefault()
-      if (document.querySelector(OPEN_LAYER)) return
-      event.preventDefault()
-      openRef.current()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [])
-}
-
-interface GoToPageProps {
+export interface GoToPageProps {
   open: boolean
   onOpenChange: (open: boolean) => void
 }
 
-/** Type a page's name, press Enter, and you are there. It lists the menu's own links (spec 0098, AC-7 to AC-11). */
+/**
+ * Type a page's name, press Enter, and you are there. It lists the menu's own links (spec 0098, AC-7 to AC-11).
+ * Its code comes after the page: draw it through `GoToPageLater`, never by importing this file (row 444).
+ */
 export function GoToPage({ open, onOpenChange }: GoToPageProps) {
   const { t } = useTranslation()
   // What had the focus before, so closing gives it back: this dialog has no trigger of its own for Radix to return to.

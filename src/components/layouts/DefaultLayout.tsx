@@ -5,7 +5,8 @@ import React, { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { MagnifyingGlass } from '@phosphor-icons/react'
 import { AdminSidebar, useCoopName } from './AdminSidebar'
-import { GoToPage, useGoToPageKeys } from './GoToPage'
+import { GoToPageLater } from './GoToPageLater'
+import { useGoToPageKeys } from './goToPageKeys'
 import { activeNavItem } from './navGroups'
 import { useRole } from '@/modules/auth/role'
 import { SosAlerts } from '@/modules/sos/SosAlerts'
@@ -54,7 +55,7 @@ export function DefaultLayout({ children, className, fillViewport = false }: Def
           <div className={cn('flex-1 px-4 pb-12 pt-6 lg:px-8', fillViewport && 'min-h-0', className)}>{children}</div>
         </SidebarInset>
       </SidebarProvider>
-      <GoToPage open={goToPageOpen} onOpenChange={setGoToPageOpen} />
+      <GoToPageLater open={goToPageOpen} onOpenChange={setGoToPageOpen} />
     </div>
   )
 }

@@ -26,7 +26,7 @@ import { useRole } from '@/modules/auth/role'
 import { forgetChosenBeforeSignIn } from '@/i18n/languageChoice'
 import { usePathname } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
-import { isMac } from './GoToPage'
+import { isMac } from './goToPageKeys'
 import { isActivePath, navGroupsFor, type NavItem } from './navGroups'
 
 /**
