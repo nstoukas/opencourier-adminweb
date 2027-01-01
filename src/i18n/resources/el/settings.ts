@@ -1,6 +1,7 @@
 // settings: Greek texts, key for key with ../en/settings.ts. Drafted by Claude; a Greek speaking member checks
 // them before go live (docs/translations/greek-review.md at the workspace root).
 import type { Translations } from '../en'
+import { policyNames } from './policyNames'
 
 // `: Translations['settings']` makes TypeScript refuse a key missing here or added only here.
 export const settings: Translations['settings'] = {
@@ -303,11 +304,7 @@ export const settings: Translations['settings'] = {
     weatherSupplementHelp:
       'Τι παίρνει ένας διανομέας πάνω από τη βασική χρέωση και τη χρέωση απόστασης, σε κάθε παραγγελία που τιμολογείται όσο ισχύει η προσαύξηση. Την ψηφίζει η συνέλευση. Ακέραιο ποσοστό, 0 έως 50· στο 0 δεν μπορεί να ενεργοποιηθεί. Την πληρώνει ο πελάτης, ποτέ ο συνεταιρισμός. Ένας διαχειριστής την ενεργοποιεί και την απενεργοποιεί στη σελίδα Συντονισμός.',
   },
-  policyNames: {
-    FULL_COMPENSATION: 'Πλήρης αποζημίωση',
-    HALF_COMPENSATION: 'Μισή αποζημίωση',
-    NO_COMPENSATION: 'Καμία αποζημίωση',
-  },
+  policyNames,
   payoutPolicies: {
     title: 'Πολιτικές αμοιβής σε ανάθεση σε άλλον',
     intro:

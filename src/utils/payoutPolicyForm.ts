@@ -1,5 +1,6 @@
 import type { PayoutPolicyName } from '@/backend-admin-sdk'
-import { RESOURCES } from '@/i18n/createI18n'
+import { policyNames as namesEl } from '@/i18n/resources/el/policyNames'
+import { policyNames as namesEn } from '@/i18n/resources/en/policyNames'
 import { keyMessage, type ShownMessage } from '@/i18n/shownMessage'
 import { codeInWords } from './payoutPolicyName'
 import { listPayoutPolicies } from './reassignmentPayout'
@@ -37,8 +38,8 @@ function startingName(code: string, names: Record<string, PayoutPolicyName> | un
   const saved = names?.[code]
   if (saved) return saved
   // Read from both languages' texts at once; t() would give only the reader's.
-  const builtInEl: Record<string, string> = RESOURCES.el.translation.settings.policyNames
-  const builtInEn: Record<string, string> = RESOURCES.en.translation.settings.policyNames
+  const builtInEl: Record<string, string> = namesEl
+  const builtInEn: Record<string, string> = namesEn
   return { el: builtInEl[code] ?? '', en: builtInEn[code] ?? codeInWords(code) }
 }
 

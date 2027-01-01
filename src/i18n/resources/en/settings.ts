@@ -1,6 +1,8 @@
 // settings: English texts (spec 0054, row 47). Every key here has its Greek in ../el/settings.ts.
 // The co-op settings page (src/pages/instance-configuration, src/modules/instance-config) and the helpers
 // it words its boxes with (src/utils/baseFee.ts, quoteRate.ts, payoutPolicyForm.ts).
+import { policyNames } from './policyNames'
+
 export const settings = {
   page: {
     title: 'Co-op settings',
@@ -310,11 +312,7 @@ export const settings = {
   },
   // The dropped rider pay editor inside the Rider pay card (ReassignmentPayoutPolicyEditor.tsx).
   // Row 255: the built in pay policy names in words (src/utils/payoutPolicyName.ts).
-  policyNames: {
-    FULL_COMPENSATION: 'Full compensation',
-    HALF_COMPENSATION: 'Half compensation',
-    NO_COMPENSATION: 'No compensation',
-  },
+  policyNames,
   payoutPolicies: {
     title: 'Reassignment payout policies',
     intro:
